@@ -552,9 +552,13 @@ internal fun ChatInputBar(
                         inputShape
                     )
                     .padding(
-                        // 第一行内容统一 16dp 左内距；右侧对称。
-                        horizontal = Spacing.lg,
-                        vertical = if (hyperOS) 6.dp else Spacing.xs / 2
+                        // 左内距收到 8dp，模式键与正文左缘同步左移到 24dp 口径；右侧保持 16dp。
+                        PaddingValues(
+                            start = Spacing.sm,
+                            end = Spacing.lg,
+                            top = if (hyperOS) 6.dp else Spacing.xs / 2,
+                            bottom = if (hyperOS) 6.dp else Spacing.xs / 2
+                        )
                     )
             ) {
                 PendingAttachmentPreviewList(
@@ -651,9 +655,8 @@ internal fun ChatInputBar(
                             PressableSurface(
                                 onClick = { modeMenuExpanded = !modeMenuExpanded },
                                 shape = RoundedCornerShape(Radius.xs),
-                                // 外层 16dp + 内距 16dp，模式名左边缘落在 32dp；
-                                // TextFieldValue 版 TextField 不支持 contentPadding，改用同一左内距口径对齐正文。
-                                contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = 0.dp),
+                                // 左内距保留 16dp 与正文左缘对齐；右内距收到 8dp，贴近右侧分割线。
+                                contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.sm, top = 0.dp, bottom = 0.dp),
                                 // 与右侧 32dp 快捷图标齐平。
                                 modifier = Modifier.height(densityTokens.scale(32))
                             ) {
@@ -1051,12 +1054,18 @@ internal fun ChatInputBar(
                                 onDismissRequest = { restoreMenuExpanded = false }
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.chat_optimize_restore_original)) },
+                                    text = {
+                                        Text(
+                                            stringResource(R.string.chat_optimize_restore_original),
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
+                                    },
                                     leadingIcon = {
                                         Icon(
                                             FeatherIcons.RotateCcw,
                                             contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(16.dp)
                                         )
                                     },
                                     onClick = {
@@ -1065,12 +1074,18 @@ internal fun ChatInputBar(
                                     }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.chat_optimize_continue)) },
+                                    text = {
+                                        Text(
+                                            stringResource(R.string.chat_optimize_continue),
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
+                                    },
                                     leadingIcon = {
                                         Icon(
                                             Icons.Default.AutoAwesome,
                                             contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(16.dp)
                                         )
                                     },
                                     enabled = value.isNotBlank(),
