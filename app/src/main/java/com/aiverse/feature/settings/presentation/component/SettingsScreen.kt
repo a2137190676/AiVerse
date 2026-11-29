@@ -588,6 +588,8 @@ fun SettingsScreen(
     var selectedRole by remember { mutableStateOf<Role?>(null) }
     var editingRole by remember { mutableStateOf<Role?>(null) }
     var roleEditorReturn by remember { mutableStateOf(SettingsSection.Roles) }
+    // 定时任务新建弹窗：顶栏加号打开，弹窗内创建成功 / 取消后复位。
+    var showScheduleCreate by remember { mutableStateOf(false) }
     // 技能编辑目标：null 表示新建一个；编辑现有技能时指向被编辑的条目。
     var editingSkill by remember { mutableStateOf<SkillUiEntry?>(null) }
     // 编辑页的返回目标：从详情页进就回详情页，从列表顶栏「＋」进就回列表。
@@ -1489,6 +1491,22 @@ fun SettingsScreen(
                                 )
                             }
                         }
+                        SettingsSection.ScheduledTasks -> {
+                            val scheduledTasksViewModel: com.aiverse.feature.settings.presentation.ScheduledTasksViewModel =
+                                androidx.hilt.navigation.compose.hiltViewModel()
+                            val scheduledState by scheduledTasksViewModel.state.collectAsStateWithLifecycle()
+                            if (scheduledState.tasks.isNotEmpty()) {
+                                SelectionToggleAction(selectionFor(SettingsSection.ScheduledTasks))
+                            }
+                            IconButton(onClick = { showScheduleCreate = true }) {
+                                Icon(
+                                    FeatherIcons.Plus,
+                                    contentDescription = stringResource(R.string.scheduler_add),
+                                    tint = MaterialTheme.colorScheme.onBackground,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
                         SettingsSection.SessionManagement -> {
                             SelectionToggleAction(selectionFor(SettingsSection.SessionManagement))
                         }
@@ -1748,7 +1766,13 @@ fun SettingsScreen(
                 SettingsSection.ScheduledTasks -> {
                     val scheduledTasksViewModel: com.aiverse.feature.settings.presentation.ScheduledTasksViewModel =
                         androidx.hilt.navigation.compose.hiltViewModel()
-                    ScheduledTasksSection(viewModel = scheduledTasksViewModel)
+                    ScheduledTasksSection(
+                        viewModel = scheduledTasksViewModel,
+                        selection = selectionFor(SettingsSection.ScheduledTasks),
+                        showCreate = showScheduleCreate,
+                        onDismissCreate = { showScheduleCreate = false },
+                        onBatchDelete = { ids -> scheduledTasksViewModel.deleteByIds(ids) }
+                    )
                 }
                 SettingsSection.RoleDetail -> {
                     val rolesViewModel: com.aiverse.feature.settings.presentation.RolesViewModel =

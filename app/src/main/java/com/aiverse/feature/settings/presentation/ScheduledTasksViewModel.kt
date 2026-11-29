@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.aiverse.feature.scheduler.data.repository.ScheduledTaskRepository
 import com.aiverse.feature.scheduler.domain.model.ScheduledTask
 import com.aiverse.feature.scheduler.domain.model.TaskExecutionLog
+import com.aiverse.feature.scheduler.domain.parser.ScheduleParser
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,8 +24,14 @@ data class ScheduledTasksUiState(
     val exportPayload: String? = null
 )
 
-/**
- * 设置页定时任务管理：观察任务表，提供启停、删除、标签批量操作、导出导入与执行历史查看。
+/** 新建任务的校验结果：成功 / 名称或指令为空 / 触发表达式无法解析。文案由页面层按结果映射。 */
+sealed interface CreateTaskResult {
+    data object Success : CreateTaskResult
+    data object EmptyFields : CreateTaskResult
+    data object InvalidTrigger : CreateTaskResult
+}
+
+/** 设置页定时任务管理：观察任务表，提供启停、删除、标签批量操作、导出导入与执行历史查看。
  * 读写都走仓储层，Room 线程池统一放 IO。
  */
 @HiltViewModel
@@ -56,6 +63,41 @@ class ScheduledTasksViewModel @Inject constructor(
             if (_state.value.selectedTaskId == id) {
                 _state.value = _state.value.copy(selectedTaskId = null, logs = emptyList())
             }
+        }
+    }
+
+    /** 页面内新建任务：校验名称 / 指令与触发表达式，解析成功后落盘并计算下次执行时间。 */
+    suspend fun createTask(
+        name: String,
+        trigger: String,
+        instruction: String,
+        tags: List<String>
+    ): CreateTaskResult {
+        val trimmedName = name.trim()
+        val trimmedInstruction = instruction.trim()
+        if (trimmedName.isBlank() || trimmedInstruction.isBlank()) return CreateTaskResult.EmptyFields
+        val now = System.currentTimeMillis()
+        val oneTime = ScheduleParser.parseOneTime(trigger.trim(), now)
+        val cron = if (ScheduleParser.isValidCron(trigger.trim())) trigger.trim() else null
+        if (oneTime == null && cron == null) return CreateTaskResult.InvalidTrigger
+        val task = ScheduledTask(
+            name = trimmedName,
+            cronExpression = cron,
+            oneTimeTrigger = oneTime,
+            instruction = trimmedInstruction,
+            tags = tags,
+            createdAt = now,
+            updatedAt = now,
+            nextRunAt = cron?.let { ScheduleParser.nextCronRun(it, now) } ?: oneTime?.atMillis
+        )
+        withContext(Dispatchers.IO) { repository.upsert(task) }
+        return CreateTaskResult.Success
+    }
+
+    /** 批量删除：多选后一键清理，删除后由观察流自动刷新列表。 */
+    fun deleteByIds(ids: List<String>) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { ids.forEach { repository.delete(it) } }
         }
     }
 

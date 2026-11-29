@@ -2,7 +2,6 @@ package com.aiverse.feature.settings.presentation.component
 
 import android.content.ClipData
 import android.widget.Toast
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,16 +37,25 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aiverse.R
 import com.aiverse.core.theme.Spacing
+import com.aiverse.core.theme.semanticColors
 import com.aiverse.core.ui.AppSwitch
 import com.aiverse.core.ui.AppTextField
 import com.aiverse.core.ui.BatchDeleteConfirmDialog
+import com.aiverse.core.ui.ListSelectionState
+import com.aiverse.core.ui.SelectionActionBar
+import com.aiverse.core.ui.SelectionActionIconButton
+import com.aiverse.core.ui.SwipeToDeleteRow
+import com.aiverse.core.ui.selectionListBottomContentPadding
 import com.aiverse.feature.scheduler.domain.model.LogStatus
 import com.aiverse.feature.scheduler.domain.model.ScheduledTask
 import com.aiverse.feature.scheduler.domain.model.TaskExecutionLog
+import com.aiverse.feature.settings.presentation.CreateTaskResult
 import com.aiverse.feature.settings.presentation.ScheduledTasksViewModel
 import compose.icons.FeatherIcons
+import compose.icons.feathericons.ChevronRight
 import compose.icons.feathericons.Clock
 import compose.icons.feathericons.Download
+import compose.icons.feathericons.Trash2
 import compose.icons.feathericons.Upload
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -55,10 +63,19 @@ import kotlinx.coroutines.launch
 
 /**
  * 设置页定时任务管理（#318 P3）：任务列表 + 启停 + 删除 + 详情执行记录 + JSON 导出导入。
+ *
+ * 列表范式对齐提示词 / 角色页：顶栏「多选」进入批量模式（[selection] 由 SettingsScreen 持有），
+ * 行内左滑删除，长按进入多选后底部操作条批量删除；顶栏加号打开页面内新建表单。
  * 标签批量启停 / 删除走 `/schedule tag` 命令，仓储层已提供对应批量口。
  */
 @Composable
-internal fun ScheduledTasksSection(viewModel: ScheduledTasksViewModel) {
+internal fun ScheduledTasksSection(
+    viewModel: ScheduledTasksViewModel,
+    selection: ListSelectionState,
+    showCreate: Boolean,
+    onDismissCreate: () -> Unit,
+    onBatchDelete: (List<String>) -> Unit
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
@@ -68,6 +85,24 @@ internal fun ScheduledTasksSection(viewModel: ScheduledTasksViewModel) {
     var importText by remember { mutableStateOf("") }
     var importError by remember { mutableStateOf<String?>(null) }
     var taskToDelete by remember { mutableStateOf<ScheduledTask?>(null) }
+    var showBatchDeleteConfirm by remember { mutableStateOf(false) }
+
+    // 新建表单状态；每次打开弹窗时复位。
+    var createName by remember { mutableStateOf("") }
+    var createTrigger by remember { mutableStateOf("") }
+    var createInstruction by remember { mutableStateOf("") }
+    var createTags by remember { mutableStateOf("") }
+    var createError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(showCreate) {
+        if (showCreate) {
+            createName = ""
+            createTrigger = ""
+            createInstruction = ""
+            createTags = ""
+            createError = null
+        }
+    }
 
     // 导出完成后把 JSON 复制到剪贴板并提示。
     LaunchedEffect(state.exportPayload) {
@@ -76,6 +111,16 @@ internal fun ScheduledTasksSection(viewModel: ScheduledTasksViewModel) {
         Toast.makeText(context, context.getString(R.string.common_copy_success), Toast.LENGTH_SHORT).show()
     }
 
+    val selectableKeys = remember(state.tasks) { state.tasks.map { it.id } }
+
+    // 删除后列表变化：剔除已消失的任务，全空了就退出多选。
+    LaunchedEffect(selectableKeys, selection.isActive) {
+        selection.retainOnly(selectableKeys.toSet())
+        if (selection.isActive && selectableKeys.isEmpty()) selection.exit()
+    }
+
+    val allSelected = selection.selectedCount > 0 && selection.selectedCount == selectableKeys.size
+
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -83,7 +128,7 @@ internal fun ScheduledTasksSection(viewModel: ScheduledTasksViewModel) {
                 start = Spacing.md,
                 end = Spacing.md,
                 top = Spacing.md,
-                bottom = Spacing.md
+                bottom = selectionListBottomContentPadding(selection.isActive)
             ),
             verticalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
@@ -126,10 +171,35 @@ internal fun ScheduledTasksSection(viewModel: ScheduledTasksViewModel) {
                         SchedulerTaskRow(
                             task = task,
                             onClick = { viewModel.openDetail(task.id) },
+                            onDelete = { taskToDelete = task },
+                            selectionMode = selection.isActive,
+                            selected = selection.isSelected(task.id),
+                            onToggleSelect = { selection.toggle(task.id) },
                             onToggleEnabled = { enabled -> viewModel.setEnabled(task.id, enabled) }
                         )
                     }
                 }
+            }
+        }
+
+        if (selection.isActive) {
+            val enabled = selection.selectedCount > 0
+            SelectionActionBar(
+                selectedCount = selection.selectedCount,
+                allSelected = allSelected,
+                onToggleSelectAll = {
+                    if (allSelected) selection.clear() else selection.replaceAll(selectableKeys)
+                },
+                onExit = { selection.exit() },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            ) {
+                SelectionActionIconButton(
+                    icon = FeatherIcons.Trash2,
+                    contentDescription = stringResource(R.string.common_batch_delete),
+                    enabled = enabled,
+                    onClick = { showBatchDeleteConfirm = true },
+                    tint = MaterialTheme.colorScheme.error
+                )
             }
         }
     }
@@ -154,6 +224,91 @@ internal fun ScheduledTasksSection(viewModel: ScheduledTasksViewModel) {
                 viewModel.closeDetail()
             },
             onDismiss = { taskToDelete = null }
+        )
+    }
+
+    if (showBatchDeleteConfirm) {
+        BatchDeleteConfirmDialog(
+            title = stringResource(R.string.scheduler_batch_delete_title),
+            message = stringResource(R.string.scheduler_batch_delete_confirm, selection.selectedCount),
+            onConfirm = {
+                showBatchDeleteConfirm = false
+                val ids = selection.selectedKeys
+                selection.exit()
+                onBatchDelete(ids)
+            },
+            onDismiss = { showBatchDeleteConfirm = false }
+        )
+    }
+
+    if (showCreate) {
+        AlertDialog(
+            onDismissRequest = onDismissCreate,
+            title = { Text(stringResource(R.string.scheduler_editor_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    AppTextField(
+                        value = createName,
+                        onValueChange = { createName = it },
+                        placeholder = stringResource(R.string.scheduler_field_name_hint),
+                        label = stringResource(R.string.scheduler_field_name),
+                        singleLine = true
+                    )
+                    AppTextField(
+                        value = createTrigger,
+                        onValueChange = { createTrigger = it },
+                        placeholder = stringResource(R.string.scheduler_field_trigger_hint),
+                        label = stringResource(R.string.scheduler_field_trigger),
+                        singleLine = true
+                    )
+                    AppTextField(
+                        value = createInstruction,
+                        onValueChange = { createInstruction = it },
+                        placeholder = stringResource(R.string.scheduler_field_instruction_hint),
+                        label = stringResource(R.string.scheduler_field_instruction),
+                        singleLine = false,
+                        maxLines = 4
+                    )
+                    AppTextField(
+                        value = createTags,
+                        onValueChange = { createTags = it },
+                        placeholder = stringResource(R.string.scheduler_field_tags),
+                        label = stringResource(R.string.scheduler_field_tags),
+                        singleLine = true
+                    )
+                    createError?.let {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        val tags = createTags
+                            .split(",", "，")
+                            .map { it.trim() }
+                            .filter { it.isNotBlank() }
+                        when (viewModel.createTask(createName, createTrigger, createInstruction, tags)) {
+                            CreateTaskResult.Success -> onDismissCreate()
+                            CreateTaskResult.EmptyFields ->
+                                createError = context.getString(R.string.scheduler_create_empty_fields)
+                            CreateTaskResult.InvalidTrigger ->
+                                createError = context.getString(R.string.scheduler_create_invalid_trigger)
+                        }
+                    }
+                }) {
+                    Text(stringResource(R.string.scheduler_create_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissCreate) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            }
         )
     }
 
@@ -212,42 +367,65 @@ internal fun ScheduledTasksSection(viewModel: ScheduledTasksViewModel) {
     }
 }
 
-/** 单条任务行：图标 + 名称·触发摘要 + 启停开关。 */
+/** 单条任务行：图标 + 名称·触发摘要 + 启停开关；左滑删除，多选态整行点击勾选。 */
 @Composable
 private fun SchedulerTaskRow(
     task: ScheduledTask,
     onClick: () -> Unit,
+    onDelete: () -> Unit,
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
+    onToggleSelect: () -> Unit = {},
     onToggleEnabled: (Boolean) -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = Spacing.lg, vertical = Spacing.md),
-        verticalAlignment = Alignment.CenterVertically
+    SwipeToDeleteRow(
+        onDelete = onDelete,
+        onClick = onClick,
+        deleteEnabled = true,
+        selectionMode = selectionMode,
+        selected = selected,
+        onToggleSelect = onToggleSelect,
+        selectable = true
     ) {
-        Icon(
-            imageVector = FeatherIcons.Clock,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(16.dp)
-        )
-        Spacer(Modifier.width(Spacing.md))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = task.name,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = Spacing.lg, end = Spacing.xs, vertical = Spacing.md),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = FeatherIcons.Clock,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp)
             )
-            Text(
-                text = taskTriggerSummary(task),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
-            )
+            Spacer(Modifier.width(Spacing.md))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = task.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1
+                )
+                Text(
+                    text = taskTriggerSummary(task),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
+            Spacer(Modifier.width(Spacing.sm))
+            if (selectionMode) {
+                Icon(
+                    imageVector = FeatherIcons.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.semanticColors.subtleText,
+                    modifier = Modifier.size(18.dp)
+                )
+            } else {
+                AppSwitch(checked = task.enabled, onCheckedChange = onToggleEnabled)
+            }
         }
-        AppSwitch(checked = task.enabled, onCheckedChange = onToggleEnabled)
     }
 }
 
