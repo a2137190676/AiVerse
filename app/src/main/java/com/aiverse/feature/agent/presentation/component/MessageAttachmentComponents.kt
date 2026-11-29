@@ -9,7 +9,6 @@ import androidx.compose.foundation.Image as ComposeImage
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,12 +37,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.FileProvider
@@ -56,12 +53,10 @@ import com.aiverse.core.theme.Brand
 import com.aiverse.core.theme.LocalUIDensityTokens
 import com.aiverse.core.theme.Spacing
 import com.aiverse.core.ui.LocalImageViewer
-import com.aiverse.core.ui.decodeSampledBitmap
 import com.aiverse.core.ui.copyToShareCache
 import com.aiverse.core.ui.isShareableFile
 import com.aiverse.core.ui.LocalMediaViewer
 import com.aiverse.core.ui.openFileExternal
-import com.aiverse.core.ui.readImageSize
 import com.aiverse.core.ui.saveImageToGallery
 import com.aiverse.core.ui.MediaKind
 import com.aiverse.core.ui.ThumbnailCache
@@ -150,13 +145,9 @@ private fun MessageAttachmentRow(
         )
         return
     }
-    // 消息气泡（compact=false）里图片 / 视频改内联大卡：图片按自身比例定高（宽图 3:1 不再留大片空白）
-    // + 下方文件名/路径，视频内联播放器 + 下方文件名/路径；保存/分享/插入收进消息「更多」菜单。
-    // 工具卡片（compact=true）保持原缩略图行，行为不变。
-    if (!compact && attachment.isImage) {
-        LargeImageAttachment(attachment = attachment, isUser = isUser)
-        return
-    }
+    // 消息气泡（compact=false）里视频走内联播放器；图片与其余附件保持紧凑缩略图行
+    // （44dp 缩略图 + 文件名 / 路径，点图进内置全屏查看器），与上游 AiCode 一致。
+    // 工具卡片（compact=true）同样保持原缩略图行，行为不变。
     if (!compact && isVideo) {
         InlineVideoAttachment(attachment = attachment, isUser = isUser)
         return
@@ -255,129 +246,6 @@ private fun CompactAttachmentRow(
         }
     }
 }
-
-/** 内联大图的加载状态：解码与宽高都就绪后按比例渲染；失败回退紧凑行。 */
-private sealed interface LargeImageLoad {
-    object Loading : LargeImageLoad
-    object Failed : LargeImageLoad
-    data class Ready(val bitmap: ImageBitmap, val size: Pair<Int, Int>?) : LargeImageLoad
-}
-
-/**
- * 消息气泡里的图片内联大卡（issue #238 / #304）：
- * - 宽图（宽高比 ≥ 4:3）按自身比例定高（3:1 就是卡宽 ÷ 3），不再统一按 4:3 留出上下大片空白；
- *   超宽全景图有最小高度，[ContentScale.Fit] 居中留边、不裁切；
- * - 竖图 / 长截图（宽高比 < 4:3）按自然比例显示，最大高上限按 UIDensityTokens.scale 缩放（约 400dp）
- *   防长截图顶满屏，不裁切。
- * 点击大图走内置全屏查看器（[LocalImageViewer]）；保存 / 分享 / 插入聊天收进消息「更多」菜单，
- * 不再在图片下方常驻独立操作行。图片下方固定展示文件名与容器路径。
- *
- * 大图独立解码链：不走 44dp 缩略图（[ThumbnailCache]），按卡宽采样解码（[decodeSampledBitmap]），
- * 宽高比经 [readImageSize] 只读边界，不申请像素内存。
- */
-@Composable
-private fun LargeImageAttachment(
-    attachment: AgentAttachment,
-    isUser: Boolean = false
-) {
-    val viewer = LocalImageViewer.current
-    val t = LocalUIDensityTokens.current
-    val fileAccess = LocalChatFileAccess.current
-    val density = LocalDensity.current
-
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val cardWidth = maxWidth
-        // 卡宽（px）：decodeSampledBitmap 的 maxEdge 是像素，先把布局宽换算成 px 作为采样基准。
-        val cardWidthPx = with(density) { cardWidth.toPx() }.toInt()
-        val state by produceState<LargeImageLoad>(LargeImageLoad.Loading, attachment, fileAccess, cardWidthPx) {
-            val file = withContext(Dispatchers.IO) { resolveLocalFile(attachment, fileAccess) }
-            if (file == null) {
-                value = LargeImageLoad.Failed
-                return@produceState
-            }
-            val size = withContext(Dispatchers.IO) { readImageSize(file.absolutePath) }
-            // 采样 maxEdge 取「显示所需较大边」而非只看卡宽：竖图 / 长截图显示高度可到 t.scale(400)dp
-            // （通常大于卡宽），只按卡宽采样会让解码分辨率低于显示分辨率、被 Fit 轻微放大而发虚。
-            // 显示高与卡高同一口径（横图封顶 4:3 / 竖图自然比例封顶），保证解码 >= 显示、不虚也不超采。
-            val aspect = if (size != null && size.second > 0) {
-                size.first.toFloat() / size.second.toFloat()
-            } else {
-                4f / 3f
-            }
-            val displayHeight = largeImageCardHeight(cardWidth, aspect, t.scale(400), t.scale(120))
-            val maxEdgePx = with(density) { maxOf(cardWidth, displayHeight).toPx() }.toInt()
-            val bitmap = withContext(Dispatchers.IO) { decodeSampledBitmap(file.absolutePath, maxEdgePx) }
-            value = if (bitmap != null) LargeImageLoad.Ready(bitmap, size) else LargeImageLoad.Failed
-        }
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(Spacing.xs)
-        ) {
-            when (val loaded = state) {
-                LargeImageLoad.Failed -> CompactAttachmentRow(attachment = attachment, onClick = null)
-                else -> {
-                    val (bitmap, size) = when (loaded) {
-                        is LargeImageLoad.Ready -> loaded.bitmap to loaded.size
-                        else -> null to null
-                    }
-                    // 宽高比：读不到边界时按横图 4:3 兜底，避免长宽未知时卡高失控。
-                    val aspect = if (size != null && size.second > 0) {
-                        size.first.toFloat() / size.second.toFloat()
-                    } else {
-                        4f / 3f
-                    }
-                    // 宽图按自身比例定高（超宽给下限），竖图 / 长截图自然比例但封顶（约 400dp），防顶满屏且不裁切。
-                    val cardHeight = largeImageCardHeight(cardWidth, aspect, t.scale(400), t.scale(120))
-                    Surface(
-                        shape = RoundedCornerShape(t.imageCorner),
-                        color = chatMutedSurfaceColor(),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(cardHeight)
-                                .clip(RoundedCornerShape(t.imageCorner))
-                                .clickable { viewer.show(attachment.toViewerRequest()) },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (bitmap != null) {
-                                ComposeImage(
-                                    bitmap = bitmap,
-                                    contentDescription = attachment.fileName.ifBlank {
-                                        stringResource(R.string.common_image_preview)
-                                    },
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else {
-                                // 解码中：居中转圈占位
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(t.scale(28))
-                                )
-                            }
-                        }
-                    }
-                    MediaAttachmentCaption(attachment = attachment, isUser = isUser)
-                }
-            }
-        }
-    }
-}
-
-/**
- * 内联大卡显示高度（issue #304）：
- * - 宽图（宽高比 ≥ 4:3）按自身比例（卡高 = 卡宽 / aspect），3:1 的图就是卡宽的 1/3；
- *   极宽全景图（如 10:1）卡高会被压得很薄，这里给 [minHeight] 下限，图仍按 Fit 居中、两侧留白不裁切；
- * - 竖图 / 长截图（宽高比 < 4:3）按自然比例，但不超过 [maxHeight]（约 400dp），防长截图顶满屏。
- * 采样口径（[LargeImageAttachment] 的 maxEdge）与渲染卡高共用这一份，保证解码 >= 显示、不虚也不超采。
- */
-private fun largeImageCardHeight(cardWidth: Dp, aspect: Float, maxHeight: Dp, minHeight: Dp): Dp =
-    if (aspect >= 4f / 3f) {
-        (cardWidth / aspect).coerceAtLeast(minHeight)
-    } else {
-        (cardWidth / aspect).coerceAtMost(maxHeight)
-    }
 
 /** 内联视频的加载状态：取源就绪后渲染播放器；失败回退紧凑行。 */
 private sealed interface InlineVideoLoad {
