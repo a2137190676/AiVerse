@@ -14,6 +14,7 @@ import com.aiverse.feature.agent.presentation.AgentAttachment
 import com.aiverse.feature.workspace.domain.FileAccessProvider
 import com.aiverse.feature.workspace.domain.WorkspacePathMapper
 import androidx.compose.runtime.staticCompositionLocalOf
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.BufferedOutputStream
 import java.io.FileOutputStream
