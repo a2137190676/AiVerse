@@ -1014,16 +1014,10 @@ fun AppNavigation(
             },
             onShareEntries = { agentViewModel.shareEntries(it) },
             onSendSelectionToChat = { paths ->
-                // 把选中容器路径转成 @引用 文本（工作区相对路径，单空格分隔、末尾一个空格），
-                // 追加进当前会话输入框；本机文件夹等不可映射为工作区相对路径的条目跳过。
-                val text = paths.mapNotNull { path ->
-                    if (WorkspacePathMapper.isLocalFolderContainerPath(path)) {
-                        null
-                    } else {
-                        path.removePrefix("${WorkspacePathMapper.CONTAINER_ROOT}/")
-                            .takeIf { it != path } // 不在工作区根下（无法引用）则跳过
-                    }
-                }.joinToString(" ") { "@$it" }.let { if (it.isEmpty()) "" else "$it " }
+                // 把选中容器路径转成 @引用 文本（工作区相对路径或容器绝对路径，单空格分隔、末尾一个空格），
+                // 追加进当前会话输入框；本机文件夹等不可引用条目跳过（#330），容器系统绝对路径保留（#338）。
+                val text = paths.mapNotNull { WorkspacePathMapper.toChatReference(it) }
+                    .joinToString(" ") { "@$it" }.let { if (it.isEmpty()) "" else "$it " }
                 if (text.isNotEmpty()) agentViewModel.appendInputDraft(text)
                 if (!permanentDrawer) scope.launch { drawerState.close() }
             },

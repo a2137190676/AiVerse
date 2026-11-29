@@ -7,6 +7,7 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.emptyFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
@@ -204,5 +205,33 @@ class WorkspacePathMapperTest {
         Files.createSymbolicLink(mapper.toHostFile("b").toPath(), File("a").toPath())
         assertThrows(FileSystemLoopException::class.java) { mapper.resolveFile("a/file") }
         assertEquals(mapper.toHostFile("a"), mapper.resolveFile("a", followFinalLink = false))
+    }
+
+    // ---------- toChatReference：发送至聊天的 @引用文本 ----------
+
+    @Test
+    fun toChatReference_localFolderVirtualPath_isSkipped() {
+        assertNull(WorkspacePathMapper.toChatReference("${WorkspacePathMapper.LOCAL_FS_ROOT}/note.txt"))
+    }
+
+    @Test
+    fun toChatReference_workspaceChild_keepsRelativePath() {
+        assertEquals("src/Main.kt", WorkspacePathMapper.toChatReference("~/workspace/src/Main.kt"))
+    }
+
+    @Test
+    fun toChatReference_workspaceRoot_keepsWorkspaceRoot() {
+        assertEquals("~/workspace", WorkspacePathMapper.toChatReference("~/workspace"))
+    }
+
+    @Test
+    fun toChatReference_containerAbsolutePath_isPreserved() {
+        assertEquals("/etc/hosts", WorkspacePathMapper.toChatReference("/etc/hosts"))
+        assertEquals("/root/.aiverse/skills/x/SKILL.md", WorkspacePathMapper.toChatReference("/root/.aiverse/skills/x/SKILL.md"))
+    }
+
+    @Test
+    fun toChatReference_relativePath_isPreserved() {
+        assertEquals("build.gradle.kts", WorkspacePathMapper.toChatReference("build.gradle.kts"))
     }
 }
