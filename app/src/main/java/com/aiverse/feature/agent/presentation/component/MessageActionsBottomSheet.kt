@@ -35,7 +35,7 @@ import compose.icons.feathericons.Copy
 import compose.icons.feathericons.Download
 import compose.icons.feathericons.Edit2
 import compose.icons.feathericons.GitBranch
-import compose.icons.feathericons.Plus
+import compose.icons.feathericons.MessageSquare
 import compose.icons.feathericons.Share2
 import compose.icons.feathericons.Trash2
 
@@ -93,7 +93,6 @@ internal fun MessageActionsBottomSheet(
                         MessageActionItem(
                             icon = FeatherIcons.Download,
                             title = stringResource(R.string.chat_attachment_save),
-                            subtitle = attachment.fileName,
                             onClick = {
                                 onDismiss()
                                 onSaveImage(attachment)
@@ -104,7 +103,6 @@ internal fun MessageActionsBottomSheet(
                         MessageActionItem(
                             icon = FeatherIcons.Share2,
                             title = stringResource(R.string.chat_attachment_share),
-                            subtitle = attachment.fileName,
                             onClick = {
                                 onDismiss()
                                 onShareImage(attachment)
@@ -113,9 +111,8 @@ internal fun MessageActionsBottomSheet(
                     }
                     if (onInsertImage != null) {
                         MessageActionItem(
-                            icon = FeatherIcons.Plus,
+                            icon = FeatherIcons.MessageSquare,
                             title = stringResource(R.string.chat_attachment_insert_chat),
-                            subtitle = attachment.fileName,
                             onClick = {
                                 onDismiss()
                                 onInsertImage(attachment)
