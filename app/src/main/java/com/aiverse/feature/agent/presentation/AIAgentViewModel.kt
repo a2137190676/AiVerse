@@ -27,8 +27,10 @@ import com.aiverse.feature.agent.data.local.dao.LlmCallRecordDao
 import com.aiverse.feature.agent.data.local.dao.TodoItemDao
 import com.aiverse.feature.scheduler.data.local.dao.ScheduledTaskDao
 import com.aiverse.feature.scheduler.data.local.entity.ScheduledTaskEntity
+import com.aiverse.feature.scheduler.domain.model.LogStatus
 import com.aiverse.feature.scheduler.domain.model.ScheduledTask
 import com.aiverse.feature.scheduler.domain.parser.ScheduleParser
+import com.aiverse.feature.scheduler.data.repository.ScheduledTaskRepository
 import com.aiverse.feature.agent.domain.model.TodoItem
 import com.aiverse.feature.agent.data.local.entity.AgentMessageEntity
 import com.aiverse.feature.agent.data.local.entity.ChatSessionEntity
@@ -268,6 +270,7 @@ class AIAgentViewModel @Inject constructor(
     private val agentDefinitionRepository: AgentDefinitionRepository,
     private val todoItemDao: TodoItemDao,
     private val scheduledTaskDao: ScheduledTaskDao,
+    private val scheduledTaskRepository: ScheduledTaskRepository,
     val fileAccess: FileAccessProvider,
     private val fileChangeHub: FileChangeHub,
     private val executionModeHolder: ExecutionModeHolder,
@@ -3650,7 +3653,15 @@ class AIAgentViewModel @Inject constructor(
                     scheduledTaskDao.delete(id)
                     persistScheduleNotice(sid, "已删除定时任务 $id")
                 }
-                else -> persistScheduleNotice(sid, "未知子命令。可用：list / create / enable / disable / delete")
+                "logs" -> {
+                    val id = tokens.getOrNull(1)
+                    if (id.isNullOrBlank()) {
+                        persistScheduleNotice(sid, "用法：/schedule logs <id>")
+                        return@launch
+                    }
+                    persistScheduleNotice(sid, formatTaskLogs(id))
+                }
+                else -> persistScheduleNotice(sid, "未知子命令。可用：list / create / enable / disable / delete / logs")
             }
         }
     }
@@ -3722,6 +3733,25 @@ class AIAgentViewModel @Inject constructor(
         if (millis == null) return "—"
         val fmt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
         return fmt.format(millis)
+    }
+
+    private suspend fun formatTaskLogs(taskId: String): String {
+        val logs = scheduledTaskRepository.recentLogs(taskId)
+        if (logs.isEmpty()) return "该任务暂无执行记录。"
+        return buildString {
+            appendLine("执行记录（最近 ${logs.size} 条）：")
+            logs.forEach { log ->
+                val status = when (log.status) {
+                    LogStatus.SUCCESS -> "✅"
+                    LogStatus.FAILED -> "❌"
+                    LogStatus.RUNNING -> "▶️"
+                    LogStatus.MISSED -> "⏭"
+                }
+                val summary = if (log.summary.isBlank()) "" else "：${log.summary}"
+                appendLine("$status ${formatNextRun(log.startedAt)}$summary")
+                log.error?.let { appendLine("  错误：$it") }
+            }
+        }.trimEnd()
     }
 
     private suspend fun persistScheduleNotice(sid: String, text: String) {

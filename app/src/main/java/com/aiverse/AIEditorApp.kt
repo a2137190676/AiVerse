@@ -312,6 +312,8 @@ class AIEditorApp : Application(), Configuration.Provider {
         credentialRequestBridge.start()
         // 启动进程级 Agent 运行器（常驻协程：事件总线/队列调度）。
         agentRunManager.start()
+        // 调度定时任务轮询 Worker：周期扫描到期任务并执行（#318 P2）。
+        com.aiverse.feature.scheduler.domain.engine.ScheduledTaskWorker.schedule(this@AIEditorApp)
         // 启动即把最新的内置指南手册提取到私有配置目录
         appScope.launch {
             ContainerInstaller.extractDocs(this@AIEditorApp)

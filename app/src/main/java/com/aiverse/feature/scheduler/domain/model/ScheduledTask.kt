@@ -1,11 +1,14 @@
 package com.aiverse.feature.scheduler.domain.model
 
+import kotlinx.serialization.Serializable
 import java.util.UUID
 
 /** 一次性触发类型：延时相对触发 / 定点触发 / 自然语言描述。 */
+@Serializable
 enum class TriggerType { DELAY, AT, NATURAL_LANGUAGE }
 
 /** 定时任务的一次性触发描述。 */
+@Serializable
 data class OneTimeTrigger(
     val type: TriggerType,
     val delayMs: Long? = null,
@@ -14,6 +17,7 @@ data class OneTimeTrigger(
 )
 
 /** 失败重试策略：指数退避，封顶到最大间隔。 */
+@Serializable
 data class RetryPolicy(
     val maxRetries: Int = 3,
     val baseDelayMs: Long = 60_000L,
@@ -22,6 +26,7 @@ data class RetryPolicy(
 )
 
 /** 执行约束（P3 落地电池/网络/闲置感知，先固化枚举）。 */
+@Serializable
 enum class ExecutionConstraint { NONE, CHARGING, WIFI_ONLY, IDLE_ONLY }
 
 /**
@@ -30,6 +35,7 @@ enum class ExecutionConstraint { NONE, CHARGING, WIFI_ONLY, IDLE_ONLY }
  * 周期性任务填 [cronExpression]；一次性任务填 [oneTimeTrigger]。
  * 任务执行时按 [sessionId] 恢复会话上下文，按 [skillIds] / [mcpServerIds] 限定可用技能与 MCP。
  */
+@Serializable
 data class ScheduledTask(
     val id: String = UUID.randomUUID().toString(),
     val name: String,

@@ -27,14 +27,14 @@ object ScheduleParser {
     fun isValidCron(expr: String): Boolean = parseCron(expr) != null
 
     /** 计算 [after]（epoch 毫秒）之后下一次 cron 触发时间；无匹配返回 null。 */
-    fun nextCronRun(expr: String, after: Long): Long? {
+    fun nextCronRun(expr: String, after: Long, zoneId: ZoneId = ZoneId.systemDefault()): Long? {
         val fields = parseCron(expr) ?: return null
-        var cursor = LocalDateTime.ofEpochSecond(after / 1000, 0, ZoneId.systemDefault().rules.getOffset(LocalDateTime.now()))
+        var cursor = LocalDateTime.ofEpochSecond(after / 1000, 0, zoneId.rules.getOffset(LocalDateTime.now()))
         // 最多向后扫 366 天，避免非法表达式死循环。
         repeat(60 * 24 * 366) {
             cursor = cursor.plusMinutes(1)
             if (matches(fields, cursor)) {
-                return cursor.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                return cursor.atZone(zoneId).toInstant().toEpochMilli()
             }
         }
         return null
