@@ -113,7 +113,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aiverse.R
-import com.aiverse.core.theme.LocalPluginUiStyle
+import com.aiverse.core.theme.pluginTopBarBackground
 import com.aiverse.core.theme.LocalUIDensityTokens
 import com.aiverse.core.theme.Spacing
 import com.aiverse.core.theme.semanticColors
@@ -2478,7 +2478,7 @@ fun AIChatPanel(
                 pluginLanguageTag = pluginLanguageTag,
                 onOpenPluginPage = openPluginPage,
                 onRunPluginAction = runPluginAction,
-                topBarColor = LocalPluginUiStyle.current?.topBarColor
+                topBarColor = pluginTopBarBackground()
             )
             // 子代理状态行（issue #43）挂在顶栏容器里，而不是内容层顶部：
             // 顶栏自 #194 起悬浮在内容之上，放在内容层会被整条盖住，看起来像被删掉了。

@@ -69,6 +69,7 @@ object PluginManifestParser {
     private val STYLE_TOKEN_KEYS = setOf(
         "chatInputRadius", "cardRadius", "buttonRadius", "fieldRadius", "bubbleRadius", "imageRadius",
         "userBubbleOpacity", "assistantBubbleOpacity", "chatPanelOpacity",
+        "topBarOpacity", "drawerOpacity",
         "bubbleUserColor", "bubbleUserTextColor", "topBarColor", "topBarTextColor",
         "drawerColor", "drawerTextColor", "iconColor",
         "chatInputMinHeight", "chatInputShadow"
@@ -117,6 +118,8 @@ object PluginManifestParser {
         "userBubbleOpacity" to STYLE_TOKEN_OPACITY_RANGE,
         "assistantBubbleOpacity" to STYLE_TOKEN_OPACITY_RANGE,
         "chatPanelOpacity" to STYLE_TOKEN_OPACITY_RANGE,
+        "topBarOpacity" to STYLE_TOKEN_OPACITY_RANGE,
+        "drawerOpacity" to STYLE_TOKEN_OPACITY_RANGE,
         "chatInputMinHeight" to STYLE_TOKEN_SIZE_RANGE,
         "chatInputShadow" to STYLE_TOKEN_SHADOW_RANGE
     )
@@ -990,6 +993,8 @@ object PluginManifestParser {
             var userOpacity: Int? = null
             var assistantOpacity: Int? = null
             var panelOpacity: Int? = null
+            var topBarOpacity: Int? = null
+            var drawerOpacity: Int? = null
             var bubbleUser: String? = null
             var bubbleUserText: String? = null
             var topBar: String? = null
@@ -1018,6 +1023,8 @@ object PluginManifestParser {
                                 "userBubbleOpacity" -> userOpacity = value
                                 "assistantBubbleOpacity" -> assistantOpacity = value
                                 "chatPanelOpacity" -> panelOpacity = value
+                                "topBarOpacity" -> topBarOpacity = value
+                                "drawerOpacity" -> drawerOpacity = value
                                 "chatInputMinHeight" -> inputMinHeight = value
                                 "chatInputShadow" -> inputShadow = value
                             }
@@ -1052,6 +1059,8 @@ object PluginManifestParser {
                 userBubbleOpacity = userOpacity,
                 assistantBubbleOpacity = assistantOpacity,
                 chatPanelOpacity = panelOpacity,
+                topBarOpacity = topBarOpacity,
+                drawerOpacity = drawerOpacity,
                 bubbleUserColor = bubbleUser,
                 bubbleUserTextColor = bubbleUserText,
                 topBarColor = topBar,

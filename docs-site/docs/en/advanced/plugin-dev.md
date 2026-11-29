@@ -1170,6 +1170,8 @@ The priority is **plugin > user setting > default**: once a plugin declares a fi
 | `userBubbleOpacity` | Opacity | 10–100 (%) | User bubble opacity |
 | `assistantBubbleOpacity` | Opacity | 10–100 (%) | AI reply bubble opacity |
 | `chatPanelOpacity` | Opacity | 10–100 (%) | Chat panel (input box, floating panels, bubbles, etc.) opacity |
+| `topBarOpacity` | Opacity | 10–100 (%) | Chat top bar opacity; falls back to the themed surface when no color is declared, adapting to light/dark |
+| `drawerOpacity` | Opacity | 10–100 (%) | Drawer opacity; falls back to the themed page background when no color is declared, adapting to light/dark |
 | `bubbleUserColor` | Color | Semantic token name / hex | User bubble background |
 | `bubbleUserTextColor` | Color | Semantic token name / hex | User bubble text color |
 | `topBarColor` | Color | Semantic token name / hex | Optional chat top bar tint, no fill by default |

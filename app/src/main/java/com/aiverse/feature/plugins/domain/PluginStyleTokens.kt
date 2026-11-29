@@ -16,6 +16,8 @@ data class PluginStyleTokensRef(
     val userBubbleOpacity: Int? = null,
     val assistantBubbleOpacity: Int? = null,
     val chatPanelOpacity: Int? = null,
+    val topBarOpacity: Int? = null,
+    val drawerOpacity: Int? = null,
     // 颜色类：语义令牌名或 #RRGGBB / #AARRGGBB
     val bubbleUserColor: String? = null,
     val bubbleUserTextColor: String? = null,
@@ -62,6 +64,8 @@ data class PluginStyleTokensRef(
                 userBubbleOpacity = firstRadius { it.userBubbleOpacity },
                 assistantBubbleOpacity = firstRadius { it.assistantBubbleOpacity },
                 chatPanelOpacity = firstRadius { it.chatPanelOpacity },
+                topBarOpacity = firstRadius { it.topBarOpacity },
+                drawerOpacity = firstRadius { it.drawerOpacity },
                 bubbleUserColor = firstColor { it.bubbleUserColor },
                 bubbleUserTextColor = firstColor { it.bubbleUserTextColor },
                 topBarColor = firstColor { it.topBarColor },
