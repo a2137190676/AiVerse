@@ -517,6 +517,7 @@ internal fun AttachmentSheet(
     onUploadApp: () -> Unit,
     onUploadImage: () -> Unit,
     onTakePhoto: () -> Unit,
+    onUploadCanvas: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState()
@@ -561,6 +562,12 @@ internal fun AttachmentSheet(
                 title = stringResource(com.aiverse.R.string.chat_take_photo),
                 enabled = canUploadImages,
                 onClick = onTakePhoto
+            )
+            AttachmentSheetItem(
+                icon = FeatherIcons.Edit2,
+                title = stringResource(com.aiverse.R.string.chat_upload_canvas),
+                enabled = canUploadImages,
+                onClick = onUploadCanvas
             )
         }
     }

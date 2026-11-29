@@ -1,6 +1,7 @@
 package com.aiverse.feature.agent.presentation.component
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.OpenableColumns
 import com.aiverse.R
@@ -13,6 +14,7 @@ import com.aiverse.feature.agent.presentation.AgentAttachment
 import com.aiverse.feature.workspace.domain.FileAccessProvider
 import com.aiverse.feature.workspace.domain.WorkspacePathMapper
 import androidx.compose.runtime.staticCompositionLocalOf
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.BufferedOutputStream
 import java.io.FileOutputStream
@@ -310,6 +312,39 @@ internal suspend fun exportInstalledApp(
     } finally {
         tmpZip?.delete()
     }
+}
+
+/**
+ * 把手绘草图位图落盘到现有附件目录，并按图片附件组装（带模型视觉所需图片数据）。
+ * 复用现有文件访问机制：本地直写、远程 SSH 走同一接口（#325）。
+ */
+internal suspend fun saveSketchAttachment(
+    bitmap: Bitmap,
+    fileAccess: FileAccessProvider
+): PendingUploadAttachment = withContext(Dispatchers.IO) {
+    val attachmentsDir = "${WorkspacePathMapper.CONTAINER_ROOT}/.aiverse/attachments"
+    val fileName = uniqueUploadName(fileAccess, attachmentsDir, "sketch_${System.currentTimeMillis()}.png")
+    val containerPath = "$attachmentsDir/$fileName"
+    val rawBytes = ByteArrayOutputStream().use { out ->
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        out.toByteArray()
+    }
+    val scaled = ImageDownscaler.downscale(rawBytes, "image/png")
+    fileAccess.writeBytes(containerPath, rawBytes, overwrite = true)
+    val localFile = fileAccess.copyToLocal(containerPath)
+    val image = AgentImage(
+        mimeType = scaled.mimeType,
+        base64Data = Base64.getEncoder().encodeToString(scaled.bytes),
+        path = containerPath
+    )
+    PendingUploadAttachment(
+        fileName = fileName,
+        containerPath = containerPath,
+        localPath = localFile.absolutePath,
+        mimeType = "image/png",
+        sizeBytes = rawBytes.size.toLong(),
+        image = image
+    )
 }
 
 private fun Context.displayName(uri: Uri): String {
