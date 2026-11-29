@@ -8,7 +8,7 @@ import java.time.ZoneId
 /**
  * 定时表达式解析（#318 P1，纯 JVM、不依赖 Android）。
  *
- * - cron：标准 5 字段 `分 时 日 月 周`，支持 `*`、`*/n`、单值、区间与逗号列表；
+ * - cron：标准 5 字段（分 时 日 月 周），支持星号、每 n 步、单值、区间与逗号列表；
  * - 一次性：`in 30m` / `in 2h` / `in 1d` 延时；`at yyyy-MM-dd HH:mm` 定点；
  *   `tomorrow HH:mm` 次日定点；其它描述保留为 NATURAL_LANGUAGE，留待后续模型解析。
  */
