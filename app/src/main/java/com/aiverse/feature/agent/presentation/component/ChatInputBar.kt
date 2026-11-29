@@ -553,9 +553,12 @@ internal fun ChatInputBar(
                     )
                     .padding(
                         // 左内距收到 8dp，模式键与正文左缘同步左移到 24dp 口径；右侧保持 16dp。
-                        start = Spacing.sm,
-                        end = Spacing.lg,
-                        vertical = if (hyperOS) 6.dp else Spacing.xs / 2
+                        PaddingValues(
+                            start = Spacing.sm,
+                            end = Spacing.lg,
+                            top = if (hyperOS) 6.dp else Spacing.xs / 2,
+                            bottom = if (hyperOS) 6.dp else Spacing.xs / 2
+                        )
                     )
             ) {
                 PendingAttachmentPreviewList(
@@ -653,7 +656,7 @@ internal fun ChatInputBar(
                                 onClick = { modeMenuExpanded = !modeMenuExpanded },
                                 shape = RoundedCornerShape(Radius.xs),
                                 // 左内距保留 16dp 与正文左缘对齐；右内距收到 8dp，贴近右侧分割线。
-                                contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.sm, vertical = 0.dp),
+                                contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.sm, top = 0.dp, bottom = 0.dp),
                                 // 与右侧 32dp 快捷图标齐平。
                                 modifier = Modifier.height(densityTokens.scale(32))
                             ) {
@@ -1048,8 +1051,7 @@ internal fun ChatInputBar(
                             // 与模型选择等菜单统一用标准 DropdownMenu（同一套容器 / 动效 / leadingIcon 行样式）。
                             DropdownMenu(
                                 expanded = restoreMenuExpanded,
-                                onDismissRequest = { restoreMenuExpanded = false },
-                                alignment = Alignment.TopCenter
+                                onDismissRequest = { restoreMenuExpanded = false }
                             ) {
                                 DropdownMenuItem(
                                     text = {
