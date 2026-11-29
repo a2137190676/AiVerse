@@ -106,6 +106,7 @@ Built-in commands:
 -   `/init`: has the AI analyze the current workspace's codebase and generate or improve the project rules file `AGENTS.md` (improving `CLAUDE.md` when the project root already has `CLAUDE.md` but no `AGENTS.md`). You can pass arguments to specify focus areas, e.g. `/init focus on testing and release process`.
 -   `/usage`: view today's and cumulative call counts, token usage, and estimated cost (global statistics, across sessions).
 -   `/goal`: set / view / pause / resume / clear the current session's ongoing goal, with the AI autonomously looping toward it until achieved or the budget runs out. See [Session Goals](https://www.aivapp.cn/md/guide/goal.md).
+-   `/schedule`: create, list, enable, disable, or delete scheduled tasks; see [Scheduled Tasks](#scheduled-tasks-schedule).
 
 Skills:
 
@@ -113,6 +114,27 @@ Skills:
 -   Skills can take arguments, e.g. `/pdf-report a4`: the arguments replace the `$ARGUMENTS` placeholder in the skill's body; when the body has no placeholder, the arguments are appended to the end.
 
 Commands are queued while the AI is busy and execute automatically once it's idle. The command text is shown in the conversation as a user message and enters the context.
+
+## Scheduled Tasks (`/schedule`)
+
+`/schedule` manages scheduled tasks within the current session; tasks are stored locally. Subcommands:
+
+-   `/schedule` or `/schedule list`: list all tasks with name, trigger, enabled/paused state, and next run time.
+-   `/schedule create <name> | <trigger> | <instruction>`: create a task; the three segments are separated by `|`, and any extra `|` in the instruction is kept in the last segment.
+-   `/schedule enable <id>`: enable a paused task.
+-   `/schedule disable <id>`: pause a task.
+-   `/schedule delete <id>`: delete a task. The 8-character id in parentheses in the list is the task id.
+
+Trigger expressions:
+
+-   **cron (5 fields)**: minute hour day month weekday, e.g. `0 9 * * *` (every day 09:00), `*/15 * * * 1-5` (every 15 minutes on weekdays). Supports `*`, step `*/n`, ranges `a-b`, comma lists, and single values.
+-   **Delay**: `in 30m`, `in 2h`, `in 1d`, counted from creation time.
+-   **One-time at**: `at 2025-01-15 09:00`; `tomorrow 08:00` means tomorrow 08:00.
+-   **Natural language**: unrecognized descriptions are kept as natural-language tasks for a later version to parse.
+
+::: warning Current scope
+This version provides task creation, listing, enable/disable, deletion, and trigger-expression parsing. Scheduled auto-execution, execution history, retry, and consecutive-failure alerts come in later versions. The next run time uses the device's local timezone.
+:::
 
 ## @ File References
 
