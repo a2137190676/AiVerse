@@ -208,6 +208,7 @@ internal fun ChatInputBar(
     onUploadApp: () -> Unit,
     onUploadImage: () -> Unit,
     onTakePhoto: () -> Unit,
+    onUploadCanvas: () -> Unit = {},
     slashCommands: List<SlashCommand> = emptyList(),
     fileMentionState: FileMentionState = FileMentionState.Idle,
     onFileMentionOpen: () -> Unit = {},
@@ -1128,6 +1129,10 @@ internal fun ChatInputBar(
             onTakePhoto = {
                 showAttachmentSheet = false
                 onTakePhoto()
+            },
+            onUploadCanvas = {
+                showAttachmentSheet = false
+                onUploadCanvas()
             },
             onDismiss = { showAttachmentSheet = false }
         )
