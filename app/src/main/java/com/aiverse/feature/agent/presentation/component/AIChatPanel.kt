@@ -1259,6 +1259,7 @@ fun AIChatPanel(
     val canUploadFiles = projectRoot.isNotBlank() && activeModelMetadata?.supportsTools == true
     val canUploadImages = projectRoot.isNotBlank()
     var showAppUploadSheet by remember { mutableStateOf(false) }
+    var showSketchCanvas by remember { mutableStateOf(false) }
     val reasoningEffort by viewModel.currentSessionReasoningEffort.collectAsStateWithLifecycle()
     // 顶栏副行只读展示「模型名 / 档位」；不思考时省略档位（issue #271）。
     val reasoningEffortLabel = reasoningEffort
@@ -2577,6 +2578,7 @@ fun AIChatPanel(
                     )
                 },
                 onTakePhoto = ::takePhoto,
+                onUploadCanvas = { showSketchCanvas = true },
                 slashCommands = slashCommands,
                 fileMentionState = fileMentionState,
                 onFileMentionOpen = viewModel::requestFileMention,
@@ -2638,6 +2640,34 @@ fun AIChatPanel(
                     onExport = { app ->
                         showAppUploadSheet = false
                         handleExportApp(app)
+                    }
+                )
+            }
+
+            // 手绘画布：确认后导出 PNG 落附件目录，进当前会话附件预览（#325）。
+            if (showSketchCanvas) {
+                SketchCanvasDialog(
+                    onDismiss = { showSketchCanvas = false },
+                    onConfirm = { bitmap ->
+                        showSketchCanvas = false
+                        if (projectRoot.isBlank()) {
+                            Toast.makeText(context, emptyWorkspaceMessage(context), Toast.LENGTH_SHORT).show()
+                            return@SketchCanvasDialog
+                        }
+                        if (!hasAttachmentSlots(pendingAttachments.size)) {
+                            Toast.makeText(context, maxAttachmentMessage(context, MAX_PENDING_ATTACHMENTS), Toast.LENGTH_SHORT).show()
+                            return@SketchCanvasDialog
+                        }
+                        scope.launch {
+                            runCatching { saveSketchAttachment(bitmap, viewModel.fileAccess) }
+                                .onSuccess {
+                                    viewModel.addPendingAttachment(it)
+                                    Toast.makeText(context, uploadSuccessMessage(context, 1), Toast.LENGTH_SHORT).show()
+                                }
+                                .onFailure {
+                                    Toast.makeText(context, uploadFallbackError(context), Toast.LENGTH_LONG).show()
+                                }
+                        }
                     }
                 )
             }
