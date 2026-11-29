@@ -25,6 +25,10 @@ import com.aiverse.feature.agent.data.local.dao.CheckpointDao
 import com.aiverse.feature.agent.data.local.dao.ChatSessionDao
 import com.aiverse.feature.agent.data.local.dao.LlmCallRecordDao
 import com.aiverse.feature.agent.data.local.dao.TodoItemDao
+import com.aiverse.feature.scheduler.data.local.dao.ScheduledTaskDao
+import com.aiverse.feature.scheduler.data.local.entity.ScheduledTaskEntity
+import com.aiverse.feature.scheduler.domain.model.ScheduledTask
+import com.aiverse.feature.scheduler.domain.parser.ScheduleParser
 import com.aiverse.feature.agent.domain.model.TodoItem
 import com.aiverse.feature.agent.data.local.entity.AgentMessageEntity
 import com.aiverse.feature.agent.data.local.entity.ChatSessionEntity
@@ -263,6 +267,7 @@ class AIAgentViewModel @Inject constructor(
     private val agentNotificationCenter: AgentNotificationCenter,
     private val agentDefinitionRepository: AgentDefinitionRepository,
     private val todoItemDao: TodoItemDao,
+    private val scheduledTaskDao: ScheduledTaskDao,
     val fileAccess: FileAccessProvider,
     private val fileChangeHub: FileChangeHub,
     private val executionModeHolder: ExecutionModeHolder,
@@ -3624,6 +3629,104 @@ class AIAgentViewModel @Inject constructor(
                 else -> setGoalText(sid, session, arg)
             }
         }
+    }
+
+    /** /schedule —— 管理定时任务（#318 P1）。 */
+    override fun manageScheduledTask(rawArgs: String) {
+        val sid = _currentSessionId.value ?: return
+        viewModelScope.launch {
+            val tokens = rawArgs.trim().split("\\s+".toRegex())
+            when (tokens.firstOrNull()?.lowercase().orEmpty()) {
+                "", "list" -> persistScheduleNotice(sid, formatScheduledTasks())
+                "create" -> createScheduledTask(sid, rawArgs.trim().removePrefix("create").trim())
+                "enable" -> toggleScheduledTask(sid, tokens.getOrNull(1), enabled = true)
+                "disable" -> toggleScheduledTask(sid, tokens.getOrNull(1), enabled = false)
+                "delete" -> {
+                    val id = tokens.getOrNull(1)
+                    if (id.isNullOrBlank()) {
+                        persistScheduleNotice(sid, "用法：/schedule delete <id>")
+                        return@launch
+                    }
+                    scheduledTaskDao.delete(id)
+                    persistScheduleNotice(sid, "已删除定时任务 $id")
+                }
+                else -> persistScheduleNotice(sid, "未知子命令。可用：list / create / enable / disable / delete")
+            }
+        }
+    }
+
+    private suspend fun createScheduledTask(sid: String, body: String) {
+        val segments = body.split("|").map { it.trim() }
+        if (segments.size < 3) {
+            persistScheduleNotice(sid, "用法：/schedule create <名称> | <触发表达式> | <执行指令>")
+            return
+        }
+        val name = segments[0]
+        val trigger = segments[1]
+        val instruction = segments.drop(2).joinToString("|").trim()
+        if (name.isBlank() || instruction.isBlank()) {
+            persistScheduleNotice(sid, "名称与执行指令不能为空。")
+            return
+        }
+        val oneTime = ScheduleParser.parseOneTime(trigger, System.currentTimeMillis())
+        val cron = if (ScheduleParser.isValidCron(trigger)) trigger else null
+        if (oneTime == null && cron == null) {
+            persistScheduleNotice(sid, "无法解析触发表达式：$trigger")
+            return
+        }
+        val now = System.currentTimeMillis()
+        val task = ScheduledTask(
+            name = name,
+            cronExpression = cron,
+            oneTimeTrigger = oneTime,
+            instruction = instruction,
+            sessionId = sid,
+            createdAt = now,
+            updatedAt = now,
+            nextRunAt = cron?.let { ScheduleParser.nextCronRun(it, now) } ?: oneTime?.atMillis
+        )
+        scheduledTaskDao.upsert(ScheduledTaskEntity.fromDomain(task))
+        persistScheduleNotice(sid, "已创建定时任务：${task.name}（下次执行 ${formatNextRun(task.nextRunAt)}）")
+    }
+
+    private suspend fun toggleScheduledTask(sid: String, id: String?, enabled: Boolean) {
+        if (id.isNullOrBlank()) {
+            persistScheduleNotice(sid, "用法：/schedule ${if (enabled) "enable" else "disable"} <id>")
+            return
+        }
+        scheduledTaskDao.setEnabled(id, enabled, System.currentTimeMillis())
+        persistScheduleNotice(
+            sid,
+            if (enabled) "已启用定时任务 $id" else "已暂停定时任务 $id"
+        )
+    }
+
+    private suspend fun formatScheduledTasks(): String {
+        val tasks = scheduledTaskDao.getAllOnce().map { it.toDomain() }
+        if (tasks.isEmpty()) {
+            return "当前没有定时任务。用 /schedule create <名称> | <触发表达式> | <执行指令> 新建。"
+        }
+        return buildString {
+            appendLine("定时任务（${tasks.size}）：")
+            tasks.forEach { task ->
+                val trigger = task.cronExpression ?: task.oneTimeTrigger?.naturalLanguage ?: "一次性"
+                appendLine(
+                    "- ${task.name}（${task.id.take(8)}）：$trigger，" +
+                        "${if (task.enabled) "启用" else "暂停"}，下次 ${formatNextRun(task.nextRunAt)}"
+                )
+            }
+        }.trimEnd()
+    }
+
+    private fun formatNextRun(millis: Long?): String {
+        if (millis == null) return "—"
+        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+        return fmt.format(millis)
+    }
+
+    private suspend fun persistScheduleNotice(sid: String, text: String) {
+        sessionUseCase.touch(sid, messagePersistenceUseCase.nextTimestamp())
+        messagePersistenceUseCase.persist(sid, MessageRole.ASSISTANT, text, isContextExcluded = true)
     }
 
     /** UI：暂停/恢复当前会话的 goal 自主循环。 */

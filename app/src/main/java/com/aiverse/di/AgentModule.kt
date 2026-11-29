@@ -12,6 +12,7 @@ import com.aiverse.feature.agent.data.local.dao.LlmCallRecordDao
 import com.aiverse.feature.agent.data.local.dao.RoleDao
 import com.aiverse.feature.agent.data.local.dao.TodoItemDao
 import com.aiverse.feature.backup.data.local.dao.BackupTargetDao
+import com.aiverse.feature.scheduler.data.local.dao.ScheduledTaskDao
 import com.aiverse.feature.settings.data.local.dao.AIProviderDao
 import com.aiverse.feature.settings.domain.repository.AIProviderRepository
 import com.aiverse.feature.agent.data.local.database.AgentDatabase
@@ -200,6 +201,12 @@ object AgentModule {
     @Singleton
     fun provideRoleDao(database: AgentDatabase): RoleDao {
         return database.roleDao()
+    }
+
+    @Provides
+    @Singleton
+    fun provideScheduledTaskDao(database: AgentDatabase): ScheduledTaskDao {
+        return database.scheduledTaskDao()
     }
 
     @Provides

@@ -57,6 +57,18 @@ class ScheduleParserTest {
     }
 
     @Test
+    fun oneTime_tomorrowParsed() {
+        val now = LocalDateTime.of(2025, 1, 15, 22, 0)
+            .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val trigger = ScheduleParser.parseOneTime("tomorrow 08:00", now)
+        assertNotNull(trigger)
+        assertEquals(TriggerType.AT, trigger!!.type)
+        val expected = LocalDateTime.of(2025, 1, 16, 8, 0)
+            .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        assertEquals(expected, trigger.atMillis)
+    }
+
+    @Test
     fun oneTime_unknownKeptAsNaturalLanguage() {
         val trigger = ScheduleParser.parseOneTime("每天早上提醒我", 1_700_000_000_000L)
         assertNotNull(trigger)

@@ -1610,6 +1610,7 @@
     <string name="slash_command_usage_desc">查看今日与累计的调用次数、token 用量与预估费用</string>
     <string name="slash_command_goal_desc">设定会话持续目标，AI 自主循环推进至达成或预算耗尽</string>
     <string name="slash_command_help_desc">检索 AiVerse 官网文档，智能改写关键词搜索并附来源链接回答</string>
+    <string name="slash_command_schedule_desc">创建、查看、启停或删除定时任务</string>
     <string name="retry_error_rate_limit">速率限制</string>
     <string name="retry_error_server_overloaded">服务器负载过高</string>
     <string name="retry_error_server">服务端错误</string>
