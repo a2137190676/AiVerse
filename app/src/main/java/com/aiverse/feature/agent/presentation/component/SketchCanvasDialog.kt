@@ -48,6 +48,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.window.Dialog
@@ -346,7 +347,7 @@ private fun WidthSwatch(
     ) {
         Box(
             modifier = Modifier
-                .size(width)
+                .size(width.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.onSurface)
         )
@@ -363,7 +364,7 @@ private fun DrawScope.drawStroke(stroke: SketchStroke) {
         path = path,
         color = if (stroke.tool == SketchTool.ERASER) Color.White else stroke.color,
         style = androidx.compose.ui.graphics.drawscope.Stroke(
-            strokeWidth = stroke.width,
+            width = stroke.width,
             cap = StrokeCap.Round,
             join = StrokeJoin.Round
         )
