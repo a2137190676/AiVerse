@@ -58,6 +58,8 @@ ALIASES = {
         "225713231+yhdmgf@users.noreply.github.com",
         "yhdmgf@users.noreply.github.com",
         "admin@aivapp.cn",
+        "admin.aivapp.cn",
+        "yhmgf@localhost",
     ],
     "aiverse-app": [
         "aiverse-app@users.noreply.github.com",
