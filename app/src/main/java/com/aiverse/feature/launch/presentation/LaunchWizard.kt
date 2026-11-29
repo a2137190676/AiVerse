@@ -157,20 +157,24 @@ fun LaunchWizard(
     var index by rememberSaveable { mutableIntStateOf(0) }
     // 最后一页点「开始使用」后先问一次要不要进入聚光灯引导，避免向导结束后立刻又叠一套。
     var showOnboardingPrompt by remember { mutableStateOf(false) }
-    val current = pages[index.coerceIn(0, pages.lastIndex)]
-    val isFirst = index == 0
-    val isLast = index == pages.lastIndex
+    // 所有派生状态都以夹取后的页码为准：避免手势/快速连点把 index 推出合法区间后，
+    // 画面停在末页但首尾判断、页码、步骤点仍读原始值，出现「下一页无反应、页码跳到 18/4」。
+    val safeIndex = index.coerceIn(0, pages.lastIndex)
+    val current = pages[safeIndex]
+    val isFirst = safeIndex == 0
+    val isLast = safeIndex == pages.lastIndex
     // 横滑翻页的累计位移与阈值（阈值按当前密度换算，不写死像素）。
     var dragAccum by remember { mutableFloatStateOf(0f) }
     val swipeThresholdPx = with(LocalDensity.current) { 72.dp.toPx() }
 
     fun goNext() {
         if (isFirst) onAgree()
-        if (isLast) showOnboardingPrompt = true else index += 1
+        if (isLast) showOnboardingPrompt = true
+        else index = (index + 1).coerceAtMost(pages.lastIndex)
     }
 
     BackHandler {
-        if (index > 0) index -= 1 else onExit()
+        if (safeIndex > 0) index = (index - 1).coerceAtLeast(0) else onExit()
     }
 
     Surface(
@@ -198,7 +202,7 @@ fun LaunchWizard(
                     Text(
                         text = stringResource(
                             R.string.launch_wizard_step_counter,
-                            index + 1,
+                            safeIndex + 1,
                             pages.size
                         ),
                         style = MaterialTheme.typography.labelMedium,
@@ -206,7 +210,7 @@ fun LaunchWizard(
                     )
                 }
                 Spacer(modifier = Modifier.height(12.dp))
-                StepDots(total = pages.size, current = index)
+                StepDots(total = pages.size, current = safeIndex)
             }
 
             AnimatedContent(
@@ -234,8 +238,8 @@ fun LaunchWizard(
                             onDragStart = { dragAccum = 0f },
                             onDragEnd = {
                                 when {
-                                    dragAccum <= -swipeThresholdPx && !isLast -> index += 1
-                                    dragAccum >= swipeThresholdPx && !isFirst -> index -= 1
+                                    dragAccum <= -swipeThresholdPx && !isLast -> index = (index + 1).coerceAtMost(pages.lastIndex)
+                                    dragAccum >= swipeThresholdPx && !isFirst -> index = (index - 1).coerceAtLeast(0)
                                 }
                                 dragAccum = 0f
                             },
@@ -277,7 +281,7 @@ fun LaunchWizard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 TextButton(
-                    onClick = { if (isFirst) onExit() else index -= 1 },
+                    onClick = { if (isFirst) onExit() else index = (index - 1).coerceAtLeast(0) },
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Text(
