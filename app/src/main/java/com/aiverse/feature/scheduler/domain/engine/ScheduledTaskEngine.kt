@@ -1,31 +1,41 @@
 package com.aiverse.feature.scheduler.domain.engine
 
 import com.aiverse.feature.agent.presentation.run.AgentRunManager
+import com.aiverse.feature.scheduler.data.constraint.SchedulerConstraintChecker
+import com.aiverse.feature.scheduler.data.notification.SchedulerFailureNotifier
+import com.aiverse.feature.scheduler.data.repository.ScheduledTaskRepository
 import com.aiverse.feature.scheduler.domain.model.LogStatus
 import com.aiverse.feature.scheduler.domain.model.RetryPolicy
 import com.aiverse.feature.scheduler.domain.model.ScheduledTask
 import com.aiverse.feature.scheduler.domain.model.TaskExecutionLog
 import com.aiverse.feature.scheduler.domain.parser.ScheduleParser
-import com.aiverse.feature.scheduler.data.repository.ScheduledTaskRepository
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.pow
 
 /**
- * 定时任务执行引擎（#318 P2）。
+ * 定时任务执行引擎（#318 P2/P3）。
  *
- * 由 [com.aiverse.feature.scheduler.domain.engine.ScheduledTaskWorker] 周期触发，
- * 拉取到期且启用的任务，复用 [AgentRunManager] 在绑定会话内执行指令，写执行历史并更新统计。
- * 周期任务算下一次 cron；单次任务执行完即结束；失败按指数退避重试，超过最大次数不再重试。
+ * 由 [ScheduledTaskWorker] 周期触发，拉取到期且启用的任务，先复核执行约束，
+ * 再复用 [AgentRunManager] 在绑定会话内执行指令，写执行历史并更新统计。
+ * 周期任务算下一次 cron；单次任务执行完即结束；失败按指数退避重试，超过最大次数不再重试；
+ * 连续失败达到阈值后推送系统通知。
  *
- * 注意：本层记录「触发是否成功」，单轮回复的最终成败由会话完成事件后续校正（P3 接入完成回调）。
+ * 注意：本层记录「触发是否成功」，单轮回复的最终成败由会话完成事件后续校正。
  */
 @Singleton
 class ScheduledTaskEngine @Inject constructor(
     private val repository: ScheduledTaskRepository,
-    private val agentRunManager: AgentRunManager
+    private val agentRunManager: AgentRunManager,
+    private val constraintChecker: SchedulerConstraintChecker,
+    private val failureNotifier: SchedulerFailureNotifier
 ) {
+    /** 连续失败达到该次数后推送一次系统通知。 */
+    private companion object {
+        const val NOTIFY_AFTER_FAILURES = 3
+    }
+
     /** 扫描并执行所有到期任务。 */
     suspend fun processDueTasks() {
         val now = System.currentTimeMillis()
@@ -33,6 +43,22 @@ class ScheduledTaskEngine @Inject constructor(
     }
 
     private suspend fun runTask(task: ScheduledTask, now: Long) {
+        // 执行约束未满足：本轮跳过，记 MISSED，不计失败重试，下一轮再判定。
+        val constraint = constraintChecker.check(task)
+        if (!constraint.satisfied) {
+            repository.appendLog(
+                TaskExecutionLog(
+                    taskId = task.id,
+                    startedAt = now,
+                    finishedAt = now,
+                    status = LogStatus.MISSED,
+                    summary = constraint.reason ?: "constraint",
+                    attempt = 1
+                )
+            )
+            return
+        }
+
         val startedAt = System.currentTimeMillis()
         var success = false
         var error: String? = null
@@ -79,15 +105,21 @@ class ScheduledTaskEngine @Inject constructor(
             ScheduleParser.nextCronRun(it, now, resolveZone(task.timezone))
         }
 
+        val newFailureCount = task.failureCount + if (success) 0 else 1
         val updated = task.copy(
             lastRunAt = now,
             nextRunAt = retryNextRun ?: cronNextRun,
             runCount = task.runCount + 1,
             successCount = task.successCount + if (success) 1 else 0,
-            failureCount = task.failureCount + if (success) 0 else 1,
+            failureCount = newFailureCount,
             updatedAt = now
         )
         repository.upsert(updated)
+
+        // 连续失败达到阈值：推系统通知，提醒用户查看执行历史。
+        if (!success && newFailureCount >= NOTIFY_AFTER_FAILURES) {
+            failureNotifier.notifyFailure(task.name, error ?: summary, newFailureCount.toInt())
+        }
     }
 
     private fun resolveZone(timezone: String): ZoneId =

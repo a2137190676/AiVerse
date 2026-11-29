@@ -156,6 +156,7 @@ import compose.icons.feathericons.Shield
 import compose.icons.feathericons.Sliders
 import compose.icons.feathericons.Terminal
 import compose.icons.feathericons.Trash2
+import compose.icons.feathericons.Clock
 import compose.icons.feathericons.Users
 import compose.icons.feathericons.User
 import compose.icons.feathericons.Wifi
@@ -203,6 +204,7 @@ internal enum class SettingsSection(@param:StringRes val titleRes: Int) {
     SkillDetail(R.string.settings_skills),
     SkillEditor(R.string.settings_skills),
     SubAgents(R.string.settings_subagents),
+    ScheduledTasks(R.string.settings_scheduled_tasks),
     SubAgentDetail(R.string.settings_subagents),
     SubAgentEditor(R.string.settings_subagents),
     Container(R.string.settings_container),
@@ -1743,6 +1745,11 @@ fun SettingsScreen(
                         onBatchSetEnabled = rolesViewModel::setEnabledBatch
                     )
                 }
+                SettingsSection.ScheduledTasks -> {
+                    val scheduledTasksViewModel: com.aiverse.feature.settings.presentation.ScheduledTasksViewModel =
+                        androidx.hilt.navigation.compose.hiltViewModel()
+                    ScheduledTasksSection(viewModel = scheduledTasksViewModel)
+                }
                 SettingsSection.RoleDetail -> {
                     val rolesViewModel: com.aiverse.feature.settings.presentation.RolesViewModel =
                         androidx.hilt.navigation.compose.hiltViewModel()
@@ -2701,6 +2708,12 @@ internal fun SettingsMenu(
                 icon = FeatherIcons.Users,
                 title = stringResource(SettingsSection.SubAgents.titleRes),
                 onClick = { onOpen(SettingsSection.SubAgents) }
+            )
+            SettingsDivider()
+            SettingsRow(
+                icon = FeatherIcons.Clock,
+                title = stringResource(SettingsSection.ScheduledTasks.titleRes),
+                onClick = { onOpen(SettingsSection.ScheduledTasks) }
             )
             SettingsDivider()
             SettingsRow(

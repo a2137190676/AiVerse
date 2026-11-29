@@ -3519,4 +3519,27 @@ AI 将自主循环推进（工具自动放行、PLAN 停用），直到达成、
 <string name="log_tag_prefix">Tag: %1$s</string>
 <string name="log_view_detail">查看完整详情</string>
 <string name="log_wrap_lines">折行</string>
+    <string name="settings_scheduled_tasks">定时任务</string>
+    <string name="scheduler_empty">暂无定时任务，可在对话框输入 /schedule create 创建</string>
+    <string name="scheduler_action_export">导出任务 JSON</string>
+    <string name="scheduler_action_import">导入任务 JSON</string>
+    <string name="scheduler_import_title">导入定时任务</string>
+    <string name="scheduler_import_hint">粘贴此前导出的任务 JSON</string>
+    <string name="scheduler_import_confirm">导入</string>
+    <string name="scheduler_import_failed">导入失败：%1$s</string>
+    <string name="scheduler_detail_title">任务详情</string>
+    <string name="scheduler_logs_title">执行记录</string>
+    <string name="scheduler_next_run">下次执行</string>
+    <string name="scheduler_tags">标签</string>
+    <string name="scheduler_status_success">成功</string>
+    <string name="scheduler_status_failed">失败</string>
+    <string name="scheduler_status_running">执行中</string>
+    <string name="scheduler_status_missed">未满足条件</string>
+    <string name="scheduler_delete_confirm">删除该定时任务？</string>
+    <string name="scheduler_trigger_cron">周期任务</string>
+    <string name="scheduler_trigger_one_time">一次性任务</string>
+    <string name="scheduler_failure_notification_title">定时任务执行失败</string>
+    <string name="scheduler_failure_notification_body">%1$s 连续失败：%2$s</string>
+    <string name="scheduler_failure_channel_name">定时任务失败通知</string>
+    <string name="scheduler_failure_channel_desc">定时任务连续失败时推送提醒</string>
 </resources>

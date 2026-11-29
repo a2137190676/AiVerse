@@ -3520,4 +3520,27 @@ Use `/goal pause`, `/goal resume`, or `/goal clear` anytime.</string>
 <string name="log_tag_prefix">Tag: %1$s</string>
 <string name="log_view_detail">View Full Details</string>
 <string name="log_wrap_lines">Wrap</string>
+    <string name="settings_scheduled_tasks">Scheduled Tasks</string>
+    <string name="scheduler_empty">No scheduled tasks. Use /schedule create in chat to add one.</string>
+    <string name="scheduler_action_export">Export Tasks JSON</string>
+    <string name="scheduler_action_import">Import Tasks JSON</string>
+    <string name="scheduler_import_title">Import Scheduled Tasks</string>
+    <string name="scheduler_import_hint">Paste previously exported task JSON</string>
+    <string name="scheduler_import_confirm">Import</string>
+    <string name="scheduler_import_failed">Import failed: %1$s</string>
+    <string name="scheduler_detail_title">Task Details</string>
+    <string name="scheduler_logs_title">Execution Logs</string>
+    <string name="scheduler_next_run">Next run</string>
+    <string name="scheduler_tags">Tags</string>
+    <string name="scheduler_status_success">Success</string>
+    <string name="scheduler_status_failed">Failed</string>
+    <string name="scheduler_status_running">Running</string>
+    <string name="scheduler_status_missed">Condition not met</string>
+    <string name="scheduler_delete_confirm">Delete this scheduled task?</string>
+    <string name="scheduler_trigger_cron">Recurring</string>
+    <string name="scheduler_trigger_one_time">One-time</string>
+    <string name="scheduler_failure_notification_title">Scheduled task failed</string>
+    <string name="scheduler_failure_notification_body">%1$s failed repeatedly: %2$s</string>
+    <string name="scheduler_failure_channel_name">Scheduled task failures</string>
+    <string name="scheduler_failure_channel_desc">Alerts when a scheduled task fails repeatedly</string>
 </resources>

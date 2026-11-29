@@ -3661,7 +3661,32 @@ class AIAgentViewModel @Inject constructor(
                     }
                     persistScheduleNotice(sid, formatTaskLogs(id))
                 }
-                else -> persistScheduleNotice(sid, "未知子命令。可用：list / create / enable / disable / delete / logs")
+                "export" -> persistScheduleNotice(sid, scheduledTaskRepository.exportJson())
+                "import" -> {
+                    val body = rawArgs.trim().removePrefix("import").trim()
+                    if (body.isBlank()) {
+                        persistScheduleNotice(sid, "用法：/schedule import <JSON>")
+                        return@launch
+                    }
+                    runCatching { scheduledTaskRepository.importJson(body) }
+                        .onSuccess { persistScheduleNotice(sid, "已导入 ${it.size} 条定时任务") }
+                        .onFailure { persistScheduleNotice(sid, "导入失败：${it.message ?: "JSON 格式无效"}") }
+                }
+                "tag" -> {
+                    val action = tokens.getOrNull(1)?.lowercase().orEmpty()
+                    val tag = tokens.getOrNull(2)
+                    if (tag.isNullOrBlank() || action !in listOf("enable", "disable", "delete")) {
+                        persistScheduleNotice(sid, "用法：/schedule tag <enable|disable|delete> <标签>")
+                        return@launch
+                    }
+                    val count = when (action) {
+                        "enable" -> scheduledTaskRepository.setEnabledByTag(tag, true)
+                        "disable" -> scheduledTaskRepository.setEnabledByTag(tag, false)
+                        else -> scheduledTaskRepository.deleteByTag(tag)
+                    }
+                    persistScheduleNotice(sid, "标签「$tag」已处理 $count 条定时任务")
+                }
+                else -> persistScheduleNotice(sid, "未知子命令。可用：list / create / enable / disable / delete / logs / export / import / tag")
             }
         }
     }

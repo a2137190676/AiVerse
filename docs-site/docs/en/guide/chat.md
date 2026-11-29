@@ -125,6 +125,10 @@ Commands are queued while the AI is busy and execute automatically once it's idl
 -   `/schedule enable <id>`: enable a paused task.
 -   `/schedule disable <id>`: pause a task.
 -   `/schedule delete <id>`: delete a task. The 8-character id in parentheses in the list is the task id.
+-   `/schedule logs <id>`: view recent execution records for the task (success, failure, condition not met, reason, retry count).
+-   `/schedule export`: export all tasks as JSON for backup or migration.
+-   `/schedule import <JSON>`: import tasks from previously exported JSON; same IDs are overwritten.
+-   `/schedule tag <enable|disable|delete> <tag>`: batch enable, disable, or delete tasks by tag.
 
 Trigger expressions:
 
@@ -134,7 +138,7 @@ Trigger expressions:
 -   **Natural language**: unrecognized descriptions are kept as natural-language tasks for a later version to parse.
 
 ::: warning Current scope
-This version provides task creation, listing, enable/disable, deletion, and trigger-expression parsing. Scheduled auto-execution, execution history, retry, and consecutive-failure alerts come in later versions. The next run time uses the device's local timezone.
+Scheduled auto-execution, execution history, exponential-backoff retry, consecutive-failure alerts, and charging/Wi-Fi/idle constraints are implemented. The task list, details, and execution logs are also available under Settings → Scheduled Tasks. The next run time uses the device's local timezone.
 :::
 
 ## @ File References
