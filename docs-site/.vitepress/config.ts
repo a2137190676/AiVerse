@@ -935,7 +935,7 @@ export default defineConfig({
   head: [
     ['link', { rel: 'icon', href: '/logo.png', type: 'image/png' }],
     ['link', { rel: 'stylesheet', href: '/custom.css?v=9' }],
-    ['script', { src: '/site-enhance.js?v=12' }]
+    ['script', { src: '/site-enhance.js?v=13' }]
   ],
   locales: siteData.locales,
   themeConfig: siteData.themeConfig

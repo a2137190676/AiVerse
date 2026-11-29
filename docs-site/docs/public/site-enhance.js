@@ -471,3 +471,32 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireHamburger);
   else wireHamburger();
 })();
+
+/* ---- 6. 宽表格包裹层：只让表格自己横向滚动，不把整页撑宽 ----
+ * 原生 display:table 的宽表格会把文档 scrollWidth 撑大，手机上整页可右滑。
+ * 给每张文档表格套一层 overflow-x:auto 的容器，滚动只发生在表格内部。 */
+(function () {
+  function wrapTables() {
+    var tables = document.querySelectorAll('.vp-doc table');
+    for (var i = 0; i < tables.length; i++) {
+      var t = tables[i];
+      if (t.parentElement && t.parentElement.classList.contains('vp-table-wrap')) continue;
+      var w = document.createElement('div');
+      w.className = 'vp-table-wrap';
+      t.parentNode.insertBefore(w, t);
+      w.appendChild(t);
+    }
+  }
+  wrapTables();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wrapTables);
+  else wrapTables();
+  window.addEventListener('load', wrapTables);
+  function startObserve() {
+    try {
+      var mo = new MutationObserver(function () { wrapTables(); });
+      mo.observe(document.body, { childList: true, subtree: true });
+    } catch (e) {}
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startObserve);
+  else startObserve();
+})();
