@@ -471,3 +471,54 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireHamburger);
   else wireHamburger();
 })();
+
+/* ---- 6. 宽表格包裹层：只让表格自己横向滚动，不把整页撑宽 ----
+ * 原生 display:table 的宽表格会把文档 scrollWidth 撑大，手机上整页可右滑。
+ * 给每张文档表格套一层 overflow-x:auto 的容器，滚动只发生在表格内部。 */
+(function () {
+  function wrapTables() {
+    var tables = document.querySelectorAll('.vp-doc table');
+    for (var i = 0; i < tables.length; i++) {
+      var t = tables[i];
+      if (t.parentElement && t.parentElement.classList.contains('vp-table-wrap')) continue;
+      var w = document.createElement('div');
+      w.className = 'vp-table-wrap';
+      t.parentNode.insertBefore(w, t);
+      w.appendChild(t);
+    }
+  }
+  wrapTables();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wrapTables);
+  else wrapTables();
+  window.addEventListener('load', wrapTables);
+  function startObserve() {
+    try {
+      var mo = new MutationObserver(function () { wrapTables(); });
+      mo.observe(document.body, { childList: true, subtree: true });
+    } catch (e) {}
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startObserve);
+  else startObserve();
+})();
+
+/* ---- 第 7 节：非文档路由（/download、/status、/releases 等）绕过 VitePress 客户端路由 ----
+   这些路径是独立的静态页 / PHP 路由，不在 VitePress 的文档路由表里；
+   客户端路由拦截点击后找不到对应文档，会直接渲染 404 组件（但服务器其实是 200）。
+   这里在捕获阶段拦下，改用整页跳转，保证和直接输入地址的行为一致。 */
+(function () {
+  var FULL_LOAD = /^\/(download|releases|status|get|meta|api|assets)(\/|$|\?|#)/;
+  function onClick(e) {
+    if (e.defaultPrevented || e.button !== 0) return;
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var a = e.target && e.target.closest ? e.target.closest('a') : null;
+    if (!a) return;
+    if (a.target === '_blank' || a.hasAttribute('download')) return;
+    var href = a.getAttribute('href') || '';
+    if (!FULL_LOAD.test(href)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    window.location.assign(a.href);
+  }
+  // 用 window 捕获阶段，抢在 VitePress 自己的 document 监听之前
+  window.addEventListener('click', onClick, true);
+})();

@@ -357,9 +357,19 @@ img { image-rendering: auto; }
   border-radius: var(--aiv-radius-sm);
   border-collapse: separate;
   border-spacing: 0;
-  overflow: hidden;
   font-size: 13px;
 }
+/* 宽表格的横向滚动交给包裹层，避免把整页撑出可右滑的空白 */
+.vp-table-wrap {
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  margin: 16px 0;
+  border-radius: var(--aiv-radius-sm);
+}
+.vp-table-wrap > table { margin: 0; min-width: 100%; }
+.vp-table-wrap::-webkit-scrollbar { height: 6px; }
+.vp-table-wrap::-webkit-scrollbar-thumb { background: var(--aiv-border-strong); border-radius: 3px; }
 .vp-doc th {
   color: var(--aiv-text);
   background: var(--aiv-surface-2);
