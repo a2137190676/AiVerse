@@ -25,6 +25,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Box
@@ -2421,6 +2422,9 @@ fun AIChatPanel(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
+                    // 顶栏空白处只消费点击、不消费拖动：避免点击穿透到下层被遮住的消息按钮（#339）；
+                    // detectTapGestures 不拦截竖滑，列表仍可在顶栏区域上下滚动（#194 观感不变）。
+                    .pointerInput(Unit) { detectTapGestures(onTap = { }) }
                     .onSizeChanged { headerHeightPx = it.height.toFloat() }
             ) {
             Column(modifier = Modifier.fillMaxWidth()) {
