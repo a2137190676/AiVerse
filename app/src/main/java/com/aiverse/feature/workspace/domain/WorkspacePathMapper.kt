@@ -86,6 +86,23 @@ class WorkspacePathMapper @Inject constructor(
             localFolderRoots -= normalizeLocalFolderHostPath(hostPath)
         }
 
+        /**
+         * 把文件树 / 预览页选中的容器路径转成「@引用」文本，用于追加进聊天输入框。
+         *
+         * - 本机文件夹虚拟路径无法映射为可引用路径，返回 null（跳过，#330）；
+         * - 工作区路径去掉 `~/workspace/` 前缀，保留相对路径；
+         * - 其它容器绝对路径（`/etc/…`、`/root/…` 等）原样保留，Agent 与 Shell 可直接读取（#338）。
+         */
+        fun toChatReference(path: String): String? {
+            if (isLocalFolderContainerPath(path)) return null
+            val trimmed = path.trim()
+            return when {
+                trimmed == CONTAINER_ROOT -> trimmed
+                trimmed.startsWith("$CONTAINER_ROOT/") -> trimmed.removePrefix("$CONTAINER_ROOT/")
+                else -> trimmed
+            }
+        }
+
         /** 宿主 [abs] 落在已注册的本机文件夹根下时还原为虚拟路径；未注册时返回 null。 */
         internal fun localFolderContainerPathFor(abs: String): String? {
             val normalized = abs.trimEnd('/').ifEmpty { "/" }

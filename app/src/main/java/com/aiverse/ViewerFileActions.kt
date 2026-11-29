@@ -351,11 +351,9 @@ private fun ViewerSheetActionRow(
 
 /** 把单个容器路径转成 @引用 文本追加进当前会话输入框（与文件树「发送至聊天」同一套映射）。 */
 private fun sendViewerPathToChat(path: String, agentViewModel: AIAgentViewModel) {
-    // 本机文件夹等不可映射为工作区相对路径的条目跳过（与文件树批量发送一致）。
-    if (WorkspacePathMapper.isLocalFolderContainerPath(path)) return
-    val relative = path.removePrefix("${WorkspacePathMapper.CONTAINER_ROOT}/")
-        .takeIf { it != path } ?: return // 不在工作区根下（无法引用）则跳过
-    agentViewModel.appendInputDraft("@$relative ")
+    // 本机文件夹等不可引用条目跳过（#330）；容器系统绝对路径原样保留（#338）。
+    val reference = WorkspacePathMapper.toChatReference(path) ?: return
+    agentViewModel.appendInputDraft("@$reference ")
 }
 
 /** 外部打开：远程先整份下载到宿主，再交给系统应用（与文件树 onOpenWith 同一链路）。 */
