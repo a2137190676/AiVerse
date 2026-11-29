@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aiverse.R
+import com.aiverse.core.theme.Radius
 import com.aiverse.core.theme.Spacing
 import com.aiverse.core.theme.semanticColors
 import com.aiverse.core.theme.LocalIconColorful
@@ -87,6 +88,7 @@ internal fun CollapsibleGroupHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(Radius.sm))
             .clickable(onClick = onToggle)
             .padding(start = Spacing.md, end = Spacing.sm, top = Spacing.sm, bottom = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically

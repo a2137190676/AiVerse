@@ -1711,6 +1711,14 @@ fun AIChatPanel(
         }
     }
 
+    // 底部预留变化（键盘弹起/收起、悬浮层顶高）后补一次贴底校准：预留更新前已在底部的会话，
+    // 预留稳定后消息要回到输入框上方，避免抬起的输入框盖住最后一条消息（issue #347，#290 残留场景）。
+    LaunchedEffect(inputBarReservePx) {
+        if (followBottom && !userScrollGesture) {
+            snapToBottom()
+        }
+    }
+
     // 锚点式常驻校准循环：锚点 = 最后内容底部恰好停在悬浮层（输入框）上沿。
     // scrollToItem(最后一项, Int.MAX_VALUE) 会被 LazyColumn clamp 到可滚的最底部
     // （contentPadding 底部预留 reserve 保证），即最后一项底部停在悬浮层上沿，
@@ -2203,7 +2211,8 @@ fun AIChatPanel(
                             end = t.lg,
                             // 顶部预留悬浮顶栏高度（issue #194）：列表延伸到顶栏区域，
                             // 首条消息停在顶栏下方，滚动时内容可从顶栏底下穿过。
-                            top = headerReserveDp + t.md,
+                            // 顶栏高度之外只留 8dp 呼吸空间，避免副标题到首条消息留白偏大（issue #343）。
+                            top = headerReserveDp + t.sm,
                             bottom = with(LocalDensity.current) { inputBarReservePx.toDp() }
                         )
                     ) {

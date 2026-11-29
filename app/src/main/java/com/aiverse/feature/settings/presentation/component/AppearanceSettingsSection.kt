@@ -45,6 +45,7 @@ import com.aiverse.core.theme.FileTreeIndentDensity
 import com.aiverse.core.theme.Spacing
 import com.aiverse.core.theme.UIDensity
 import com.aiverse.core.theme.LocalUIDensityTokens
+import com.aiverse.core.theme.LocalIconColorful
 import com.aiverse.core.ui.SegmentedTabs
 import com.aiverse.core.theme.isDynamicColorSupported
 import com.aiverse.core.theme.semanticColors
@@ -247,6 +248,7 @@ internal fun AppearanceSettingsSection(
         SettingsGroupHeader(text = stringResource(R.string.settings_appearance_fonts))
         SettingsGroup {
             FontSizeSliderRow(
+                icon = FeatherIcons.Type,
                 title = stringResource(R.string.settings_appearance_chat_font),
                 value = chatFontSizeSp,
                 min = AppearanceFontRanges.CHAT_MIN,
@@ -255,6 +257,7 @@ internal fun AppearanceSettingsSection(
             )
             SettingsDivider()
             FontSizeSliderRow(
+                icon = FeatherIcons.MessageSquare,
                 title = stringResource(R.string.settings_appearance_input_font),
                 value = inputFontSizeSp,
                 min = AppearanceFontRanges.INPUT_MIN,
@@ -263,6 +266,7 @@ internal fun AppearanceSettingsSection(
             )
             SettingsDivider()
             FontSizeSliderRow(
+                icon = FeatherIcons.Code,
                 title = stringResource(R.string.settings_appearance_code_font),
                 value = codeFontSizeSp,
                 min = AppearanceFontRanges.CODE_MIN,
@@ -271,6 +275,7 @@ internal fun AppearanceSettingsSection(
             )
             SettingsDivider()
             ScaleSliderRow(
+                icon = FeatherIcons.Sliders,
                 title = stringResource(R.string.settings_appearance_ui_scale),
                 value = uiFontScale,
                 onSet = onSetUiFontScale
@@ -413,6 +418,7 @@ private object AppearanceFontRanges {
 /** 聊天 / 输入框字号滑块行：拖动实时预览，松手才落盘。 */
 @Composable
 private fun FontSizeSliderRow(
+    icon: ImageVector,
     title: String,
     value: Int,
     min: Int,
@@ -426,6 +432,13 @@ private fun FontSizeSliderRow(
             .padding(horizontal = Spacing.md, vertical = Spacing.sm)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (LocalIconColorful.current) settingsIconTint(icon) else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(Modifier.width(Spacing.sm))
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
@@ -491,6 +504,7 @@ private fun FileIndentDensityRow(
 /** 界面缩放滑块行（0.85~1.30），拖动实时预览，松手才落盘。 */
 @Composable
 private fun ScaleSliderRow(
+    icon: ImageVector,
     title: String,
     value: Float,
     onSet: (Float) -> Unit
@@ -502,6 +516,13 @@ private fun ScaleSliderRow(
             .padding(horizontal = Spacing.md, vertical = Spacing.sm)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (LocalIconColorful.current) settingsIconTint(icon) else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(Modifier.width(Spacing.sm))
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
@@ -568,8 +589,8 @@ private fun InlineSegmentedRow(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.semanticColors.subtleText,
-                modifier = Modifier.size(18.dp)
+                tint = if (LocalIconColorful.current) settingsIconTint(icon) else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(16.dp)
             )
             Spacer(Modifier.width(Spacing.sm))
             Text(
