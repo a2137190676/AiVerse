@@ -1047,15 +1047,22 @@ internal fun ChatInputBar(
                             // 与模型选择等菜单统一用标准 DropdownMenu（同一套容器 / 动效 / leadingIcon 行样式）。
                             DropdownMenu(
                                 expanded = restoreMenuExpanded,
-                                onDismissRequest = { restoreMenuExpanded = false }
+                                onDismissRequest = { restoreMenuExpanded = false },
+                                alignment = Alignment.TopCenter
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.chat_optimize_restore_original)) },
+                                    text = {
+                                        Text(
+                                            stringResource(R.string.chat_optimize_restore_original),
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
+                                    },
                                     leadingIcon = {
                                         Icon(
                                             FeatherIcons.RotateCcw,
                                             contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(16.dp)
                                         )
                                     },
                                     onClick = {
@@ -1064,12 +1071,18 @@ internal fun ChatInputBar(
                                     }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.chat_optimize_continue)) },
+                                    text = {
+                                        Text(
+                                            stringResource(R.string.chat_optimize_continue),
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
+                                    },
                                     leadingIcon = {
                                         Icon(
                                             Icons.Default.AutoAwesome,
                                             contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(16.dp)
                                         )
                                     },
                                     enabled = value.isNotBlank(),
