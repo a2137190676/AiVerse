@@ -60,6 +60,25 @@ body{
 /* ---------- 头部 ---------- */
 .head{display:flex;align-items:center;justify-content:space-between;gap:var(--s-4);padding:var(--s-5) 0 var(--s-2)}
 .brand{display:inline-flex;align-items:center;gap:var(--s-2);text-decoration:none;color:var(--text);font-weight:600}
+
+/* 左上角动态签名：按原稿 1200×306 等比缩放，内部比例不变 */
+.head{position:relative;align-items:flex-end}
+.sig-stage{display:block;position:relative;flex:1 1 auto;min-width:0;height:194px;text-decoration:none;color:var(--ink)}
+.sig-art{position:absolute;left:0;top:0;width:1200px;height:306px;transform-origin:top left;font-family:'Liberation Sans',Arial,sans-serif}
+.sig-art .layer{position:absolute;display:flex;align-items:baseline}
+.sig-art .top{left:0;top:22px;font-weight:800;font-style:italic;font-size:140px;letter-spacing:-5px;line-height:1;color:var(--ink)}
+.sig-art .status{left:440px;bottom:14px;font-weight:700;font-style:italic;font-size:92px;line-height:1;color:var(--sig-signal,#3a2a2c)}
+.sig-art .barstrip{position:absolute;left:0;bottom:14px;display:flex;gap:8px}
+.sig-art .barstrip i{width:23px;height:78px;background:var(--bar,#ececec);border-radius:7px;display:block;transform-origin:bottom;
+  animation:rise .6s cubic-bezier(.34,1.4,.64,1) both, pulse 4.5s ease-in-out infinite}
+.sig-art .l{display:inline-block;animation:enter .5s cubic-bezier(.34,1.4,.64,1) both}
+.sig-art .status .l{animation:enter .5s cubic-bezier(.34,1.4,.64,1) both, wave 18s ease-in-out infinite}
+@keyframes rise{0%{transform:scaleY(0)}100%{transform:scaleY(1)}}
+@keyframes enter{0%{opacity:0;transform:translateY(24px)}100%{opacity:1;transform:none}}
+@keyframes pulse{0%,60%,100%{background:var(--bar,#ececec)}30%{background:var(--ink)}}
+@keyframes wave{0%,5.56%,100%{color:var(--sig-signal,#3a2a2c)}2.43%,3.13%{color:var(--ink)}}
+@media (prefers-reduced-motion:reduce){.sig-art .l,.sig-art .barstrip i{animation:none !important}}
+.nav{position:absolute;right:0;bottom:6px;z-index:2}
 .brand-mark{
   width:30px;height:30px;border-radius:var(--r-2);display:grid;place-items:center;
   background:var(--ink);color:var(--on-ink);font-size:13px;font-weight:700;letter-spacing:.02em;
@@ -151,7 +170,7 @@ body{
 .mon-meta{font-size:var(--fs-xs);color:var(--text-2);display:flex;align-items:center;gap:var(--s-2);font-variant-numeric:tabular-nums}
 .tag{font-size:var(--fs-xs);border-radius:var(--r-1);padding:1px 8px;background:var(--ok-bg);color:var(--ok);font-weight:600}
 .tag.down{background:var(--err-bg);color:var(--err)}
-.bars{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;margin:var(--s-4) 0 var(--s-2);height:26px}
+.bars{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;margin:var(--s-4) 0 var(--s-2);height:28px}
 .bar{border-radius:2px;background:var(--none-bg);transition:transform var(--t-fast) var(--ease)}
 .bar.up{background:var(--ok)}
 .bar.deg{background:var(--warn)}
@@ -176,6 +195,10 @@ body{
 .foot p{margin:0 0 var(--s-1)}
 
 @media (max-width:640px){
+  .head{flex-direction:column;align-items:stretch}
+  .sig-stage{width:100%;height:auto;min-height:0}
+  .nav{position:static;margin-top:var(--s-2);justify-content:flex-end}
+
   body{padding:0 var(--s-4) var(--s-6)}
   .hero-title{font-size:30px}
   .nav .ghost{display:none}
@@ -184,3 +207,11 @@ body{
   .card,.mon,.inc{padding:var(--s-4)}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* 四个入口：卡片收紧，避免页面过长 */
+.mon{padding:var(--s-4) var(--s-4) var(--s-3)}
+.monitors{gap:var(--s-3)}
+.bar-axis{font-size:11.5px;opacity:.9}
+
+/* 暗色：签名配色随主题 */
+html.dark{--sig-signal:#d9c9c9;--bar:#3a3a38}

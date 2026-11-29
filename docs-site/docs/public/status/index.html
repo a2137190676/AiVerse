@@ -7,7 +7,7 @@
 <meta name="description" content="AiVerse 服务状态：官网的实时可用性、7 天历史，以及进行中的事件记录。">
 <meta name="theme-color" content="#efede7">
 <link rel="icon" href="/logo.png" type="image/png">
-<link rel="stylesheet" href="/status/status.css?v=20261129">
+<link rel="stylesheet" href="/status/status.css?v=20261129i">
 <script>
 try{
   var t = localStorage.getItem('aiverse-theme') || localStorage.getItem('vp-theme');
@@ -19,9 +19,12 @@ try{
 <div class="wrap">
 
   <header class="head">
-    <a class="brand" href="https://www.aivapp.cn/">
-      <span class="brand-mark">A</span>
-      <span class="brand-txt"><span class="brand-name">AiVerse</span><span class="brand-sub">Service Status</span></span>
+    <a class="sig-stage" href="https://www.aivapp.cn/" aria-label="AiVerse Status">
+      <span class="sig-art" id="sigArt">
+        <span class="layer top" id="sigTop" aria-hidden="true"></span>
+        <span class="barstrip" id="sigBars" aria-hidden="true"></span>
+        <span class="layer status" id="sigStatus" aria-hidden="true"></span>
+      </span>
     </a>
     <nav class="nav">
       <a class="nav-link ghost" href="/status/en/" hreflang="en" lang="en">English</a>
@@ -52,8 +55,8 @@ try{
     <div class="aside">
       <span class="aside-ic">i</span>
       <div class="aside-body">
-        <h3>官网打不开或提示不可用？</h3>
-        <p>本页由独立探测节点定期请求 <code>https://www.aivapp.cn/</code>，只反映该地址的可达性。若你遇到问题但此处显示正常，通常是本地网络或线路问题。</p>
+        <h3>官网、下载或更新异常？</h3>
+        <p>本页由独立探测节点每 6 小时检查四个入口：官网首页、接口服务、下载站与 GitHub 代理。若你遇到问题但此处全部显示正常，通常是本地网络或线路问题。</p>
       </div>
       <a class="btn" href="https://www.aivapp.cn/">打开官网</a>
     </div>
@@ -61,7 +64,7 @@ try{
 
   <section class="block">
     <div class="block-head">
-      <h2>系统组件</h2>
+      <h2>系统组件（4 个入口）</h2>
       <ul class="legend">
         <li><i class="lg up"></i>正常</li>
         <li><i class="lg deg"></i>降级</li>
@@ -70,7 +73,7 @@ try{
       </ul>
     </div>
     <div id="monitors" class="monitors"><div class="card"><h3>加载中…</h3></div></div>
-    <p class="note">每格代表 3 小时，共 7 天。</p>
+    <p class="note">每格代表 1 天，共 30 天；每天探测 4 次（00 / 06 / 12 / 18 点）。</p>
   </section>
 
   <section class="block">
@@ -83,6 +86,41 @@ try{
     <p>© <span id="year"></span> AiVerse</p>
   </footer>
 </div>
-<script src="/status/status.js?v=20261129"></script>
+<script>
+(function () {
+  function letters(el, text, base) {
+    if (!el) return;
+    el.textContent = '';
+    [].forEach.call(text, function (ch, i) {
+      var s = document.createElement('span');
+      s.className = 'l';
+      s.textContent = ch;
+      s.style.animationDelay = ((base + i) * 40) + 'ms, ' + (1000 + base * 1200 + i * 160) + 'ms';
+      el.appendChild(s);
+    });
+  }
+  letters(document.getElementById('sigTop'), 'AiVerse', 0);
+  letters(document.getElementById('sigStatus'), 'Status', 14);
+  var bars = document.getElementById('sigBars');
+  for (var i = 0; i < 14; i++) {
+    var b = document.createElement('i');
+    b.style.animationDelay = (i * 40) + 'ms, ' + (i * 0.3) + 's';
+    bars.appendChild(b);
+  }
+  // 等比缩放：整幅 1200×306 原样缩放，不拉伸内部元素
+  var art = document.getElementById('sigArt');
+  var stage = art.parentNode;
+  function fit() {
+    var w = stage.clientWidth || 760;
+    var k = w / 1200;
+    art.style.transform = 'scale(' + k + ')';
+    stage.style.height = Math.round(306 * k) + 'px';
+    stage.style.setProperty('--sig-scale', k);
+  }
+  fit();
+  window.addEventListener('resize', fit);
+})();
+</script>
+<script src="/status/status.js?v=20261129i"></script>
 </body>
 </html>

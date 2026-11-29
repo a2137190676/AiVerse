@@ -98,10 +98,10 @@
       var dot = m.status === 'DOWN' ? ' down' : m.status === 'DEGRADED' ? ' deg' : '';
       el.innerHTML =
         '<div class="mon-top"><div class="mon-name"><span class="mon-dot' + dot + '"></span>' + (LANG === 'en' && m.name_en ? m.name_en : m.name) + '</div>' +
-        '<div class="mon-meta">' + T.known + (m.known_cells || 0) + ' / ' + (m.total_cells || 56) + T.cells + T.avail + pct(m.uptime) +
+        '<div class="mon-meta">' + T.known + (m.known_cells || 0) + ' / ' + (m.total_cells || 30) + T.cells + T.avail + pct(m.uptime) +
         ' <span class="tag' + (m.status === 'DOWN' ? ' down' : '') + '">' + (T.st[m.status] || m.status) + '</span></div></div>' +
         '<div class="bars">' + bars + '</div>' +
-        '<div class="bar-axis"><span>' + (LANG === 'en' ? '7 days ago' : '7 天前') + '</span><span>' + (LANG === 'en' ? 'now' : '现在') + '</span></div>';
+        '<div class="bar-axis"><span>' + (LANG === 'en' ? '30 days ago' : '30 天前') + '</span><span>' + (LANG === 'en' ? 'now' : '现在') + '</span></div>';
       box.appendChild(el);
     });
     if (!(data.monitors || []).length) {

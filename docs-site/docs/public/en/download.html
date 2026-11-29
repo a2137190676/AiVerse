@@ -460,7 +460,7 @@ body{min-height:100dvh;padding:clamp(12px,3vw,36px);background:radial-gradient(e
         <button class="icon-btn" id="themeBtn" type="button" title="Toggle dark mode" aria-label="Toggle dark mode">
           <svg class="ic i-moon"><use href="#i-moon"/></svg><svg class="ic i-sun"><use href="#i-sun"/></svg>
         </button>
-        <a class="icon-btn home-btn" href="/" title="Home" aria-label="Home">
+        <a class="icon-btn home-btn" href="/en/" title="Home" aria-label="Home">
           <svg class="ic"><use href="#i-home"/></svg>
         </a>
       </div>
@@ -487,7 +487,7 @@ body{min-height:100dvh;padding:clamp(12px,3vw,36px);background:radial-gradient(e
         <div class="foot-links">
           <a class="link" href="/en/versions" target="_blank" rel="noreferrer">All releases<svg class="ic ic-sm"><use href="#i-external"/></svg></a>
         </div>
-        <p class="foot-note">By downloading, you agree to the <a class="link" href="/terms.html">Terms of Service</a> and <a class="link" href="/privacy.html">Privacy Policy</a>.</p>
+        <p class="foot-note">By downloading, you agree to the <a class="link" href="/en/terms.html">Terms of Service</a> and <a class="link" href="/en/privacy.html">Privacy Policy</a>.</p>
       </div>
     </div>
   </section>
@@ -498,7 +498,7 @@ body{min-height:100dvh;padding:clamp(12px,3vw,36px);background:radial-gradient(e
 (function(){
   var GH_OWNER='yhdmgf', GH_REPO='AiVerse';
   // 本站 APK 签发接口：后端用 CDN 签名生成临时下载链接；前端只调接口拿链接，不接触密钥。
-    var SIGN_API='/api/sign';
+  var SIGN_API='/api/sign';
   // 给签名接口的所有请求补上前端标记头（服务端会校验）
   (function(){var _f=window.fetch;window.fetch=function(u,o){o=o||{};try{if(typeof u==='string'&&u.indexOf(SIGN_API)===0){var h=o.headers||{};h['X-AiVerse-Client']='web';o.headers=h;}}catch(e){}return _f(u,o);};})();
   var state={channel:'stable', data:null};

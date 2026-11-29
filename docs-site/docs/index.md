@@ -23,11 +23,17 @@ hero:
       text: 下载 APK
       link: /download
     - theme: alt
+      text: 服务状态
+      link: https://www.aivapp.cn/status/
+    - theme: alt
       text: GitHub
       link: https://github.com/yhdmgf/AiVerse
     - theme: alt
       text: GitCode
       link: https://gitcode.com/aiverse/aiverse/
+    - theme: alt
+      text: Gitee
+      link: https://gitee.com/aiverse-app/AiVerse
 
 features:
   - title: AI Agent
