@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AiVerse · Service Status</title>
+<meta name="description" content="AiVerse service status: live availability of the official site, 7-day history and active incidents.">
+<meta name="theme-color" content="#efede7">
+<link rel="icon" href="/logo.png" type="image/png">
+<link rel="stylesheet" href="/status/status.css?v=20261129">
+<script>
+try{
+  var t = localStorage.getItem('aiverse-theme') || localStorage.getItem('vp-theme');
+  if (t === 'dark' || (!t && matchMedia('(prefers-color-scheme:dark)').matches)) document.documentElement.classList.add('dark');
+}catch(e){}
+</script>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="head">
+    <a class="brand" href="https://www.aivapp.cn/">
+      <span class="brand-mark">A</span>
+      <span class="brand-txt"><span class="brand-name">AiVerse</span><span class="brand-sub">Service Status</span></span>
+    </a>
+    <nav class="nav">
+      <a class="nav-link ghost" href="/status/" hreflang="zh-CN" lang="zh-CN">中文</a>
+      <a class="nav-link" href="https://www.aivapp.cn/en/download.html">Download</a>
+      <a class="nav-link primary" href="https://www.aivapp.cn/">Main site</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <div class="kicker" id="kicker"><span class="dot"></span>AIverse · Service status</div>
+    <h1 class="hero-title" id="heroTitle">Checking…</h1>
+    <p class="hero-sub" id="heroSub">Reading monitoring data, please wait.</p>
+    <div class="chips">
+      <span class="chip" id="chipTime">Data time —</span>
+      <span class="chip accent" id="chipState">Live</span>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="block-head"><h2>Incidents &amp; maintenance</h2></div>
+    <div class="card" id="eventsCard">
+      <h3>Loading…</h3>
+      <p class="muted">Only ongoing incidents and those resolved within the last 30 minutes are shown here. Older records are in the history below.</p>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="aside">
+      <span class="aside-ic">i</span>
+      <div class="aside-body">
+        <h3>Site not loading or reported unavailable?</h3>
+        <p>An independent prober requests <code>https://www.aivapp.cn/</code> on a fixed schedule; this page only reflects the reachability of that address. If you see a problem here shown as normal, it is usually your local network or route.</p>
+      </div>
+      <a class="btn" href="https://www.aivapp.cn/">Open site</a>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="block-head">
+      <h2>Components</h2>
+      <ul class="legend">
+        <li><i class="lg up"></i>Up</li>
+        <li><i class="lg deg"></i>Degraded</li>
+        <li><i class="lg down"></i>Down</li>
+        <li><i class="lg nodata"></i>No data</li>
+      </ul>
+    </div>
+    <div id="monitors" class="monitors"><div class="card"><h3>Loading…</h3></div></div>
+    <p class="note">Each cell covers 3 hours; 56 cells span 7 days.</p>
+  </section>
+
+  <section class="block">
+    <div class="block-head"><h2>Incident history</h2><span class="pill">Last 15 days</span></div>
+    <div id="history" class="history"><div class="card"><h3>Loading…</h3></div></div>
+  </section>
+
+  <footer class="foot">
+    <p>Collected by AiVerse's own prober; data reflects the prober's viewpoint only.</p>
+    <p>© <span id="year"></span> AiVerse</p>
+  </footer>
+</div>
+<script src="/status/status.js?v=20261129"></script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AiVerse · 服务状态</title>
+<meta name="description" content="AiVerse 服务状态：官网的实时可用性、7 天历史，以及进行中的事件记录。">
+<meta name="theme-color" content="#efede7">
+<link rel="icon" href="/logo.png" type="image/png">
+<link rel="stylesheet" href="/status/status.css?v=20261129">
+<script>
+try{
+  var t = localStorage.getItem('aiverse-theme') || localStorage.getItem('vp-theme');
+  if (t === 'dark' || (!t && matchMedia('(prefers-color-scheme:dark)').matches)) document.documentElement.classList.add('dark');
+}catch(e){}
+</script>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="head">
+    <a class="brand" href="https://www.aivapp.cn/">
+      <span class="brand-mark">A</span>
+      <span class="brand-txt"><span class="brand-name">AiVerse</span><span class="brand-sub">Service Status</span></span>
+    </a>
+    <nav class="nav">
+      <a class="nav-link ghost" href="/status/en/" hreflang="en" lang="en">English</a>
+      <a class="nav-link" href="https://www.aivapp.cn/download">下载</a>
+      <a class="nav-link primary" href="https://www.aivapp.cn/">主站</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <div class="kicker" id="kicker"><span class="dot"></span>AIverse · 服务状态</div>
+    <h1 class="hero-title" id="heroTitle">正在检查…</h1>
+    <p class="hero-sub" id="heroSub">正在读取监控数据，请稍候。</p>
+    <div class="chips">
+      <span class="chip" id="chipTime">数据时间 —</span>
+      <span class="chip accent" id="chipState">实时数据</span>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="block-head"><h2>事件与维护</h2></div>
+    <div class="card" id="eventsCard">
+      <h3>加载中…</h3>
+      <p class="muted">这里只展示进行中的事件，以及恢复后 30 分钟内的事件。更早的记录在下方历史里。</p>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="aside">
+      <span class="aside-ic">i</span>
+      <div class="aside-body">
+        <h3>官网打不开或提示不可用？</h3>
+        <p>本页由独立探测节点定期请求 <code>https://www.aivapp.cn/</code>，只反映该地址的可达性。若你遇到问题但此处显示正常，通常是本地网络或线路问题。</p>
+      </div>
+      <a class="btn" href="https://www.aivapp.cn/">打开官网</a>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="block-head">
+      <h2>系统组件</h2>
+      <ul class="legend">
+        <li><i class="lg up"></i>正常</li>
+        <li><i class="lg deg"></i>降级</li>
+        <li><i class="lg down"></i>中断</li>
+        <li><i class="lg nodata"></i>暂无数据</li>
+      </ul>
+    </div>
+    <div id="monitors" class="monitors"><div class="card"><h3>加载中…</h3></div></div>
+    <p class="note">每格代表 3 小时，共 7 天。</p>
+  </section>
+
+  <section class="block">
+    <div class="block-head"><h2>历史事件</h2><span class="pill">近 15 天</span></div>
+    <div id="history" class="history"><div class="card"><h3>加载中…</h3></div></div>
+  </section>
+
+  <footer class="foot">
+    <p>由 AiVerse 自建探测采集，数据仅代表探测节点视角。</p>
+    <p>© <span id="year"></span> AiVerse</p>
+  </footer>
+</div>
+<script src="/status/status.js?v=20261129"></script>
+</body>
+</html>
