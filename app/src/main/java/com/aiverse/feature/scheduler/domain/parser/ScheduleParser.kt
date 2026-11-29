@@ -3,6 +3,7 @@ package com.aiverse.feature.scheduler.domain.parser
 import com.aiverse.feature.scheduler.domain.model.OneTimeTrigger
 import com.aiverse.feature.scheduler.domain.model.TriggerType
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 
 /**
@@ -73,7 +74,7 @@ object ScheduleParser {
 
     private fun parseTomorrow(spec: String, now: Long): OneTimeTrigger? {
         val time = runCatching {
-            LocalDateTime.parse(spec, java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+            LocalTime.parse(spec, java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
         }.getOrNull() ?: return null
         val tomorrow = LocalDateTime.ofEpochSecond(now / 1000, 0, ZoneId.systemDefault().rules.getOffset(LocalDateTime.now()))
             .plusDays(1).withHour(time.hour).withMinute(time.minute).withSecond(0).withNano(0)
