@@ -381,7 +381,7 @@ private fun RoleSwitcherPill(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
                 ) {
-                    RoleAvatar(role = currentRole, size = t.scale(18), fallbackIconScale = 0.75f)
+                    RoleAvatar(role = currentRole, size = t.scale(18))
                     Text(
                         text = roleName,
                         style = MaterialTheme.typography.labelMedium,
@@ -403,7 +403,7 @@ private fun RoleSwitcherPill(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
             ) {
-                RoleAvatar(role = currentRole, size = t.scale(18), fallbackIconScale = 0.75f)
+                RoleAvatar(role = currentRole, size = t.scale(18))
                 Text(
                     text = roleName,
                     style = MaterialTheme.typography.bodySmall,
