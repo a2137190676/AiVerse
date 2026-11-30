@@ -10,7 +10,7 @@ import java.time.ZoneId
  * 定时表达式解析（#318 P1，纯 JVM、不依赖 Android）。
  *
  * - cron：标准 5 字段（分 时 日 月 周），支持星号、每 n 步、单值、区间与逗号列表；
- * - 一次性：`in 30m` / `in 2h` / `in 1d` 延时；`at yyyy-MM-dd HH:mm` 定点；
+ * - 一次性：`in 1s` / `in 30m` / `in 2h` / `in 1d` 延时；`at yyyy-MM-dd HH:mm` 定点；
  *   `tomorrow HH:mm` 次日定点；其它描述保留为 NATURAL_LANGUAGE，留待后续模型解析。
  */
 object ScheduleParser {
@@ -53,9 +53,10 @@ object ScheduleParser {
     }
 
     private fun parseDelay(spec: String, now: Long): OneTimeTrigger? {
-        val match = Regex("""^(\d+)\s*(m|h|d)$""").matchEntire(spec) ?: return null
+        val match = Regex("""^(\d+)\s*(s|m|h|d)$""").matchEntire(spec) ?: return null
         val amount = match.groupValues[1].toLong()
         val ms = when (match.groupValues[2]) {
+            "s" -> amount * 1_000L
             "m" -> amount * 60_000L
             "h" -> amount * 3_600_000L
             "d" -> amount * 86_400_000L

@@ -122,7 +122,7 @@ import com.aiverse.feature.settings.presentation.component.SettingsGroup
 import com.aiverse.feature.settings.presentation.component.SettingsGroupHeader
 import com.aiverse.feature.settings.presentation.component.SettingsRow
 import com.aiverse.feature.settings.presentation.component.settingsPageBackground
-import com.aiverse.core.theme.LocalPluginUiStyle
+import com.aiverse.core.theme.pluginDrawerBackground
 import com.aiverse.feature.agent.domain.model.ChatSession
 import com.aiverse.feature.agent.domain.model.Role
 import com.aiverse.feature.agent.presentation.AgentUIState
@@ -381,7 +381,7 @@ fun ChatDrawerContent(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(LocalPluginUiStyle.current?.drawerColor ?: settingsPageBackground())
+            .background(pluginDrawerBackground(settingsPageBackground()))
             .windowInsetsPadding(
                 WindowInsets.systemBars.only(
                     WindowInsetsSides.Horizontal + WindowInsetsSides.Top

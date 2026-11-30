@@ -545,6 +545,8 @@ definePlugin({ handlers: {
 | `userBubbleOpacity` | 透明度 | 10–100（%） | 使用者气泡不透明度 |
 | `assistantBubbleOpacity` | 透明度 | 10–100（%） | AI 回复气泡不透明度 |
 | `chatPanelOpacity` | 透明度 | 10–100（%） | 聊天面板（输入框、悬浮面板、气泡等）不透明度 |
+| `topBarOpacity` | 透明度 | 10–100（%） | 聊天顶栏不透明度；颜色未声明时回退主题底色，随明暗主题自适应 |
+| `drawerOpacity` | 透明度 | 10–100（%） | 侧栏不透明度；颜色未声明时回退页面背景，随明暗主题自适应 |
 | `bubbleUserColor` | 颜色 | 语义令牌名 / 十六进制 | 使用者气泡底色 |
 | `bubbleUserTextColor` | 颜色 | 语义令牌名 / 十六进制 | 使用者气泡文字颜色 |
 | `topBarColor` | 颜色 | 语义令牌名 / 十六进制 | 聊天顶栏可选底色，默认不铺色 |

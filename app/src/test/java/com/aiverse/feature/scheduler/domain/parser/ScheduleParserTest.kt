@@ -47,6 +47,16 @@ class ScheduleParserTest {
     }
 
     @Test
+    fun oneTime_delayParsedFromSeconds() {
+        val now = 1_700_000_000_000L
+        val trigger = ScheduleParser.parseOneTime("in 1s", now)
+        assertNotNull(trigger)
+        assertEquals(TriggerType.DELAY, trigger!!.type)
+        assertEquals(1_000L, trigger.delayMs)
+        assertEquals(now + 1_000L, trigger.atMillis)
+    }
+
+    @Test
     fun oneTime_atParsedFromAt() {
         val trigger = ScheduleParser.parseOneTime("at 2025-01-15 09:00", 1_700_000_000_000L)
         assertNotNull(trigger)

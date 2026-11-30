@@ -80,6 +80,10 @@ const siteData = {
               "link": "/guide/goal"
             },
             {
+              "text": "定时任务",
+              "link": "/guide/scheduler"
+            },
+            {
               "text": "检查点与撤销",
               "link": "/guide/checkpoint"
             },
@@ -94,6 +98,10 @@ const siteData = {
             {
               "text": "文件浏览与代码编辑",
               "link": "/guide/files"
+            },
+            {
+              "text": "手绘画布",
+              "link": "/guide/canvas"
             },
             {
               "text": "Git 版本管理",
@@ -330,6 +338,10 @@ const siteData = {
               "link": "/en/guide/goal"
             },
             {
+              "text": "Scheduled Tasks",
+              "link": "/en/guide/scheduler"
+            },
+            {
               "text": "Checkpoints & Undo",
               "link": "/en/guide/checkpoint"
             },
@@ -344,6 +356,10 @@ const siteData = {
             {
               "text": "File Browsing & Code Editing",
               "link": "/en/guide/files"
+            },
+            {
+              "text": "Sketch Canvas",
+              "link": "/en/guide/canvas"
             },
             {
               "text": "Git Version Control",

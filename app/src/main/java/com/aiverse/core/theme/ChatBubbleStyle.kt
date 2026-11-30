@@ -58,6 +58,8 @@ data class PluginStyleOverride(
     val userBubbleOpacity: Int? = null,
     val assistantBubbleOpacity: Int? = null,
     val chatPanelOpacity: Int? = null,
+    val topBarOpacity: Int? = null,
+    val drawerOpacity: Int? = null,
     /** 颜色文本：语义令牌名或 `#RRGGBB` / `#AARRGGBB`，由主题按当前配色方案解析。 */
     val bubbleUserColor: String? = null,
     val bubbleUserTextColor: String? = null,
