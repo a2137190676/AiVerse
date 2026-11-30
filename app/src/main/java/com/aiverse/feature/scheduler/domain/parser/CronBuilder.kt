@@ -8,11 +8,11 @@ package com.aiverse.feature.scheduler.domain.parser
  */
 object CronBuilder {
 
-    /** 每 [interval] 分钟：`*/n * * * *`，interval 取值 1–59。 */
+    /** 每 [interval] 分钟步进触发，interval 取值 1–59。 */
     fun everyMinutes(interval: Int): String? =
         if (interval in 1..59) "*/$interval * * * *" else null
 
-    /** 每 [interval] 小时（整点触发）：`0 */n * * *`，interval 取值 1–23。 */
+    /** 每 [interval] 小时整点步进触发，interval 取值 1–23。 */
     fun everyHours(interval: Int): String? =
         if (interval in 1..23) "0 */$interval * * *" else null
 
