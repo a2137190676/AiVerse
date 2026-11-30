@@ -516,8 +516,10 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-ui:1.11.1")
 
-    // FloatingX：全局可拖动悬浮窗（参照 rikkahub-agent 的 FloatingWindow 实现），用于手机控制悬浮球
-    implementation("io.github.petterpx:floatingx-compose:2.3.7")
+    // FloatingX：全局可拖动悬浮窗（参照 rikkahub-agent 的 FloatingWindow 实现），用于手机控制悬浮球。
+    // 仅使用主模块的 FloatingX / FxGravity / IFxAppControl；不引入 floatingx-compose，其 Compose
+    // 集成扩展未被使用，且该 AAR 在本构建链路中存在重复类打包问题。
+    implementation("io.github.petterpx:floatingx:2.3.7")
 
     // Web 服务器（网页端）：Ktor CIO，端口 7676，托管 web-ui 静态资源 + REST/SSE API
     implementation("io.ktor:ktor-server-core:3.5.2")
