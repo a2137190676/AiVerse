@@ -83,6 +83,8 @@ class OverlayBallService : Service() {
     private var ballAlphaPercent: Int = ToolSafetySettingsRepository.DEFAULT_ALPHA_PERCENT
     /** 吸附动画；新拖动开始时取消进行中的动画。 */
     private var snapAnimator: ValueAnimator? = null
+    /** 长按面板内的手机控制状态详情行（当前动作 / 结果摘要）。 */
+    private var panelStatusView: TextView? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -264,7 +266,10 @@ class OverlayBallService : Service() {
     /** 订阅手机操控状态，轻量刷新徽标（服务长期存在时仅状态变化时回调）。 */
     private fun observePhoneControlStatus() {
         scope.launch {
-            phoneControlStatus.state.collect { state -> updateBallStatus(state) }
+            phoneControlStatus.state.collect { state ->
+                updateBallStatus(state)
+                refreshPanelStatus(state)
+            }
         }
     }
 
@@ -335,6 +340,35 @@ class OverlayBallService : Service() {
         runCatching {
             vibrator.vibrate(VibrationEffect.createWaveform(pattern, -1))
         }
+    }
+
+    /** 刷新长按面板内的手机控制状态详情行；面板未打开时直接返回。 */
+    private fun refreshPanelStatus(state: PhoneControlStatus.State) {
+        val view = panelStatusView ?: return
+        val text: String
+        val color: Int
+        when {
+            state.active -> {
+                text = state.currentAction?.takeIf { it.isNotBlank() }
+                    ?: getString(R.string.overlay_ball_status_running)
+                color = 0xFF3B82F6.toInt()
+            }
+            state.finished && state.success == false -> {
+                text = state.resultSummary ?: getString(R.string.overlay_ball_status_failed)
+                color = 0xFFEF4444.toInt()
+            }
+            state.finished -> {
+                text = state.resultSummary ?: getString(R.string.overlay_ball_status_done)
+                color = 0xFF34C759.toInt()
+            }
+            else -> {
+                text = ""
+                color = 0xFF9CA3AF.toInt()
+            }
+        }
+        view.text = text
+        view.setTextColor(color)
+        view.visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
     }
 
     /** 操控中单击悬浮球：提示当前状态，不切回应用（打破读屏死循环）。 */
@@ -450,6 +484,16 @@ class OverlayBallService : Service() {
             setOnClickListener { closePanel() }
         })
         content.addView(titleRow)
+
+        // 手机控制状态详情行：进行中显当前动作，结束显结果摘要，成败用颜色区分。
+        val statusRow = TextView(context).apply {
+            textSize = 13f
+            setTextColor(0xFF4B5563.toInt())
+            setPadding(0, dp(8), 0, dp(4))
+        }
+        panelStatusView = statusRow
+        content.addView(statusRow)
+        refreshPanelStatus(phoneControlStatus.state.value)
 
         // 大小滑块
         content.addView(
@@ -597,6 +641,7 @@ class OverlayBallService : Service() {
     private fun closePanel() {
         panelView?.let { view -> runCatching { windowManager?.removeView(view) } }
         panelView = null
+        panelStatusView = null
         // 开关仍开时保持悬浮球（重读最新大小与透明度）
         scope.launch {
             if (toolSafety.overlayBallEnabledFlow.first()) {
