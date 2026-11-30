@@ -66,6 +66,10 @@ abstract class SlashCommandModule {
 
     @Binds
     @IntoSet
+    abstract fun bindSkillsHandler(handler: SkillsHandler): ActionCommandHandler
+
+    @Binds
+    @IntoSet
     abstract fun bindThinkingHandler(handler: ThinkingHandler): ActionCommandHandler
 
     @Binds

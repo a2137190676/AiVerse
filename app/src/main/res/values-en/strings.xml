@@ -1635,6 +1635,7 @@
     <string name="slash_command_git_merge_pr_desc">Merge a pull request, e.g. #8</string>
     <string name="slash_command_back_desc">Back to parent commands</string>
     <string name="slash_command_mcp_desc">Open MCP servers</string>
+    <string name="slash_command_skills_desc">Open skill management</string>
     <string name="slash_command_thinking_desc">Open reasoning effort settings</string>
     <string name="slash_command_models_desc">Switch model</string>
     <string name="slash_command_web_search_desc">Toggle web search</string>

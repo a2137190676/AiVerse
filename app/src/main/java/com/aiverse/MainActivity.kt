@@ -1202,6 +1202,10 @@ fun AppNavigation(
                                         navController.navigate("settings?section=mcp&from=chat")
                                         if (!permanentDrawer) scope.launch { drawerState.close() }
                                     },
+                                    onOpenSkills = {
+                                        navController.navigate("settings?section=skills&from=chat")
+                                        if (!permanentDrawer) scope.launch { drawerState.close() }
+                                    },
                                     onOpenOptimizeModelSettings = {
                                         navController.navigate("settings?section=default_models&from=chat")
                                         if (!permanentDrawer) scope.launch { drawerState.close() }

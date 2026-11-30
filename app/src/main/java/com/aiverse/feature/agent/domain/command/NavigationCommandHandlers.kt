@@ -40,6 +40,18 @@ class McpHandler @Inject constructor() : ActionCommandHandler {
 }
 
 /**
+ * /skills —— 打开技能管理页。
+ */
+class SkillsHandler @Inject constructor() : ActionCommandHandler {
+    override val name = "skills"
+    override val descriptionRes = R.string.slash_command_skills_desc
+
+    override fun execute(context: SlashCommandContext, args: String) {
+        context.requestNavigation(SlashNavTarget.SKILLS)
+    }
+}
+
+/**
  * /thinking —— 打开思考强度设置。
  */
 class ThinkingHandler @Inject constructor() : ActionCommandHandler {
@@ -52,7 +64,7 @@ class ThinkingHandler @Inject constructor() : ActionCommandHandler {
 }
 
 /**
- * /models —— 切换模型。
+ * /models —— 打开聊天内模型选择抽屉。
  */
 class ModelsHandler @Inject constructor() : ActionCommandHandler {
     override val name = "models"

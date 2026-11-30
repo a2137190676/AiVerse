@@ -238,6 +238,7 @@ private fun String.toInitialSettingsSection(): SettingsSection? = when (this) {
     "providers" -> SettingsSection.Providers
     "plugins" -> SettingsSection.Plugins
     "mcp" -> SettingsSection.Mcp
+    "skills" -> SettingsSection.Skills
     "phoneControl" -> SettingsSection.PhoneControl
     "search_provider" -> SettingsSection.SearchProvider
     "default_models" -> SettingsSection.DefaultModels
