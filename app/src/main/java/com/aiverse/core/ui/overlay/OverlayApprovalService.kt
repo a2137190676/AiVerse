@@ -1,9 +1,12 @@
 package com.aiverse.core.ui.overlay
 
 import android.app.Service
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.graphics.Color
+import android.os.Build
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.IBinder
@@ -14,6 +17,7 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.app.NotificationCompat
 import com.aiverse.R
 import com.aiverse.feature.agent.domain.permission.PermissionChoice
 import com.aiverse.feature.agent.domain.permission.ToolPermissionPolicyEngine
@@ -53,6 +57,7 @@ class OverlayApprovalService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        startForegroundCompat()
         if (!Settings.canDrawOverlays(this)) {
             stopSelf()
             return
@@ -175,5 +180,27 @@ class OverlayApprovalService : Service() {
         return params
     }
 
+    private fun startForegroundCompat() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val nm = getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, getString(R.string.app_name), NotificationManager.IMPORTANCE_LOW)
+            )
+        }
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_menu_info_details)
+            .setContentTitle(getString(R.string.app_name))
+            .setContentText(getString(R.string.overlay_ball_notification))
+            .setOngoing(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .build()
+        runCatching { startForeground(NOTIFICATION_ID, notification) }
+    }
+
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    companion object {
+        private const val CHANNEL_ID = "approval_overlay"
+        private const val NOTIFICATION_ID = 11
+    }
 }
