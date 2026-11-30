@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -1063,7 +1064,7 @@ internal fun ChatInputBar(
                                     ) {
                                         Column(
                                             modifier = Modifier
-                                                .width(IntrinsicSize.Min)
+                                                .wrapContentWidth()
                                                 .padding(vertical = 4.dp)
                                         ) {
                                             RestoreMenuRow(
@@ -1250,7 +1251,7 @@ private fun RestoreMenuRow(
     else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
     Row(
         modifier = Modifier
-            .fillMaxWidth()
+            .wrapContentWidth()
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -1265,7 +1266,9 @@ private fun RestoreMenuRow(
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = tint
+            color = tint,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }
