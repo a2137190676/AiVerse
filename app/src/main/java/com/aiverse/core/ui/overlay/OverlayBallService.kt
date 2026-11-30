@@ -15,6 +15,9 @@ import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
@@ -70,6 +73,10 @@ class OverlayBallService : Service() {
     private var badgeView: View? = null
     /** 徽标进行中时的呼吸脉冲动画。 */
     private var badgePulse: ObjectAnimator? = null
+    /** 上一轮是否已进入完成态，用于只在结束边沿触发一次振动。 */
+    private var lastFinished = false
+    /** 本轮是否观测到进行中状态，避免历史残留结果态在首帧误触发振动。 */
+    private var activeSeen = false
     private var ballParams: WindowManager.LayoutParams? = null
     private var panelView: View? = null
     private var ballSizeDp: Int = DEFAULT_SIZE_DP
@@ -264,6 +271,10 @@ class OverlayBallService : Service() {
     /** 据手机操控状态渲染徽标：进行中蓝点脉冲、失败红、完成绿、空闲隐藏。 */
     private fun updateBallStatus(state: PhoneControlStatus.State) {
         val badge = badgeView ?: return
+        if (state.active) activeSeen = true
+        if (state.finished && !lastFinished && activeSeen) notifyFinished(state.success)
+        lastFinished = state.finished
+        if (!state.finished) activeSeen = false
         val color = when {
             state.active -> BADGE_COLOR_ACTIVE
             state.finished && state.success == false -> BADGE_COLOR_FAILED
@@ -309,6 +320,21 @@ class OverlayBallService : Service() {
         badgePulse?.cancel()
         badgePulse = null
         badgeView?.alpha = 1f
+    }
+
+    /** 任务结束反馈：成功短振一下，失败双长振。 */
+    private fun notifyFinished(success: Boolean?) {
+        val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        }
+        vibrator ?: return
+        val pattern = if (success == false) longArrayOf(0, 140, 90, 140) else longArrayOf(0, 70)
+        runCatching {
+            vibrator.vibrate(VibrationEffect.createWaveform(pattern, -1))
+        }
     }
 
     /** 操控中单击悬浮球：提示当前状态，不切回应用（打破读屏死循环）。 */

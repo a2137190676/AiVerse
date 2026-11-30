@@ -3104,7 +3104,7 @@
     <string name="phone_a11y">无障碍权限</string>
     <string name="phone_a11y_desc">能看屏幕、帮你点击</string>
     <string name="phone_a11y_ai_control">AI 控制手机</string>
-    <string name="phone_a11y_service_label">AI 控制手机</string>
+    <string name="phone_a11y_service_label">AiVerse 手机控制</string>
     <string name="phone_a11y_service_description">仅在你让 AI 操作手机时工作：读取屏幕文字并按你要求点击、输入、滑动；屏幕内容发给模型，操作时有悬浮条可随时停止；发送、付款、删除会先问你。AI 不代填密码验证码、不替你付款、不改系统设置与权限。</string>
     <string name="phone_on">已开启</string>
     <string name="phone_off">未开启</string>
