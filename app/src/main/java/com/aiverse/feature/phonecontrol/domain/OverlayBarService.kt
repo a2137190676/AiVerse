@@ -319,8 +319,8 @@ class OverlayBarService : Service() {
             contentDescription = context.getString(R.string.phone_overlay_expand_hint)
             when {
                 state.active -> {
-                    val initial = state.currentAction?.trim()?.take(1).orEmpty()
-                    text = if (initial.isEmpty()) "●" else "● $initial"
+                    val label = state.currentAction?.trim()?.take(6).orEmpty()
+                    text = if (label.isEmpty()) "●" else "● $label"
                     setTextColor(0xFF3B82F6.toInt())
                     startPulse()
                 }

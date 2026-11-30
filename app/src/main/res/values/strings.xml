@@ -2433,6 +2433,7 @@
     <string name="perm_global_auto_approve_desc">开启后所有会话不再逐次索要权限；灾难性删除与 Shizuku 仍拦截。</string>
     <string name="settings_permission_overlay">显示在其他应用上层</string>
     <string name="settings_permission_overlay_desc">允许在其他应用上方显示内容（插件悬浮窗、手机控制悬浮条需要）</string>
+    <string name="overlay_approval_notification">手机控制操作待确认</string>
     <string name="perm_global_auto_confirm_title">确认一键允许所有工具？</string>
     <string name="perm_global_auto_confirm_message">开启后，AI 调用工具（终端、服务器、MCP、文件等）不再逐次向你确认，直接执行。仅灾难性删除与 Shizuku 宿主系统操作仍会拦截。请谨慎操作。</string>
 
@@ -3103,7 +3104,7 @@
     <string name="phone_a11y">无障碍权限</string>
     <string name="phone_a11y_desc">能看屏幕、帮你点击</string>
     <string name="phone_a11y_ai_control">AI 控制手机</string>
-    <string name="phone_a11y_service_label">AI 控制手机</string>
+    <string name="phone_a11y_service_label">AiVerse 手机控制</string>
     <string name="phone_a11y_service_description">仅在你让 AI 操作手机时工作：读取屏幕文字并按你要求点击、输入、滑动；屏幕内容发给模型，操作时有悬浮条可随时停止；发送、付款、删除会先问你。AI 不代填密码验证码、不替你付款、不改系统设置与权限。</string>
     <string name="phone_on">已开启</string>
     <string name="phone_off">未开启</string>
