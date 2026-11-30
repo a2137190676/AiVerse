@@ -68,6 +68,7 @@ import com.aiverse.feature.agent.domain.tool.skill.LoadSkillTool
 import com.aiverse.feature.agent.domain.tool.skill.ManageSkillTool
 import com.aiverse.feature.agent.domain.tool.question.AskUserQuestionTool
 import com.aiverse.feature.agent.domain.tool.todo.TodoTool
+import com.aiverse.feature.agent.domain.tool.scheduler.SchedulerCreateTaskTool
 import com.aiverse.feature.agent.domain.tool.subagent.TaskTool
 import com.aiverse.feature.agent.domain.tool.subagent.MessageParentTool
 import com.aiverse.feature.agent.domain.tool.subagent.MessagePeerTool
@@ -439,6 +440,7 @@ object AgentModule {
         planModeTool: PlanModeTool,
         goalStatusTool: GoalStatusTool,
         todoTool: TodoTool,
+        schedulerCreateTaskTool: SchedulerCreateTaskTool,
         memoryTool: MemoryTool,
         taskTool: TaskTool,
         messageParentTool: MessageParentTool,
@@ -490,6 +492,7 @@ object AgentModule {
             register("planMode", planModeTool)
             register("goalStatus", goalStatusTool)
             register("todo", todoTool)
+            register("createScheduledTask", schedulerCreateTaskTool)
             register("memory", memoryTool)
             register("task", taskTool)
             register("messageParent", messageParentTool)
