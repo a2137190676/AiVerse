@@ -55,6 +55,15 @@ open class ToolPermissionPolicyEngine @Inject constructor(
         private const val MAX_CONFIRMED_PHONE_TASKS = 64
 
         /**
+         * 手机控制只读/导航动作：不写界面、不跨应用，会话内自动放行，不触发授权弹窗。
+         * 包含读屏、列出应用列表，以及返回/主页/最近任务/通知栏/快捷设置等全局导航按键；
+         * 通知栏与快捷设置面板本身是系统级窗口，在其上再弹授权窗会被系统盖住而卡住，故这类动作一律不弹窗。
+         */
+        private val PHONE_CONTROL_READONLY_ACTIONS = setOf(
+            "read_screen", "list_apps", "key_event"
+        )
+
+        /**
          * 合并后的终端会话工具：其 `start` 动作承载 shell 命令，需走指令级前缀匹配；
          * `send`/`read` 动作不承载命令，按整工具匹配。故在 [evaluate] 中按 action 路由。
          */
@@ -271,6 +280,12 @@ open class ToolPermissionPolicyEngine @Inject constructor(
      *   4) 其余（ASK，或 TASK 尚未确认）→ 需悬浮窗权限（未授予则 DENY），否则 ASK 且不可记忆。
      */
     private suspend fun evaluatePhoneControl(args: Map<String, JsonElement>, taskKey: String?): EvalResult {
+        val action = (args["action"] as? JsonPrimitive)?.content?.trim()?.lowercase().orEmpty()
+        // 只读/导航动作不写界面、不跨应用，会话内直接放行，不再逐次弹窗打扰；
+        // 通知栏/快捷设置等系统面板动作也走这里，避免授权窗被系统面板盖住而卡住。
+        if (action in PHONE_CONTROL_READONLY_ACTIONS) {
+            return EvalResult(Verdict.ALLOW, emptyList())
+        }
         val targetPackage = (args[PHONE_CONTROL_PACKAGE_ARG] as? JsonPrimitive)?.content?.trim().orEmpty()
         if (targetPackage.isNotEmpty() && targetPackage in phoneControlSettings.currentSettings().denyPackages) {
             return EvalResult(

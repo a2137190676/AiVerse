@@ -77,7 +77,8 @@ class PhoneControlTool @Inject constructor(
 
     override val description =
         "通过无障碍服务控制宿主手机：读屏（read_screen，返回当前屏幕可交互元素列表，如 `[1] 按钮 点赞`，AI 按文本定位元素 id）、点击元素（click_element，按 id 点击，不靠截图坐标）、按文本点击（click_text，按可见文本或 content_description 模糊定位后点击，图标按钮常只有描述）、打开应用（open_app，会等目标应用真正到前台再返回）、点击坐标（tap）、滑动（swipe）、长按（long_press）、输入文字（input_text）、按键（key_event）、列出已安装应用（list_apps）。" +
-            "需先开启手机控制的无障碍服务，无需 Shizuku 授权。超高危险操作，每次执行都需用户确认。"
+            "操作时优先留在当前应用内完成，不要为找输入框而主动打开浏览器、微信等无关第三方应用；只有任务明确要求切换到某应用时才用 open_app。" +
+            "需先开启手机控制的无障碍服务，无需 Shizuku 授权，手机操作失败也不要转调 Shizuku。写操作（点击/输入/打开应用等）执行前需用户确认。"
 
     override val permissionPolicy = ToolPermissionPolicy.ASK
     override val capabilities = setOf(ToolCapability.EXECUTE_COMMANDS)
