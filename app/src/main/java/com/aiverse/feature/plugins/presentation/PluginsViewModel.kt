@@ -35,7 +35,8 @@ import com.aiverse.feature.plugins.domain.PluginInstallResult
 import com.aiverse.feature.plugins.domain.PluginManager
 import com.aiverse.feature.plugins.domain.PluginPreview
 import com.aiverse.feature.plugins.domain.PluginPreviewResult
-import com.aiverse.feature.plugins.domain.memoryTogglePlugin
+import com.aiverse.feature.plugins.domain.BuiltinCapability
+import com.aiverse.feature.plugins.domain.builtinTogglePlugin
 import com.aiverse.feature.plugins.domain.newmodel.PluginPage
 import com.aiverse.feature.plugins.domain.newmodel.PluginUiEntry
 import com.aiverse.feature.plugins.overlay.PluginOverlayManager
@@ -57,6 +58,8 @@ import com.aiverse.feature.plugins.runtime.PluginTerminalRunner
 import com.aiverse.feature.plugins.runtime.PluginTipManager
 import com.aiverse.feature.plugins.runtime.PluginToolService
 import com.aiverse.feature.settings.data.repository.MemoryToggleRepository
+import com.aiverse.feature.settings.data.repository.SchedulerToggleRepository
+import com.aiverse.feature.settings.data.repository.TtsToggleRepository
 import com.aiverse.feature.workspace.data.repository.WorkspaceRepository
 import com.aiverse.feature.workspace.domain.FileAccessProvider
 import com.aiverse.feature.workspace.domain.PathHomeResolver
@@ -215,23 +218,43 @@ class PluginsViewModel @Inject constructor(
     private val sessionSourceService: com.aiverse.feature.plugins.runtime.PluginSessionHostService,
     private val httpService: PluginHttpService,
     private val providerService: com.aiverse.feature.plugins.runtime.PluginProviderService,
-    private val memoryToggleRepository: MemoryToggleRepository
+    private val memoryToggleRepository: MemoryToggleRepository,
+    private val ttsToggleRepository: TtsToggleRepository,
+    private val schedulerToggleRepository: SchedulerToggleRepository
 ) : ViewModel() {
 
     /**
-     * 已安装列表：把记忆「伪插件」以开关条目形式插在列表头部（`isMemoryToggle` 标记），
-     * 其后是 [PluginManager.plugins] 的真实插件。记忆启停不进注册表，只写
-     * [MemoryToggleRepository]（见 [setMemoryEnabled]），UI 据标记跳过图标/版本标签/卸载/详情。
-     * `installDir` 与真实插件的安装目录同根（[PluginManager.manifestDir]），仅作占位、不落盘。
+     * 已安装列表：内置能力「伪插件」（记忆 / 朗读 / 定时任务）以开关条目形式插在列表头部，
+     * 其后是 [PluginManager.plugins] 的真实插件。内置能力启停不进注册表，只写对应 DataStore；
+     * UI 据 [InstalledPlugin.builtinCapability] 跳过图标/版本标签/卸载/详情。
      */
     val plugins: StateFlow<List<InstalledPlugin>> =
-        combine(manager.plugins, memoryToggleRepository.enabledFlow) { installed, memoryEnabled ->
-            listOf(memoryTogglePlugin(enabled = memoryEnabled, pluginsRoot = manager.manifestDir)) + installed
+        combine(
+            manager.plugins,
+            memoryToggleRepository.enabledFlow,
+            ttsToggleRepository.enabledFlow,
+            schedulerToggleRepository.enabledFlow
+        ) { installed, memoryEnabled, ttsEnabled, schedulerEnabled ->
+            listOf(
+                builtinTogglePlugin(BuiltinCapability.MEMORY, memoryEnabled, manager.manifestDir),
+                builtinTogglePlugin(BuiltinCapability.TTS, ttsEnabled, manager.manifestDir),
+                builtinTogglePlugin(BuiltinCapability.SCHEDULER, schedulerEnabled, manager.manifestDir)
+            ) + installed
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    /** 记忆「伪插件」的启停：只持久化到 DataStore，[plugins] 头部的记忆条目随之刷新。 */
+    /** 记忆「伪插件」的启停：只持久化到 DataStore，头部记忆条目随之刷新。 */
     fun setMemoryEnabled(enabled: Boolean) {
         viewModelScope.launch(Dispatchers.IO) { memoryToggleRepository.setEnabled(enabled) }
+    }
+
+    /** 朗读「伪插件」的启停。 */
+    fun setTtsEnabled(enabled: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) { ttsToggleRepository.setEnabled(enabled) }
+    }
+
+    /** 定时任务「伪插件」的启停。 */
+    fun setSchedulerEnabled(enabled: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) { schedulerToggleRepository.setEnabled(enabled) }
     }
 
     val loaded: StateFlow<Boolean> = manager.isLoaded
