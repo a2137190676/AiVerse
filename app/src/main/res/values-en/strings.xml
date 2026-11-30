@@ -1281,6 +1281,7 @@
     <string name="auth_grant_fallback">Just use export &amp; import instead</string>
     <string name="auth_grant_fallback_hint">Skip the temporary grant and open the existing backup screen to export and import manually</string>
     <string name="auth_grant_allow">Allow &amp; share</string>
+    <string name="auth_grant_exporting">Backing up, please wait…</string>
     <string name="beta_handoff_prompt_title">Import data from the release build</string>
     <string name="beta_handoff_prompt_body">The release build of AiVerse is already installed on this device. You can authorize it to hand its data straight to the beta build, without exporting a file and importing it by hand.</string>
 
