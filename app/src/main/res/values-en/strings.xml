@@ -1036,6 +1036,10 @@
     <string name="sketch_discard_message">You have drawn something. Leaving will discard the current sketch.</string>
     <string name="sketch_discard_leave">Discard</string>
     <string name="sketch_discard_stay">Keep drawing</string>
+    <string name="sketch_clear_title">Clear sketch?</string>
+    <string name="sketch_clear_message">All strokes will be cleared and cannot be restored by undo.</string>
+    <string name="sketch_clear_confirm">Clear</string>
+    <string name="sketch_clear_cancel">Keep drawing</string>
     <string name="chat_reasoning_effort">Reasoning effort</string>
     <string name="chat_reasoning_effort_none">None</string>
     <string name="chat_reasoning_effort_auto">Auto</string>

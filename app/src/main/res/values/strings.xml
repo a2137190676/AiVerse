@@ -1036,6 +1036,10 @@
     <string name="sketch_discard_message">已有笔迹，退出将丢失当前草图。</string>
     <string name="sketch_discard_leave">放弃</string>
     <string name="sketch_discard_stay">继续绘制</string>
+    <string name="sketch_clear_title">清空草图？</string>
+    <string name="sketch_clear_message">将清空全部笔迹，且无法通过撤销恢复。</string>
+    <string name="sketch_clear_confirm">清空</string>
+    <string name="sketch_clear_cancel">继续绘制</string>
     <string name="chat_reasoning_effort">思考强度</string>
     <string name="chat_reasoning_effort_none">不思考</string>
     <string name="chat_reasoning_effort_auto">自动</string>

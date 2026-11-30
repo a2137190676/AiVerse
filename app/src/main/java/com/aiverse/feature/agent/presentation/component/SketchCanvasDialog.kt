@@ -29,14 +29,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -60,6 +63,7 @@ import androidx.core.view.WindowCompat
 import com.aiverse.R
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.Check
+import compose.icons.feathericons.Trash2
 import compose.icons.feathericons.X
 import com.aiverse.core.theme.Brand
 import com.aiverse.core.theme.Radius
@@ -71,6 +75,7 @@ private data class SketchStroke(
     val tool: SketchTool,
     val color: Color,
     val width: Float,
+    /** 归一化到画纸尺寸的相对坐标（0..1），旋转 / 改尺寸后按比例换算，避免错位裁切。 */
     val points: List<Offset>
 )
 
@@ -98,14 +103,27 @@ internal fun SketchCanvasDialog(
     onDismiss: () -> Unit,
     onConfirm: (Bitmap) -> Unit
 ) {
-    val strokes = remember { mutableStateListOf<SketchStroke>() }
+    // 笔迹与工具选择进入可保存状态，配置变化（深浅色 / 字号 / 语言 / 旋转）重建后不丢失。
+    var toolName by rememberSaveable { mutableStateOf(SketchTool.PEN.name) }
+    val tool = runCatching { SketchTool.valueOf(toolName) }.getOrDefault(SketchTool.PEN)
+    var colorArgb by rememberSaveable { mutableStateOf(Brand.Blue.toArgb()) }
+    val color = Color(colorArgb)
+    var penWidthDp by rememberSaveable { mutableStateOf(8f) }
+    var eraserWidthDp by rememberSaveable { mutableStateOf(24f) }
+    val savedEncodedState = rememberSaveable { mutableStateOf("") }
+    val strokes = remember {
+        mutableStateListOf<SketchStroke>().apply { addAll(decodeStrokes(savedEncodedState.value)) }
+    }
     val redoStack = remember { mutableStateListOf<SketchStroke>() }
-    var tool by remember { mutableStateOf(SketchTool.PEN) }
-    var color by remember { mutableStateOf(Brand.Blue) }
-    var penWidthDp by remember { mutableStateOf(8f) }
-    var eraserWidthDp by remember { mutableStateOf(24f) }
-    var showDiscard by remember { mutableStateOf(false) }
+
+    var showDiscard by rememberSaveable { mutableStateOf(false) }
+    var showClearConfirm by rememberSaveable { mutableStateOf(false) }
     var paperSize by remember { mutableStateOf(IntSize(1080, 1080)) }
+
+    // 笔迹变化后回写可保存状态，供下次重建恢复。
+    LaunchedEffect(strokes.size, strokes.lastOrNull()) {
+        savedEncodedState.value = encodeStrokes(strokes)
+    }
 
     val hasInk = strokes.isNotEmpty()
     val density = LocalDensity.current
@@ -139,7 +157,7 @@ internal fun SketchCanvasDialog(
                     .statusBarsPadding()
                     .navigationBarsPadding()
             ) {
-                // 顶栏：取消 / 标题 / 确认
+                // 顶栏：取消 / 标题 / 清空（破坏性操作，图标化上移）/ 确认
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -159,6 +177,17 @@ internal fun SketchCanvasDialog(
                         color = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.weight(1f)
                     )
+                    IconButton(
+                        enabled = hasInk,
+                        onClick = { showClearConfirm = true }
+                    ) {
+                        Icon(
+                            FeatherIcons.Trash2,
+                            contentDescription = stringResource(R.string.sketch_clear),
+                            tint = if (hasInk) MaterialTheme.colorScheme.onSurfaceVariant
+                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                        )
+                    }
                     IconButton(onClick = { onConfirm(renderBitmap(strokes, paperSize)) }) {
                         Icon(
                             FeatherIcons.Check,
@@ -182,16 +211,28 @@ internal fun SketchCanvasDialog(
                         modifier = Modifier.fillMaxSize().pointerInput(tool, color, currentWidthDp) {
                             detectDragGestures(
                                 onDragStart = { start ->
+                                    val w = paperSize.width.coerceAtLeast(1)
+                                    val h = paperSize.height.coerceAtLeast(1)
                                     val widthPx = with(density) { currentWidthDp.dp.toPx() }
-                                    strokes.add(SketchStroke(tool, color, widthPx, listOf(start)))
+                                    strokes.add(
+                                        SketchStroke(
+                                            tool,
+                                            color,
+                                            widthPx,
+                                            listOf(Offset(start.x / w, start.y / h))
+                                        )
+                                    )
                                     redoStack.clear()
                                 },
                                 onDrag = { _, delta ->
                                     val index = strokes.lastIndex
                                     if (index < 0) return@detectDragGestures
+                                    val w = paperSize.width.coerceAtLeast(1)
+                                    val h = paperSize.height.coerceAtLeast(1)
                                     val last = strokes[index]
+                                    val frac = Offset(delta.x / w, delta.y / h)
                                     strokes[index] = last.copy(
-                                        points = last.points + (last.points.last() + delta)
+                                        points = last.points + (last.points.last() + frac)
                                     )
                                 },
                                 onDragEnd = { },
@@ -203,7 +244,7 @@ internal fun SketchCanvasDialog(
                     }
                 }
 
-                // 工具条
+                // 工具条：主排只留撤销 / 重做 / 橡皮 / 画笔
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -225,18 +266,13 @@ internal fun SketchCanvasDialog(
                             label = stringResource(R.string.sketch_redo)
                         )
                         ToolAction(
-                            enabled = hasInk,
-                            onClick = { strokes.clear(); redoStack.clear() },
-                            label = stringResource(R.string.sketch_clear)
-                        )
-                        ToolAction(
                             active = tool == SketchTool.ERASER,
-                            onClick = { tool = SketchTool.ERASER },
+                            onClick = { toolName = SketchTool.ERASER.name },
                             label = stringResource(R.string.sketch_eraser)
                         )
                         ToolAction(
                             active = tool == SketchTool.PEN,
-                            onClick = { tool = SketchTool.PEN },
+                            onClick = { toolName = SketchTool.PEN.name },
                             label = stringResource(R.string.sketch_pen)
                         )
                     }
@@ -250,7 +286,7 @@ internal fun SketchCanvasDialog(
                             ColorSwatch(
                                 color = swatch,
                                 selected = color == swatch,
-                                onClick = { color = swatch }
+                                onClick = { colorArgb = swatch.toArgb() }
                             )
                         }
                         Spacer(Modifier.weight(1f))
@@ -297,6 +333,37 @@ internal fun SketchCanvasDialog(
             }
         )
     }
+
+    if (showClearConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearConfirm = false },
+            title = { Text(stringResource(R.string.sketch_clear_title)) },
+            text = { Text(stringResource(R.string.sketch_clear_message)) },
+            confirmButton = {
+                Text(
+                    text = stringResource(R.string.sketch_clear_confirm),
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(Radius.sm))
+                        .padding(Spacing.sm)
+                        .clickable {
+                            strokes.clear()
+                            redoStack.clear()
+                            showClearConfirm = false
+                        }
+                )
+            },
+            dismissButton = {
+                Text(
+                    text = stringResource(R.string.sketch_clear_cancel),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(Radius.sm))
+                        .padding(Spacing.sm)
+                        .clickable { showClearConfirm = false }
+                )
+            }
+        )
+    }
 }
 
 @Composable
@@ -328,24 +395,19 @@ private fun ColorSwatch(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    // 选中环按底色明度取黑白对比色，不套主题主色，避免取色圆被染成蓝色而看不出所选颜色。
-    val ringColor = if (!selected) {
-        MaterialTheme.colorScheme.outlineVariant
-    } else if (color.luminance() > 0.5f) {
-        Color.Black
+    // 填充始终保留所选颜色本身；选中态靠对比色细环 + 轻微放大弹出分辨，不把圆面染成固定白 / 蓝。
+    val ringColor = if (selected) {
+        if (color.luminance() > 0.5f) Color.Black else Color.White
     } else {
-        Color.White
+        MaterialTheme.colorScheme.outlineVariant
     }
     Box(
         modifier = Modifier
             .size(Spacing.lg)
+            .scale(if (selected) 1.12f else 1f)
             .clip(CircleShape)
             .background(color)
-            .border(
-                if (selected) Spacing.sm else Spacing.xs,
-                ringColor,
-                CircleShape
-            )
+            .border(Spacing.xs, ringColor, CircleShape)
             .clickable(onClick = onClick)
     )
 }
@@ -382,9 +444,13 @@ private fun WidthSwatch(
 }
 
 private fun DrawScope.drawStroke(stroke: SketchStroke) {
+    val paperWidth = size.width
+    val paperHeight = size.height
     val path = Path().apply {
         stroke.points.forEachIndexed { index, point ->
-            if (index == 0) moveTo(point.x, point.y) else lineTo(point.x, point.y)
+            val x = point.x * paperWidth
+            val y = point.y * paperHeight
+            if (index == 0) moveTo(x, y) else lineTo(x, y)
         }
     }
     drawPath(
@@ -415,10 +481,37 @@ private fun renderBitmap(strokes: List<SketchStroke>, size: IntSize): Bitmap {
         paint.strokeWidth = stroke.width
         val path = AndroidPath().apply {
             stroke.points.forEachIndexed { index, point ->
-                if (index == 0) moveTo(point.x, point.y) else lineTo(point.x, point.y)
+                val x = point.x * width
+                val y = point.y * height
+                if (index == 0) moveTo(x, y) else lineTo(x, y)
             }
         }
         canvas.drawPath(path, paint)
     }
     return bitmap
+}
+
+private fun encodeStrokes(strokes: List<SketchStroke>): String =
+    strokes.joinToString(";;") { stroke ->
+        val points = stroke.points.joinToString(";") { "${it.x},${it.y}" }
+        "${stroke.tool.name}|${stroke.color.toArgb()}|${stroke.width}|$points"
+    }
+
+private fun decodeStrokes(raw: String): List<SketchStroke> {
+    if (raw.isBlank()) return emptyList()
+    return raw.split(";;").mapNotNull { entry ->
+        val parts = entry.split("|")
+        if (parts.size < 4) return@mapNotNull null
+        val tool = runCatching { SketchTool.valueOf(parts[0]) }.getOrNull() ?: return@mapNotNull null
+        val colorArgb = parts[1].toIntOrNull() ?: return@mapNotNull null
+        val width = parts[2].toFloatOrNull() ?: return@mapNotNull null
+        val points = parts[3].split(";").mapNotNull { pair ->
+            val xy = pair.split(",")
+            if (xy.size != 2) return@mapNotNull null
+            val x = xy[0].toFloatOrNull() ?: return@mapNotNull null
+            val y = xy[1].toFloatOrNull() ?: return@mapNotNull null
+            Offset(x, y)
+        }
+        SketchStroke(tool, Color(colorArgb), width, points)
+    }
 }
