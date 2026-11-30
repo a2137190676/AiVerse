@@ -586,7 +586,9 @@ fun AIEditorTheme(
                             topBarTextColor = tokens.topBarTextColor.asPluginColor(scheme, semantic),
                             drawerColor = tokens.drawerColor.asPluginColor(scheme, semantic),
                             drawerTextColor = tokens.drawerTextColor.asPluginColor(scheme, semantic),
-                            iconColor = tokens.iconColor.asPluginColor(scheme, semantic)
+                            iconColor = tokens.iconColor.asPluginColor(scheme, semantic),
+                            topBarOpacity = tokens.topBarOpacity,
+                            drawerOpacity = tokens.drawerOpacity
                         )
                     }
                 }
@@ -609,7 +611,9 @@ data class PluginUiStyle(
     val topBarTextColor: Color? = null,
     val drawerColor: Color? = null,
     val drawerTextColor: Color? = null,
-    val iconColor: Color? = null
+    val iconColor: Color? = null,
+    val topBarOpacity: Int? = null,
+    val drawerOpacity: Int? = null
 )
 
 /** 插件外观颜色覆盖；无插件声明时为 null，渲染端全部回退现有取色路径。 */
@@ -648,6 +652,33 @@ internal fun String?.asPluginColor(
 /** 插件顶栏标题/文字色；未声明时为 null，渲染端回退现有取色。 */
 @Composable
 internal fun pluginTopBarTextColor(): Color? = LocalPluginUiStyle.current?.topBarTextColor
+
+/**
+ * 插件顶栏底色（issue #353）：与气泡同一套「颜色随主题、透明度单独套」机制。
+ * - 颜色未显式声明时回退当前主题 surface，深色模式自动变深色，不再被固定浅色压住；
+ * - `topBarOpacity` 是独立百分比透明度 token，单独套在解析后的颜色上，不把透明度写死进 hex；
+ * - 颜色与透明度都未声明时返回 null，顶栏保持 #269 的透明融合效果。
+ */
+@Composable
+internal fun pluginTopBarBackground(): Color? {
+    val style = LocalPluginUiStyle.current
+    if (style == null || (style.topBarColor == null && style.topBarOpacity == null)) return null
+    val base = style.topBarColor ?: MaterialTheme.colorScheme.surface
+    val opacity = style.topBarOpacity
+    return if (opacity != null) base.copy(alpha = (opacity / 100f).coerceIn(0f, 1f)) else base
+}
+
+/**
+ * 插件侧栏底色（issue #353）：颜色未显式声明时回退 [fallback]（宿主页面背景，随主题），
+ * `drawerOpacity` 作为独立百分比透明度 token 单独套在底色上；未声明着色时保持回退实色。
+ */
+@Composable
+internal fun pluginDrawerBackground(fallback: Color): Color {
+    val style = LocalPluginUiStyle.current
+    val base = style?.drawerColor ?: fallback
+    val opacity = style?.drawerOpacity
+    return if (opacity != null) base.copy(alpha = (opacity / 100f).coerceIn(0f, 1f)) else base
+}
 
 /**
  * 插件侧栏条目文字色：未声明时回退传入的默认取色，保持无插件时外观不变。
