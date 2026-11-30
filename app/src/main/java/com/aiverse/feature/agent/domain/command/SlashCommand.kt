@@ -88,4 +88,16 @@ interface SlashCommandContext {
      * `enable` / `disable` / `delete <id>` 启停与删除。
      */
     fun manageScheduledTask(rawArgs: String)
+
+    /** /new —— 新建（复用空）当前会话。 */
+    fun openNewSession()
+
+    /** /web-search —— 切换联网搜索开关。 */
+    fun toggleWebSearchCommand()
+
+    /** 导航类命令：上报需要打开的面板/页面目标，由 UI 层接到现有打开回调。 */
+    fun requestNavigation(target: SlashNavTarget)
+
+    /** /export —— 把当前会话全量消息导出为 Markdown 文件落到工作区导出目录。 */
+    fun exportCurrentSession()
 }

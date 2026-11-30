@@ -1628,6 +1628,16 @@
     <string name="slash_command_goal_desc">设定会话持续目标，AI 自主循环推进至达成或预算耗尽</string>
     <string name="slash_command_help_desc">检索 AiVerse 官网文档，智能改写关键词搜索并附来源链接回答</string>
     <string name="slash_command_schedule_desc">创建、查看、启停或删除定时任务</string>
+    <string name="slash_command_new_desc">新建当前会话</string>
+    <string name="slash_command_terminal_desc">打开终端</string>
+    <string name="slash_command_git_desc">打开 Git 操作</string>
+    <string name="slash_command_mcp_desc">打开 MCP 服务器</string>
+    <string name="slash_command_thinking_desc">打开思考强度设置</string>
+    <string name="slash_command_models_desc">切换模型</string>
+    <string name="slash_command_web_search_desc">切换联网搜索开关</string>
+    <string name="slash_command_web_search_list_desc">打开搜索提供商设置</string>
+    <string name="slash_command_workspace_desc">切换工作区</string>
+    <string name="slash_command_export_desc">导出当前会话为 Markdown 文件</string>
     <string name="retry_error_rate_limit">速率限制</string>
     <string name="retry_error_server_overloaded">服务器负载过高</string>
     <string name="retry_error_server">服务端错误</string>

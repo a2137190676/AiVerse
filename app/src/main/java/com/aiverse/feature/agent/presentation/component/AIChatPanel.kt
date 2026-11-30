@@ -1,6 +1,7 @@
 package com.aiverse.feature.agent.presentation.component
 
 import android.content.ClipData
+import com.aiverse.feature.agent.domain.command.SlashNavTarget
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -1414,6 +1415,19 @@ fun AIChatPanel(
                         duration = SnackbarDuration.Short
                     )
                 }
+            }
+        }
+    }
+
+    // 斜杠命令触发的导航事件：映射到现有面板/页面打开回调。
+    LaunchedEffect(Unit) {
+        viewModel.navEvents.collect { target ->
+            when (target) {
+                SlashNavTarget.MCP -> onOpenMcp()
+                SlashNavTarget.MODELS -> onOpenProviders()
+                SlashNavTarget.THINKING -> onOpenOptimizeModelSettings()
+                SlashNavTarget.WEB_SEARCH_PROVIDERS -> onOpenSearchProviders()
+                SlashNavTarget.TERMINAL, SlashNavTarget.GIT, SlashNavTarget.WORKSPACE -> Unit
             }
         }
     }

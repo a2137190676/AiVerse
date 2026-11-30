@@ -39,4 +39,44 @@ abstract class SlashCommandModule {
     @Binds
     @IntoSet
     abstract fun bindScheduleCommandHandler(handler: ScheduleCommandHandler): ActionCommandHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindNewSessionHandler(handler: NewSessionHandler): ActionCommandHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindToggleWebSearchHandler(handler: ToggleWebSearchHandler): ActionCommandHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindExportSessionHandler(handler: ExportSessionHandler): ActionCommandHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindTerminalHandler(handler: TerminalHandler): ActionCommandHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindGitHandler(handler: GitHandler): ActionCommandHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindMcpHandler(handler: McpHandler): ActionCommandHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindThinkingHandler(handler: ThinkingHandler): ActionCommandHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindModelsHandler(handler: ModelsHandler): ActionCommandHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindWebSearchProvidersHandler(handler: WebSearchProvidersHandler): ActionCommandHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindWorkspaceHandler(handler: WorkspaceHandler): ActionCommandHandler
 }

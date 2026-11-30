@@ -1628,6 +1628,16 @@
     <string name="slash_command_goal_desc">Set a session goal; the AI loops autonomously until done or the budget runs out</string>
     <string name="slash_command_help_desc">Search the AiVerse docs site with smart keyword rewrites and answer with source links</string>
     <string name="slash_command_schedule_desc">Create, list, enable, disable or delete scheduled tasks</string>
+    <string name="slash_command_new_desc">Start a new session</string>
+    <string name="slash_command_terminal_desc">Open the terminal</string>
+    <string name="slash_command_git_desc">Open Git actions</string>
+    <string name="slash_command_mcp_desc">Open MCP servers</string>
+    <string name="slash_command_thinking_desc">Open reasoning effort settings</string>
+    <string name="slash_command_models_desc">Switch model</string>
+    <string name="slash_command_web_search_desc">Toggle web search</string>
+    <string name="slash_command_web_search_list_desc">Open search provider settings</string>
+    <string name="slash_command_workspace_desc">Switch workspace</string>
+    <string name="slash_command_export_desc">Export this session as a Markdown file</string>
     <string name="retry_error_rate_limit">Rate limit</string>
     <string name="retry_error_server_overloaded">Server overloaded</string>
     <string name="retry_error_server">Server error</string>
