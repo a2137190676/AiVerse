@@ -14,6 +14,7 @@
 | 角色系统 | 为会话绑定 AI 人设，可自定义与启停，新建会话沿用上次角色（1.0.3 起） → [文档](https://www.aivapp.cn/guide/roles) |
 | 运行模式（四种模式） | Build / Plan / Auto / Expert 的权限控制与场景 → [文档](https://www.aivapp.cn/guide/modes) |
 | 会话目标（Goal） | `/goal` 设定目标，AI 自主循环推进至达成或预算耗尽（1.0.0 起）→ [文档](https://www.aivapp.cn/guide/goal) |
+| 定时任务 | 按 cron 或一次性时间让 AI 到点自动执行指令，支持失败重试、执行约束、历史记录与标签批量管理（1.0.6 起）→ [文档](https://www.aivapp.cn/guide/scheduler) |
 | 检查点与撤销 | AI 修改前自动快照，支持一键安全回滚 → [文档](https://www.aivapp.cn/guide/checkpoint) |
 | 终端交互 | 多标签会话、辅助按键栏、配色与字体设置 → [文档](https://www.aivapp.cn/guide/terminal) |
 | 内置浏览器 | WebView 浏览器，支持 AI 自动化操作网页（导航、点击、填表、截图等），书签 / 历史记录 / 主页 / 手动截图（书签等 1.0.3 起）→ [文档](https://www.aivapp.cn/guide/browser) |

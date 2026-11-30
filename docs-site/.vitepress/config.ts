@@ -80,6 +80,10 @@ const siteData = {
               "link": "/guide/goal"
             },
             {
+              "text": "定时任务",
+              "link": "/guide/scheduler"
+            },
+            {
               "text": "检查点与撤销",
               "link": "/guide/checkpoint"
             },
@@ -332,6 +336,10 @@ const siteData = {
             {
               "text": "Session Goal",
               "link": "/en/guide/goal"
+            },
+            {
+              "text": "Scheduled Tasks",
+              "link": "/en/guide/scheduler"
             },
             {
               "text": "Checkpoints & Undo",

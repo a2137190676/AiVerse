@@ -14,6 +14,7 @@ Entries marked with a version (e.g. "since 1.0.0") were introduced in that versi
 | [Roles](https://www.aivapp.cn/en/guide/roles) | Bind an AI persona to a session, customizable and toggleable; new sessions reuse the last role (since 1.0.3) |
 | [Modes (four modes)](https://www.aivapp.cn/en/guide/modes) | Permission control and use cases for Build / Plan / Auto / Expert |
 | [Session goal](https://www.aivapp.cn/en/guide/goal) | `/goal` sets a target and the AI loops toward it until done or the budget runs out (since 1.0.0) |
+| [Scheduled tasks](https://www.aivapp.cn/en/guide/scheduler) | Run an instruction at a cron or one-time schedule, with retries, execution constraints, history and tag-based batch management (since 1.0.6) |
 | [Checkpoints & undo](https://www.aivapp.cn/en/guide/checkpoint) | Automatic snapshot before AI edits, one-tap safe rollback |
 | [Terminal](https://www.aivapp.cn/en/guide/terminal) | Multi-tab sessions, auxiliary key bar, color and font settings |
 | [Built-in browser](https://www.aivapp.cn/en/guide/browser) | WebView browser the AI can drive (navigate, click, fill forms, screenshot); bookmarks, history, home page and manual screenshots (since 1.0.3) |
