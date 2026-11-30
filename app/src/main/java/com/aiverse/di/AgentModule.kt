@@ -12,6 +12,8 @@ import com.aiverse.feature.agent.data.local.dao.LlmCallRecordDao
 import com.aiverse.feature.agent.data.local.dao.RoleDao
 import com.aiverse.feature.agent.data.local.dao.TodoItemDao
 import com.aiverse.feature.backup.data.local.dao.BackupTargetDao
+import com.aiverse.feature.scheduler.data.local.dao.ScheduledTaskDao
+import com.aiverse.feature.scheduler.data.local.dao.TaskExecutionLogDao
 import com.aiverse.feature.settings.data.local.dao.AIProviderDao
 import com.aiverse.feature.settings.domain.repository.AIProviderRepository
 import com.aiverse.feature.agent.data.local.database.AgentDatabase
@@ -66,6 +68,7 @@ import com.aiverse.feature.agent.domain.tool.skill.LoadSkillTool
 import com.aiverse.feature.agent.domain.tool.skill.ManageSkillTool
 import com.aiverse.feature.agent.domain.tool.question.AskUserQuestionTool
 import com.aiverse.feature.agent.domain.tool.todo.TodoTool
+import com.aiverse.feature.agent.domain.tool.scheduler.SchedulerCreateTaskTool
 import com.aiverse.feature.agent.domain.tool.subagent.TaskTool
 import com.aiverse.feature.agent.domain.tool.subagent.MessageParentTool
 import com.aiverse.feature.agent.domain.tool.subagent.MessagePeerTool
@@ -200,6 +203,18 @@ object AgentModule {
     @Singleton
     fun provideRoleDao(database: AgentDatabase): RoleDao {
         return database.roleDao()
+    }
+
+    @Provides
+    @Singleton
+    fun provideScheduledTaskDao(database: AgentDatabase): ScheduledTaskDao {
+        return database.scheduledTaskDao()
+    }
+
+    @Provides
+    @Singleton
+    fun provideTaskExecutionLogDao(database: AgentDatabase): TaskExecutionLogDao {
+        return database.taskExecutionLogDao()
     }
 
     @Provides
@@ -425,6 +440,7 @@ object AgentModule {
         planModeTool: PlanModeTool,
         goalStatusTool: GoalStatusTool,
         todoTool: TodoTool,
+        schedulerCreateTaskTool: SchedulerCreateTaskTool,
         memoryTool: MemoryTool,
         taskTool: TaskTool,
         messageParentTool: MessageParentTool,
@@ -476,6 +492,7 @@ object AgentModule {
             register("planMode", planModeTool)
             register("goalStatus", goalStatusTool)
             register("todo", todoTool)
+            register("createScheduledTask", schedulerCreateTaskTool)
             register("memory", memoryTool)
             register("task", taskTool)
             register("messageParent", messageParentTool)

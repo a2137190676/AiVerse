@@ -22,9 +22,13 @@ import com.aiverse.feature.settings.data.local.entity.AIProviderEntity
 import com.aiverse.feature.workspace.data.local.dao.RemoteConnectionDao
 import com.aiverse.feature.workspace.data.local.entity.RemoteConnectionEntity
 import com.aiverse.feature.workspace.data.local.entity.RemoteMountEntity
+import com.aiverse.feature.scheduler.data.local.dao.ScheduledTaskDao
+import com.aiverse.feature.scheduler.data.local.dao.TaskExecutionLogDao
+import com.aiverse.feature.scheduler.data.local.entity.ScheduledTaskEntity
+import com.aiverse.feature.scheduler.data.local.entity.TaskExecutionLogEntity
 
 @Database(
-    entities = [AgentMessageEntity::class, ChatSessionEntity::class, AIProviderEntity::class, RemoteConnectionEntity::class, RemoteMountEntity::class, TodoItemEntity::class, CheckpointEntity::class, CheckpointFileSnapshotEntity::class, LlmCallRecordEntity::class, BackupTargetEntity::class, RoleEntity::class],
+    entities = [AgentMessageEntity::class, ChatSessionEntity::class, AIProviderEntity::class, RemoteConnectionEntity::class, RemoteMountEntity::class, TodoItemEntity::class, CheckpointEntity::class, CheckpointFileSnapshotEntity::class, LlmCallRecordEntity::class, BackupTargetEntity::class, RoleEntity::class, ScheduledTaskEntity::class, TaskExecutionLogEntity::class],
     version = AgentDatabase.SCHEMA_VERSION,
     exportSchema = true
 )
@@ -38,9 +42,11 @@ abstract class AgentDatabase : RoomDatabase() {
     abstract fun llmCallRecordDao(): LlmCallRecordDao
     abstract fun backupTargetDao(): BackupTargetDao
     abstract fun roleDao(): RoleDao
+    abstract fun scheduledTaskDao(): ScheduledTaskDao
+    abstract fun taskExecutionLogDao(): TaskExecutionLogDao
 
     companion object {
-        const val SCHEMA_VERSION = 66
+        const val SCHEMA_VERSION = 68
 
         /** 数据库文件名（落在 `databases/` 下，另有 Room 默认 WAL 模式产生的 `-wal`/`-shm`）。 */
         const val DATABASE_NAME = "aiverse_agent_db"

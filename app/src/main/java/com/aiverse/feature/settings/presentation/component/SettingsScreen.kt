@@ -156,6 +156,7 @@ import compose.icons.feathericons.Shield
 import compose.icons.feathericons.Sliders
 import compose.icons.feathericons.Terminal
 import compose.icons.feathericons.Trash2
+import compose.icons.feathericons.Clock
 import compose.icons.feathericons.Users
 import compose.icons.feathericons.User
 import compose.icons.feathericons.Wifi
@@ -203,6 +204,7 @@ internal enum class SettingsSection(@param:StringRes val titleRes: Int) {
     SkillDetail(R.string.settings_skills),
     SkillEditor(R.string.settings_skills),
     SubAgents(R.string.settings_subagents),
+    ScheduledTasks(R.string.settings_scheduled_tasks),
     SubAgentDetail(R.string.settings_subagents),
     SubAgentEditor(R.string.settings_subagents),
     Container(R.string.settings_container),
@@ -586,6 +588,8 @@ fun SettingsScreen(
     var selectedRole by remember { mutableStateOf<Role?>(null) }
     var editingRole by remember { mutableStateOf<Role?>(null) }
     var roleEditorReturn by remember { mutableStateOf(SettingsSection.Roles) }
+    // 定时任务新建弹窗：顶栏加号打开，弹窗内创建成功 / 取消后复位。
+    var showScheduleCreate by remember { mutableStateOf(false) }
     // 技能编辑目标：null 表示新建一个；编辑现有技能时指向被编辑的条目。
     var editingSkill by remember { mutableStateOf<SkillUiEntry?>(null) }
     // 编辑页的返回目标：从详情页进就回详情页，从列表顶栏「＋」进就回列表。
@@ -753,6 +757,13 @@ fun SettingsScreen(
     val memoryViewModel: com.aiverse.feature.settings.presentation.MemoryViewModel =
         androidx.hilt.navigation.compose.hiltViewModel()
     val memoryEnabled by memoryViewModel.memoryEnabled.collectAsStateWithLifecycle()
+    // 朗读 / 定时任务能力总开关：关闭后隐藏对应入口与回复朗读按钮，已存配置与任务保留。
+    val ttsSettingsViewModel: com.aiverse.feature.settings.presentation.TtsSettingsViewModel =
+        androidx.hilt.navigation.compose.hiltViewModel()
+    val ttsEnabled by ttsSettingsViewModel.ttsEnabled.collectAsStateWithLifecycle()
+    val scheduledTasksViewModel: com.aiverse.feature.settings.presentation.ScheduledTasksViewModel =
+        androidx.hilt.navigation.compose.hiltViewModel()
+    val schedulerEnabled by scheduledTasksViewModel.schedulerEnabled.collectAsStateWithLifecycle()
     // 同理：一级 / 详情页整块内容切走后会被 AnimatedContent dispose，内部 rememberScrollState、
     // rememberLazyListState 一并丢失，从下一级页面返回就跳回顶部（供应商、技能、MCP 等所有列表都中招）。
     // 用 SaveableStateHolder 按分区名接住这些 rememberSaveable 状态；编辑类页面不走这一步
@@ -765,6 +776,8 @@ fun SettingsScreen(
             terminalSettings = terminalSettings,
             memoryEnabled = memoryEnabled,
             onToggleMemory = { memoryViewModel.setMemoryEnabled(it) },
+            ttsEnabled = ttsEnabled,
+            schedulerEnabled = schedulerEnabled,
             currentLanguageDisplayName = currentLanguageDisplayName,
             welcomeEntries = welcomeEntries,
             onOpenWelcomeEntriesSheet = { showWelcomeEntriesSheet = true },
@@ -1487,6 +1500,22 @@ fun SettingsScreen(
                                 )
                             }
                         }
+                        SettingsSection.ScheduledTasks -> {
+                            val scheduledTasksViewModel: com.aiverse.feature.settings.presentation.ScheduledTasksViewModel =
+                                androidx.hilt.navigation.compose.hiltViewModel()
+                            val scheduledState by scheduledTasksViewModel.state.collectAsStateWithLifecycle()
+                            if (scheduledState.tasks.isNotEmpty()) {
+                                SelectionToggleAction(selectionFor(SettingsSection.ScheduledTasks))
+                            }
+                            IconButton(onClick = { showScheduleCreate = true }) {
+                                Icon(
+                                    FeatherIcons.Plus,
+                                    contentDescription = stringResource(R.string.scheduler_add),
+                                    tint = MaterialTheme.colorScheme.onBackground,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
                         SettingsSection.SessionManagement -> {
                             SelectionToggleAction(selectionFor(SettingsSection.SessionManagement))
                         }
@@ -1742,6 +1771,20 @@ fun SettingsScreen(
                         onBatchDelete = rolesViewModel::deleteByIds,
                         onBatchSetEnabled = rolesViewModel::setEnabledBatch
                     )
+                }
+                SettingsSection.ScheduledTasks -> {
+                    // 防御：定时任务开关关闭时入口行已隐藏，此处兜底不渲染管理内容。
+                    if (schedulerEnabled) {
+                        val scheduledTasksViewModel: com.aiverse.feature.settings.presentation.ScheduledTasksViewModel =
+                            androidx.hilt.navigation.compose.hiltViewModel()
+                        ScheduledTasksSection(
+                            viewModel = scheduledTasksViewModel,
+                            selection = selectionFor(SettingsSection.ScheduledTasks),
+                            showCreate = showScheduleCreate,
+                            onDismissCreate = { showScheduleCreate = false },
+                            onBatchDelete = { ids -> scheduledTasksViewModel.deleteByIds(ids) }
+                        )
+                    }
                 }
                 SettingsSection.RoleDetail -> {
                     val rolesViewModel: com.aiverse.feature.settings.presentation.RolesViewModel =
@@ -2038,9 +2081,12 @@ fun SettingsScreen(
                     )
                 }
                 SettingsSection.Tts -> {
-                    val ttsViewModel: com.aiverse.feature.settings.presentation.TtsSettingsViewModel =
-                        androidx.hilt.navigation.compose.hiltViewModel()
-                    TtsSettingsSection(viewModel = ttsViewModel)
+                    // 防御：朗读开关关闭时入口行已隐藏，此处兜底不渲染朗读配置内容。
+                    if (ttsEnabled) {
+                        val ttsViewModel: com.aiverse.feature.settings.presentation.TtsSettingsViewModel =
+                            androidx.hilt.navigation.compose.hiltViewModel()
+                        TtsSettingsSection(viewModel = ttsViewModel)
+                    }
                 }
                 SettingsSection.About -> {
                     val aboutViewModel: AboutViewModel =
@@ -2581,6 +2627,8 @@ internal fun SettingsMenu(
     terminalSettings: TerminalSettings,
     memoryEnabled: Boolean,
     onToggleMemory: (Boolean) -> Unit,
+    ttsEnabled: Boolean,
+    schedulerEnabled: Boolean,
     currentLanguageDisplayName: String,
     welcomeEntries: List<WelcomeEntry>,
     onOpenWelcomeEntriesSheet: () -> Unit,
@@ -2690,18 +2738,28 @@ internal fun SettingsMenu(
                 title = stringResource(SettingsSection.Plugins.titleRes),
                 onClick = { onOpen(SettingsSection.Plugins) }
             )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Volume2,
-                title = stringResource(SettingsSection.Tts.titleRes),
-                onClick = { onOpen(SettingsSection.Tts) }
-            )
+            if (ttsEnabled) {
+                SettingsDivider()
+                SettingsRow(
+                    icon = FeatherIcons.Volume2,
+                    title = stringResource(SettingsSection.Tts.titleRes),
+                    onClick = { onOpen(SettingsSection.Tts) }
+                )
+            }
             SettingsDivider()
             SettingsRow(
                 icon = FeatherIcons.Users,
                 title = stringResource(SettingsSection.SubAgents.titleRes),
                 onClick = { onOpen(SettingsSection.SubAgents) }
             )
+            if (schedulerEnabled) {
+                SettingsDivider()
+                SettingsRow(
+                    icon = FeatherIcons.Clock,
+                    title = stringResource(SettingsSection.ScheduledTasks.titleRes),
+                    onClick = { onOpen(SettingsSection.ScheduledTasks) }
+                )
+            }
             SettingsDivider()
             SettingsRow(
                 icon = FeatherIcons.MessageSquare,

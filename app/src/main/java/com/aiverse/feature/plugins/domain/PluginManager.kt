@@ -53,38 +53,48 @@ data class InstalledPlugin(
     val enabled: Boolean,
     val content: PluginContent?,
     val source: PluginInstallOrigin,
-    val record: PluginRecord
+    val record: PluginRecord,
+    val builtinCapability: BuiltinCapability? = null
 ) {
     val id: String get() = manifest?.id ?: record.id
 
     /** 启用、清单可读且贡献已成功加载时，它声明的全部贡献才生效。 */
     val isActive: Boolean get() = enabled && manifest != null && content != null
 
-    /**
-     * 记忆「假插件」标记：它不是真实安装的插件，只是把内置记忆能力以「我的插件」形式
-     * 露在已安装列表里，启停走 [com.aiverse.feature.settings.data.repository.MemoryToggleRepository]。
-     * 用 [com.aiverse.feature.plugins.domain.PluginInstallOrigin.KIND_MEMORY] 标记，避免与真实插件混淆。
-     */
-    val isMemoryToggle: Boolean get() = source.kind == PluginInstallOrigin.KIND_MEMORY
+    /** 记忆「假插件」标记：兼容旧判断；等价于 [builtinCapability] 为 [BuiltinCapability.MEMORY]。 */
+    val isMemoryToggle: Boolean get() = builtinCapability == BuiltinCapability.MEMORY
 }
 
-/** 记忆「假插件」的插件 ID；启停写 DataStore（[com.aiverse.feature.settings.data.repository.MemoryToggleRepository]），不进注册表。 */
+/** 内置能力伪插件的能力类型：与真实插件并列展示在「内置插件」组，仅作开关条目。 */
+enum class BuiltinCapability { MEMORY, TTS, SCHEDULER }
+
+/** 各内置能力伪插件的稳定 ID；启停写对应 DataStore，不进注册表。 */
 const val MEMORY_TOGGLE_PLUGIN_ID = "aiverse.memory"
+const val TTS_TOGGLE_PLUGIN_ID = "aiverse.tts"
+const val SCHEDULER_TOGGLE_PLUGIN_ID = "aiverse.scheduler"
 
 /**
- * 构造记忆「假插件」：把内置记忆能力以「我的插件」形式露在已安装列表头部。
+ * 构造内置能力「伪插件」：把内置能力以「我的插件」形式露在已安装列表头部。
  *
- * - 不落盘、不进注册表、不参与安装/卸载；启停只写 [com.aiverse.feature.settings.data.repository.MemoryToggleRepository]。
+ * - 不落盘、不进注册表、不参与安装/卸载；启停只写对应开关仓库。
  * - `manifest` / `content` 为 null：UI 据此跳过详情、图标、版本/作者标签与左滑卸载，只保留启停开关。
- * - [InstalledPlugin.record] 是满足注册表必填字段的占位（内存对象，不持久化），保证 `record.id` / `record.version` 有值。
  */
-fun memoryTogglePlugin(enabled: Boolean, pluginsRoot: File): InstalledPlugin {
+fun builtinTogglePlugin(
+    capability: BuiltinCapability,
+    enabled: Boolean,
+    pluginsRoot: File
+): InstalledPlugin {
+    val id = when (capability) {
+        BuiltinCapability.MEMORY -> MEMORY_TOGGLE_PLUGIN_ID
+        BuiltinCapability.TTS -> TTS_TOGGLE_PLUGIN_ID
+        BuiltinCapability.SCHEDULER -> SCHEDULER_TOGGLE_PLUGIN_ID
+    }
     val record = PluginRecord(
-        id = MEMORY_TOGGLE_PLUGIN_ID,
+        id = id,
         version = "1.0.0",
         enabled = enabled,
         installedAt = 0L,
-        origin = PluginInstallOrigin.KIND_MEMORY,
+        origin = PluginInstallOrigin.KIND_LOCAL,
         archiveSha256 = "",
         manifestSha256 = ""
     )
@@ -93,10 +103,15 @@ fun memoryTogglePlugin(enabled: Boolean, pluginsRoot: File): InstalledPlugin {
         installDir = pluginsRoot,
         enabled = enabled,
         content = null,
-        source = PluginInstallOrigin(kind = PluginInstallOrigin.KIND_MEMORY),
-        record = record
+        source = PluginInstallOrigin(kind = capability.name),
+        record = record,
+        builtinCapability = capability
     )
 }
+
+/** 记忆「假插件」构造，兼容旧调用。 */
+fun memoryTogglePlugin(enabled: Boolean, pluginsRoot: File): InstalledPlugin =
+    builtinTogglePlugin(BuiltinCapability.MEMORY, enabled, pluginsRoot)
 
 /** 已通过校验、等待使用者确认安装的暂存包。 */
 data class PluginPreview(

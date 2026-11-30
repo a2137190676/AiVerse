@@ -32,6 +32,7 @@ import com.aiverse.feature.terminal.domain.TerminalKeepaliveService
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collectLatest
@@ -209,6 +210,10 @@ class AIEditorApp : Application(), Configuration.Provider {
     @Inject
     lateinit var agentRunManager: com.aiverse.feature.agent.presentation.run.AgentRunManager
 
+    /** 定时任务执行引擎：启动即补扫一次到期任务，再由周期 Worker 兜底。 */
+    @Inject
+    lateinit var scheduledTaskEngine: com.aiverse.feature.scheduler.domain.engine.ScheduledTaskEngine
+
     /** 应用语言偏好仓库：持久化用户选择的语言，供 attachBaseContext 同步读取。 */
     @Inject
     lateinit var languageSettings: LanguageSettingsRepository
@@ -312,6 +317,18 @@ class AIEditorApp : Application(), Configuration.Provider {
         credentialRequestBridge.start()
         // 启动进程级 Agent 运行器（常驻协程：事件总线/队列调度）。
         agentRunManager.start()
+        // 调度定时任务轮询 Worker：周期扫描到期任务并执行（#318 P2）。
+        com.aiverse.feature.scheduler.domain.engine.ScheduledTaskWorker.schedule(this@AIEditorApp)
+        // 启动即补扫一次到期任务，避免过期 / 一次性任务要等下一个 15 分钟周期。
+        appScope.launch { scheduledTaskEngine.processDueTasks() }
+        // 前台存活期间每 30 秒补扫一次，让短延时 / 过期任务在 App 开着时尽快拉起；
+        // 进程被系统回收后仍由 15 分钟周期 Worker 兜底。
+        appScope.launch {
+            while (true) {
+                delay(30_000L)
+                runCatching { scheduledTaskEngine.processDueTasks() }
+            }
+        }
         // 启动即把最新的内置指南手册提取到私有配置目录
         appScope.launch {
             ContainerInstaller.extractDocs(this@AIEditorApp)

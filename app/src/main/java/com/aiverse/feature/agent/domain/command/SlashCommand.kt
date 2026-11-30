@@ -81,4 +81,11 @@ interface SlashCommandContext {
      * 非空则设定/覆盖目标；空则查看当前目标；`pause`/`resume`/`clear` 为对应子命令。
      */
     fun setSessionGoal(rawArgs: String)
+
+    /**
+     * /schedule —— 管理定时任务。[rawArgs] 为命令名之后的原始文本：
+     * `list` 查看任务；`create <名称> | <触发> | <指令>` 新建；
+     * `enable` / `disable` / `delete <id>` 启停与删除。
+     */
+    fun manageScheduledTask(rawArgs: String)
 }

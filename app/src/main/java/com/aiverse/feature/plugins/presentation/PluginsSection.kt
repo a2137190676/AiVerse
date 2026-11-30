@@ -82,8 +82,8 @@ import com.aiverse.core.ui.rememberListSelectionState
 import com.aiverse.core.ui.selectionListBottomContentPadding
 import com.aiverse.core.ui.SwipeToDeleteRow
 import com.aiverse.feature.agent.domain.shizuku.ShizukuState
+import com.aiverse.feature.plugins.domain.BuiltinCapability
 import com.aiverse.feature.plugins.domain.InstalledPlugin
-import com.aiverse.feature.plugins.domain.MEMORY_TOGGLE_PLUGIN_ID
 import com.aiverse.feature.plugins.domain.newmodel.PluginContent
 import com.aiverse.feature.plugins.domain.newmodel.PluginIcon
 import com.aiverse.feature.plugins.domain.newmodel.PluginMcpServer
@@ -186,7 +186,7 @@ internal fun PluginsSection(
     onDeleteDevProject: (PluginDevProject) -> Unit = {},
     onOpenDetail: (InstalledPlugin) -> Unit,
     onToggleEnabled: (InstalledPlugin, Boolean) -> Unit,
-    onMemoryToggleEnabled: (Boolean) -> Unit,
+    onToggleBuiltin: (BuiltinCapability, Boolean) -> Unit,
     onShowStorePreview: (PluginStorePreview) -> Unit,
     onOpenStoreDetail: (PluginStoreItem) -> Unit,
     onUninstall: (InstalledPlugin) -> Unit = {},
@@ -213,10 +213,11 @@ internal fun PluginsSection(
 
     // 多选集合随数据刷新剔除失效 id；
     // 真实插件全被卸载时退出多选。
-    // 记忆「伪插件」不参与多选：从 key 集合里剔除，避免它被当成可勾选/可卸载条目。
+    // 内置能力「伪插件」不参与多选：从 key 集合里剔除，避免它被当成可勾选/可卸载条目。
     LaunchedEffect(plugins, selection.isActive) {
-        selection.retainOnly(plugins.map { it.id }.filterNot { it == MEMORY_TOGGLE_PLUGIN_ID }.toSet())
-        if (selection.isActive && plugins.none { it.id != MEMORY_TOGGLE_PLUGIN_ID }) selection.exit()
+        val realPluginIds = plugins.filter { it.builtinCapability == null }.map { it.id }.toSet()
+        selection.retainOnly(realPluginIds)
+        if (selection.isActive && plugins.none { it.builtinCapability == null }) selection.exit()
     }
 
     // 搜索过滤提到此处，供列表页与多选栏的「全选」共用同一可见集合。
@@ -234,7 +235,7 @@ internal fun PluginsSection(
         }
     }
     val filteredKeys = remember(filteredPlugins) {
-        filteredPlugins.map { it.id }.filterNot { it == MEMORY_TOGGLE_PLUGIN_ID }
+        filteredPlugins.filter { it.builtinCapability == null }.map { it.id }
     }
     // 批量卸载对象。
     val selectedPlugins = selection.selectedKeys.mapNotNull { id -> plugins.firstOrNull { it.id == id } }
@@ -296,7 +297,7 @@ internal fun PluginsSection(
                         },
                         onOpenDetail = onOpenDetail,
                         onToggleEnabled = onToggleEnabled,
-                        onMemoryToggleEnabled = onMemoryToggleEnabled,
+                        onToggleBuiltin = onToggleBuiltin,
                         onUninstall = onUninstall,
                         selection = selection,
                         filteredPlugins = filteredPlugins
@@ -344,7 +345,7 @@ internal fun PluginsSection(
             val allSelected = filteredKeys.isNotEmpty() && filteredKeys.all { selection.isSelected(it) }
             // 「仅自定义有效」：选中的都是真实插件（记忆伪插件不参与多选，无需排除；
             // 官方索引源插件也算自定义，同样可启用/停用/导出/分享）。
-            val customOnly = selectedPlugins.isNotEmpty() && selectedPlugins.all { !it.isMemoryToggle }
+            val customOnly = selectedPlugins.isNotEmpty() && selectedPlugins.all { it.builtinCapability == null }
             SelectionActionBar(
                 selectedCount = selection.selectedCount,
                 allSelected = allSelected,
@@ -417,7 +418,7 @@ private fun InstalledPluginsPage(
     onRefresh: () -> Unit,
     onOpenDetail: (InstalledPlugin) -> Unit,
     onToggleEnabled: (InstalledPlugin, Boolean) -> Unit,
-    onMemoryToggleEnabled: (Boolean) -> Unit,
+    onToggleBuiltin: (BuiltinCapability, Boolean) -> Unit,
     onUninstall: (InstalledPlugin) -> Unit,
     selection: ListSelectionState
 ) {
@@ -429,10 +430,10 @@ private fun InstalledPluginsPage(
     // 内置组 = 记忆「内置能力」伪插件（仅设置开关，非真实插件）；真实插件（含商店/本地安装，
     // 无论官方索引源与否）都算自定义——商店安装的官方插件是用户主动安装，不应算内置。
     val builtinPlugins = remember(filteredPlugins) {
-        filteredPlugins.filter { it.isMemoryToggle }
+        filteredPlugins.filter { it.builtinCapability != null }
     }
     val customPlugins = remember(filteredPlugins) {
-        filteredPlugins.filter { !it.isMemoryToggle }
+        filteredPlugins.filter { it.builtinCapability == null }
     }
 
     PullToRefreshBox(
@@ -515,7 +516,7 @@ private fun InstalledPluginsPage(
                         languageTag = languageTag,
                         update = updates[plugin.id],
                         onToggleEnabled = { onToggleEnabled(plugin, it) },
-                        onMemoryToggleEnabled = onMemoryToggleEnabled,
+                        onToggleBuiltin = onToggleBuiltin,
                         // 记忆「伪插件」不进普通插件详情（最小侵入），点击不响应；
                         // 其启停开关就是记忆的开关，设置页的记忆管理入口随开关显隐。
                         onClick = { onOpenDetail(plugin) },
@@ -662,9 +663,8 @@ internal fun PluginSearchEmptyState() {
 /**
  * 单个插件列表行：名称独占一行；下一行是图标、版本/作者标签、启停开关与详情箭头，支持左滑卸载。
  *
- * 记忆「伪插件」（[InstalledPlugin.isMemoryToggle]）走独立分支：只保留启停开关与一行介绍，
- * 无图标/版本作者标签/详情箭头、不可左滑卸载、点击不进详情，开关直接驱动
- * [com.aiverse.feature.settings.data.repository.MemoryToggleRepository]（回调 [onMemoryToggleEnabled]）。
+ * 内置能力「伪插件」（[InstalledPlugin.builtinCapability] 非空）走独立分支：只保留启停开关与一行介绍，
+ * 无图标/版本作者标签/详情箭头、不可左滑卸载、点击不进详情，开关直接驱动对应开关仓库。
  */
 @Composable
 private fun PluginRow(
@@ -672,7 +672,7 @@ private fun PluginRow(
     languageTag: String,
     update: PluginStoreItem?,
     onToggleEnabled: (Boolean) -> Unit,
-    onMemoryToggleEnabled: (Boolean) -> Unit = {},
+    onToggleBuiltin: (BuiltinCapability, Boolean) -> Unit = { _, _ -> },
     onClick: () -> Unit,
     onUninstall: () -> Unit = {},
     selectionMode: Boolean = false,
@@ -685,10 +685,21 @@ private fun PluginRow(
     val publisher = plugin.manifest?.publisher
     val switchEnabled = plugin.manifest != null && plugin.content != null
 
-    // 记忆「伪插件」：无清单/贡献，只保留启停开关——
+    // 内置能力「伪插件」：无清单/贡献，只保留启停开关——
     // 开关始终可点（否则灰态点不动）、不展示图标/版本作者标签/详情箭头、不支持左滑卸载与点击进详情。
     // 行内边距/间距沿用真实插件行的密度基线（Spacing + listCellPaddingVertical + t.scale）。
-    if (plugin.isMemoryToggle) {
+    val builtinCapability = plugin.builtinCapability
+    if (builtinCapability != null) {
+        val nameRes = when (builtinCapability) {
+            BuiltinCapability.MEMORY -> R.string.plugin_memory_name
+            BuiltinCapability.TTS -> R.string.plugin_tts_name
+            BuiltinCapability.SCHEDULER -> R.string.plugin_scheduler_name
+        }
+        val descriptionRes = when (builtinCapability) {
+            BuiltinCapability.MEMORY -> R.string.plugin_memory_description
+            BuiltinCapability.TTS -> R.string.plugin_tts_description
+            BuiltinCapability.SCHEDULER -> R.string.plugin_scheduler_description
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -702,7 +713,7 @@ private fun PluginRow(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(R.string.plugin_memory_name),
+                    text = stringResource(nameRes),
                     style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -710,7 +721,7 @@ private fun PluginRow(
                 )
                 Spacer(modifier = Modifier.height(t.scale(6)))
                 Text(
-                    text = stringResource(R.string.plugin_memory_description),
+                    text = stringResource(descriptionRes),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -724,7 +735,7 @@ private fun PluginRow(
             if (!selectionMode) {
                 AppSwitch(
                     checked = plugin.enabled,
-                    onCheckedChange = onMemoryToggleEnabled,
+                    onCheckedChange = { onToggleBuiltin(builtinCapability, it) },
                     enabled = true
                 )
             }

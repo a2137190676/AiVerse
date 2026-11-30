@@ -35,4 +35,8 @@ abstract class SlashCommandModule {
     @Binds
     @IntoSet
     abstract fun bindHelpCommandHandler(handler: HelpCommandHandler): ActionCommandHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindScheduleCommandHandler(handler: ScheduleCommandHandler): ActionCommandHandler
 }
