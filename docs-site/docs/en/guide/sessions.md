@@ -36,6 +36,7 @@ Long-press a session (or tap **Select** in a session's menu) to enter multi-sele
 -   **Select all / clear** — selects every session across all buckets, or clears the selection.
 -   **Move** — moves the selected sessions to another workspace. The workspace each session currently lives in is disabled as a target.
 -   **Delete** — deletes the selected sessions after a confirmation dialog. Deleting a session clears its messages and sub-sessions and cannot be undone.
+-   **Export** (**from 1.0.5**) — exports the selected sessions together with their messages to a file; multiple sessions are bundled into one export. Writing happens on a background thread, so the UI stays responsive even with a large selection.
 
 Moving sessions to a different **environment** (an offline, remote, or otherwise separate workspace) pops up a second confirmation, because it re-binds the sessions to a different path. Sessions can't be moved into the workspaces of the current online environment, since those are the sessions' running environment and moving them there would break that binding.
 

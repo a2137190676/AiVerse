@@ -29,6 +29,8 @@ Each row shows the name, upstream format, model count and enabled status.
 - **Swipe a row left** to reveal a red delete button.
 - **Long-press and drag the name or upstream format area** to reorder; the order survives restart.
 
+**The model picker follows the favorites grouping** (**from 1.0.5**): when you switch models in chat, the sheet groups models by vendor and keeps pinned vendors in the "Favorites" section, matching the vendor list instead of forcing you through one long list.
+
 **Pin a vendor**: each row has a star button on the right. Tap it once to **pin** that vendor to the top, tap again to unpin. As long as any vendor is pinned, the list splits into two sections — a **Favorites** section at the top holding every pinned vendor, and an **Others** section below for the rest — each with its own subheading. When nothing is pinned, the list stays as the single ordering you had before.
 
 Pinning is itself a way to order the list, so drag-to-reorder is disabled while the list is split into sections. To get dragging back, unpin every vendor.
