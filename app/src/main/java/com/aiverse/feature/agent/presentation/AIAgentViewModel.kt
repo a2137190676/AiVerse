@@ -3706,10 +3706,14 @@ class AIAgentViewModel @Inject constructor(
     }
 
     /** /new —— 新建当前会话。 */
-    override fun openNewSession() = newSession()
+    override fun openNewSession() {
+        newSession()
+    }
 
     /** /web-search —— 切换联网搜索开关。 */
-    override fun toggleWebSearchCommand() = toggleWebSearch()
+    override fun toggleWebSearchCommand() {
+        toggleWebSearch()
+    }
 
     /** 导航类命令：把目标转成一次性导航事件，由面板/主页接到现有打开回调。 */
     override fun requestNavigation(target: SlashNavTarget) {
@@ -3741,6 +3745,17 @@ class AIAgentViewModel @Inject constructor(
                 )
             }
         }
+    }
+
+    /** /git 子命令：把仓库协作操作指令转交 agent 回合执行。 */
+    override fun runGitAction(instruction: String) {
+        val sid = _currentSessionId.value ?: return
+        enqueueAgentRequest(
+            request = instruction,
+            projectRoot = _currentWorkspace.value,
+            targetSessionId = sid,
+            isAutoTrigger = true
+        )
     }
 
     /** 把会话消息组装为 Markdown 文本。 */

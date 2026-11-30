@@ -1631,6 +1631,9 @@
     <string name="slash_command_new_desc">Start a new session</string>
     <string name="slash_command_terminal_desc">Open the terminal</string>
     <string name="slash_command_git_desc">Open Git actions</string>
+    <string name="slash_command_git_close_issue_desc">Close an issue, e.g. #12</string>
+    <string name="slash_command_git_merge_pr_desc">Merge a pull request, e.g. #8</string>
+    <string name="slash_command_back_desc">Back to parent commands</string>
     <string name="slash_command_mcp_desc">Open MCP servers</string>
     <string name="slash_command_thinking_desc">Open reasoning effort settings</string>
     <string name="slash_command_models_desc">Switch model</string>

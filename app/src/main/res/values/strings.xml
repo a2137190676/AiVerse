@@ -1631,6 +1631,9 @@
     <string name="slash_command_new_desc">新建当前会话</string>
     <string name="slash_command_terminal_desc">打开终端</string>
     <string name="slash_command_git_desc">打开 Git 操作</string>
+    <string name="slash_command_git_close_issue_desc">关闭指定 issue，如 #12</string>
+    <string name="slash_command_git_merge_pr_desc">合并指定 Pull Request，如 #8</string>
+    <string name="slash_command_back_desc">返回上级命令</string>
     <string name="slash_command_mcp_desc">打开 MCP 服务器</string>
     <string name="slash_command_thinking_desc">打开思考强度设置</string>
     <string name="slash_command_models_desc">切换模型</string>

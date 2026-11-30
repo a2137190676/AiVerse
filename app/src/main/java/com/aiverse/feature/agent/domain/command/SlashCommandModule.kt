@@ -79,4 +79,12 @@ abstract class SlashCommandModule {
     @Binds
     @IntoSet
     abstract fun bindWorkspaceHandler(handler: WorkspaceHandler): ActionCommandHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindGitCloseIssueHandler(handler: GitCloseIssueHandler): ActionCommandHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindGitMergePrHandler(handler: GitMergePrHandler): ActionCommandHandler
 }
