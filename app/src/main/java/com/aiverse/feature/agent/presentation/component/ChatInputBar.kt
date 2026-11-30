@@ -228,6 +228,8 @@ internal fun ChatInputBar(
     /** 消息列表正在滚动时内容区淡出到 40%，停止滚动恢复；用于长列表阅读时降低底部干扰（同 git 页 tab 栏）。 */
     isScrolling: Boolean = false,
     forceOpenModelSheet: Boolean = false,
+    /** 外部触发打开模型选择抽屉的信号：每次递增时打开（供斜杠命令 /models 调用）。 */
+    modelSheetOpenSignal: Int = 0,
     onSelectModelInOnboarding: (() -> Unit)? = null,
     onModelSheetDismiss: (() -> Unit)? = null,
     /** 长按模型图标时打开 AI 供应商设置页。 */
@@ -808,6 +810,8 @@ internal fun ChatInputBar(
                             var modelOpenSignal by remember { mutableStateOf(0) }
                             var thinkingOpenSignal by remember { mutableStateOf(0) }
                             var folderOpenSignal by remember { mutableStateOf(0) }
+                            // 内部溢出菜单点击信号 + 外部（斜杠命令）打开信号合并后传给模型弹层。
+                            val modelCombinedSignal = modelOpenSignal + modelSheetOpenSignal
                             // 快捷栏按钮顺序统一为设置页「快捷栏」排序（按使用频率，高频靠前）。
                             // 每个可开关项携带图标/中文名/触发逻辑，供溢出菜单以「图标+文字」项展示。
                             val quickSlots: List<QuickActionSlot> = buildList {
@@ -827,7 +831,7 @@ internal fun ChatInputBar(
                                             onSheetDismiss = onModelSheetDismiss,
                                             onOpenProviders = onOpenProviders,
                                             runModelTest = onRunModelTest,
-                                            openSignal = modelOpenSignal,
+                                            openSignal = modelCombinedSignal,
                                             modifier = Modifier.onboardingTarget(OnboardingStep.OPEN_MODEL_PICKER)
                                         )
                                     },
@@ -839,7 +843,7 @@ internal fun ChatInputBar(
                                             onSelectModel = onSelectModel,
                                             onOpenProviders = onOpenProviders,
                                             runModelTest = onRunModelTest,
-                                            openSignal = modelOpenSignal,
+                                            openSignal = modelCombinedSignal,
                                             buttonVisible = false
                                         )
                                     }
