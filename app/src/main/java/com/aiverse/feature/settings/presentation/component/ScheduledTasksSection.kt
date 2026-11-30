@@ -390,7 +390,7 @@ private fun SchedulerTaskRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = Spacing.lg, end = Spacing.xs, vertical = Spacing.md),
+                .padding(start = Spacing.lg, end = Spacing.xs, top = Spacing.md, bottom = Spacing.md),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
