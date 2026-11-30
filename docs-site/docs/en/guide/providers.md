@@ -89,7 +89,7 @@ Keep them off by default. Enable only when you've confirmed the official direct 
 
 ::: v-pre
 - **Custom request headers**: append custom headers to all requests of this vendor, fully overriding same-named defaults (e.g. setting `User-Agent` replaces the default UA). Values support `{{SESSION_ID}}` (current session id) and `{{API_KEY}}` (the key actually used this time) placeholders, substituted before sending. Only needed when a relay gateway validates specific headers.
-- **Custom dashboard script**: show a balance or usage card above the input box for this vendor. Scripts live in `~/.aiverse/scripts/`, support Python, Bash and Node, and can be tested with "Run Test" in the edit page.
+- **Custom dashboard script**: show a balance or usage card above the input box for this vendor (see [Custom Dashboard Cards](https://www.aivapp.cn/en/advanced/dashboard-cards)). Scripts live in `~/.aiverse/scripts/`, support Python, Bash and Node, and can be tested with "Run Test" in the edit page.
 - **Script arguments**: inject extra environment variable `AIVERSE_KEY_<KEY>` into the dashboard script. Values support placeholders like `{{PROVIDER_API_KEY}}` (current key), `{{BASE_URL}}`, `{{MODEL}}`, substituted before the script runs.
 :::
 
@@ -97,7 +97,7 @@ Keep them off by default. Enable only when you've confirmed the official direct 
 
 Switch to the "Models" tab of the edit page.
 
-**Fetch models**: tap "Fetch Models" to sync the available list from the server. Results are grouped by brand, collapsible and searchable. Each model shows capability tags: `Image` for image support, `Tools` for tool calls, `↑` followed by context length, `↓` followed by max output.
+**Fetch models**: tap "Fetch Models" to sync the available list from the server (auto-removal of models no longer offered can be turned off in [Preferences](https://www.aivapp.cn/en/guide/general)). Results are grouped by brand, collapsible and searchable. Each model shows capability tags: `Image` for image support, `Tools` for tool calls, `↑` followed by context length, `↓` followed by max output.
 
 **Manual add**: relay model lists are sometimes incomplete — tap + and type the model name. In the edit dialog you can also customize:
 

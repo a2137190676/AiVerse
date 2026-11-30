@@ -34,6 +34,9 @@ Entries marked with a version (e.g. "since 1.0.0") were introduced in that versi
 | [Skills](https://www.aivapp.cn/en/guide/skills) | On-demand specialist extension packs |
 | [Subagents](https://www.aivapp.cn/en/guide/subagent) | Spawn independent sessions to run tasks in parallel; create, edit, enable and disable in settings, with custom models and tool sets (since 1.0.0) |
 | [Shizuku tool](https://www.aivapp.cn/en/guide/shizuku) | The AI's `Shizuku` tool for running system commands (since 1.0.0) |
+| [Phone control](https://www.aivapp.cn/en/guide/shizuku) | The AI operates the phone through the accessibility service, with a floating bar (since 1.0.0) |
+| [Search providers](https://www.aivapp.cn/en/guide/browser) | Configure the search service used by `websearch`, with multiple providers (since 1.0.0) |
+| [Text to speech](https://www.aivapp.cn/en/guide/tts) | Read AI replies aloud with system TTS (offline, free) or an online TTS service |
 | [Custom prompts](https://www.aivapp.cn/en/guide/custom-prompts) | Override and customize AI system prompt fragments |
 | [Memory & project rules](https://www.aivapp.cn/en/guide/memory) | Cross-session long-term memory, plus AGENTS.md / CLAUDE.md project rules |
 | [Plugins](https://www.aivapp.cn/en/guide/scripts) | Install third-party plugins to extend AI tools, skills, subagents, vendors and UI entries; includes a plugin store and in-app login (since 1.0.0) |

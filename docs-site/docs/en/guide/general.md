@@ -79,7 +79,7 @@ Changes how MCP tools are offered to the model when a server exposes many of the
 
 ## Goal
 
-These two limits cap the **Goal** autonomous loop, which keeps working toward a goal across multiple turns without a new instruction each time.
+These two limits cap the **[Goal](https://www.aivapp.cn/en/guide/goal)** autonomous loop, which keeps working toward a goal across multiple turns without a new instruction each time.
 
 **Max continuation turns** (50 by default, accepts an integer greater than 0)
 
@@ -93,4 +93,4 @@ The total input plus output tokens the autonomous loop may consume, counted cumu
 
 **Max concurrent subagents** (6 by default, accepts 1–32)
 
-The number of subagents that may run at the same time. When more are requested than the limit allows, the extras wait until a slot frees up. Raise it if you routinely fan out many subagents in parallel and your device can handle the load; lower it to keep things light.
+The number of subagents that may run at the same time. When more are requested than the limit allows, the extras wait until a slot frees up. Raise it if you routinely fan out many subagents in parallel and your device can handle the load; lower it to keep things light For everything else about subagents, see [Subagents](https://www.aivapp.cn/en/guide/subagent).
