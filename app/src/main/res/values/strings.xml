@@ -2431,22 +2431,8 @@
     <string name="perm_safety_confirm_action_ready">确认</string>
     <string name="perm_global_auto_approve">一键允许所有工具</string>
     <string name="perm_global_auto_approve_desc">开启后所有会话不再逐次索要权限；灾难性删除与 Shizuku 仍拦截。</string>
-    <string name="perm_overlay_ball">悬浮球</string>
-    <string name="perm_overlay_ball_desc">屏幕上方常驻悬浮球：单击切换应用，长按打开控制面板；需悬浮窗权限。</string>
     <string name="settings_permission_overlay">显示在其他应用上层</string>
-    <string name="settings_permission_overlay_desc">允许在其他应用上方显示内容（悬浮球、插件悬浮窗需要）</string>
-    <string name="overlay_ball_channel">悬浮球</string>
-    <string name="overlay_ball_notification">悬浮球已开启：单击切换应用，长按打开控制面板</string>
-    <string name="overlay_ball_panel_title">悬浮球</string>
-    <string name="overlay_ball_size_label">大小</string>
-    <string name="overlay_ball_size_value">%1$ddp</string>
-    <string name="overlay_ball_alpha_label">隐藏透明度</string>
-    <string name="overlay_ball_alpha_value">%1$d%%</string>
-    <string name="overlay_ball_status_running">AI 正在操作手机</string>
-    <string name="overlay_ball_status_running_with_action">AI 正在操作手机：%1$s</string>
-    <string name="overlay_ball_status_done">操作已完成</string>
-    <string name="overlay_ball_status_failed">操作失败</string>
-    <string name="overlay_ball_tap_to_review">点按查看操控状态</string>
+    <string name="settings_permission_overlay_desc">允许在其他应用上方显示内容（插件悬浮窗、手机控制悬浮条需要）</string>
     <string name="perm_global_auto_confirm_title">确认一键允许所有工具？</string>
     <string name="perm_global_auto_confirm_message">开启后，AI 调用工具（终端、服务器、MCP、文件等）不再逐次向你确认，直接执行。仅灾难性删除与 Shizuku 宿主系统操作仍会拦截。请谨慎操作。</string>
 

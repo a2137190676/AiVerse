@@ -2431,22 +2431,8 @@
     <string name="perm_safety_confirm_action_ready">Confirm</string>
     <string name="perm_global_auto_approve">Allow all tools in one tap</string>
     <string name="perm_global_auto_approve_desc">All sessions stop asking for permission; catastrophic deletes and Shizuku are still intercepted.</string>
-    <string name="perm_overlay_ball">Floating ball</string>
-    <string name="perm_overlay_ball_desc">Floating ball on screen: tap to switch apps, long-press for panel. Needs overlay permission.</string>
     <string name="settings_permission_overlay">Display over other apps</string>
-    <string name="settings_permission_overlay_desc">Allow content above other apps (floating ball, plugin overlays)</string>
-    <string name="overlay_ball_channel">Floating ball</string>
-    <string name="overlay_ball_notification">Floating ball is on: tap to switch apps, long-press for control panel</string>
-    <string name="overlay_ball_panel_title">Floating ball</string>
-    <string name="overlay_ball_size_label">Size</string>
-    <string name="overlay_ball_size_value">%1$ddp</string>
-    <string name="overlay_ball_alpha_label">Hide opacity</string>
-    <string name="overlay_ball_alpha_value">%1$d%%</string>
-    <string name="overlay_ball_status_running">AI is operating your phone</string>
-    <string name="overlay_ball_status_running_with_action">AI is operating your phone: %1$s</string>
-    <string name="overlay_ball_status_done">Operation completed</string>
-    <string name="overlay_ball_status_failed">Operation failed</string>
-    <string name="overlay_ball_tap_to_review">Tap to view control status</string>
+    <string name="settings_permission_overlay_desc">Allow content above other apps (plugin overlays, phone-control bar)</string>
     <string name="perm_global_auto_confirm_title">Enable allow-all tools?</string>
     <string name="perm_global_auto_confirm_message">After enabling, AI tool calls (terminal, server, MCP, files, etc.) run directly without asking. Only catastrophic deletes and Shizuku host operations are still intercepted. Please proceed with caution.</string>
 

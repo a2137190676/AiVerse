@@ -1121,7 +1121,7 @@ fun AIChatPanel(
         preparingTool != null || isCompacting
     // 自动朗读：整轮回复真正完成（turnInProgress 下降沿）且开关开启时，朗读最后一条助手消息。
     val autoRead by viewModel.ttsController.autoReadFlow.collectAsStateWithLifecycle(initialValue = false)
-    val ttsEnabled by viewModel.ttsEnabled.collectAsStateWithLifecycle(initialValue = true)
+    val ttsEnabled by viewModel.ttsEnabled.collectAsStateWithLifecycle(initialValue = false)
     val prevBusyForTts = remember { mutableStateOf(false) }
     LaunchedEffect(turnInProgress) {
         if (prevBusyForTts.value && !turnInProgress && autoRead && ttsEnabled) {

@@ -359,8 +359,8 @@ class AIAgentViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** 朗读能力总开关：关闭后隐藏回复朗读按钮并停止自动朗读，已存配置保留。 */
-    val ttsEnabled: StateFlow<Boolean> = ttsToggleRepository.enabledFlow
-        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    private val _ttsEnabled = MutableStateFlow(false)
+    val ttsEnabled: StateFlow<Boolean> = _ttsEnabled.asStateFlow()
 
     /** 当前订阅的插件事件取消器。 */
     private var pluginEventUnsubscribe: (() -> Unit)? = null
@@ -1850,6 +1850,8 @@ class AIAgentViewModel @Inject constructor(
      * （B2a 运行器重构后填充点缺失，导致模型调用失败等错误一直不显示。）
      */
     init {
+        // 配置首次读取完成前按隐藏处理，避免朗读入口先画出再被关掉（一闪而过）。
+        viewModelScope.launch { _ttsEnabled.value = ttsToggleRepository.isEnabled() }
         viewModelScope.launch {
             agentRunManager.agentStates.collect { states ->
                 // 会话已脱离 Error（重新运行 / 恢复）时清除记录与对应气泡，使下一次相同错误能重新提示。
