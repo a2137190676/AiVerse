@@ -1,0 +1,60 @@
+name: Status Probe
+
+# 每 5 分钟从 GitHub 托管 runner（美国/欧洲）测一次 AiVerse 四个入口，
+# 结果上报给状态页的 /api/status/probe 接口。
+# 需要仓库 Secret: AIVERSE_PROBE_KEY
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: status-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Probe AiVerse endpoints
+        env:
+          PROBE_KEY: ${{ secrets.AIVERSE_PROBE_KEY }}
+        run: |
+          set -u
+          if [ -z "${PROBE_KEY:-}" ]; then
+            echo "::error::缺少 Secret AIVERSE_PROBE_KEY"
+            exit 1
+          fi
+
+          TRACE=$(curl -s --max-time 5 https://www.cloudflare.com/cdn-cgi/trace || true)
+          COLO=$(printf '%s\n' "$TRACE" | awk -F= '/^colo=/{print $2}')
+          LOC=$(printf '%s\n' "$TRACE" | awk -F= '/^loc=/{print tolower($2)}')
+          NODE="GitHub ${COLO:-runner}"
+          REGION="${LOC:-us}"
+          echo "node=$NODE region=$REGION"
+
+          report() {
+            target="$1"; url="$2"; lo="$3"; hi="$4"
+            out=$(curl -s -o /dev/null -w '%{http_code} %{time_total}' --max-time 20 "$url" || echo "0 0")
+            code="${out%% *}"
+            sec="${out##* }"
+            ms=$(awk -v s="$sec" 'BEGIN{printf "%d", s*1000}')
+            case "$code" in ''|*[!0-9]*) code=0 ;; esac
+            if [ "$code" -ge "$lo" ] && [ "$code" -le "$hi" ]; then ok=1; else ok=0; fi
+            echo "  $target code=$code ms=$ms ok=$ok"
+            curl -s --max-time 10 -X POST https://www.aivapp.cn/api/status/probe \
+              -H 'content-type: application/json' \
+              -H "x-probe-key: $PROBE_KEY" \
+              -d "{\"node\":\"$NODE\",\"region\":\"$REGION\",\"target\":\"$target\",\"url\":\"$url\",\"ms\":$ms,\"code\":$code,\"ok\":$ok}" \
+              >/dev/null || true
+          }
+
+          report m-www https://www.aivapp.cn/ 200 399
+          report m-api https://api.aivapp.cn/releases 200 399
+          report m-dl  https://dl.aivapp.cn/1.0/ 200 499
+          report m-gh  https://gh.aivapp.cn/ 200 499
