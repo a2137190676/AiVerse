@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -46,6 +47,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -81,7 +83,11 @@ private val SketchColors = listOf(
     Brand.IconGray
 )
 
-private val SketchWidths = listOf(4f, 8f, 14f)
+/** 画笔粗细档位（dp）。 */
+private val PenWidths = listOf(4f, 8f, 14f)
+
+/** 橡皮独立粗细档位（dp），整体比画笔更粗，便于成片擦除。 */
+private val EraserWidths = listOf(12f, 24f, 40f)
 
 /**
  * 全屏手绘草图画布（#325）：画笔 / 颜色 / 粗细 / 橡皮 / 撤销重做 / 清空，
@@ -96,11 +102,14 @@ internal fun SketchCanvasDialog(
     val redoStack = remember { mutableStateListOf<SketchStroke>() }
     var tool by remember { mutableStateOf(SketchTool.PEN) }
     var color by remember { mutableStateOf(Brand.Blue) }
-    var strokeWidth by remember { mutableStateOf(8f) }
+    var penWidthDp by remember { mutableStateOf(8f) }
+    var eraserWidthDp by remember { mutableStateOf(24f) }
     var showDiscard by remember { mutableStateOf(false) }
     var paperSize by remember { mutableStateOf(IntSize(1080, 1080)) }
 
     val hasInk = strokes.isNotEmpty()
+    val density = LocalDensity.current
+    val currentWidthDp = if (tool == SketchTool.ERASER) eraserWidthDp else penWidthDp
 
     Dialog(
         onDismissRequest = { if (hasInk) showDiscard = true else onDismiss() },
@@ -128,6 +137,7 @@ internal fun SketchCanvasDialog(
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
+                    .navigationBarsPadding()
             ) {
                 // 顶栏：取消 / 标题 / 确认
                 Row(
@@ -169,10 +179,11 @@ internal fun SketchCanvasDialog(
                         .onSizeChanged { paperSize = it }
                 ) {
                     Canvas(
-                        modifier = Modifier.fillMaxSize().pointerInput(tool, color, strokeWidth) {
+                        modifier = Modifier.fillMaxSize().pointerInput(tool, color, currentWidthDp) {
                             detectDragGestures(
                                 onDragStart = { start ->
-                                    strokes.add(SketchStroke(tool, color, strokeWidth, listOf(start)))
+                                    val widthPx = with(density) { currentWidthDp.dp.toPx() }
+                                    strokes.add(SketchStroke(tool, color, widthPx, listOf(start)))
                                     redoStack.clear()
                                 },
                                 onDrag = { _, delta ->
@@ -243,11 +254,15 @@ internal fun SketchCanvasDialog(
                             )
                         }
                         Spacer(Modifier.weight(1f))
-                        SketchWidths.forEach { width ->
+                        val widths = if (tool == SketchTool.ERASER) EraserWidths else PenWidths
+                        widths.forEach { width ->
                             WidthSwatch(
                                 width = width,
-                                selected = strokeWidth == width,
-                                onClick = { strokeWidth = width }
+                                selected = currentWidthDp == width,
+                                eraser = tool == SketchTool.ERASER,
+                                onClick = {
+                                    if (tool == SketchTool.ERASER) eraserWidthDp = width else penWidthDp = width
+                                }
                             )
                         }
                     }
@@ -339,6 +354,7 @@ private fun ColorSwatch(
 private fun WidthSwatch(
     width: Float,
     selected: Boolean,
+    eraser: Boolean,
     onClick: () -> Unit
 ) {
     Box(
@@ -357,7 +373,10 @@ private fun WidthSwatch(
             modifier = Modifier
                 .size(width.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.onSurface)
+                .background(
+                    if (eraser) MaterialTheme.colorScheme.outlineVariant
+                    else MaterialTheme.colorScheme.onSurface
+                )
         )
     }
 }
