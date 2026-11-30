@@ -9,6 +9,7 @@ import com.aiverse.feature.scheduler.domain.model.RetryPolicy
 import com.aiverse.feature.scheduler.domain.model.ScheduledTask
 import com.aiverse.feature.scheduler.domain.model.TaskExecutionLog
 import com.aiverse.feature.scheduler.domain.parser.ScheduleParser
+import com.aiverse.feature.settings.data.repository.SchedulerToggleRepository
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -29,15 +30,17 @@ class ScheduledTaskEngine @Inject constructor(
     private val repository: ScheduledTaskRepository,
     private val agentRunManager: AgentRunManager,
     private val constraintChecker: SchedulerConstraintChecker,
-    private val failureNotifier: SchedulerFailureNotifier
+    private val failureNotifier: SchedulerFailureNotifier,
+    private val schedulerToggleRepository: SchedulerToggleRepository
 ) {
     /** 连续失败达到该次数后推送一次系统通知。 */
     private companion object {
         const val NOTIFY_AFTER_FAILURES = 3
     }
 
-    /** 扫描并执行所有到期任务。 */
+    /** 扫描并执行所有到期任务；定时任务能力开关关闭时整轮跳过，已存任务与历史保留。 */
     suspend fun processDueTasks() {
+        if (!schedulerToggleRepository.isEnabled()) return
         val now = System.currentTimeMillis()
         repository.dueTasks(now).forEach { runTask(it, now) }
     }

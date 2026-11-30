@@ -6,11 +6,13 @@ import com.aiverse.feature.scheduler.data.repository.ScheduledTaskRepository
 import com.aiverse.feature.scheduler.domain.model.ScheduledTask
 import com.aiverse.feature.scheduler.domain.model.TaskExecutionLog
 import com.aiverse.feature.scheduler.domain.parser.ScheduleParser
+import com.aiverse.feature.settings.data.repository.SchedulerToggleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -36,8 +38,13 @@ sealed interface CreateTaskResult {
  */
 @HiltViewModel
 class ScheduledTasksViewModel @Inject constructor(
-    private val repository: ScheduledTaskRepository
+    private val repository: ScheduledTaskRepository,
+    private val schedulerToggleRepository: SchedulerToggleRepository
 ) : ViewModel() {
+
+    /** 定时任务能力总开关：关闭后隐藏入口且不再触发，已存任务与历史保留。 */
+    val schedulerEnabled = schedulerToggleRepository.enabledFlow
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, true)
 
     private val _state = MutableStateFlow(ScheduledTasksUiState())
     val state: StateFlow<ScheduledTasksUiState> = _state.asStateFlow()

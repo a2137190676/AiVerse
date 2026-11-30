@@ -3065,7 +3065,11 @@
     <!-- Memory fake-plugin switch -->
     <string name="memory_toggle_subtitle">Toggle at right. Off hides the Memory entry and stops AI memory access; stored memories stay.</string>
     <string name="plugin_memory_name">Memory</string>
-    <string name="plugin_memory_description">AI long-term memory (built-in). Turning it off hides the Memory entry in Settings and stops the AI reading/writing memories; stored memories are kept.</string>
+    <string name="plugin_memory_description">Keeps long-term memory across conversations. Turning it off hides the Memory entry and stops the AI reading or writing memories; stored content stays.</string>
+    <string name="plugin_tts_name">Read Aloud</string>
+    <string name="plugin_tts_description">Reads AI replies aloud. Turning it off hides the read-aloud entry and related buttons.</string>
+    <string name="plugin_scheduler_name">Scheduled Tasks</string>
+    <string name="plugin_scheduler_description">Runs instructions on a schedule or at a set time. Turning it off hides the entry and stops triggers; saved tasks stay.</string>
     <string name="memory_disabled_error">Memory is off. Turn on Memory in Settings to retry.</string>
     <!-- Header memory chip -->
     <string name="memory_chip_label">Mem %1$d%%</string>

@@ -757,6 +757,13 @@ fun SettingsScreen(
     val memoryViewModel: com.aiverse.feature.settings.presentation.MemoryViewModel =
         androidx.hilt.navigation.compose.hiltViewModel()
     val memoryEnabled by memoryViewModel.memoryEnabled.collectAsStateWithLifecycle()
+    // 朗读 / 定时任务能力总开关：关闭后隐藏对应入口与回复朗读按钮，已存配置与任务保留。
+    val ttsSettingsViewModel: com.aiverse.feature.settings.presentation.TtsSettingsViewModel =
+        androidx.hilt.navigation.compose.hiltViewModel()
+    val ttsEnabled by ttsSettingsViewModel.ttsEnabled.collectAsStateWithLifecycle()
+    val scheduledTasksViewModel: com.aiverse.feature.settings.presentation.ScheduledTasksViewModel =
+        androidx.hilt.navigation.compose.hiltViewModel()
+    val schedulerEnabled by scheduledTasksViewModel.schedulerEnabled.collectAsStateWithLifecycle()
     // 同理：一级 / 详情页整块内容切走后会被 AnimatedContent dispose，内部 rememberScrollState、
     // rememberLazyListState 一并丢失，从下一级页面返回就跳回顶部（供应商、技能、MCP 等所有列表都中招）。
     // 用 SaveableStateHolder 按分区名接住这些 rememberSaveable 状态；编辑类页面不走这一步
@@ -769,6 +776,8 @@ fun SettingsScreen(
             terminalSettings = terminalSettings,
             memoryEnabled = memoryEnabled,
             onToggleMemory = { memoryViewModel.setMemoryEnabled(it) },
+            ttsEnabled = ttsEnabled,
+            schedulerEnabled = schedulerEnabled,
             currentLanguageDisplayName = currentLanguageDisplayName,
             welcomeEntries = welcomeEntries,
             onOpenWelcomeEntriesSheet = { showWelcomeEntriesSheet = true },
@@ -1764,15 +1773,18 @@ fun SettingsScreen(
                     )
                 }
                 SettingsSection.ScheduledTasks -> {
-                    val scheduledTasksViewModel: com.aiverse.feature.settings.presentation.ScheduledTasksViewModel =
-                        androidx.hilt.navigation.compose.hiltViewModel()
-                    ScheduledTasksSection(
-                        viewModel = scheduledTasksViewModel,
-                        selection = selectionFor(SettingsSection.ScheduledTasks),
-                        showCreate = showScheduleCreate,
-                        onDismissCreate = { showScheduleCreate = false },
-                        onBatchDelete = { ids -> scheduledTasksViewModel.deleteByIds(ids) }
-                    )
+                    // 防御：定时任务开关关闭时入口行已隐藏，此处兜底不渲染管理内容。
+                    if (schedulerEnabled) {
+                        val scheduledTasksViewModel: com.aiverse.feature.settings.presentation.ScheduledTasksViewModel =
+                            androidx.hilt.navigation.compose.hiltViewModel()
+                        ScheduledTasksSection(
+                            viewModel = scheduledTasksViewModel,
+                            selection = selectionFor(SettingsSection.ScheduledTasks),
+                            showCreate = showScheduleCreate,
+                            onDismissCreate = { showScheduleCreate = false },
+                            onBatchDelete = { ids -> scheduledTasksViewModel.deleteByIds(ids) }
+                        )
+                    }
                 }
                 SettingsSection.RoleDetail -> {
                     val rolesViewModel: com.aiverse.feature.settings.presentation.RolesViewModel =
@@ -2069,9 +2081,12 @@ fun SettingsScreen(
                     )
                 }
                 SettingsSection.Tts -> {
-                    val ttsViewModel: com.aiverse.feature.settings.presentation.TtsSettingsViewModel =
-                        androidx.hilt.navigation.compose.hiltViewModel()
-                    TtsSettingsSection(viewModel = ttsViewModel)
+                    // 防御：朗读开关关闭时入口行已隐藏，此处兜底不渲染朗读配置内容。
+                    if (ttsEnabled) {
+                        val ttsViewModel: com.aiverse.feature.settings.presentation.TtsSettingsViewModel =
+                            androidx.hilt.navigation.compose.hiltViewModel()
+                        TtsSettingsSection(viewModel = ttsViewModel)
+                    }
                 }
                 SettingsSection.About -> {
                     val aboutViewModel: AboutViewModel =
@@ -2612,6 +2627,8 @@ internal fun SettingsMenu(
     terminalSettings: TerminalSettings,
     memoryEnabled: Boolean,
     onToggleMemory: (Boolean) -> Unit,
+    ttsEnabled: Boolean,
+    schedulerEnabled: Boolean,
     currentLanguageDisplayName: String,
     welcomeEntries: List<WelcomeEntry>,
     onOpenWelcomeEntriesSheet: () -> Unit,
@@ -2721,24 +2738,28 @@ internal fun SettingsMenu(
                 title = stringResource(SettingsSection.Plugins.titleRes),
                 onClick = { onOpen(SettingsSection.Plugins) }
             )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Volume2,
-                title = stringResource(SettingsSection.Tts.titleRes),
-                onClick = { onOpen(SettingsSection.Tts) }
-            )
+            if (ttsEnabled) {
+                SettingsDivider()
+                SettingsRow(
+                    icon = FeatherIcons.Volume2,
+                    title = stringResource(SettingsSection.Tts.titleRes),
+                    onClick = { onOpen(SettingsSection.Tts) }
+                )
+            }
             SettingsDivider()
             SettingsRow(
                 icon = FeatherIcons.Users,
                 title = stringResource(SettingsSection.SubAgents.titleRes),
                 onClick = { onOpen(SettingsSection.SubAgents) }
             )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Clock,
-                title = stringResource(SettingsSection.ScheduledTasks.titleRes),
-                onClick = { onOpen(SettingsSection.ScheduledTasks) }
-            )
+            if (schedulerEnabled) {
+                SettingsDivider()
+                SettingsRow(
+                    icon = FeatherIcons.Clock,
+                    title = stringResource(SettingsSection.ScheduledTasks.titleRes),
+                    onClick = { onOpen(SettingsSection.ScheduledTasks) }
+                )
+            }
             SettingsDivider()
             SettingsRow(
                 icon = FeatherIcons.MessageSquare,

@@ -48,6 +48,8 @@ import com.aiverse.feature.settings.data.repository.KeepaliveSettingsRepository
 import com.aiverse.feature.settings.data.repository.LiveNotificationSettingsRepository
 import com.aiverse.feature.settings.data.repository.ApprovalNotificationSettingsRepository
 import com.aiverse.feature.settings.data.repository.ModelReasoningEffortRepository
+import com.aiverse.feature.settings.data.repository.SchedulerToggleRepository
+import com.aiverse.feature.settings.data.repository.TtsToggleRepository
 import com.aiverse.feature.settings.data.remote.ModelMetadataService
 import com.aiverse.feature.agent.domain.model.AgentMessage
 import com.aiverse.feature.agent.domain.model.ChatSession
@@ -271,6 +273,8 @@ class AIAgentViewModel @Inject constructor(
     private val todoItemDao: TodoItemDao,
     private val scheduledTaskDao: ScheduledTaskDao,
     private val scheduledTaskRepository: ScheduledTaskRepository,
+    private val schedulerToggleRepository: SchedulerToggleRepository,
+    private val ttsToggleRepository: TtsToggleRepository,
     val fileAccess: FileAccessProvider,
     private val fileChangeHub: FileChangeHub,
     private val executionModeHolder: ExecutionModeHolder,
@@ -352,6 +356,10 @@ class AIAgentViewModel @Inject constructor(
     ) { session, labels ->
         session?.let { labels[it.id] }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** 朗读能力总开关：关闭后隐藏回复朗读按钮并停止自动朗读，已存配置保留。 */
+    val ttsEnabled: StateFlow<Boolean> = ttsToggleRepository.enabledFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
     /** 当前订阅的插件事件取消器。 */
     private var pluginEventUnsubscribe: (() -> Unit)? = null
@@ -3692,6 +3700,10 @@ class AIAgentViewModel @Inject constructor(
     }
 
     private suspend fun createScheduledTask(sid: String, body: String) {
+        if (!schedulerToggleRepository.isEnabled()) {
+            persistScheduleNotice(sid, "定时任务已关闭，无法创建新任务。可在插件设置中重新开启。")
+            return
+        }
         val segments = body.split("|").map { it.trim() }
         if (segments.size < 3) {
             persistScheduleNotice(sid, "用法：/schedule create <名称> | <触发表达式> | <执行指令>")

@@ -1,5 +1,6 @@
 package com.aiverse.feature.plugins.presentation
 
+import com.aiverse.feature.plugins.domain.BuiltinCapability
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -369,7 +370,13 @@ internal fun PluginSettingsSection(
                 onDeleteDevProject = { project -> viewModel.removeDevProject(project) },
                 onOpenDetail = { selectedPluginId = it.id },
                 onToggleEnabled = { plugin, enabled -> viewModel.setEnabled(plugin.id, enabled) },
-                onMemoryToggleEnabled = viewModel::setMemoryEnabled,
+                onToggleBuiltin = { capability, enabled ->
+                    when (capability) {
+                        BuiltinCapability.MEMORY -> viewModel.setMemoryEnabled(enabled)
+                        BuiltinCapability.TTS -> viewModel.setTtsEnabled(enabled)
+                        BuiltinCapability.SCHEDULER -> viewModel.setSchedulerEnabled(enabled)
+                    }
+                },
                 onUninstall = { plugin -> viewModel.uninstall(plugin.id) },
                 onBatchUninstall = { selected -> viewModel.uninstallAll(selected.map { it.id }) },
                 onBatchSetEnabled = { selected, enabled ->

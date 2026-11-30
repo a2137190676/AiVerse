@@ -3064,7 +3064,11 @@
     <!-- 记忆「假插件」开关 -->
     <string name="memory_toggle_subtitle">开关在右侧；关闭后隐藏记忆入口且 AI 不再读写记忆，已存记忆保留</string>
     <string name="plugin_memory_name">记忆</string>
-    <string name="plugin_memory_description">AI 长期记忆（内置能力）。关闭后设置页隐藏记忆入口，AI 不再读写记忆；已存记忆保留。</string>
+    <string name="plugin_memory_description">在会话之间保留长期记忆，关闭后隐藏记忆入口且 AI 不再读写，已存内容保留。</string>
+    <string name="plugin_tts_name">朗读</string>
+    <string name="plugin_tts_description">将 AI 回复朗读出来，关闭后隐藏朗读入口与相关按钮。</string>
+    <string name="plugin_scheduler_name">定时任务</string>
+    <string name="plugin_scheduler_description">按周期或到点自动执行指令，关闭后隐藏定时任务入口且不再触发，已存任务保留。</string>
     <string name="memory_disabled_error">记忆已关闭。可在设置的「记忆」中开启后重试。</string>
     <!-- 顶栏内存胶囊 -->
     <string name="memory_chip_label">内存 %1$d%%</string>

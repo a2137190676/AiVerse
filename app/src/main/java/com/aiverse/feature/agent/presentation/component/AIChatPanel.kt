@@ -1120,9 +1120,10 @@ fun AIChatPanel(
         preparingTool != null || isCompacting
     // 自动朗读：整轮回复真正完成（turnInProgress 下降沿）且开关开启时，朗读最后一条助手消息。
     val autoRead by viewModel.ttsController.autoReadFlow.collectAsStateWithLifecycle(initialValue = false)
+    val ttsEnabled by viewModel.ttsEnabled.collectAsStateWithLifecycle(initialValue = true)
     val prevBusyForTts = remember { mutableStateOf(false) }
     LaunchedEffect(turnInProgress) {
-        if (prevBusyForTts.value && !turnInProgress && autoRead) {
+        if (prevBusyForTts.value && !turnInProgress && autoRead && ttsEnabled) {
             val last = messages.lastOrNull {
                 it.role == MessageRole.ASSISTANT && it.content.hasVisibleContent()
             }
@@ -1215,7 +1216,8 @@ fun AIChatPanel(
     // 朗读按钮口径同 actionableMessageIds：只挂每轮「结论」（最后一条 isResultCandidate 的助手消息），
     // 多步工具调用轮的中间助手正文不再各自挂喇叭。isBusy 期间最新一轮暂不挂，避免生成中途按钮乱跳。
     // leading 段（轮首前散消息，如欢迎语）不挂：保持「只有结论才挂」的一致口径。
-    val speakableMessageIds = remember(messages, isBusy) {
+    val speakableMessageIds = remember(messages, isBusy, ttsEnabled) {
+        if (!ttsEnabled) return@remember emptySet<String>()
         val (_, turns) = splitChatTurns(messages)
         val ids = mutableSetOf<String>()
         for (i in turns.indices) {

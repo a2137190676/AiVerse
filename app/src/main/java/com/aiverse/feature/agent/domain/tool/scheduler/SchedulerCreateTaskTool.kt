@@ -11,6 +11,7 @@ import com.aiverse.feature.scheduler.data.local.dao.ScheduledTaskDao
 import com.aiverse.feature.scheduler.data.local.entity.ScheduledTaskEntity
 import com.aiverse.feature.scheduler.domain.model.ScheduledTask
 import com.aiverse.feature.scheduler.domain.parser.ScheduleParser
+import com.aiverse.feature.settings.data.repository.SchedulerToggleRepository
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -29,7 +30,8 @@ import javax.inject.Inject
  * - 一次性：`in 30m` / `in 2h` / `in 1d` 延时，`at yyyy-MM-dd HH:mm` 定点，`tomorrow HH:mm` 次日定点。
  */
 class SchedulerCreateTaskTool @Inject constructor(
-    private val scheduledTaskDao: ScheduledTaskDao
+    private val scheduledTaskDao: ScheduledTaskDao,
+    private val schedulerToggleRepository: SchedulerToggleRepository
 ) : AbstractContextualTool() {
 
     override val name = "createScheduledTask"
@@ -70,6 +72,9 @@ class SchedulerCreateTaskTool @Inject constructor(
         args: Map<String, JsonElement>,
         context: AgentContext
     ): ToolResult {
+        if (!schedulerToggleRepository.isEnabled()) {
+            return ToolResult.Error("定时任务已关闭，无法创建新任务", "SCHEDULER_DISABLED")
+        }
         val sessionId = context.sessionId
             ?: return ToolResult.Error("未关联会话，无法创建定时任务", "NO_SESSION")
 
