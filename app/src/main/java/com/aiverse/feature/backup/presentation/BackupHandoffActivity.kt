@@ -17,7 +17,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -41,6 +41,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** 交接导入页界面状态：加载中 / 成功 / 失败。 */
+private sealed interface HandoffUiState {
+    data object Loading : HandoffUiState
+    data object Success : HandoffUiState
+    data class Failure(val message: String) : HandoffUiState
+}
+
 /**
  * beta 接收正式版回传的备份数据：通道 1 用 FileProvider URI 直读，通道 2 从 127.0.0.1 HTTP 服务下载。
  * 文件头携带随机密钥（[HandoffProtocol]），剥掉后进入常规导入；导入完成回传确认给正式版，由其清理临时文件。
@@ -56,14 +63,8 @@ class BackupHandoffActivity : ComponentActivity() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    private sealed interface UiState {
-        data object Loading : UiState
-        data object Success : UiState
-        data class Failure(val message: String) : UiState
-    }
-
-    private val _state = MutableStateFlow<UiState>(UiState.Loading)
-    private val state: StateFlow<UiState> = _state.asStateFlow()
+    private val _state = MutableStateFlow<HandoffUiState>(HandoffUiState.Loading)
+    private val state: StateFlow<HandoffUiState> = _state.asStateFlow()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -82,7 +83,7 @@ class BackupHandoffActivity : ComponentActivity() {
             runCatching { importHandoff(intent, requestId) }
                 .onFailure { throwable ->
                     FileLogger.e(TAG, "导入交接备份失败", throwable)
-                    _state.value = UiState.Failure(throwable.message ?: getString(R.string.backup_unknown_exception))
+                    _state.value = HandoffUiState.Failure(throwable.message ?: getString(R.string.backup_unknown_exception))
                 }
         }
     }
@@ -99,7 +100,7 @@ class BackupHandoffActivity : ComponentActivity() {
         } ?: run {
             FileLogger.w(TAG, "取不到交接备份流")
             confirm(requestId)
-            _state.value = UiState.Failure(getString(R.string.backup_read_failed))
+            _state.value = HandoffUiState.Failure(getString(R.string.backup_read_failed))
             return
         }
 
@@ -115,7 +116,7 @@ class BackupHandoffActivity : ComponentActivity() {
             result.onFailure { throw it }
             FileLogger.i(TAG, "导入交接备份成功")
             confirm(requestId)
-            _state.value = UiState.Success
+            _state.value = HandoffUiState.Success
             delay(SUCCESS_RETURN_DELAY_MS)
             returnHome()
         } finally {
@@ -179,7 +180,7 @@ class BackupHandoffActivity : ComponentActivity() {
 /** 交接导入页：加载 / 成功 / 失败三态，全部居中展示。 */
 @Composable
 private fun HandoffScreen(
-    state: BackupHandoffActivity.UiState,
+    state: HandoffUiState,
     onExit: () -> Unit
 ) {
     Column(
@@ -190,7 +191,7 @@ private fun HandoffScreen(
         verticalArrangement = Arrangement.Center
     ) {
         when (state) {
-            is BackupHandoffActivity.UiState.Loading -> {
+            is HandoffUiState.Loading -> {
                 CircularProgressIndicator()
                 Spacer(Modifier.height(Spacing.md))
                 Text(
@@ -199,7 +200,7 @@ private fun HandoffScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            is BackupHandoffActivity.UiState.Success -> {
+            is HandoffUiState.Success -> {
                 Text(
                     text = stringResource(R.string.backup_import_done),
                     style = MaterialTheme.typography.titleLarge,
@@ -207,7 +208,7 @@ private fun HandoffScreen(
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
-            is BackupHandoffActivity.UiState.Failure -> {
+            is HandoffUiState.Failure -> {
                 Text(
                     text = stringResource(R.string.backup_import_failed),
                     style = MaterialTheme.typography.titleLarge,
