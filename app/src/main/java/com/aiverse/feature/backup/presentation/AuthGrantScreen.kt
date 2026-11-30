@@ -79,7 +79,8 @@ import compose.icons.feathericons.Check
 fun AuthGrantScreen(
     onAllow: (HandoffChannel) -> Unit,
     onDeny: () -> Unit,
-    onOpenExistingBackup: () -> Unit
+    onOpenExistingBackup: () -> Unit,
+    busy: Boolean = false
 ) {
     val t = LocalUIDensityTokens.current
     val context = LocalContext.current
@@ -190,6 +191,7 @@ fun AuthGrantScreen(
             }
 
             AuthGrantFooter(
+                busy = busy,
                 onAllow = { onAllow(selectedChannel) },
                 onDeny = onDeny
             )
@@ -325,9 +327,9 @@ private fun AuthGrantChannelRow(
     )
 }
 
-/** 授权页底部操作：拒绝（描边）+ 允许并共享（主按钮）。 */
+/** 授权页底部操作：拒绝（描边）+ 允许并共享（主按钮）；导出进行中禁用两个按钮并显示进度文案。 */
 @Composable
-private fun AuthGrantFooter(onAllow: () -> Unit, onDeny: () -> Unit) {
+private fun AuthGrantFooter(busy: Boolean, onAllow: () -> Unit, onDeny: () -> Unit) {
     val t = LocalUIDensityTokens.current
     Row(
         modifier = Modifier
@@ -339,16 +341,18 @@ private fun AuthGrantFooter(onAllow: () -> Unit, onDeny: () -> Unit) {
     ) {
         OutlinedButton(
             onClick = onDeny,
+            enabled = !busy,
             modifier = Modifier.weight(1f).height(t.touchTarget)
         ) {
             Text(stringResource(R.string.common_deny))
         }
         Button(
             onClick = onAllow,
+            enabled = !busy,
             modifier = Modifier.weight(1f).height(t.touchTarget)
         ) {
             Text(
-                text = stringResource(R.string.auth_grant_allow),
+                text = stringResource(if (busy) R.string.auth_grant_exporting else R.string.auth_grant_allow),
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
             )
         }

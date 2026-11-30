@@ -9,6 +9,9 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
 import com.aiverse.R
 import com.aiverse.core.theme.AIEditorTheme
@@ -45,7 +48,7 @@ class AuthGrantActivity : ComponentActivity() {
     private var handoffFile: File? = null
 
     /** 导出/交付进行中，忽略重复点击；失败时弹出可见提示而不是静默退出。 */
-    private var exporting = false
+    private var exporting by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -59,7 +62,7 @@ class AuthGrantActivity : ComponentActivity() {
         // 注意：不要调用 setContentView(null)。ComponentActivity + Compose 的 setContent {}
         // 会自建并安装 ComposeView，先 setContentView(null) 会把 null 传给 PhoneWindow.addView，
         // 直接抛 "Cannot add a null child view to a ViewGroup"（beta 拉起正式版授权页时崩在这里）。
-        setContent { AIEditorTheme { AuthGrantScreen(onAllow = ::onAllow, onDeny = ::onDeny, onOpenExistingBackup = ::onOpenExistingBackup) } }
+        setContent { AIEditorTheme { AuthGrantScreen(busy = exporting, onAllow = ::onAllow, onDeny = ::onDeny, onOpenExistingBackup = ::onOpenExistingBackup) } }
     }
 
     /** 校验调用方是签名一致的 beta 包；隐式 intent 下不能靠 getCallingPackage()。 */

@@ -1281,6 +1281,7 @@
     <string name="auth_grant_fallback">建议还是直接导入导出</string>
     <string name="auth_grant_fallback_hint">不启用临时授权，打开现有备份页手动导出/导入</string>
     <string name="auth_grant_allow">允许并共享</string>
+    <string name="auth_grant_exporting">正在备份，请稍候…</string>
     <string name="beta_handoff_prompt_title">从正式版导入数据</string>
     <string name="beta_handoff_prompt_body">本机已安装 AiVerse 正式版。可以授权正式版把数据直接交给测试版，无需先导出文件再手动导入。</string>
 
