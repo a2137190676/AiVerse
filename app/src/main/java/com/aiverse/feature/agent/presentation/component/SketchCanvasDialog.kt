@@ -313,6 +313,14 @@ private fun ColorSwatch(
     selected: Boolean,
     onClick: () -> Unit
 ) {
+    // 选中环按底色明度取黑白对比色，不套主题主色，避免取色圆被染成蓝色而看不出所选颜色。
+    val ringColor = if (!selected) {
+        MaterialTheme.colorScheme.outlineVariant
+    } else if (color.luminance() > 0.5f) {
+        Color.Black
+    } else {
+        Color.White
+    }
     Box(
         modifier = Modifier
             .size(Spacing.lg)
@@ -320,7 +328,7 @@ private fun ColorSwatch(
             .background(color)
             .border(
                 if (selected) Spacing.sm else Spacing.xs,
-                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                ringColor,
                 CircleShape
             )
             .clickable(onClick = onClick)
