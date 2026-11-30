@@ -43,9 +43,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -740,18 +737,26 @@ internal fun ChatInputBar(
                                 }
                             }
                         }
-                        // 模式名与右侧工具条之间的竖直分割线，替代原纯色块间隔。
-                        Box(
-                            modifier = Modifier
-                                .padding(horizontal = Spacing.xs)
-                                .width(densityTokens.scale(1))
-                                .height(densityTokens.scale(14))
-                                .background(MaterialTheme.colorScheme.outline)
-                        )
-
+                        // 模式名与右侧工具条之间的竖直分割线：仅当快捷工具条有任何启用项时才显示，
+                        // 工具条全关后不再留下孤线（#369）。
                         val capability = reasoningCapabilityOf(activeProvider, activeProvider?.effectiveModel.orEmpty(), modelMetadata)
                         val hasReasoningControl = !capability.isKnown ||
                             capability.levels.isNotEmpty() || capability.canDisable
+                        val hasQuickAction = inputBarPrefs.showModel ||
+                            (workspaceViewModel != null && inputBarPrefs.showFolder) ||
+                            inputBarPrefs.showMcp ||
+                            (hasReasoningControl && inputBarPrefs.showThinking) ||
+                            inputBarPrefs.showWebSearch
+                        if (hasQuickAction) {
+                            Box(
+                                modifier = Modifier
+                                    .padding(horizontal = Spacing.xs)
+                                    .width(densityTokens.scale(1))
+                                    .height(densityTokens.scale(14))
+                                    .background(MaterialTheme.colorScheme.outline)
+                            )
+                        }
+
                         BoxWithConstraints(modifier = Modifier.weight(1f)) {
                             val density = LocalDensity.current
                             val maxWpx = with(density) { maxWidth.toPx() }
@@ -927,7 +932,7 @@ internal fun ChatInputBar(
                                 }
                                 if (overflowItems.isNotEmpty()) {
                                     Box {
-                                        // 溢出入口：MoreVert（···）图标，点开标准 DropdownMenu（图标+文字项）。
+                                        // 溢出入口：MoreVert（···）图标，点开自绘紧凑菜单（图标+文字项）。
                                         IconButton(onClick = { overflowExpanded = !overflowExpanded }, modifier = Modifier.size(32.dp)) {
                                             Icon(
                                                 Icons.Default.MoreVert,
@@ -936,25 +941,37 @@ internal fun ChatInputBar(
                                                 modifier = Modifier.size(20.dp)
                                             )
                                         }
-                                        DropdownMenu(
-                                            expanded = overflowExpanded,
-                                            onDismissRequest = { overflowExpanded = false }
-                                        ) {
-                                            overflowItems.forEach { slot ->
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(slot.labelRes)) },
-                                                    leadingIcon = {
-                                                        Icon(
-                                                            slot.icon,
-                                                            contentDescription = null,
-                                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                                        )
-                                                    },
-                                                    onClick = {
-                                                        overflowExpanded = false
-                                                        slot.onTrigger()
+                                        // 与模式键、优化长按菜单同一套自绘 Popup：外壳 / 行高 / 图标 / 字号一致（#370）。
+                                        if (overflowExpanded) {
+                                            Popup(
+                                                alignment = Alignment.BottomStart,
+                                                onDismissRequest = { overflowExpanded = false },
+                                                properties = PopupProperties(focusable = true, dismissOnBackPress = true)
+                                            ) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    color = MaterialTheme.colorScheme.surface,
+                                                    shadowElevation = 8.dp,
+                                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                                ) {
+                                                    Column(
+                                                        modifier = Modifier
+                                                            .wrapContentWidth()
+                                                            .padding(vertical = 4.dp)
+                                                    ) {
+                                                        overflowItems.forEach { slot ->
+                                                            RestoreMenuRow(
+                                                                icon = slot.icon,
+                                                                label = stringResource(slot.labelRes),
+                                                                enabled = true,
+                                                                onClick = {
+                                                                    overflowExpanded = false
+                                                                    slot.onTrigger()
+                                                                }
+                                                            )
+                                                        }
                                                     }
-                                                )
+                                                }
                                             }
                                         }
                                     }
