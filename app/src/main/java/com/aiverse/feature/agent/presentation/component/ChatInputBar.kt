@@ -650,14 +650,15 @@ internal fun ChatInputBar(
                         val modeContext = LocalContext.current
                         // 模式选择菜单：点击按钮向上展开四个选项（自动/构建/计划/专家），选后才切换，不再循环切换。
                         var modeMenuExpanded by remember { mutableStateOf(false) }
-                        Box {
+                        Box(
+                            modifier = Modifier.padding(start = Spacing.sm)
+                        ) {
                             // 点击高亮裁剪进按钮圆角，不再方块溢出容器。
-                            // 高度收到 32dp 与右侧图标齐平；横向内距保留，点击区不至于只剩文字宽度。
+                            // 高度收到 32dp 与右侧图标齐平；横向内距左右对称，左侧外边距 8dp 补偿后文字仍对齐正文 24dp 口径。
                             PressableSurface(
                                 onClick = { modeMenuExpanded = !modeMenuExpanded },
                                 shape = RoundedCornerShape(Radius.xs),
-                                // 左内距保留 16dp 与正文左缘对齐；右内距收到 8dp，贴近右侧分割线。
-                                contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.sm, top = 0.dp, bottom = 0.dp),
+                                contentPadding = PaddingValues(start = Spacing.sm, end = Spacing.sm, top = 0.dp, bottom = 0.dp),
                                 // 与右侧 32dp 快捷图标齐平。
                                 modifier = Modifier.height(densityTokens.scale(32))
                             ) {
