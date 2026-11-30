@@ -3105,7 +3105,7 @@
     <string name="phone_a11y">Accessibility</string>
     <string name="phone_a11y_desc">See the screen and tap for you</string>
     <string name="phone_a11y_ai_control">AI controls the phone</string>
-    <string name="phone_a11y_service_label">AI Phone Control</string>
+    <string name="phone_a11y_service_label">AiVerse Phone Control</string>
     <string name="phone_a11y_service_description">Only when you ask AI to operate the phone: it reads screen text and taps, types, or swipes on request; screen content goes to the model, a floating bar lets you pause anytime, and send/pay/delete actions ask first. AI never fills passwords, pays, or changes system settings.</string>
     <string name="phone_on">On</string>
     <string name="phone_off">Off</string>

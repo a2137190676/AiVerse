@@ -9,10 +9,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * 手机控制的实时状态（供顶部灵动岛展示 AI 思考过程：当前操作 + 最近步骤）。
+ * 手机控制的实时状态：常驻悬浮球徽标为主状态载体，灵动岛作结果兜底面板。
  *
- * 由 [PhoneControlTool] 每次执行读屏/点击/打开应用时上报；[OverlayBarService] 订阅
- * [state] 渲染灵动岛。仅手机控制操作期间显示悬浮球。
+ * 由 [PhoneControlTool] 每次执行读屏/点击/打开应用时上报；悬浮球与灵动岛均订阅
+ * [state] 渲染各自的状态展示。
  */
 @Singleton
 class PhoneControlStatus @Inject constructor(
@@ -38,7 +38,10 @@ class PhoneControlStatus @Inject constructor(
 
     private val maxSteps = 8
 
-    /** 开始执行一个操作：记录步骤、更新当前操作并显示顶部灵动岛。 */
+    /**
+     * 开始执行一个操作：记录步骤、更新当前操作。
+     * 进行中状态由常驻悬浮球徽标承担，不再主动拉起灵动岛；灵动岛仅作结果兜底面板。
+     */
     fun begin(action: String) {
         val prev = _state.value
         _state.value = prev.copy(
@@ -49,7 +52,6 @@ class PhoneControlStatus @Inject constructor(
             resultSummary = null,
             success = null
         )
-        OverlayBarService.show(context)
     }
 
     /** 当前操作完成（保留最近步骤与结果摘要，供点开查看；悬浮球不自动隐藏）。 */
