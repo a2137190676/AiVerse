@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
-import android.provider.Settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aiverse.core.net.AppProxy
@@ -14,7 +13,6 @@ import com.aiverse.core.theme.FileTreeDisplayPrefs
 import com.aiverse.core.theme.FileTreeIndentDensity
 import com.aiverse.core.theme.ThemePackage
 import com.aiverse.core.theme.UIDensity
-import com.aiverse.core.ui.overlay.OverlayBallService
 import com.aiverse.core.util.ApkInstaller
 import com.aiverse.core.util.AILogger
 import com.aiverse.core.util.FileLogger
@@ -975,12 +973,6 @@ class SettingsViewModel @Inject constructor(
     private val _globalAutoApprove = MutableStateFlow(false)
     val globalAutoApprove: StateFlow<Boolean> = _globalAutoApprove.asStateFlow()
 
-    private val _overlayBallEnabled = MutableStateFlow(false)
-    val overlayBallEnabled: StateFlow<Boolean> = _overlayBallEnabled.asStateFlow()
-
-    /** 用户开启悬浮球但尚未授予悬浮窗权限时置位；授权页返回后自动启动。 */
-    private var pendingOverlayEnable = false
-
     private val _activeProfileId = MutableStateFlow(ContainerProfile.BUILTIN_ID)
     val activeProfileId: StateFlow<String> = _activeProfileId.asStateFlow()
 
@@ -1570,12 +1562,6 @@ class SettingsViewModel @Inject constructor(
             launch {
                 toolSafetySettingsRepository.globalAutoApproveFlow.collectLatest {
                     _globalAutoApprove.value = it
-                }
-            }
-
-            launch {
-                toolSafetySettingsRepository.overlayBallEnabledFlow.collectLatest {
-                    _overlayBallEnabled.value = it
                 }
             }
 
@@ -4159,45 +4145,6 @@ class SettingsViewModel @Inject constructor(
 
     fun setGlobalAutoApprove(enabled: Boolean) {
         viewModelScope.launch { toolSafetySettingsRepository.setGlobalAutoApprove(enabled) }
-    }
-
-    fun setOverlayBallEnabled(enabled: Boolean) {
-        if (enabled) {
-            if (Settings.canDrawOverlays(context)) {
-                enableOverlayBall()
-            } else {
-                pendingOverlayEnable = true
-                runCatching {
-                    context.startActivity(
-                        Intent(
-                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                            Uri.parse("package:${context.packageName}")
-                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
-                }
-            }
-        } else {
-            pendingOverlayEnable = false
-            viewModelScope.launch {
-                toolSafetySettingsRepository.setOverlayBallEnabled(false)
-                OverlayBallService.hide(context)
-            }
-        }
-    }
-
-    /** 悬浮窗授权页返回后调用：用户曾开启悬浮球且已完成授权时自动启动。 */
-    fun checkPendingOverlayEnable() {
-        if (pendingOverlayEnable && Settings.canDrawOverlays(context)) {
-            pendingOverlayEnable = false
-            enableOverlayBall()
-        }
-    }
-
-    private fun enableOverlayBall() {
-        viewModelScope.launch {
-            toolSafetySettingsRepository.setOverlayBallEnabled(true)
-            OverlayBallService.show(context)
-        }
     }
 }
 

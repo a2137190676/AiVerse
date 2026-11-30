@@ -190,7 +190,7 @@ class OverlayApprovalService : Service() {
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_info_details)
             .setContentTitle(getString(R.string.app_name))
-            .setContentText(getString(R.string.overlay_ball_notification))
+            .setContentText(getString(R.string.overlay_approval_notification))
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()

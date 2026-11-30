@@ -235,10 +235,6 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var webMessageBridge: com.aiverse.feature.web.WebMessageBridge
 
-    /** 悬浮球设置：App 启动时若开关已开启且有悬浮窗权限则自动恢复。 */
-    @Inject
-    lateinit var toolSafetySettings: com.aiverse.feature.settings.data.repository.ToolSafetySettingsRepository
-
     /** 插件「待升级」提示：App 启动时静默检查一次，结果对整个 App 可见。 */
     @Inject
     lateinit var pluginUpdateNotifier: com.aiverse.feature.plugins.domain.PluginUpdateNotifier
@@ -313,13 +309,6 @@ class MainActivity : ComponentActivity() {
                 } else {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 }
-            }
-        }
-        // 悬浮球：App 启动时若开关已开启、已授予悬浮窗权限则自动恢复。
-        lifecycleScope.launch {
-            val enabled = toolSafetySettings.overlayBallEnabledFlow.first()
-            if (enabled && android.provider.Settings.canDrawOverlays(this@MainActivity)) {
-                com.aiverse.core.ui.overlay.OverlayBallService.show(this@MainActivity)
             }
         }
         // API 30+：全局切到 ADJUST_NOTHING，由 rememberImeBottomInset() 接管键盘内边距。

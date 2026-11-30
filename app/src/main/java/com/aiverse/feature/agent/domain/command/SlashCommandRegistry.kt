@@ -33,7 +33,7 @@ class SlashCommandRegistry @Inject constructor(
 ) {
     private val actions: List<ActionCommandHandler> = actionHandlers.sortedBy { it.name.lowercase() }
     private val actionsByName: Map<String, ActionCommandHandler> =
-        actions.associateBy { it.name.lowercase() }
+        actions.associateBy { listOfNotNull(it.parent, it.name).joinToString(" ").lowercase() }
 
     /** 技能快照：由 [refresh] 在 IO 线程更新，[resolve] 只读。 */
     @Volatile
@@ -81,17 +81,33 @@ class SlashCommandRegistry @Inject constructor(
     }
 
     private fun buildCommands(): List<SlashCommand> = buildList {
-        actions.forEach {
-            add(
+        val roots = actions.filter { it.parent == null }
+            .sortedBy { it.name.lowercase() }
+            .map {
                 SlashCommand(
                     name = it.name,
                     description = context.getString(it.descriptionRes),
                     kind = SlashCommandKind.ACTION,
                     acceptsArgs = it.acceptsArgs
                 )
-            )
-        }
-        skills.filterNot { it.name.lowercase() in actionsByName }
+            }
+        val childrenByParent = actions.filter { it.parent != null }
+            .groupBy { it.parent!! }
+        roots.map { root ->
+            val children = childrenByParent[root.name]
+                ?.sortedBy { it.name.lowercase() }
+                ?.map {
+                    SlashCommand(
+                        name = it.name,
+                        description = context.getString(it.descriptionRes),
+                        kind = SlashCommandKind.ACTION,
+                        acceptsArgs = it.acceptsArgs
+                    )
+                }
+                .orEmpty()
+            root.copy(children = children)
+        }.forEach { add(it) }
+        skills.filterNot { it.name.lowercase() in actionsByName.keys }
             .sortedBy { it.name.lowercase() }
             .forEach {
             add(
@@ -112,16 +128,27 @@ class SlashCommandRegistry @Inject constructor(
     fun resolve(input: String): ResolvedCommand? {
         val trimmed = input.trim()
         if (!trimmed.startsWith('/')) return null
-        val body = trimmed.substring(1)
-        val name = body.substringBefore(' ').trim()
-        if (name.isEmpty()) return null
-        val args = body.substringAfter(' ', "").trim()
+        val body = trimmed.substring(1).trim()
+        if (body.isEmpty()) return null
+        val tokens = body.split(Regex("\\s+"))
+        val firstName = tokens.first()
 
-        actionsByName[name.lowercase()]?.let { handler ->
+        // 两段子命令路径优先（如 `/git merge-pr #8`）。
+        if (tokens.size >= 2) {
+            val pathKey = "${tokens[0]} ${tokens[1]}".lowercase()
+            actionsByName[pathKey]?.let { handler ->
+                val args = body.substringAfter(' ', "").substringAfter(' ', "").trim()
+                if (!handler.acceptsArgs && args.isNotEmpty()) return null
+                return ResolvedCommand.Action(handler, args)
+            }
+        }
+
+        val args = body.substringAfter(' ', "").trim()
+        actionsByName[firstName.lowercase()]?.let { handler ->
             if (!handler.acceptsArgs && args.isNotEmpty()) return null
             return ResolvedCommand.Action(handler, args)
         }
-        val skill = skills.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: return null
+        val skill = skills.firstOrNull { it.name.equals(firstName, ignoreCase = true) } ?: return null
         return ResolvedCommand.SkillCommand(skill, args)
     }
 

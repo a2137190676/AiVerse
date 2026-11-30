@@ -12,7 +12,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -43,13 +42,15 @@ class ScheduledTasksViewModel @Inject constructor(
 ) : ViewModel() {
 
     /** 定时任务能力总开关：关闭后隐藏入口且不再触发，已存任务与历史保留。 */
-    val schedulerEnabled = schedulerToggleRepository.enabledFlow
-        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, true)
+    private val _schedulerEnabled = MutableStateFlow(false)
+    val schedulerEnabled: StateFlow<Boolean> = _schedulerEnabled.asStateFlow()
 
     private val _state = MutableStateFlow(ScheduledTasksUiState())
     val state: StateFlow<ScheduledTasksUiState> = _state.asStateFlow()
 
     init {
+        // 配置首次读取完成前按隐藏处理，避免入口先画出再被关掉（一闪而过）。
+        viewModelScope.launch { _schedulerEnabled.value = schedulerToggleRepository.isEnabled() }
         viewModelScope.launch {
             repository.observeAll().collect { tasks ->
                 _state.value = _state.value.copy(tasks = tasks)

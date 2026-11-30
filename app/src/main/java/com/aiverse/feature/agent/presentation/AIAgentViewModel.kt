@@ -98,6 +98,7 @@ import com.aiverse.feature.backup.domain.BackupManager
 import com.aiverse.feature.agent.domain.command.SlashCommand
 import com.aiverse.feature.agent.domain.command.SlashCommandRegistry
 import com.aiverse.feature.agent.domain.command.SlashCommandRegistry.ResolvedCommand
+import com.aiverse.feature.agent.domain.command.SlashNavTarget
 import com.aiverse.feature.agent.domain.mention.FileMentionRepository
 import com.aiverse.feature.agent.domain.mention.FileMentionState
 import com.aiverse.feature.agent.domain.skill.Skill
@@ -358,8 +359,8 @@ class AIAgentViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** 朗读能力总开关：关闭后隐藏回复朗读按钮并停止自动朗读，已存配置保留。 */
-    val ttsEnabled: StateFlow<Boolean> = ttsToggleRepository.enabledFlow
-        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    private val _ttsEnabled = MutableStateFlow(false)
+    val ttsEnabled: StateFlow<Boolean> = _ttsEnabled.asStateFlow()
 
     /** 当前订阅的插件事件取消器。 */
     private var pluginEventUnsubscribe: (() -> Unit)? = null
@@ -1849,6 +1850,8 @@ class AIAgentViewModel @Inject constructor(
      * （B2a 运行器重构后填充点缺失，导致模型调用失败等错误一直不显示。）
      */
     init {
+        // 配置首次读取完成前按隐藏处理，避免朗读入口先画出再被关掉（一闪而过）。
+        viewModelScope.launch { _ttsEnabled.value = ttsToggleRepository.isEnabled() }
         viewModelScope.launch {
             agentRunManager.agentStates.collect { states ->
                 // 会话已脱离 Error（重新运行 / 恢复）时清除记录与对应气泡，使下一次相同错误能重新提示。
@@ -1912,6 +1915,11 @@ class AIAgentViewModel @Inject constructor(
     private val _reasoningConvergedEvents = MutableSharedFlow<ReasoningEffort>(extraBufferCapacity = 4)
 
     val reasoningConvergedEvents: SharedFlow<ReasoningEffort> = _reasoningConvergedEvents.asSharedFlow()
+
+    /** 斜杠命令触发的一次性导航事件：UI 收集后调用对应 `onOpen*` 回调。 */
+    private val _navEvents = MutableSharedFlow<SlashNavTarget>(extraBufferCapacity = 4)
+
+    val navEvents: SharedFlow<SlashNavTarget> = _navEvents.asSharedFlow()
     /**
      * 最近一次成功回填前的旧草稿，按会话区分（sessionId → 优化前原文），键为优化发生时的会话。
      * 按会话 key 天然隔离：切换会话无需额外清理（Issue #118 跨会话撤销串扰修复）。
@@ -3695,6 +3703,91 @@ class AIAgentViewModel @Inject constructor(
                     persistScheduleNotice(sid, "标签「$tag」已处理 $count 条定时任务")
                 }
                 else -> persistScheduleNotice(sid, "未知子命令。可用：list / create / enable / disable / delete / logs / export / import / tag")
+            }
+        }
+    }
+
+    /** /new —— 新建当前会话。 */
+    override fun openNewSession() {
+        newSession()
+    }
+
+    /** /web-search —— 切换联网搜索开关。 */
+    override fun toggleWebSearchCommand() {
+        toggleWebSearch()
+    }
+
+    /** 导航类命令：把目标转成一次性导航事件，由面板/主页接到现有打开回调。 */
+    override fun requestNavigation(target: SlashNavTarget) {
+        _navEvents.tryEmit(target)
+    }
+
+    /** /export —— 导出当前会话全量消息为 Markdown，落到工作区 `.aiverse/export/`。 */
+    override fun exportCurrentSession() {
+        val sid = _currentSessionId.value ?: return
+        viewModelScope.launch {
+            runCatching {
+                val history = messagePersistenceUseCase.buildHistory(sid, "")
+                val session = sessionUseCase.getSessionById(sid)
+                val title = session?.title?.takeIf { it.isNotBlank() } ?: sid.take(8)
+                val markdown = buildSessionMarkdown(title, history)
+                val ws = _currentWorkspace.value
+                val dir = java.io.File(ws, ".aiverse/export")
+                dir.mkdirs()
+                val file = java.io.File(dir, "session-${sid.take(8)}.md")
+                file.writeText(markdown, Charsets.UTF_8)
+                val notice = "会话已导出：${file.name}\n位置：${file.absolutePath}"
+                messagePersistenceUseCase.persist(sid, MessageRole.ASSISTANT, notice, isContextExcluded = true)
+            }.onFailure { e ->
+                messagePersistenceUseCase.persist(
+                    sid,
+                    MessageRole.ASSISTANT,
+                    "导出失败：${e.message ?: "未知错误"}",
+                    isContextExcluded = true
+                )
+            }
+        }
+    }
+
+    /** /git 子命令：把仓库协作操作指令转交 agent 回合执行。 */
+    override fun runGitAction(instruction: String) {
+        val sid = _currentSessionId.value ?: return
+        enqueueAgentRequest(
+            request = instruction,
+            projectRoot = _currentWorkspace.value,
+            targetSessionId = sid,
+            isAutoTrigger = true
+        )
+    }
+
+    /** 把会话消息组装为 Markdown 文本。 */
+    private fun buildSessionMarkdown(title: String, history: List<AgentMessage>): String = buildString {
+        appendLine("# 会话导出：$title")
+        appendLine()
+        appendLine("导出时间：${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())}")
+        appendLine()
+        history.forEach { msg ->
+            when (msg) {
+                is AgentMessage.UserMessage -> {
+                    appendLine("## 用户")
+                    appendLine(msg.content)
+                    appendLine()
+                }
+                is AgentMessage.AssistantMessage -> {
+                    appendLine("## 助手")
+                    if (msg.reasoning.isNotBlank()) {
+                        appendLine("> 思考过程：")
+                        appendLine("> ${msg.reasoning.replace("\n", "\n> ")}")
+                        appendLine()
+                    }
+                    appendLine(msg.content)
+                    appendLine()
+                }
+                is AgentMessage.ToolResultMessage -> {
+                    appendLine("## 工具：${msg.toolName}")
+                    appendLine(msg.result)
+                    appendLine()
+                }
             }
         }
     }

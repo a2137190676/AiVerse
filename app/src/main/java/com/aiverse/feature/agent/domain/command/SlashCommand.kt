@@ -31,7 +31,9 @@ data class SlashCommand(
     val name: String,
     val description: String,
     val kind: SlashCommandKind,
-    val acceptsArgs: Boolean = false
+    val acceptsArgs: Boolean = false,
+    /** 子命令（树形下钻）；为空表示叶子命令。 */
+    val children: List<SlashCommand> = emptyList()
 )
 
 /**
@@ -52,6 +54,9 @@ interface ActionCommandHandler {
 
     /** 是否接受参数。默认不接受：带多余参数时不命中（回落为普通消息，不吞用户输入）。 */
     val acceptsArgs: Boolean get() = false
+
+    /** 父命令名；非空时作为该父命令的子命令在菜单树形下钻。 */
+    val parent: String? get() = null
 
     /** 命中后执行。[args] 为命令名之后的原始文本（已 trim）。 */
     fun execute(context: SlashCommandContext, args: String)
@@ -88,4 +93,19 @@ interface SlashCommandContext {
      * `enable` / `disable` / `delete <id>` 启停与删除。
      */
     fun manageScheduledTask(rawArgs: String)
+
+    /** /new —— 新建（复用空）当前会话。 */
+    fun openNewSession()
+
+    /** /web-search —— 切换联网搜索开关。 */
+    fun toggleWebSearchCommand()
+
+    /** 导航类命令：上报需要打开的面板/页面目标，由 UI 层接到现有打开回调。 */
+    fun requestNavigation(target: SlashNavTarget)
+
+    /** /export —— 把当前会话全量消息导出为 Markdown 文件落到工作区导出目录。 */
+    fun exportCurrentSession()
+
+    /** /git 子命令：把仓库协作操作指令转交 agent 回合执行。[instruction] 为组装好的指令正文。 */
+    fun runGitAction(instruction: String)
 }

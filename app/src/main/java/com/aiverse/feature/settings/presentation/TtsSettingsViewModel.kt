@@ -7,7 +7,10 @@ import com.aiverse.feature.settings.data.repository.TtsCodeBlockMode
 import com.aiverse.feature.settings.data.repository.TtsSettingsRepository
 import com.aiverse.feature.settings.data.repository.TtsToggleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -21,8 +24,13 @@ class TtsSettingsViewModel @Inject constructor(
 ) : ViewModel() {
 
     /** 朗读能力总开关：关闭后隐藏朗读入口与回复朗读按钮，已存配置保留。 */
-    val ttsEnabled = ttsToggleRepository.enabledFlow
-        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    private val _ttsEnabled = MutableStateFlow(false)
+    val ttsEnabled: StateFlow<Boolean> = _ttsEnabled.asStateFlow()
+
+    init {
+        // 配置首次读取完成前按隐藏处理，避免入口先画出再被关掉（一闪而过）。
+        viewModelScope.launch { _ttsEnabled.value = ttsToggleRepository.isEnabled() }
+    }
 
     val rate = repo.rateFlow.stateIn(viewModelScope, SharingStarted.Eagerly, 1f)
     val pitch = repo.pitchFlow.stateIn(viewModelScope, SharingStarted.Eagerly, 1f)

@@ -279,9 +279,14 @@ internal fun ChatInputBar(
         !value.contains("\n") &&
         !slashArgs.contains(' ') &&
         !slashArgs.contains('@')
+    // 树形下钻栈：空栈展示根命令；点父命令入栈进入其子命令，叶子命令回填完整路径后清栈。
+    var drillStack by remember { mutableStateOf<List<SlashCommand>>(emptyList()) }
+    LaunchedEffect(slashCommands) { drillStack = emptyList() }
+    val currentLevelCommands: List<SlashCommand> =
+        drillStack.lastOrNull()?.children ?: slashCommands
     val filteredCommands = if (showSlashMenu) {
-        if (value == "/") slashCommands
-        else slashCommands.filter { "/${it.name}".startsWith(value) }
+        val query = value.trim().trimStart('/')
+        currentLevelCommands.filter { it.name.startsWith(query, ignoreCase = true) }
     } else emptyList()
 
     // `@` 文件引用：`/` 菜单优先；查询词从文本末尾提取。忙碌排队时同样可用（队列消息支持引用）。
@@ -356,15 +361,45 @@ internal fun ChatInputBar(
                             .verticalScroll(rememberScrollState())
                             .padding(horizontal = Spacing.sm, vertical = Spacing.xs)
                     ) {
+                        if (drillStack.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(Radius.sm))
+                                    .clickable { drillStack = drillStack.dropLast(1) }
+                                    .padding(horizontal = Spacing.md, vertical = Spacing.sm),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "‹",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(Modifier.width(Spacing.sm))
+                                Text(
+                                    stringResource(R.string.slash_command_back_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                         filteredCommands.forEach { command ->
+                            val isParent = command.children.isNotEmpty()
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(Radius.sm))
                                     .clickable {
-                                        onValueChange(
-                                            if (command.acceptsArgs) "/${command.name} " else "/${command.name}"
-                                        )
+                                        if (isParent) {
+                                            drillStack = drillStack + command
+                                        } else {
+                                            val path = (drillStack.map { it.name } + command.name)
+                                                .joinToString(" ")
+                                            onValueChange(
+                                                if (command.acceptsArgs) "/$path " else "/$path"
+                                            )
+                                            drillStack = emptyList()
+                                        }
                                     }
                                     .padding(horizontal = Spacing.md, vertical = Spacing.sm),
                                 verticalAlignment = Alignment.CenterVertically
@@ -390,6 +425,14 @@ internal fun ChatInputBar(
                                         stringResource(R.string.settings_skills),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                if (isParent) {
+                                    Spacer(Modifier.width(Spacing.sm))
+                                    Text(
+                                        "›",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }

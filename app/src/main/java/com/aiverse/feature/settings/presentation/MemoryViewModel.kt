@@ -11,10 +11,8 @@ import com.aiverse.feature.workspace.data.repository.WorkspaceRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -47,8 +45,8 @@ class MemoryViewModel @Inject constructor(
     val state: StateFlow<MemoryUiState> = _state.asStateFlow()
 
     /** 记忆「假插件」开关：默认开启；关闭时设置页隐藏记忆入口且 AI 不调用记忆。 */
-    val memoryEnabled: StateFlow<Boolean> = memoryToggleRepository.enabledFlow
-        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    private val _memoryEnabled = MutableStateFlow(false)
+    val memoryEnabled: StateFlow<Boolean> = _memoryEnabled.asStateFlow()
 
     /** 设置记忆开关（只控制 UI/AI 访问，不删除既有记忆文件）。 */
     fun setMemoryEnabled(enabled: Boolean) {
@@ -56,6 +54,8 @@ class MemoryViewModel @Inject constructor(
     }
 
     init {
+        // 配置首次读取完成前按隐藏处理，避免入口先画出再被关掉（一闪而过）。
+        viewModelScope.launch { _memoryEnabled.value = memoryToggleRepository.isEnabled() }
         refresh()
     }
 

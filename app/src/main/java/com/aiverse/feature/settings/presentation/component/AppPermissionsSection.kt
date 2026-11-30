@@ -67,8 +67,6 @@ internal fun AppPermissionsSection(
     onRequestShizukuPermission: () -> Unit,
     onOpenShizuku: () -> Unit,
     onRefreshShizuku: () -> Unit,
-    overlayBallEnabled: Boolean,
-    onToggleOverlayBall: (Boolean) -> Unit,
     onOpenPhoneControlAccessibility: () -> Unit
 ) {
     val context = LocalContext.current
@@ -207,18 +205,6 @@ internal fun AppPermissionsSection(
                         text = stringResource(shizukuState.statusRes()),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Circle,
-                title = stringResource(R.string.perm_overlay_ball),
-                subtitle = stringResource(R.string.perm_overlay_ball_desc),
-                trailing = {
-                    AppSwitch(
-                        checked = overlayBallEnabled,
-                        onCheckedChange = onToggleOverlayBall
                     )
                 }
             )
