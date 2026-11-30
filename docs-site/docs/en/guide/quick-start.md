@@ -77,8 +77,8 @@ Back on the chat home, tap the model button in the toolbar above the input box a
 
 Go to "Settings → Runtime → Container & Images". Two choices:
 
-- **Local container** (default): uses the built-in Alpine Linux, nothing to configure.
-- **Remote SSH**: use a remote server as the execution backend (see Remote SSH mode in the full documentation).
+- **Local container** (default): uses the built-in Alpine Linux, nothing to configure (see [Container & Images](https://www.aivapp.cn/en/guide/container)).
+- **Remote SSH**: use a remote server as the execution backend (see [Remote SSH Mode](https://www.aivapp.cn/en/guide/remote-ssh)).
 
 ::: tip Open the terminal once first
 The first-time container preparation (extracting the system, installing base tools) only triggers when you enter the **terminal page**. So go to the terminal from the title bar once, complete the initialization menu when prompted, and only then can the AI execute commands reliably.
@@ -86,11 +86,11 @@ The first-time container preparation (extracting the system, installing base too
 
 ## 6. Start a Conversation
 
-Type in the input box and hit send. The mode button on the left of the input box switches between BUILD, PLAN and AUTO — see the full documentation on the four modes for the differences.
+Type in the input box and hit send. The mode button on the left of the input box switches between BUILD, PLAN and AUTO — see [Four Modes](https://www.aivapp.cn/en/guide/modes) for the differences.
 
 ## Useful Tips
 
 - The model selected in an empty conversation on the home page becomes the default for new conversations.
-- Image recognition, image generation and title summarization can each have a dedicated model (see Default & Dedicated Models in the full documentation).
-- The AI records a snapshot before modifying code, so you can roll back safely with one tap (see Checkpoints & Undo in the full documentation).
-- Before long-running tasks like compilation, enable background keep-alive in the system permissions to prevent the system from killing the process when switching away.
+- Image recognition, image generation and title summarization can each have a dedicated model (see [Default & Dedicated Models](https://www.aivapp.cn/en/guide/default-models)).
+- The AI records a snapshot before modifying code, so you can roll back safely with one tap (see [Checkpoints & Undo](https://www.aivapp.cn/en/guide/checkpoint)).
+- Before long-running tasks like compilation, enable background keep-alive in [App Permissions](https://www.aivapp.cn/en/guide/app-permissions) to prevent the system from killing the process when switching away.

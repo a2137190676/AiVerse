@@ -96,6 +96,10 @@ const siteData = {
               "link": "/guide/files"
             },
             {
+              "text": "手绘画布",
+              "link": "/guide/canvas"
+            },
+            {
               "text": "Git 版本管理",
               "link": "/guide/git"
             },
@@ -344,6 +348,10 @@ const siteData = {
             {
               "text": "File Browsing & Code Editing",
               "link": "/en/guide/files"
+            },
+            {
+              "text": "Sketch Canvas",
+              "link": "/en/guide/canvas"
             },
             {
               "text": "Git Version Control",
