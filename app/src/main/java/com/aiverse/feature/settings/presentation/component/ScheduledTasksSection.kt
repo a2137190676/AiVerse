@@ -2,9 +2,13 @@ package com.aiverse.feature.settings.presentation.component
 
 import android.content.ClipData
 import android.widget.Toast
+import androidx.compose.foundation.ExperimentalLayoutApi
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,9 +19,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,6 +35,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
@@ -36,12 +44,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aiverse.R
+import com.aiverse.core.theme.Radius
 import com.aiverse.core.theme.Spacing
 import com.aiverse.core.theme.semanticColors
 import com.aiverse.core.ui.AppSwitch
 import com.aiverse.core.ui.AppTextField
 import com.aiverse.core.ui.BatchDeleteConfirmDialog
 import com.aiverse.core.ui.ListSelectionState
+import com.aiverse.core.ui.SegmentedTabs
 import com.aiverse.core.ui.SelectionActionBar
 import com.aiverse.core.ui.SelectionActionIconButton
 import com.aiverse.core.ui.SwipeToDeleteRow
@@ -49,6 +59,8 @@ import com.aiverse.core.ui.selectionListBottomContentPadding
 import com.aiverse.feature.scheduler.domain.model.LogStatus
 import com.aiverse.feature.scheduler.domain.model.ScheduledTask
 import com.aiverse.feature.scheduler.domain.model.TaskExecutionLog
+import com.aiverse.feature.scheduler.domain.parser.CronBuilder
+import com.aiverse.feature.scheduler.domain.parser.ScheduleParser
 import com.aiverse.feature.settings.presentation.CreateTaskResult
 import com.aiverse.feature.settings.presentation.ScheduledTasksViewModel
 import compose.icons.FeatherIcons
@@ -68,6 +80,7 @@ import kotlinx.coroutines.launch
  * 行内左滑删除，长按进入多选后底部操作条批量删除；顶栏加号打开页面内新建表单。
  * 标签批量启停 / 删除走 `/schedule tag` 命令，仓储层已提供对应批量口。
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ScheduledTasksSection(
     viewModel: ScheduledTasksViewModel,
@@ -94,6 +107,15 @@ internal fun ScheduledTasksSection(
     var createTags by remember { mutableStateOf("") }
     var createError by remember { mutableStateOf<String?>(null) }
 
+    // 可视化触发表单：0=周期（可视化） 1=一次性（原始描述） 2=自定义（原始 cron）。
+    var triggerMode by remember { mutableStateOf(0) }
+    // 周期频率：0=每 N 分钟 1=每 N 小时 2=每天 3=每周 4=每月。
+    var freq by remember { mutableStateOf(2) }
+    var intervalText by remember { mutableStateOf("") }
+    var timeText by remember { mutableStateOf("09:00") }
+    var weekdayIndex by remember { mutableStateOf(0) }
+    var monthDayText by remember { mutableStateOf("") }
+
     LaunchedEffect(showCreate) {
         if (showCreate) {
             createName = ""
@@ -101,7 +123,43 @@ internal fun ScheduledTasksSection(
             createInstruction = ""
             createTags = ""
             createError = null
+            triggerMode = 0
+            freq = 2
+            intervalText = ""
+            timeText = "09:00"
+            weekdayIndex = 0
+            monthDayText = ""
         }
+    }
+
+    // 周一…周日对应的 cron 周字段：1=周一 … 6=周六，0=周日。
+    val weekdayCron = listOf(1, 2, 3, 4, 5, 6, 0)
+
+    // 可视化周期规则生成的 cron；输入不完整或非法时为 null。
+    val periodicCron: String? = when (freq) {
+        0 -> CronBuilder.everyMinutes(intervalText.trim().toIntOrNull() ?: -1)
+        1 -> CronBuilder.everyHours(intervalText.trim().toIntOrNull() ?: -1)
+        2 -> CronBuilder.parseTime(timeText)?.let { (h, m) -> CronBuilder.daily(h, m) }
+        3 -> CronBuilder.parseTime(timeText)?.let { (h, m) ->
+            CronBuilder.weekly(weekdayCron[weekdayIndex], h, m)
+        }
+        else -> CronBuilder.parseTime(timeText)?.let { (h, m) ->
+            CronBuilder.monthly(monthDayText.trim().toIntOrNull() ?: -1, h, m)
+        }
+    }
+
+    // 最终提交给 ViewModel 的触发表达式：周期模式取生成的 cron，其余取原始输入。
+    val effectiveTrigger: String = when (triggerMode) {
+        0 -> periodicCron ?: ""
+        else -> createTrigger.trim()
+    }
+
+    // 下次执行预览：优先 cron，其次一次性定点/延时；无法解析时为 null。
+    val previewMillis: Long? = run {
+        val expr = effectiveTrigger
+        if (expr.isBlank()) null
+        else if (ScheduleParser.isValidCron(expr)) ScheduleParser.nextCronRun(expr, System.currentTimeMillis())
+        else ScheduleParser.parseOneTime(expr, System.currentTimeMillis())?.atMillis
     }
 
     // 导出完成后把 JSON 复制到剪贴板并提示。
@@ -254,13 +312,142 @@ internal fun ScheduledTasksSection(
                         label = stringResource(R.string.scheduler_field_name),
                         singleLine = true
                     )
-                    AppTextField(
-                        value = createTrigger,
-                        onValueChange = { createTrigger = it },
-                        placeholder = stringResource(R.string.scheduler_field_trigger_hint),
-                        label = stringResource(R.string.scheduler_field_trigger),
-                        singleLine = true
+                    SegmentedTabs(
+                        selected = triggerMode,
+                        labels = listOf(
+                            stringResource(R.string.scheduler_mode_periodic),
+                            stringResource(R.string.scheduler_mode_one_time),
+                            stringResource(R.string.scheduler_mode_custom)
+                        ),
+                        onSelect = { triggerMode = it }
                     )
+                    when (triggerMode) {
+                        0 -> {
+                            val freqLabels = listOf(
+                                stringResource(R.string.scheduler_freq_minute),
+                                stringResource(R.string.scheduler_freq_hour),
+                                stringResource(R.string.scheduler_freq_daily),
+                                stringResource(R.string.scheduler_freq_weekly),
+                                stringResource(R.string.scheduler_freq_monthly)
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+                            ) {
+                                freqLabels.forEachIndexed { index, label ->
+                                    TriggerChip(
+                                        label = label,
+                                        selected = freq == index,
+                                        onSelect = { freq = index }
+                                    )
+                                }
+                            }
+                            when (freq) {
+                                0 -> AppTextField(
+                                    value = intervalText,
+                                    onValueChange = { intervalText = it.filter { ch -> ch.isDigit() } },
+                                    placeholder = stringResource(R.string.scheduler_interval_minute_hint),
+                                    label = stringResource(R.string.scheduler_freq_minute),
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                                )
+                                1 -> AppTextField(
+                                    value = intervalText,
+                                    onValueChange = { intervalText = it.filter { ch -> ch.isDigit() } },
+                                    placeholder = stringResource(R.string.scheduler_interval_hour_hint),
+                                    label = stringResource(R.string.scheduler_freq_hour),
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                                )
+                                2 -> AppTextField(
+                                    value = timeText,
+                                    onValueChange = { timeText = it },
+                                    placeholder = stringResource(R.string.scheduler_time_hint),
+                                    label = stringResource(R.string.scheduler_time_label),
+                                    singleLine = true
+                                )
+                                3 -> {
+                                    val weekdayLabels = listOf(
+                                        stringResource(R.string.scheduler_week_mon),
+                                        stringResource(R.string.scheduler_week_tue),
+                                        stringResource(R.string.scheduler_week_wed),
+                                        stringResource(R.string.scheduler_week_thu),
+                                        stringResource(R.string.scheduler_week_fri),
+                                        stringResource(R.string.scheduler_week_sat),
+                                        stringResource(R.string.scheduler_week_sun)
+                                    )
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                                        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+                                    ) {
+                                        weekdayLabels.forEachIndexed { index, label ->
+                                            TriggerChip(
+                                                label = label,
+                                                selected = weekdayIndex == index,
+                                                onSelect = { weekdayIndex = index }
+                                            )
+                                        }
+                                    }
+                                    AppTextField(
+                                        value = timeText,
+                                        onValueChange = { timeText = it },
+                                        placeholder = stringResource(R.string.scheduler_time_hint),
+                                        label = stringResource(R.string.scheduler_time_label),
+                                        singleLine = true
+                                    )
+                                }
+                                else -> {
+                                    AppTextField(
+                                        value = monthDayText,
+                                        onValueChange = { monthDayText = it.filter { ch -> ch.isDigit() } },
+                                        placeholder = stringResource(R.string.scheduler_month_day_hint),
+                                        label = stringResource(R.string.scheduler_month_day_label),
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                                    )
+                                    AppTextField(
+                                        value = timeText,
+                                        onValueChange = { timeText = it },
+                                        placeholder = stringResource(R.string.scheduler_time_hint),
+                                        label = stringResource(R.string.scheduler_time_label),
+                                        singleLine = true
+                                    )
+                                }
+                            }
+                        }
+                        1 -> AppTextField(
+                            value = createTrigger,
+                            onValueChange = { createTrigger = it },
+                            placeholder = stringResource(R.string.scheduler_field_trigger_hint),
+                            label = stringResource(R.string.scheduler_field_trigger),
+                            singleLine = true
+                        )
+                        else -> AppTextField(
+                            value = createTrigger,
+                            onValueChange = { createTrigger = it },
+                            placeholder = stringResource(R.string.scheduler_field_trigger_hint),
+                            label = stringResource(R.string.scheduler_field_trigger),
+                            singleLine = true
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = stringResource(R.string.scheduler_preview_next),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.width(Spacing.sm))
+                        Text(
+                            text = previewMillis?.let { formatTime(it) }
+                                ?: stringResource(R.string.scheduler_preview_invalid),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (previewMillis == null) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
+                        )
+                    }
                     AppTextField(
                         value = createInstruction,
                         onValueChange = { createInstruction = it },
@@ -292,7 +479,7 @@ internal fun ScheduledTasksSection(
                             .split(",", "，")
                             .map { it.trim() }
                             .filter { it.isNotBlank() }
-                        when (viewModel.createTask(createName, createTrigger, createInstruction, tags)) {
+                        when (viewModel.createTask(createName, effectiveTrigger, createInstruction, tags)) {
                             CreateTaskResult.Success -> onDismissCreate()
                             CreateTaskResult.EmptyFields ->
                                 createError = context.getString(R.string.scheduler_create_empty_fields)
@@ -364,6 +551,37 @@ internal fun ScheduledTasksSection(
                 }
             }
         )
+    }
+}
+
+/** 触发表单里的频率 / 星期选择小胶囊。 */
+@Composable
+private fun TriggerChip(label: String, selected: Boolean, onSelect: () -> Unit) {
+    val shape = RoundedCornerShape(Radius.pill)
+    Surface(
+        modifier = Modifier
+            .clickable(onClick = onSelect)
+            .border(
+                width = if (selected) 1.5.dp else 1.dp,
+                color = if (selected) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                shape = shape
+            ),
+        shape = shape,
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+        else MaterialTheme.colorScheme.surfaceVariant
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (selected) MaterialTheme.colorScheme.onSurface
+                else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 

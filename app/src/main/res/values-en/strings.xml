@@ -3557,4 +3557,27 @@ Use `/goal pause`, `/goal resume`, or `/goal clear` anytime.</string>
     <string name="scheduler_failure_notification_body">%1$s failed repeatedly: %2$s</string>
     <string name="scheduler_failure_channel_name">Scheduled task failures</string>
     <string name="scheduler_failure_channel_desc">Alerts when a scheduled task fails repeatedly</string>
+    <string name="scheduler_mode_periodic">Recurring</string>
+    <string name="scheduler_mode_one_time">One-time</string>
+    <string name="scheduler_mode_custom">Custom</string>
+    <string name="scheduler_freq_minute">Minute</string>
+    <string name="scheduler_freq_hour">Hour</string>
+    <string name="scheduler_freq_daily">Daily</string>
+    <string name="scheduler_freq_weekly">Weekly</string>
+    <string name="scheduler_freq_monthly">Monthly</string>
+    <string name="scheduler_interval_minute_hint">Interval (minutes, 1–59)</string>
+    <string name="scheduler_interval_hour_hint">Interval (hours, 1–23)</string>
+    <string name="scheduler_time_label">Time</string>
+    <string name="scheduler_time_hint">e.g. 09:30</string>
+    <string name="scheduler_month_day_label">Day (1–31)</string>
+    <string name="scheduler_month_day_hint">e.g. 15</string>
+    <string name="scheduler_preview_next">Next run</string>
+    <string name="scheduler_preview_invalid">No next run available yet</string>
+    <string name="scheduler_week_mon">Mon</string>
+    <string name="scheduler_week_tue">Tue</string>
+    <string name="scheduler_week_wed">Wed</string>
+    <string name="scheduler_week_thu">Thu</string>
+    <string name="scheduler_week_fri">Fri</string>
+    <string name="scheduler_week_sat">Sat</string>
+    <string name="scheduler_week_sun">Sun</string>
 </resources>

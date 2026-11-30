@@ -3556,4 +3556,27 @@ AI 将自主循环推进（工具自动放行、PLAN 停用），直到达成、
     <string name="scheduler_failure_notification_body">%1$s 连续失败：%2$s</string>
     <string name="scheduler_failure_channel_name">定时任务失败通知</string>
     <string name="scheduler_failure_channel_desc">定时任务连续失败时推送提醒</string>
+    <string name="scheduler_mode_periodic">周期</string>
+    <string name="scheduler_mode_one_time">一次性</string>
+    <string name="scheduler_mode_custom">自定义</string>
+    <string name="scheduler_freq_minute">分钟</string>
+    <string name="scheduler_freq_hour">小时</string>
+    <string name="scheduler_freq_daily">每天</string>
+    <string name="scheduler_freq_weekly">每周</string>
+    <string name="scheduler_freq_monthly">每月</string>
+    <string name="scheduler_interval_minute_hint">间隔（分钟，1–59）</string>
+    <string name="scheduler_interval_hour_hint">间隔（小时，1–23）</string>
+    <string name="scheduler_time_label">触发时间</string>
+    <string name="scheduler_time_hint">例如 09:30</string>
+    <string name="scheduler_month_day_label">日期（1–31）</string>
+    <string name="scheduler_month_day_hint">例如 15</string>
+    <string name="scheduler_preview_next">下次执行</string>
+    <string name="scheduler_preview_invalid">暂无可计算的下次时间</string>
+    <string name="scheduler_week_mon">周一</string>
+    <string name="scheduler_week_tue">周二</string>
+    <string name="scheduler_week_wed">周三</string>
+    <string name="scheduler_week_thu">周四</string>
+    <string name="scheduler_week_fri">周五</string>
+    <string name="scheduler_week_sat">周六</string>
+    <string name="scheduler_week_sun">周日</string>
 </resources>
