@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -1048,52 +1049,45 @@ internal fun ChatInputBar(
                                         .graphicsLayer { alpha = (1f - restoreAlpha) * (1f - progressAlpha) }
                                 )
                             }
-                            // 与模型选择等菜单统一用标准 DropdownMenu（同一套容器 / 动效 / leadingIcon 行样式）。
-                            DropdownMenu(
-                                expanded = restoreMenuExpanded,
-                                onDismissRequest = { restoreMenuExpanded = false }
-                            ) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            stringResource(R.string.chat_optimize_restore_original),
-                                            style = MaterialTheme.typography.labelMedium
-                                        )
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            FeatherIcons.RotateCcw,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    },
-                                    onClick = {
-                                        restoreMenuExpanded = false
-                                        onUndoOptimize()
+                            // 与模式选择菜单同一套自绘 Popup：正对按钮中心向上展开，行高 / 字号 / 内距对齐紧凑模式菜单。
+                            if (restoreMenuExpanded) {
+                                Popup(
+                                    alignment = Alignment.BottomCenter,
+                                    onDismissRequest = { restoreMenuExpanded = false },
+                                    properties = PopupProperties(focusable = true, dismissOnBackPress = true)
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = MaterialTheme.colorScheme.surface,
+                                        shadowElevation = 8.dp,
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .wrapContentWidth()
+                                                .padding(vertical = 4.dp)
+                                        ) {
+                                            RestoreMenuRow(
+                                                icon = FeatherIcons.RotateCcw,
+                                                label = stringResource(R.string.chat_optimize_restore_original),
+                                                enabled = true,
+                                                onClick = {
+                                                    restoreMenuExpanded = false
+                                                    onUndoOptimize()
+                                                }
+                                            )
+                                            RestoreMenuRow(
+                                                icon = Icons.Default.AutoAwesome,
+                                                label = stringResource(R.string.chat_optimize_continue),
+                                                enabled = value.isNotBlank(),
+                                                onClick = {
+                                                    restoreMenuExpanded = false
+                                                    onOptimizeInput()
+                                                }
+                                            )
+                                        }
                                     }
-                                )
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            stringResource(R.string.chat_optimize_continue),
-                                            style = MaterialTheme.typography.labelMedium
-                                        )
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            Icons.Default.AutoAwesome,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    },
-                                    enabled = value.isNotBlank(),
-                                    onClick = {
-                                        restoreMenuExpanded = false
-                                        onOptimizeInput()
-                                    }
-                                )
+                                }
                             }
                         }
                     }
@@ -1242,6 +1236,40 @@ private fun FullScreenInputDialog(
                 )
             }
         }
+    }
+}
+
+/** 优化长按菜单的自绘紧凑行：与模式菜单行同一套内距 / 字号，避免 DropdownMenuItem 默认 48dp 行高。 */
+@Composable
+private fun RestoreMenuRow(
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    val tint = if (enabled) MaterialTheme.colorScheme.onSurface
+    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+    Row(
+        modifier = Modifier
+            .wrapContentWidth()
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(Modifier.width(Spacing.sm))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = tint,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }
 
