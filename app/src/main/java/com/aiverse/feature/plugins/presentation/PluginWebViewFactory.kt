@@ -119,10 +119,13 @@ object PluginWebViewFactory {
             settings.allowFileAccess = true
             settings.useWideViewPort = true
             settings.loadWithOverviewMode = true
-            settings.builtInZoomControls = false
+            settings.builtInZoomControls = true
             settings.displayZoomControls = false
             settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+            // 与内置浏览器基线对齐：放行 https 登录页里的 http 子资源，混合内容不被默认拦截。
+            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             setBackgroundColor(android.graphics.Color.WHITE)
+            setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
 
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView, newProgress: Int) {
@@ -140,6 +143,18 @@ object PluginWebViewFactory {
             webViewClient = object : WebViewClient() {
                 override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                     FileLogger.i("PluginLoginWebView", "onPageStarted url=$url")
+                }
+
+                override fun onRenderProcessGone(
+                    view: WebView,
+                    detail: android.webkit.RenderProcessGoneDetail?
+                ): Boolean {
+                    FileLogger.e(
+                        "PluginLoginWebView",
+                        "onRenderProcessGone didCrash=${detail?.didCrash()}"
+                    )
+                    onMainFrameError()
+                    return true
                 }
 
                 override fun onPageFinished(view: WebView, url: String?) {
