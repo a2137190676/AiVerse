@@ -707,7 +707,7 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
 | `host.share.image` | `path`, `title?` | 分享工作区图片（≤ 20 MiB） |
 | `host.share.file` | `path`, `title?` | 分享工作区文件（≤ 20 MiB） |
 | `host.ui.openUrl` | `url`（http / https） | **只用系统浏览器打开**，不会在应用内打开；要操作应用内（侧边栏）浏览器见下方 `host.tools.execute` + `browser` 工具 |
-| `host.webview.login` | `loginUrl`, `targetDomain` / `cookieName` / `timeoutMs`（或 `url` + `cookieUrls`） | 应用内打开登录页并取该域 Cookie（含 HttpOnly）；需使用者确认且校验域名白名单；Cookie 用后即清、不落盘；取消抛 `LOGIN_CANCELED`；返回 `{ url, finalUrl, cookies }` |
+| `host.webview.login` | `loginUrl`, `targetDomain` / `cookieName` / `timeoutMs` / `localStorageKeys`（或 `url` + `cookieUrls`） | 应用内打开登录页并取该域 Cookie（含 HttpOnly）；需使用者确认且校验域名白名单；Cookie 用后即清、不落盘；取消抛 `LOGIN_CANCELED`；返回 `{ url, finalUrl, cookies }` |
 | `host.app.info` | — | `{ packageName, versionName, versionCode, sdkInt, languageTag }` |
 | `host.app.isForeground` | — | 布尔 |
 | `host.log` | `level`, `message`, `tag?` | 写应用日志 |
@@ -724,7 +724,7 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
 1. 插件调用 `host.webview.login`，宿主先弹出确认框，写明是哪个插件、要登录哪个域名；用户点允许后才加载登录页。
 2. 登录页在应用内打开，与内置浏览器共用同一套 Cookie 与主题，不会出现白框。
 3. 用户在登录页完成登录后，点右上角「保存」；宿主读取当前地址的 Cookie（含 HttpOnly），再按目标域二次过滤。
-4. 宿主回传 `{ url, finalUrl, cookies }`，`cookies` 是 `{ name: value }` 对象；Cookie 只在内存里传递，不落盘、不写日志。
+4. 宿主回传 `{ url, finalUrl, cookies }`（声明了 `localStorageKeys` 时再加 `localStorage`），`cookies` 是 `{ name: value }` 对象；这些凭证只在内存里传递，不落盘、不写日志。
 5. 回传完成后只清理本次登录页与目标域写入的 Cookie，不影响内置浏览器里其它站点的登录状态。
 
 系统返回键或关闭按钮 → 报错 `CANCELLED`；超过 `timeoutMs` → `TIMEOUT`；同一插件同时只能有一个登录请求，否则 `REQUEST_EXISTS`。
@@ -737,6 +737,7 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
 | `targetDomain` | 否 | 登录完成判定的目标域；回传时只取该域及其子域的 Cookie。缺省时取 `cookieUrls` 首个 host，再缺省取 `loginUrl` 自身 host。兼容写法 `cookieUrls`（数组） |
 | `cookieName` | 否 | 只回传指定名字的 Cookie；传了但没读到时报错，防止把「没登录」当成成功 |
 | `timeoutMs` | 否 | 登录超时毫秒数，默认 300000（5 分钟），下限 10000、上限 600000，超出自动钳制 |
+| `localStorageKeys` | 否 | 字符串数组，最多 10 个，每个只允许字母、数字和 `_ . : -`（≤ 64 字符）。传了之后，点「保存」时会在登录页里读取这些键的 `localStorage` 值，随结果 `localStorage` 字段回传；用于凭证放在 localStorage 而不是 Cookie 的站点（如 DeepSeek 网页版的 `userToken`） |
 
 **返回**
 
@@ -745,6 +746,7 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
 | `url` | 点「保存」时登录页的最终地址 |
 | `finalUrl` | 与 `url` 相同，兼容另一种风格插件的读取字段 |
 | `cookies` | `{ name: value }`，只含目标域及其子域的 Cookie |
+| `localStorage` | 仅当传了 `localStorageKeys` 时出现：`{ key: value }`，只含声明过且读到的键；读取失败时带 `__error` 说明原因 |
 
 **示例**
 
