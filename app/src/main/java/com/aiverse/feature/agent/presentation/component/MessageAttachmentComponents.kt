@@ -9,6 +9,7 @@ import androidx.compose.foundation.Image as ComposeImage
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -339,7 +341,6 @@ private fun InlineImageAttachment(
     isUser: Boolean = false
 ) {
     val viewer = LocalImageViewer.current
-    val context = LocalContext.current
     val fileAccess = LocalChatFileAccess.current
     val t = LocalUIDensityTokens.current
 
@@ -356,15 +357,18 @@ private fun InlineImageAttachment(
         return
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    Column(
+        horizontalAlignment = if (isUser) Alignment.End else Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+    ) {
         Surface(
             shape = RoundedCornerShape(t.imageCorner),
             color = chatMutedSurfaceColor(),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.wrapContentWidth().heightIn(max = t.scale(220))
         ) {
-            Box(
+            BoxWithConstraints(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .wrapContentWidth()
                     .heightIn(max = t.scale(220))
                     .clip(RoundedCornerShape(t.imageCorner))
                     .clickable(
@@ -372,22 +376,33 @@ private fun InlineImageAttachment(
                             R.string.chat_attachment_preview,
                             attachment.fileName
                         )
-                    ) { viewer.show(attachment.toViewerRequest()) },
-                contentAlignment = if (isUser) Alignment.CenterEnd else Alignment.CenterStart
+                    ) { viewer.show(attachment.toViewerRequest()) }
             ) {
                 val ready = state as? InlineImageLoad.Ready
                 if (ready != null) {
+                    val ratio = if (ready.bitmap.height > 0) {
+                        ready.bitmap.width.toFloat() / ready.bitmap.height.toFloat()
+                    } else 1f
+                    val maxH = t.scale(220)
+                    var targetH = maxH
+                    var targetW = maxH * ratio
+                    // 宽图：宽度超出消息列宽时，改按列宽反推高度，避免横向溢出。
+                    if (targetW > maxWidth) {
+                        targetW = maxWidth
+                        targetH = targetW / ratio
+                    }
                     ComposeImage(
                         bitmap = ready.bitmap,
                         contentDescription = attachment.fileName.ifBlank {
                             stringResource(R.string.common_image_preview)
                         },
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.size(targetW, targetH)
                     )
                 } else {
                     CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.align(Alignment.Center)
                     )
                 }
             }
