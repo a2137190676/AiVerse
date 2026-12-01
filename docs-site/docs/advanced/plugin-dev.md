@@ -962,7 +962,7 @@ main {
 | `aicode.permissions` | `request(options)`、`cancel(requestId)` |
 | `aicode.overlay` | `create`、`update`、`close`、`postMessage`，另有浮层页面专属 `self()`、`moveBy(dx, dy)`、`resize(width, height, options)`、`setDragRegion(rect)`、`setVisibilityPolicy(policy)`、`onMessage(handler)` |
 | `aicode.tip(options)` | 聊天内提示条 |
-| `aicode.webview` | `login(options)` |
+| `aicode.call` | `call('webview.login', options)`；SDK 没有 `aicode.webview` 封装，应用内登录只能走通用 `call` |
 | `aicode.log` | `write(level, message, options)` |
 | `aicode.ui` | `openUrl(url)` |
 | `aicode.applyTheme(variables)` | 把宿主主题变量写到 `document.documentElement` |
