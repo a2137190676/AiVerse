@@ -10,7 +10,8 @@
 
 | 功能 | 说明 |
 | --- | --- |
-| 聊天交互与工作区 | 标题栏、侧边栏、工具栏、消息队列、工作区切换、消息收藏 → [文档](https://www.aivapp.cn/guide/chat) |
+| 快速上手 | 从安装、授权、配置模型到跑通第一次对话的完整流程 → [文档](https://www.aivapp.cn/guide/quick-start) |
+| 聊天交互与工作区 | 标题栏、侧边栏、工具栏、消息队列、工作区切换、聊天记录搜索、消息收藏 → [文档](https://www.aivapp.cn/guide/chat) |
 | 角色系统 | 为会话绑定 AI 人设，可自定义与启停，新建会话沿用上次角色（1.0.3 起） → [文档](https://www.aivapp.cn/guide/roles) |
 | 运行模式（四种模式） | Build / Plan / Auto / Expert 的权限控制与场景 → [文档](https://www.aivapp.cn/guide/modes) |
 | 会话目标（Goal） | `/goal` 设定目标，AI 自主循环推进至达成或预算耗尽（1.0.0 起）→ [文档](https://www.aivapp.cn/guide/goal) |
@@ -20,7 +21,7 @@
 | 内置浏览器 | WebView 浏览器，支持 AI 自动化操作网页（导航、点击、填表、截图等），书签 / 历史记录 / 主页 / 手动截图（书签等 1.0.3 起）→ [文档](https://www.aivapp.cn/guide/browser) |
 | 文件浏览与代码编辑 | 缩进树形目录、语法高亮、内置代码编辑器（1.0.0 起），以及工作区文件在手机上的位置与访问 → [文档](https://www.aivapp.cn/guide/files) |
 | 手绘画布 | 聊天抽屉里的全屏手绘草图，支持画笔 / 橡皮 / 颜色 / 粗细 / 撤销重做，导出 PNG 作为图片附件发送（1.0.6 起）→ [文档](https://www.aivapp.cn/guide/canvas) |
-| Git 版本管理 | 可视化状态管理、分支切换、提交历史、回退与删除、GitHub Issues 查看与批量操作（Issues 1.0.0 起，批量分配受理人 1.0.3 起）→ [文档](https://www.aivapp.cn/guide/git) |
+| Git 版本管理 | 可视化状态管理、分支切换、提交历史、回退与删除、凭据与署名（含 GitHub 设备码快速登录）、GitHub Issues 查看与批量操作（Issues 1.0.0 起，批量分配受理人 1.0.3 起）→ [文档](https://www.aivapp.cn/guide/git) |
 | 平板与大屏适配 | 响应式分栏、常驻侧边栏、并排双栏工作台（1.0.0 起）→ [文档](https://www.aivapp.cn/guide/tablet) |
 
 ## 设置项与扩展能力速查
@@ -30,7 +31,7 @@
 | 入口 | 说明 |
 | --- | --- |
 | 偏好设置 | 全局偏好：无效模型清理、启动时会话、回车发送、首字节与数据块间隔超时、重试次数、自动压缩阈值、sendFile 单文件上限（1.0.0 起）→ [文档](https://www.aivapp.cn/guide/general) |
-| 外观主题、背景图、语言 | 主题明暗、预设配色、动态取色、背景图与多语言 → [文档](https://www.aivapp.cn/guide/appearance) |
+| 外观主题、背景图、语言 | 主题明暗、预设配色、动态取色、聊天气泡样式、字号与界面缩放、界面密度、圆角、输入框快捷栏、自定义背景图、主题包导入导出、多语言 → [文档](https://www.aivapp.cn/guide/appearance) |
 | 终端设置 | 终端配色、字体大小与光标样式 → [文档](https://www.aivapp.cn/guide/terminal) |
 
 ### AI 配置与扩展
@@ -38,6 +39,7 @@
 | 入口 | 说明 |
 | --- | --- |
 | AI 供应商 | 接入模型服务、管理模型列表、多 Key（1.0.0 起）与自定义名称 / 权重徽章（1.0.3 起）、思考强度 → [文档](https://www.aivapp.cn/guide/providers) |
+| 免费供应商 | 无需付费 Key 即可使用的模型服务清单与接入方法 → [文档](https://www.aivapp.cn/guide/free-providers) |
 | 模型思考模式 | 各模型真实支持的思考档位、能否关闭思考、怎么判断是否生效 → [文档](https://www.aivapp.cn/advanced/reasoning-modes) |
 | 默认与专用模型 | 新会话默认模型，以及识图、生图、标题总结的专用模型 → [文档](https://www.aivapp.cn/guide/default-models) |
 | MCP 服务器 | 接入外部工具，全局与项目两级配置 → [文档](https://www.aivapp.cn/guide/mcp) |
@@ -55,7 +57,8 @@
 
 | 入口 | 说明 |
 | --- | --- |
-| 容器与镜像 | 本地 Linux 容器、自定义镜像、挂载手机目录、远程 SSH 后端 → [文档](https://www.aivapp.cn/guide/container) |
+| 容器与镜像 | 本地 Linux 容器、自定义镜像、挂载手机目录 → [文档](https://www.aivapp.cn/guide/container) |
+| 远程 SSH 模式 | 把容器后端切到远程主机，在手机上操作服务器里的工作区 → [文档](https://www.aivapp.cn/guide/remote-ssh) |
 | 网络代理 | 全局代理与供应商级代理（1.0.0 起）→ [文档](https://www.aivapp.cn/guide/proxy) |
 | 连接与同步 | SFTP / FTP 通道、工作区同步、内置 FTP 服务端 → [文档](https://www.aivapp.cn/guide/sync) |
 | 网页服务器 | 在手机上启动内嵌 Web 服务，从电脑浏览器管理会话、文件与模型 → [文档](https://www.aivapp.cn/guide/sync#网页服务器) |
