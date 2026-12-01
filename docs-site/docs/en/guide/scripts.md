@@ -97,7 +97,7 @@ author.plugin-name_version.zip
 
 For writing plugins or editing their source directly:
 
-1. Gear (top right) → enable "**Developer sideloading**". The settings sheet shows the "dev directory", which is `~/.aiverse/plugin-dev/` inside the container (on the remote server in SSH mode).
+1. Gear (top right) → enable "**Developer sideloading**". The settings sheet shows the "dev directory", which is `~/.aiverse/plugin-dev/` inside the container (always on the device at `filesDir/aiverse/plugin-dev/`; even in remote SSH mode the dev directory is not on the remote server). In the local container you can let the AI create projects directly under this directory; the host only protects the directory root itself from being deleted or overwritten, subdirectories are fully writable.
 2. Put plugin projects there; each sub-directory must contain `plugin.json`; they appear in the "**Developing**" tab.
 3. A project card shows "Not installed", "Installed vX.Y.Z" or "Invalid manifest"; tap "Install" to package and install, or "Reload" once installed. While sideloading is on, **saving project files reloads automatically**.
 4. A project can be deleted from its card: this removes the project's dev directory and source; the installed plugin is unaffected; this cannot be undone.

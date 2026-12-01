@@ -1058,7 +1058,7 @@ python3 -c "import shutil; shutil.make_archive('../demo-kit-1.0.0', 'zip', '.')"
 ### Developer sideloading
 
 1. "Settings → Plugins → settings icon (top right)" → enable "Developer sideloading";
-2. Put the project directory in the container at `~/.aiverse/plugin-dev/<project>/` (host side: `filesDir/aiverse/plugin-dev/`); each directory must contain `plugin.json`;
+2. Put the project directory in the container at `~/.aiverse/plugin-dev/<project>/` (host side: `filesDir/aiverse/plugin-dev/`, always on the device); each directory must contain `plugin.json`. In local mode you can simply let the AI create the project in this directory;
 3. Back on the plugins page, open the "Developing" tab and tap "Install" or "Reload"; saving files reloads automatically, pull to refresh rescans.
 
 Sideloading skips `.git`, `node_modules`, `.venv`, `__pycache__`, `.idea` and only accepts regular files; the package limit is 2000 files / 64 MiB, but installation is still subject to the install limits above. Sideloaded plugins do not participate in online updates. In remote SSH mode the directory lives on the remote server.
