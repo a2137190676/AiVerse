@@ -1199,7 +1199,7 @@ unzip -o pkg.zip && rm pkg.zip
 # 3. Change id / name / version in plugin.json (the id must differ from the original), then edit main.js and pages as needed
 ```
 
-After saving, open "Settings → Plugins → Developing" and tap "Reload" (see [Developer sideloading](#developer-sideloading)). Note: the runtime inside a package is a build artifact (`main.js` compiled from TypeScript / Vue); editing it directly works, but for source-level changes use the `plugins/template/` template and rebuild with `node build.mjs`.
+After saving, open "Settings → Plugins → Dev" and tap "Reload" (see [Developer sideloading](#developer-sideloading)). Note: the runtime inside a package is a build artifact (`main.js` compiled from TypeScript / Vue); editing it directly works, but for source-level changes use the `plugins/template/` template and rebuild with `node build.mjs`.
 
 To browse everything at once you can also clone the repository: `git clone https://github.com/yhdmgf/aiverserules`.
 
