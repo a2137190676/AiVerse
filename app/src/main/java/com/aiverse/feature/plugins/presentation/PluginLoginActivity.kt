@@ -8,7 +8,9 @@ import android.os.Bundle
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebView
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.annotation.StringRes
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -21,10 +23,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -115,7 +115,8 @@ class PluginLoginActivity : ComponentActivity() {
                     )
                     LoginStage.Web -> LoginScreen(
                         loading = loading,
-                        onClose = { cancel() }
+                        onClose = { cancel() },
+                        onSave = ::saveLogin
                     )
                 }
             }
@@ -140,33 +141,47 @@ class PluginLoginActivity : ComponentActivity() {
             context = this,
             profile = profile?.platformProfile,
             onCookieManagerResolved = { loginCookieManager = it },
-            onNavigation = ::onNavigation,
+            onNavigation = { /* 完成判定改由右上角保存按钮手动触发，导航不再自动回传 */ },
             onMainFrameError = { reject("INTERNAL", "sign-in page failed to load") },
             onLoadingChanged = { loading = it }
         ).also { it.loadUrl(loginUrl) }
     }
 
     /**
-     * 每次导航后判完成条件：当前 URL host 命中 targetDomain（或其子域），且可选 cookieName
-     * 已出现在该 URL 的 Cookie 中。满足即取 Cookie、二次过滤、resolve。
+     * 用户在登录页完成后手动点「保存」：读取当前页 Cookie，校验目标域与可选 cookieName，
+     * 通过后作为成功结果回传；校验不过则留在页面提示，不关闭登录页。
      */
-    private fun onNavigation(url: String?) {
-        if (finished || url.isNullOrBlank()) return
-        val host = runCatching { Uri.parse(url).host?.lowercase() }.getOrNull() ?: return
-        if (!(host == targetDomain || host.endsWith(".$targetDomain"))) return
+    private fun saveLogin() {
+        if (finished) return
+        val url = loginWebView?.url ?: loginUrl
+        val host = runCatching { Uri.parse(url).host?.lowercase() }.getOrNull()
+        if (host == null || !(host == targetDomain || host.endsWith(".$targetDomain"))) {
+            toast(R.string.plugin_webview_login_save_domain_mismatch)
+            return
+        }
         val cookieManager = loginCookieManager ?: CookieManager.getInstance()
         val raw = runCatching { cookieManager.getCookie(url) }.getOrNull()
-        if (raw.isNullOrBlank()) return
-        if (cookieName != null && parseCookies(raw).none { it.first == cookieName }) return
+        if (raw.isNullOrBlank()) {
+            toast(R.string.plugin_webview_login_save_no_cookie)
+            return
+        }
+        if (cookieName != null && parseCookies(raw).none { it.first == cookieName }) {
+            toast(R.string.plugin_webview_login_save_missing_session)
+            return
+        }
         val cookies = parseFilteredCookies(raw)
-        resolve(PluginLoginActivity.Result.Success(url, cookies))
+        resolve(Result.Success(url, cookies))
+    }
+
+    private fun toast(@StringRes resId: Int) {
+        Toast.makeText(this, getString(resId), Toast.LENGTH_LONG).show()
     }
 
     /**
      * 把 `CookieManager.getCookie(url)` 返回的 `name=value; ...` 串解析成 JSON 对象。
      *
      * 域约束说明：`getCookie(url)` 按 URL 作用域取值，属主域命中 targetDomain 的 cookie 才会
-     * 出现在结果里（真正的域约束由 [onNavigation] 的 host 判定保证）。本方法**不再**逐条校验
+     * 出现在结果里（真正的域约束由 [saveLogin] 的 host 判定保证）。本方法**不再**逐条校验
      * cookie 属主域，只做格式转换并排除可能混入的属性名（Secure / HttpOnly / SameSite），
      * 请勿据本方法名误以为存在一道独立的按域过滤。
      */
@@ -309,9 +324,9 @@ class PluginLoginActivity : ComponentActivity() {
     @Composable
     private fun LoginScreen(
         loading: Boolean,
-        onClose: () -> Unit
+        onClose: () -> Unit,
+        onSave: () -> Unit
     ) {
-        val t = LocalUIDensityTokens.current
         BackHandler(onBack = onClose)
         Column(
             modifier = Modifier
@@ -338,8 +353,8 @@ class PluginLoginActivity : ComponentActivity() {
                     modifier = Modifier.padding(start = Spacing.sm)
                 )
                 Spacer(modifier = Modifier.weight(1f))
-                if (loading) {
-                    CircularProgressIndicator(modifier = Modifier.size(t.touchTarget / 2))
+                Button(onClick = onSave, enabled = !loading) {
+                    Text(stringResource(R.string.plugin_webview_login_save))
                 }
             }
             if (loading) {
