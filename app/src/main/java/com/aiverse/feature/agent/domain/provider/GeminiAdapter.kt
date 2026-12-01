@@ -20,7 +20,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flowOn
@@ -212,7 +211,7 @@ class GeminiAdapter @Inject constructor(
             onQueued = { send(AIStreamChunk.RequestQueued(it)) },
             onAdmitted = { send(AIStreamChunk.RequestStarted) }
         ) {
-            emitAll(completeStreamRequest(systemPrompt, messages, tools, reasoningEffort))
+            completeStreamRequest(systemPrompt, messages, tools, reasoningEffort).collect { send(it) }
         }
     }
 
