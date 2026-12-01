@@ -47,6 +47,8 @@ The "Download mirror source" setting on the settings page is only for configurin
 
 ## Other Entries
 
+The "Help & About" group of the main Settings menu also holds **User Guide** (opens this site) and **Re-run onboarding** (walks through the first-launch agreement, permission and appearance setup again). The About page itself contains:
+
 -   **GitHub repository**: opens the source repository in the system browser.
 -   **Feedback**: jumps to GitHub to create a new issue, making it easy to report bugs or suggest features.
 -   **Open source license**: this project uses GPL-3.0; tap to open the full LICENSE file.

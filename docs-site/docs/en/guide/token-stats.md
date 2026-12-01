@@ -31,17 +31,24 @@ A line chart shows three lines within the period — input, output, and cache hi
 
 The time axis is fully expanded across the period, filling in 0 for days or hours with no records, so the trend is still readable even when calls are concentrated on a single day.
 
-## Channel and Model Stats
+## Analysis: Channel and Model Stats
 
 **Channel stats** aggregates by provider, showing the channel name, the number of configured key credentials, the success-rate percentage with a horizontal progress bar, and highlighting the request count and token consumption on the right, sorted by total consumption in descending order.
 
 **Model stats** aggregates by model, with each row showing the model name, input/output consumption, call count, and success rate, sorted by total consumption in descending order.
 
-Tapping any channel or model row quickly applies it as a filter that drives the data across the whole page.
+Tapping any channel or model row quickly applies it as a filter that drives the data across the whole page. Both lists show 5 entries per page with paging at the bottom.
 
-## Call Records
+## Recent Usage and Request Health
 
-A detail table of 10 entries per page with paging at the bottom; swipe left and right to see all fields:
+The lower half of the **Overview** tab holds two auxiliary views:
+
+- **Recent usage**: usage per time slot shown as color intensity (Less / More), so you can spot at a glance when calls were dense.
+- **Request health timeline**: one dot per request, colored by success / error / cancelled, with the success / error / cancelled counts below, to see whether errors cluster in a period.
+
+## Request Log
+
+The **Request Log** tab lists individual calls; filter at the top by **Type** (All / Chat / Compaction / Title generation / Vision) and **Status** (All / Success / Error / Cancelled). A detail table of 10 entries per page with paging at the bottom; swipe left and right to see all fields:
 
 Field
 
@@ -86,6 +93,12 @@ Total length of this call
 Estimated cost
 
 Models without price data show `-`
+
+Retries
+
+How many times this call was retried; hidden when 0
+
+Tap a record to open its details with the fields above plus "Stop reason" (the stop reason returned by the server, hidden when absent).
 
 The turn containing only tool calls also has its first-token latency counted.
 

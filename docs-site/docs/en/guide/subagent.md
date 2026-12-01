@@ -61,9 +61,19 @@ The main session AI knows all currently available subagents and their areas of e
 -   **Automatic matching**: when your request matches a subagent's purpose description (`description`), the AI proactively picks that dedicated subagent;
 -   **Manual specification**: you can also specify explicitly in your instruction, for example "Use the Explore subagent to find all network request entry points".
 
-## Built-in Subagent: Explore
+## Built-in Subagents
 
-On first launch, the system automatically releases the built-in **Explore** read-only exploration subagent into the global directory (located at `~/.aiverse/agents/explore.md`), ready to use out of the box.
+On first launch, the system automatically releases five built-in subagents into the global directory `~/.aiverse/agents/`. Each file is only released when it does not exist, so ones you edited or deleted are not restored by app upgrades:
+
+| File | Name | Tools | Purpose |
+| --- | --- | --- | --- |
+| `explore.md` | Explore | readFile / list / search / websearch / webfetch / loadSkill | Read-only exploration: locate features, modules, call chains and change impact; reports conclusions only |
+| `researcher.md` | Researcher | readFile / list / search / viewImage / websearch / webfetch / loadSkill | Read-only research across code and the web |
+| `implementer.md` | Implementer | read/write files, sendFile / generateImage, Bash / terminal, loadSkill | Implementing changes |
+| `reviewer.md` | Reviewer | readFile / list / search / viewImage / review, websearch / webfetch, loadSkill | Read-only review |
+| `tester.md` | Tester | readFile / list / search, Bash / terminal, loadSkill | Running tests and verification commands |
+
+The four expert roles (research / implement / review / test) predefined in the Expert-mode prompt map to the last four files; see [Four Modes](https://www.aivapp.cn/en/guide/modes). The rest of this section uses Explore as the example.
 
 Its core purpose is read-only codebase exploration and logic mapping:
 

@@ -1,6 +1,6 @@
-# Containers and Images
+# Container & Images
 
-In AiVerse, the environment where the AI executes commands is called a "container"; the entry point is "Settings → Containers and Images". The list is single-select, and the selected container is the environment where AI command execution, file read/write, and the terminal live.
+In AiVerse, the environment where the AI executes commands is called a "container"; the entry point is "Settings → Container & Images". The list is single-select, and the selected container is the environment where AI command execution, file read/write, and the terminal live.
 
 There are two kinds of backend, and you must choose one of them: a **local container** (running a Linux system on the phone) and **remote SSH** (running on a remote server; see [Remote SSH Mode](https://www.aivapp.cn/guide/remote-ssh)).
 
@@ -31,7 +31,7 @@ The Built-in Container's Version Is Not Replaced When the App Upgrades
 
 A newer version of the App may bundle an updated Alpine image, but **upgrading the App does not touch the container you are already using** — the tools you installed inside it and the software source configuration are all kept as they are.
 
-To move to the new baseline, tap **Reset** for that container in "Containers and Images": resetting deletes its rootfs directory (including the tools and configuration installed inside the container), and the next time you enter the terminal it is re-extracted and re-initialized. **Workspace files and AI configuration (skills, MCP) are not affected** — they are stored outside the container. A newly installed App, on its first initialization, uses the latest bundled image directly.
+To move to the new baseline, tap **Reset** for that container in "Container & Images": resetting deletes its rootfs directory (including the tools and configuration installed inside the container), and the next time you enter the terminal it is re-extracted and re-initialized. **Workspace files and AI configuration (skills, MCP) are not affected** — they are stored outside the container. A newly installed App, on its first initialization, uses the latest bundled image directly.
 
 ## The Initialization Menu on First Entering the Terminal
 
@@ -127,7 +127,7 @@ The built-in Alpine covers most scenarios. If you need Debian / Ubuntu, or an en
 
 ### Method 1: Built-in Image Download (Recommended)
 
-1.  Open "Settings → Containers and Images" and tap the download icon at the top right.
+1.  Open "Settings → Container & Images" and tap the download icon at the top right.
 2.  The page lists the downloadable images (Alpine, Ubuntu, Debian, etc.); tap a row to view details and download.
 3.  At the top right you can switch the download source (official / Huawei Cloud / Aliyun / Tencent Cloud); on a domestic network, choosing a domestic source is recommended.
 4.  Once the download completes, tap "Import" and the image joins the container list, ready to use once selected.
@@ -175,7 +175,7 @@ You can also make one yourself in an existing Linux environment with `debootstra
 
 **Import steps**:
 
-1.  Open "Settings → Containers and Images", tap + at the top right, and choose "Local image".
+1.  Open "Settings → Container & Images", tap + at the top right, and choose "Local image".
 2.  Fill in the configuration:
 
 -   **Name**: an alias for the image configuration.
@@ -200,7 +200,7 @@ The first time you use a custom image, the App extracts the rootfs into its priv
 The AI runs inside the container and by default can only see the workspace, with no access to the phone's public storage. If you need it to have access, you must mount a phone directory into the container:
 
 1.  Confirm storage permission has been granted. A permission request appears on first use; if you previously denied it, go to system settings → Apps → AiVerse → Permissions → Storage and enable it.
-2.  Open "Settings → Containers and Images" and edit the container currently in use.
+2.  Open "Settings → Container & Images" and edit the container currently in use.
 3.  Under "Mount", add an entry: **Local directory** is the path on the phone (such as `/sdcard/Download`), and **Container directory** is the path inside the container (such as `/mnt/Download`).
 4.  After saving, restart the terminal session and the AI can access it through the in-container path.
 
@@ -214,4 +214,4 @@ If what you need to handle is only a single file, a simpler approach is to copy 
 
 ## Behavior After Everything Is Deleted
 
-Even if you delete all containers (including the built-in Alpine), the App still works normally — when executing commands, the AI falls back to the built-in Alpine as the default execution environment. Reopening the "Containers and Images" page, you can restore the built-in Alpine with one tap on the empty-state page or add a new image.
+Even if you delete all containers (including the built-in Alpine), the App still works normally — when executing commands, the AI falls back to the built-in Alpine as the default execution environment. Reopening the "Container & Images" page, you can restore the built-in Alpine with one tap on the empty-state page or add a new image.

@@ -52,6 +52,8 @@ After the app has been in the background for a while, the AI conversation may be
 
 **Note**: changing the system's power-saving policy to "Unrestricted" usually doesn't solve this — it only lifts the "Doze / app standby" restriction and can't control process freezing; besides, when the screen isn't off the system never enters Doze at all, so changing it shows no visible effect.
 
+At the bottom of "Settings → App Permissions" there is a **Background network troubleshooting** entry; tapping it opens a checklist dialog with per-brand paths for Huawei / Xiaomi / OPPO / vivo / Samsung. The same steps are described below.
+
 Following the steps below improves things noticeably in most cases:
 
 1.  **Turn on "Background keep-alive" above**, and keep the persistent notification in the notification bar (don't dismiss it).

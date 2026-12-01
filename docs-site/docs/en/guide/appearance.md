@@ -92,7 +92,7 @@ Corner radius is exported / imported together with the theme pack.
 
 -   **Code block font size**: a font size slider that independently controls the code block font size (independent of the chat bubble font size).
 -   **Word wrap**: when enabled, long lines don't scroll horizontally and wrap automatically.
--   **Auto-collapse code blocks**: when enabled, overly long code blocks collapse automatically; tap "Expand all" to expand.
+-   **Auto-collapse code blocks**: when enabled, code blocks longer than 12 lines show only the first 12 lines; tap "Expand" at the end to show everything.
 -   **Show line numbers**: when enabled, line numbers appear on the left of code blocks.
 
 The code font size and the three toggles are all exported / imported with the theme pack.

@@ -11,7 +11,7 @@ The "Files" tab at the top of the sidebar is used to browse the files of the cur
 The "Files" page is an in-place expanding, indented file tree with **two default roots**. After you enable "Show in file tree" for an SSH connection under "Connections & Sync", a server root appears as well:
 
 -   **`workspace`**: the current workspace, expanded by default.
--   **Current container**: its name is the currently selected container (such as "Built-in Alpine"), and its icon matches the "Containers and Images" list in settings. When expanded it shows the container's entire file system (`/etc`, `/root`, `/usr`, etc.), collapsed by default. In a local PRoot container you see the files inside the container; under remote SSH you see the files on the remote server.
+-   **Current container**: its name is the currently selected container (such as "Built-in Alpine"), and its icon matches the "Container & Images" list in settings. When expanded it shows the container's entire file system (`/etc`, `/root`, `/usr`, etc.), collapsed by default. In a local PRoot container you see the files inside the container; under remote SSH you see the files on the remote server.
 -   **SSH server (optional)**: turn on the "Show in file tree" switch on an SFTP connection under "Settings → Connections & Sync". It appears as an independent root after the container root, labeled with the connection name; expanding it shows the server's entire `/`. It does not follow the execution mode: even in local mode you can browse and edit remote files over a separate SFTP connection.
 
 Each root can be collapsed and expanded independently, and there is a refresh button at the top right.

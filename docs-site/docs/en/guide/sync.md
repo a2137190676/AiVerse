@@ -1,8 +1,8 @@
 # Workspace Sync
 
-Sync the workspace directory on your phone to a remote server. The entry point is "Settings → Runtime Environment → Connection & Sync", and the page has three tabs at the bottom: Connection Configuration, Mount Directories, and Built-in FTP. Sync settings live behind the settings icon in the top-right of that page. The "Web Server" section at the end of this page is a separate entry in the main settings menu, not part of this page.
+Sync the workspace directory on your phone to a remote server. The entry point is "Settings → Runtime Environment → Connections & Sync", and the page has three tabs at the bottom: Connection Configuration, Mount Directories, and Built-in FTP. Sync settings live behind the settings icon in the top-right of that page. The "Web Server" section at the end of this page is a separate entry in the main settings menu, not part of this page.
 
-Division of Labor Between This Page and "Containers & Images"
+Division of Labor Between This Page and "Container & Images"
 
 This page only handles the **connection channel and file sync**. If you want the AI to use the remote server directly as the execution environment (commands, files, and terminal all run on the server), that is a separate feature — see [Remote SSH Mode](https://www.aivapp.cn/guide/remote-ssh) — which reuses the SFTP channel set up here.
 
@@ -75,7 +75,7 @@ Allowing anonymous access means any device on the same network can read and writ
 
 ## Web Server
 
-The entry point is "Settings → Runtime Environment → Web Server" (a standalone page, not part of "Connection & Sync"). It starts an embedded web service on the phone (default port 7676) that provides a web interface (Web UI), letting you access and manage AiVerse's sessions, files, models, and favorites from a computer browser.
+The entry point is "Settings → Runtime Environment → Web Server" (a standalone page, not part of "Connections & Sync"). It starts an embedded web service on the phone (default port 7676) that provides a web interface (Web UI), letting you access and manage AiVerse's sessions, files, models, and favorites from a computer browser.
 
 Configurable options:
 
@@ -98,4 +98,4 @@ The "Start / Stop" button in the bottom-right controls the service, and a failed
 
 In addition, the sync engine always ignores common build and cache directories (`node_modules`, `.git`, `build`, `dist`, etc.) with no manual configuration needed.
 
-Open sync settings via the settings icon in the top-right of the "Connection & Sync" page; after changing settings, tap "Save settings" at the bottom to apply.
+Open sync settings via the settings icon in the top-right of the "Connections & Sync" page; after changing settings, tap "Save settings" at the bottom to apply.

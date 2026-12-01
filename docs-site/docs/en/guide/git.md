@@ -212,7 +212,7 @@ When you ask AI to fix an issue or CI failure, it uses the container's git to co
 When you tap a file or commit to view the diff, a separate diff page opens:
 
 -   The diff is shown in color with line numbers as `+ / −`; the top bar can **open the file in the editor** (**since 1.0.0**), jumping straight to that file in the code editor.
--   If a single-side file exceeds 2 MB, it directly shows "File too large" and does not display content (the same applies to binary files).
+-   If a single-side file exceeds 2 MB, it directly shows "File too large" and does not display content (the same applies to binary files). In addition, when a diff exceeds 2000 lines or contains a single line over 2000 characters (such as minified JSON), line-by-line comparison is skipped and a fallback hint is shown to protect phone memory.
 
 ## Very Large Output
 

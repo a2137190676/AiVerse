@@ -62,7 +62,7 @@ External workspaces added via "Add External Workspace" live in your device's sha
 
 The expanded details for chat history list the conversations that use the most space. It is a byte estimate based on message bodies, which is smaller than the database file itself — the database also includes indexes and page-alignment overhead. To reduce this item, go to the conversation list and delete conversations you no longer need; if you only want to clear the invocation records, reset them from the top-right corner of the "Token Stats" page.
 
-Containers and workspaces cannot be deleted here; please go to the "Containers & Images" page to reset or delete containers, and delete workspaces in the workspace switcher panel, to avoid accidentally deleting an environment that is in use. Deleting a workspace also deletes that workspace's chat history; whether an external local workspace's chat history is deleted is decided by a switch in "Preferences".
+Containers and workspaces cannot be deleted here; please go to the "Container & Images" page to reset or delete containers, and delete workspaces in the workspace switcher panel, to avoid accidentally deleting an environment that is in use. Deleting a workspace also deletes that workspace's chat history; whether an external local workspace's chat history is deleted is decided by a switch in "Preferences".
 
 ## Clearable Space
 
@@ -85,7 +85,7 @@ Deleted files cannot be recovered. Although these items do not contain chat hist
 
 ## What to Do When Usage Is Large
 
--   **The container takes several GB**: The package manager caches inside the container are usually the biggest part (such as the cache directories of Gradle, npm, and pip). Expand the container category to see which directory is largest, then clean it up in the terminal, for example `rm -rf ~/.gradle/caches`. Containers you no longer use can be deleted on the "Containers & Images" page.
+-   **The container takes several GB**: The package manager caches inside the container are usually the biggest part (such as the cache directories of Gradle, npm, and pip). Expand the container category to see which directory is largest, then clean it up in the terminal, for example `rm -rf ~/.gradle/caches`. Containers you no longer use can be deleted on the "Container & Images" page.
 -   **The workspace is large**: Build artifacts such as `node_modules`, `build`, and `.gradle` make up most of it; deleting them and rebuilding restores the space.
 -   **Chat history is large**: Tool output within long conversations takes the most space; delete early conversations you no longer need.
--   **Image packages are still around**: Once the container is installed, you can delete the corresponding downloaded files on the "Containers & Images → Download Images" page.
+-   **Image packages are still around**: Once the container is installed, you can delete the corresponding downloaded files on the "Container & Images → Download Images" page.
