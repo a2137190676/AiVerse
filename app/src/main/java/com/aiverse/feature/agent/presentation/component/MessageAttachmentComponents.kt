@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +29,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,25 +55,29 @@ import com.aiverse.core.theme.Brand
 import com.aiverse.core.theme.LocalUIDensityTokens
 import com.aiverse.core.theme.Spacing
 import com.aiverse.core.ui.LocalImageViewer
-import com.aiverse.core.ui.copyToShareCache
-import com.aiverse.core.ui.isShareableFile
+import com.aiverse.core.ui.MARKDOWN_MAX_EDGE
 import com.aiverse.core.ui.LocalMediaViewer
-import com.aiverse.core.ui.openFileExternal
-import com.aiverse.core.ui.saveImageToGallery
 import com.aiverse.core.ui.MediaKind
 import com.aiverse.core.ui.ThumbnailCache
 import com.aiverse.core.ui.VoiceMessageBar
+import com.aiverse.core.ui.copyToShareCache
+import com.aiverse.core.ui.decodeSampledBitmap
+import com.aiverse.core.ui.isShareableFile
 import com.aiverse.core.ui.mediaKindOf
+import com.aiverse.core.ui.openFileExternal
+import com.aiverse.core.ui.saveImageToGallery
 import com.aiverse.core.util.ApkInstaller
 import com.aiverse.core.util.shareableMimeType
 import com.aiverse.feature.agent.presentation.AgentAttachment
 import com.aiverse.feature.workspace.domain.FileAccessProvider
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.ChevronRight
+import compose.icons.feathericons.Download
 import compose.icons.feathericons.FileText
 import compose.icons.feathericons.Image
 import compose.icons.feathericons.Maximize
 import compose.icons.feathericons.Music
+import compose.icons.feathericons.Share2
 import compose.icons.feathericons.Video
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -145,11 +151,14 @@ private fun MessageAttachmentRow(
         )
         return
     }
-    // 消息气泡（compact=false）里视频走内联播放器；图片与其余附件保持紧凑缩略图行
-    // （44dp 缩略图 + 文件名 / 路径，点图进内置全屏查看器），与上游 AiCode 一致。
-    // 工具卡片（compact=true）同样保持原缩略图行，行为不变。
+    // 消息气泡（compact=false）里视频走内联播放器、图片走大图卡（issue #238/#397）；
+    // 工具卡片（compact=true）与解码/取源失败仍回退紧凑缩略图行。
     if (!compact && isVideo) {
         InlineVideoAttachment(attachment = attachment, isUser = isUser)
+        return
+    }
+    if (!compact && attachment.isImage) {
+        InlineImageAttachment(attachment = attachment, isUser = isUser)
         return
     }
     CompactAttachmentRow(attachment = attachment, onClick = onClick)
@@ -313,6 +322,129 @@ private fun InlineVideoAttachment(
                 }
                 MediaAttachmentCaption(attachment = attachment, isUser = isUser)
             }
+        }
+    }
+}
+
+/**
+ * 消息气泡里的图片大图卡（issue #397，沿用 #238 设计）：有界卡片按 Fit 展示，竖图 / 长截图不裁切，
+ * 点图进现有全屏查看器；卡下保留名称 · 大小 · 路径说明，操作条接保存到相册与系统分享。
+ * 取源或解码失败回退紧凑缩略图行；工具卡片（compact=true）不走这里。
+ */
+private sealed interface InlineImageLoad {
+    object Loading : InlineImageLoad
+    object Failed : InlineImageLoad
+    data class Ready(val bitmap: ImageBitmap) : InlineImageLoad
+}
+
+@Composable
+private fun InlineImageAttachment(
+    attachment: AgentAttachment,
+    isUser: Boolean = false
+) {
+    val viewer = LocalImageViewer.current
+    val context = LocalContext.current
+    val fileAccess = LocalChatFileAccess.current
+    val scope = rememberCoroutineScope()
+    val t = LocalUIDensityTokens.current
+
+    val state by produceState<InlineImageLoad>(InlineImageLoad.Loading, attachment) {
+        val file = withContext(Dispatchers.IO) { resolveLocalFile(attachment, fileAccess) }
+        val bitmap = file?.let {
+            withContext(Dispatchers.IO) { decodeSampledBitmap(it.absolutePath, MARKDOWN_MAX_EDGE) }
+        }
+        value = if (bitmap != null) InlineImageLoad.Ready(bitmap) else InlineImageLoad.Failed
+    }
+
+    if (state is InlineImageLoad.Failed) {
+        CompactAttachmentRow(attachment = attachment, onClick = null)
+        return
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Surface(
+            shape = RoundedCornerShape(t.imageCorner),
+            color = chatMutedSurfaceColor(),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = t.scale(220))
+                    .clip(RoundedCornerShape(t.imageCorner))
+                    .clickable(
+                        onClickLabel = stringResource(
+                            R.string.chat_attachment_preview,
+                            attachment.fileName
+                        )
+                    ) { viewer.show(attachment.toViewerRequest()) },
+                contentAlignment = Alignment.Center
+            ) {
+                val ready = state as? InlineImageLoad.Ready
+                if (ready != null) {
+                    ComposeImage(
+                        bitmap = ready.bitmap,
+                        contentDescription = attachment.fileName.ifBlank {
+                            stringResource(R.string.common_image_preview)
+                        },
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
+        MediaAttachmentCaption(attachment = attachment, isUser = isUser)
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            ImageActionChip(
+                icon = FeatherIcons.Download,
+                label = stringResource(R.string.chat_attachment_save)
+            ) {
+                scope.launch { saveImageAttachment(context, attachment, fileAccess) }
+            }
+            ImageActionChip(
+                icon = FeatherIcons.Share2,
+                label = stringResource(R.string.chat_attachment_share)
+            ) {
+                scope.launch { shareAttachment(context, attachment, fileAccess) }
+            }
+        }
+    }
+}
+
+/** 图片卡下方的轻量操作按钮：图标 + 文案，圆角浅色底。 */
+@Composable
+private fun ImageActionChip(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(Spacing.sm),
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier
+            .clip(RoundedCornerShape(Spacing.sm))
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+            modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs)
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = Brand.IconGray,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
         }
     }
 }
