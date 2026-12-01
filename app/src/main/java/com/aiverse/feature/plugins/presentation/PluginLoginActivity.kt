@@ -3,10 +3,10 @@ package com.aiverse.feature.plugins.presentation
 import android.annotation.SuppressLint
 import android.net.Uri
 import android.os.Bundle
-import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebView
+import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
@@ -33,9 +33,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -76,6 +78,12 @@ class PluginLoginActivity : ComponentActivity() {
     private var loginWebView by mutableStateOf<WebView?>(null)
     private var finished = false
 
+    /** 离屏隐藏宿主：WebView 先挂上去触发 onAttachedToWindow，激活光栅化渲染管线（对齐内置浏览器）。 */
+    private var hiddenHost: FrameLayout? = null
+
+    /** 可见容器：Compose 界面出现后，把 WebView 从隐藏宿主移到这里铺满显示。 */
+    private var visibleHost: FrameLayout? = null
+
     private val loginUrl by lazy { intent?.getStringExtra(EXTRA_LOGIN_URL).orEmpty() }
     private val targetDomain by lazy { intent?.getStringExtra(EXTRA_TARGET_DOMAIN).orEmpty() }
     private val pluginName by lazy { intent?.getStringExtra(EXTRA_PLUGIN_NAME).orEmpty() }
@@ -94,6 +102,14 @@ class PluginLoginActivity : ComponentActivity() {
             finish()
             return
         }
+        // 离屏隐藏宿主（1×1、透明、移出屏），供 WebView 在可见前先挂到窗口上激活渲染管线。
+        val host = FrameLayout(this).apply {
+            layoutParams = ViewGroup.LayoutParams(1, 1)
+            alpha = 0.001f
+            translationX = -10000f
+        }
+        findViewById<ViewGroup>(android.R.id.content)?.addView(host)
+        hiddenHost = host
         setContent {
             AIEditorTheme {
                 when (requestStage) {
@@ -120,18 +136,22 @@ class PluginLoginActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    /** 用户允许后创建登录 WebView（主线程）；页面在 WebView 挂到视图树后由 [LoginScreen] 加载。 */
+    /** 用户允许后创建登录 WebView（主线程）：先挂隐藏宿主激活渲染管线，再加载登录页。 */
     @SuppressLint("SetJavaScriptEnabled")
     private fun startLogin() {
         if (finished) return
         requestStage = LoginStage.Web
-        loginWebView = PluginWebViewFactory.createLoginWebView(
+        val wv = PluginWebViewFactory.createLoginWebView(
             context = this,
             onCookieManagerResolved = { loginCookieManager = it },
             onNavigation = { /* 完成判定改由右上角保存按钮手动触发，导航不再自动回传 */ },
             onMainFrameError = { reject("INTERNAL", "sign-in page failed to load") },
             onLoadingChanged = { loading = it }
         )
+        loginWebView = wv
+        // 先挂隐藏宿主（已 attach 到窗口）激活光栅化管线，再加载登录页，避免 WebView 未挂窗口时首帧不合成。
+        hiddenHost?.addView(wv)
+        wv.loadUrl(loginUrl)
     }
 
     /**
@@ -219,8 +239,26 @@ class PluginLoginActivity : ComponentActivity() {
             runCatching { view.destroy() }
         }
         loginWebView = null
+        visibleHost = null
+        hiddenHost?.let { host ->
+            (host.parent as? ViewGroup)?.removeView(host)
+        }
+        hiddenHost = null
         loginCookieManager?.let(::clearCookiesForLogin)
         loginCookieManager = null
+    }
+
+    /** 可见容器就绪后，把 WebView 从隐藏宿主移到可见容器，铺满显示。 */
+    private fun attachToVisible(host: FrameLayout) {
+        val wv = loginWebView ?: return
+        visibleHost = host
+        if (wv.parent !== host) {
+            (wv.parent as? ViewGroup)?.removeView(wv)
+            host.addView(
+                wv,
+                ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            )
+        }
     }
 
     /** 降级到默认 jar 时，只清登录页与目标域名的 Cookie，不动整个全局 jar。 */
@@ -340,24 +378,16 @@ class PluginLoginActivity : ComponentActivity() {
                     .fillMaxWidth()
                     .weight(1f)
             ) {
+                val host = remember { FrameLayout(LocalContext.current) }
                 loginWebView?.let { view ->
                     AndroidView(
                         factory = {
-                            // Compose AndroidView 嵌入时显式允许触摸聚焦，避免点击登录输入框不弹输入法。
+                            // 显式允许触摸聚焦，避免点击登录输入框不弹输入法。
                             view.isFocusable = true
                             view.isFocusableInTouchMode = true
-                            // 对齐内置浏览器离屏路径：先给一次兜底尺寸再加载，避免 WebView 挂到
-                            // 视图树前宽度为 0 导致首帧布局异常。
-                            val density = resources.displayMetrics.density
-                            val w = (360 * density).toInt().coerceAtLeast(1)
-                            val h = (640 * density).toInt().coerceAtLeast(1)
-                            view.measure(
-                                View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
-                                View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)
-                            )
-                            view.layout(0, 0, w, h)
-                            view.loadUrl(loginUrl)
-                            view
+                            // 可见容器就绪后，把 WebView 从隐藏宿主移到这里铺满显示。
+                            attachToVisible(host)
+                            host
                         },
                         modifier = Modifier.fillMaxSize()
                     )

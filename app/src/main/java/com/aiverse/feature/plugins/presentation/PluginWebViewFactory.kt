@@ -15,7 +15,9 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewFeature
 import com.aiverse.R
 import com.aiverse.core.util.FileLogger
 import com.aiverse.feature.plugins.domain.newmodel.PluginPage
@@ -108,7 +110,9 @@ object PluginWebViewFactory {
         onMainFrameError: () -> Unit,
         onLoadingChanged: (Boolean) -> Unit
     ): WebView {
-        return WebView(context).apply {
+        // 与内置浏览器一致：用 WebView 专用主题包装上下文，保证 prefers-color-scheme 判定正确。
+        val themedContext = ContextThemeWrapper(context, webViewThemeRes(false))
+        return WebView(themedContext).apply {
             val cookieManager = CookieManager.getInstance()
             cookieManager.setAcceptCookie(true)
             cookieManager.setAcceptThirdPartyCookies(this, true)
@@ -126,6 +130,7 @@ object PluginWebViewFactory {
             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             setBackgroundColor(android.graphics.Color.WHITE)
             setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
+            applyDarkThemeToSettings()
 
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView, newProgress: Int) {
@@ -283,6 +288,23 @@ object PluginWebViewFactory {
 
     fun webViewThemeRes(dark: Boolean): Int =
         if (dark) R.style.Theme_AICode_WebView_Dark else R.style.Theme_AICode_WebView
+
+    /**
+     * 内核级暗色设置（照搬内置浏览器）：借算法调暗开关的值变化触发 WebView 重读偏好；
+     * 保持原色不做内核压暗。异常吞掉，不影响登录页加载。
+     */
+    private fun WebView.applyDarkThemeToSettings() {
+        try {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
+                WebSettingsCompat.setAlgorithmicDarkeningAllowed(settings, true)
+                WebSettingsCompat.setAlgorithmicDarkeningAllowed(settings, false)
+            } else if (WebViewFeature.isFeatureSupported(WebViewFeature.FORCE_DARK)) {
+                WebSettingsCompat.setForceDark(settings, WebSettingsCompat.FORCE_DARK_OFF)
+            }
+        } catch (e: Throwable) {
+            FileLogger.w("PluginLoginWebView", "Failed to apply dark theme to WebSettings", e)
+        }
+    }
 
     private class PluginPageAssetHandler(private val root: File) : WebViewAssetLoader.PathHandler {
         override fun handle(path: String): WebResourceResponse? {
