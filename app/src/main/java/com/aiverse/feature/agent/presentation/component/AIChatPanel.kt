@@ -1423,6 +1423,9 @@ fun AIChatPanel(
 
     // 聊天内模型选择抽屉的外部打开信号：斜杠命令 /models 触发时递增，由输入栏模型按钮接住打开。
     var modelSheetSignal by remember { mutableStateOf(0) }
+    // 聊天内思考强度弹层 / 工作区抽屉的外部打开信号，同理由输入栏对应组件接住。
+    var thinkingSheetSignal by remember { mutableStateOf(0) }
+    var folderSheetSignal by remember { mutableStateOf(0) }
 
     // 斜杠命令触发的导航事件：映射到现有面板/页面打开回调。
     LaunchedEffect(Unit) {
@@ -1431,9 +1434,11 @@ fun AIChatPanel(
                 SlashNavTarget.MCP -> onOpenMcp()
                 SlashNavTarget.SKILLS -> onOpenSkills()
                 SlashNavTarget.MODELS -> modelSheetSignal++
-                SlashNavTarget.THINKING -> onOpenOptimizeModelSettings()
+                SlashNavTarget.THINKING -> thinkingSheetSignal++
+                SlashNavTarget.WORKSPACE -> folderSheetSignal++
+                SlashNavTarget.TERMINAL -> onNavigateToTerminal()
+                SlashNavTarget.GIT -> onNavigateToGit()
                 SlashNavTarget.WEB_SEARCH_PROVIDERS -> onOpenSearchProviders()
-                SlashNavTarget.TERMINAL, SlashNavTarget.GIT, SlashNavTarget.WORKSPACE -> Unit
             }
         }
     }
@@ -2645,6 +2650,8 @@ fun AIChatPanel(
                 isScrolling = listState.isScrollInProgress,
                 forceOpenModelSheet = onboardingStep == OnboardingStep.SIMULATE_CHOOSE_MODEL,
                 modelSheetOpenSignal = modelSheetSignal,
+                thinkingSheetOpenSignal = thinkingSheetSignal,
+                folderSheetOpenSignal = folderSheetSignal,
                 onSelectModelInOnboarding = onSelectModelInOnboarding,
                 onModelSheetDismiss = onDismissModelSheetInOnboarding,
                 onOpenProviders = onOpenProviders,

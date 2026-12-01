@@ -230,6 +230,10 @@ internal fun ChatInputBar(
     forceOpenModelSheet: Boolean = false,
     /** 外部触发打开模型选择抽屉的信号：每次递增时打开（供斜杠命令 /models 调用）。 */
     modelSheetOpenSignal: Int = 0,
+    /** 外部触发打开思考强度弹层的信号：每次递增时打开（供斜杠命令 /thinking 调用）。 */
+    thinkingSheetOpenSignal: Int = 0,
+    /** 外部触发打开工作区选择抽屉的信号：每次递增时打开（供斜杠命令 /workspace 调用）。 */
+    folderSheetOpenSignal: Int = 0,
     onSelectModelInOnboarding: (() -> Unit)? = null,
     onModelSheetDismiss: (() -> Unit)? = null,
     /** 长按模型图标时打开 AI 供应商设置页。 */
@@ -812,6 +816,8 @@ internal fun ChatInputBar(
                             var folderOpenSignal by remember { mutableStateOf(0) }
                             // 内部溢出菜单点击信号 + 外部（斜杠命令）打开信号合并后传给模型弹层。
                             val modelCombinedSignal = modelOpenSignal + modelSheetOpenSignal
+                            val thinkingCombinedSignal = thinkingOpenSignal + thinkingSheetOpenSignal
+                            val folderCombinedSignal = folderOpenSignal + folderSheetOpenSignal
                             // 快捷栏按钮顺序统一为设置页「快捷栏」排序（按使用频率，高频靠前）。
                             // 每个可开关项携带图标/中文名/触发逻辑，供溢出菜单以「图标+文字」项展示。
                             val quickSlots: List<QuickActionSlot> = buildList {
@@ -860,7 +866,7 @@ internal fun ChatInputBar(
                                                 viewModel = ws,
                                                 hasRunningSessions = hasRunningSessions,
                                                 onSwitchConfirmed = onSwitchWorkspaceConfirmed,
-                                                openSignal = folderOpenSignal,
+                                                openSignal = folderCombinedSignal,
                                                 modifier = Modifier.size(32.dp),
                                                 iconSize = 20.dp
                                             )
@@ -870,7 +876,7 @@ internal fun ChatInputBar(
                                                 viewModel = ws,
                                                 hasRunningSessions = hasRunningSessions,
                                                 onSwitchConfirmed = onSwitchWorkspaceConfirmed,
-                                                openSignal = folderOpenSignal,
+                                                openSignal = folderCombinedSignal,
                                                 buttonVisible = false
                                             )
                                         }
@@ -906,7 +912,7 @@ internal fun ChatInputBar(
                                             model = activeProvider?.effectiveModel.orEmpty(),
                                             onChange = onReasoningEffortChange,
                                             enabled = !isBusy,
-                                            openSignal = thinkingOpenSignal
+                                            openSignal = thinkingCombinedSignal
                                         )
                                     },
                                     hostContent = @Composable {
@@ -917,7 +923,7 @@ internal fun ChatInputBar(
                                             model = activeProvider?.effectiveModel.orEmpty(),
                                             onChange = onReasoningEffortChange,
                                             enabled = !isBusy,
-                                            openSignal = thinkingOpenSignal,
+                                            openSignal = thinkingCombinedSignal,
                                             buttonVisible = false
                                         )
                                     }
