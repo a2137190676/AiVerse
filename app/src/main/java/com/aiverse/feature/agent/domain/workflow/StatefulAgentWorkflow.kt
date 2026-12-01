@@ -16,6 +16,7 @@ import com.aiverse.feature.agent.domain.model.AgentImage
 import com.aiverse.feature.agent.domain.model.AgentMessage
 import com.aiverse.feature.agent.domain.model.ReasoningEffort
 import com.aiverse.feature.agent.domain.model.AgentMode
+import com.aiverse.feature.agent.domain.model.id
 import com.aiverse.feature.agent.domain.notification.AgentEventInjector
 import com.aiverse.feature.agent.domain.notification.AgentNotificationCenter
 import com.aiverse.feature.agent.domain.notification.AgentNotificationKind
