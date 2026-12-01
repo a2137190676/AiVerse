@@ -42,13 +42,10 @@ concurrency:
 permissions:
   contents: read
 
-# 手动触发一律跑；PR 仅在非草稿时跑，草稿不白烧一轮构建。
-pr_guard: &pr_guard
-  if: ${{ github.event_name == 'workflow_dispatch' || ! github.event.pull_request.draft }}
-
 jobs:
+  # 手动触发一律跑；PR 仅在非草稿时跑，草稿不白烧一轮构建。
   build:
-    <<: *pr_guard
+    if: ${{ github.event_name == 'workflow_dispatch' || ! github.event.pull_request.draft }}
     name: Build universal debug
     runs-on: ubuntu-latest
     steps:
@@ -137,7 +134,7 @@ jobs:
           retention-days: 7
 
   unit-test:
-    <<: *pr_guard
+    if: ${{ github.event_name == 'workflow_dispatch' || ! github.event.pull_request.draft }}
     name: Unit tests
     runs-on: ubuntu-latest
     steps:
