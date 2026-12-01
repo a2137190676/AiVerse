@@ -689,7 +689,7 @@ Only affects providers the calling plugin registered through `contributes.provid
 | Method | Params | Notes |
 | --- | --- | --- |
 | `host.tools.list` | `includeSchema` (default false) | host AI tools and MCP server status (read-only) |
-| `host.tools.execute` | `name`, `arguments`, `timeoutMs?`, session context | runs a built-in / MCP tool; `plugin__` tools and session-bound tools are not allowed; subject to the permission policy, suspends for user approval when needed |
+| `host.tools.execute` | `name`, `arguments`, `timeoutMs?`, session context | runs a built-in / MCP tool; `plugin__` tools and session-bound tools are not allowed; subject to the permission policy, suspends for user approval when needed. **The in-app browser is the built-in `browser` tool**: `arguments` looks like `{ "action": "navigate", "url": "https://example.com" }`; actions are `navigate` / `click` (`selector`) / `type` (`selector` + `text`) / `getText` / `screenshot` / `evaluate` (`script`) / `scroll` / `back` / `forward` / `reload`, returning a JSON text result; calls go through tool authorization in the current session exactly like the AI calling the `browser` tool itself |
 | `host.tools.pending` | `sessionId` | pending approval requests initiated by this plugin: `{ approval }` |
 | `host.tools.resolve` | `requestId`, `choice` | relays the user's choice (only for requests this plugin initiated) |
 
@@ -706,7 +706,7 @@ See [Session source protocol](#session-source-protocol).
 | `host.share.text` | `text`, `title?` | system share, text |
 | `host.share.image` | `path`, `title?` | share a workspace image (≤ 20 MiB) |
 | `host.share.file` | `path`, `title?` | share a workspace file (≤ 20 MiB) |
-| `host.ui.openUrl` | `url` (http / https) | opens in the system browser |
+| `host.ui.openUrl` | `url` (http / https) | **Opens in the system browser only**, never inside the app; to drive the in-app (sidebar) browser use `host.tools.execute` with the `browser` tool below |
 | `host.webview.login` | `loginUrl`, `targetDomain` / `cookieName` / `timeoutMs` (or `url` + `cookieUrls`) | opens the login page in-app and captures that domain's cookies (incl. HttpOnly); requires user confirmation and a domain allowlist; cookies are kept in memory only; cancel throws `LOGIN_CANCELED`; returns `{ url, finalUrl, cookies }` |
 | `host.app.info` | — | `{ packageName, versionName, versionCode, sdkInt, languageTag }` |
 | `host.app.isForeground` | — | boolean |

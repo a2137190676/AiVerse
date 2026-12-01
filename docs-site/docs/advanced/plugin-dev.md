@@ -689,7 +689,7 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
 | 方法 | 入参 | 说明 |
 | --- | --- | --- |
 | `host.tools.list` | `includeSchema`（默认 false） | 宿主 AI 工具与 MCP server 状态（只读） |
-| `host.tools.execute` | `name`, `arguments`, `timeoutMs?`, 会话上下文 | 执行内置 / MCP 工具；`plugin__` 工具与需要会话的工具不允许；受权限策略约束，需确认时挂起等使用者处理 |
+| `host.tools.execute` | `name`, `arguments`, `timeoutMs?`, 会话上下文 | 执行内置 / MCP 工具；`plugin__` 工具与需要会话的工具不允许；受权限策略约束，需确认时挂起等使用者处理。**应用内浏览器**就是内置工具 `browser`，`arguments` 形如 `{ "action": "navigate", "url": "https://example.com" }`，动作有 `navigate` / `click`（`selector`）/ `type`（`selector` + `text`）/ `getText` / `screenshot` / `evaluate`（`script`）/ `scroll` / `back` / `forward` / `reload`，返回 JSON 文本结果；经此调用会在当前会话里走工具授权，与 AI 自己调用 `browser` 工具一致 |
 | `host.tools.pending` | `sessionId` | 本插件发起的待审批请求 `{ approval }` |
 | `host.tools.resolve` | `requestId`, `choice` | 回传使用者的选择（仅限本插件发起的请求） |
 
@@ -706,7 +706,7 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
 | `host.share.text` | `text`, `title?` | 系统分享文本 |
 | `host.share.image` | `path`, `title?` | 分享工作区图片（≤ 20 MiB） |
 | `host.share.file` | `path`, `title?` | 分享工作区文件（≤ 20 MiB） |
-| `host.ui.openUrl` | `url`（http / https） | 系统浏览器打开 |
+| `host.ui.openUrl` | `url`（http / https） | **只用系统浏览器打开**，不会在应用内打开；要操作应用内（侧边栏）浏览器见下方 `host.tools.execute` + `browser` 工具 |
 | `host.webview.login` | `loginUrl`, `targetDomain` / `cookieName` / `timeoutMs`（或 `url` + `cookieUrls`） | 应用内打开登录页并取该域 Cookie（含 HttpOnly）；需使用者确认且校验域名白名单；Cookie 用后即清、不落盘；取消抛 `LOGIN_CANCELED`；返回 `{ url, finalUrl, cookies }` |
 | `host.app.info` | — | `{ packageName, versionName, versionCode, sdkInt, languageTag }` |
 | `host.app.isForeground` | — | 布尔 |
