@@ -61,14 +61,6 @@ val AgentMessage.id: String
         is AgentMessage.ToolResultMessage -> messageId
     }
 
-/** 消息 id 的统一入口：签名校验失败等场景需按 id 定位历史消息，不关心具体类型。 */
-val AgentMessage.id: String
-    get() = when (this) {
-        is AgentMessage.UserMessage -> id
-        is AgentMessage.AssistantMessage -> id
-        is AgentMessage.ToolResultMessage -> messageId
-    }
-
 data class AgentContext(
     val currentFile: String?,
     val selectedCode: String?,
