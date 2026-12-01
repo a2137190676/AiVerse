@@ -15,9 +15,9 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.webkit.Profile
+import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewAssetLoader
-import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import com.aiverse.R
 import com.aiverse.core.util.FileLogger
 import com.aiverse.feature.plugins.domain.newmodel.PluginPage
@@ -96,54 +96,42 @@ object PluginWebViewFactory {
     }
 
     /**
-     * 应用内登录页 WebView（`webview.login`）：与 [`create()`] 完全独立。
+     * 应用内登录页 WebView（`webview.login`）。
      *
-     * 与插件页的关键差异：不经过 [WebViewAssetLoader] 虚拟域、不加 CSP、不阻断外链——
-     * 这里要加载远程 https 登录页并跟随 OAuth 跳转。
-     *
-     * 注意：仅在构造后拿 `Profile.cookieManager` 读 Cookie 是不够的；WebView 本身默认仍跑在
-     * 默认 profile 上，页面请求与脚本写入的 Cookie 会落在默认 jar，和登录侧读的 profile 对不上。
-     * 这里必须先 [WebViewCompat.setProfile] 把 WebView 绑到独立 profile，再对同一个 CookieManager
-     * 打开第三方 Cookie，纯 CSR 登录页的 CDN 子资源与风控脚本才有会话可用。
+     * 走传统极简配置：默认手机 UA、不开多窗口、不绑定独立 profile；加载远程登录页并跟随
+     * 普通导航。登录完成由承载页右上角「保存」按钮触发，读取目标域 Cookie 后回传。
+     * 与内置浏览器同源：默认 CookieManager，登录写入的 Cookie 离开时按目标域清理。
      */
     @SuppressLint("SetJavaScriptEnabled")
     fun createLoginWebView(
         context: Context,
-        profile: Profile?,
         onCookieManagerResolved: (CookieManager) -> Unit,
         onNavigation: (String?) -> Unit,
         onMainFrameError: () -> Unit,
         onLoadingChanged: (Boolean) -> Unit
     ): WebView {
-        return WebView(context).apply {
-            val boundProfile = profile?.let { target ->
-                runCatching { WebViewCompat.setProfile(this, target.name) }
-                    .onFailure { FileLogger.w("PluginWebViewFactory", "登录 WebView 绑定独立 profile 失败: ${it.message}") }
-                    .isSuccess
-            } == true
-            val cookieManager = if (boundProfile && profile != null) {
-                profile.cookieManager
-            } else {
-                CookieManager.getInstance()
-            }
+        // 与内置浏览器一致：用 WebView 专用主题包装上下文，保证 prefers-color-scheme 判定正确。
+        val themedContext = ContextThemeWrapper(context, webViewThemeRes(false))
+        return WebView(themedContext).apply {
+            val cookieManager = CookieManager.getInstance()
             cookieManager.setAcceptCookie(true)
-            // 部分登录页的静态资源与风控 SDK 走第三方域，默认拦截会让纯 CSR 页面只剩空壳。
             cookieManager.setAcceptThirdPartyCookies(this, true)
             onCookieManagerResolved(cookieManager)
 
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
-            settings.databaseEnabled = true
-            settings.allowFileAccess = false
-            settings.allowContentAccess = false
+            settings.allowFileAccess = true
             settings.useWideViewPort = true
             settings.loadWithOverviewMode = true
-            settings.setSupportZoom(true)
             settings.builtInZoomControls = true
             settings.displayZoomControls = false
-            // 与浏览器工具 WebView 对齐：放行 https 登录页里的 http 子资源，避免混合内容被默认拦截致白屏。
+            settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+            // 与内置浏览器基线对齐：放行 https 登录页里的 http 子资源，混合内容不被默认拦截。
             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             setBackgroundColor(android.graphics.Color.WHITE)
+            setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
+            applyDarkThemeToSettings()
+
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView, newProgress: Int) {
                     onLoadingChanged(newProgress < 100)
@@ -158,11 +146,21 @@ object PluginWebViewFactory {
                 }
             }
             webViewClient = object : WebViewClient() {
-                // 放行导航：登录页要能跳转、能走 OAuth，不阻断外链。
-                override fun shouldOverrideUrlLoading(
+                override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                    FileLogger.i("PluginLoginWebView", "onPageStarted url=$url")
+                }
+
+                override fun onRenderProcessGone(
                     view: WebView,
-                    request: WebResourceRequest
-                ): Boolean = false
+                    detail: android.webkit.RenderProcessGoneDetail?
+                ): Boolean {
+                    FileLogger.e(
+                        "PluginLoginWebView",
+                        "onRenderProcessGone didCrash=${detail?.didCrash()}"
+                    )
+                    onMainFrameError()
+                    return true
+                }
 
                 override fun onPageFinished(view: WebView, url: String?) {
                     onLoadingChanged(false)
@@ -170,7 +168,6 @@ object PluginWebViewFactory {
                 }
 
                 override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
-                    // SPA 登录常靠 history.pushState 换地址，onPageFinished 不触发，这里补判。
                     onNavigation(url ?: view.url)
                 }
 
@@ -179,7 +176,6 @@ object PluginWebViewFactory {
                     request: WebResourceRequest,
                     error: WebResourceError
                 ) {
-                    // 主帧失败走既有报错回调；子资源错误此前零观测，这里一并落日志便于真机定位白屏/闪退根因。
                     FileLogger.w(
                         "PluginLoginWebView",
                         "onReceivedError mainFrame=${request.isForMainFrame} code=${error.errorCode} " +
@@ -195,21 +191,12 @@ object PluginWebViewFactory {
                 ) {
                     FileLogger.w(
                         "PluginLoginWebView",
-                        "onReceivedHttpError status=${errorResponse.statusCode} " +
-                            "reason=${errorResponse.reasonPhrase} url=${request.url}"
+                        "onReceivedHttpError status=${errorResponse.statusCode} url=${request.url}"
                     )
                 }
 
-                override fun onReceivedSslError(
-                    view: WebView,
-                    handler: SslErrorHandler,
-                    error: SslError
-                ) {
-                    // 不贸然 proceed：证书问题保持取消，仅记录错误码与域名，避免降级成信任无效证书。
-                    FileLogger.w(
-                        "PluginLoginWebView",
-                        "onReceivedSslError error=${error.primaryError} url=${error.url}"
-                    )
+                override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+                    FileLogger.w("PluginLoginWebView", "onReceivedSslError url=${error.url}")
                     handler.cancel()
                 }
             }
@@ -301,6 +288,23 @@ object PluginWebViewFactory {
 
     fun webViewThemeRes(dark: Boolean): Int =
         if (dark) R.style.Theme_AICode_WebView_Dark else R.style.Theme_AICode_WebView
+
+    /**
+     * 内核级暗色设置（照搬内置浏览器）：借算法调暗开关的值变化触发 WebView 重读偏好；
+     * 保持原色不做内核压暗。异常吞掉，不影响登录页加载。
+     */
+    private fun WebView.applyDarkThemeToSettings() {
+        try {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
+                WebSettingsCompat.setAlgorithmicDarkeningAllowed(settings, true)
+                WebSettingsCompat.setAlgorithmicDarkeningAllowed(settings, false)
+            } else if (WebViewFeature.isFeatureSupported(WebViewFeature.FORCE_DARK)) {
+                WebSettingsCompat.setForceDark(settings, WebSettingsCompat.FORCE_DARK_OFF)
+            }
+        } catch (e: Throwable) {
+            FileLogger.w("PluginLoginWebView", "Failed to apply dark theme to WebSettings", e)
+        }
+    }
 
     private class PluginPageAssetHandler(private val root: File) : WebViewAssetLoader.PathHandler {
         override fun handle(path: String): WebResourceResponse? {
