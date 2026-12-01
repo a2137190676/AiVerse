@@ -93,7 +93,6 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import com.aiverse.feature.plugins.domain.ManifestParseResult
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
-import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -101,8 +100,8 @@ import java.util.zip.ZipOutputStream
 /**
  * 插件商店列表：按来源拉取索引，支持下拉刷新、搜索，点击进入独立详情页。
  *
- * 语言标签以 AiVerse 基线 `Locale.getDefault().toLanguageTag()` 取（同包 PluginsSection.kt
- * 也提供 `currentLanguageTag()`，如需与设置页语言偏好一致可改用之）。
+ * 语言标签沿用基线 [currentLanguageTag]（跟随当前 Compose 配置），与设置页已安装列表
+ * 保持同一口径，避免走 `Locale.getDefault()` 在切语言后刷新滞后、文案卡旧语言。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -115,7 +114,7 @@ internal fun PluginStoreSection(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val context = LocalContext.current
-    val languageTag = Locale.getDefault().toLanguageTag()
+    val languageTag = currentLanguageTag()
     var searchQuery by rememberSaveable { mutableStateOf("") }
 
     // 商店上传：从 zip 文件选择器拿到 Uri 后，匿名 POST 到官方商店暂存（/api/upload，无需登录，审核后上架）。
@@ -522,7 +521,7 @@ internal fun PluginStoreDetailSection(
         it.source.id == item.source.id && it.plugin.id == item.plugin.id
     } ?: item
     val context = LocalContext.current
-    val languageTag = Locale.getDefault().toLanguageTag()
+    val languageTag = currentLanguageTag()
     val installing = state.installingPluginId == latest.plugin.id
 
     LaunchedEffect(state.preview) {

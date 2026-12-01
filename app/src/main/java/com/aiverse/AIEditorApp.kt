@@ -206,6 +206,18 @@ class AIEditorApp : Application(), Configuration.Provider {
     @Inject
     lateinit var executionModeRepository: com.aiverse.feature.settings.data.repository.ExecutionModeRepository
 
+    /** 内置能力开关内存缓存：启动预热首帧值，供设置页同步读取，避免入口首帧闪烁。 */
+    @Inject
+    lateinit var builtinToggleHolder: com.aiverse.feature.settings.data.repository.BuiltinToggleHolder
+
+    /** 记忆 / 朗读 / 定时任务开关仓库，启动预热到 [builtinToggleHolder]。 */
+    @Inject
+    lateinit var memoryToggleRepository: com.aiverse.feature.settings.data.repository.MemoryToggleRepository
+    @Inject
+    lateinit var ttsToggleRepository: com.aiverse.feature.settings.data.repository.TtsToggleRepository
+    @Inject
+    lateinit var schedulerToggleRepository: com.aiverse.feature.settings.data.repository.SchedulerToggleRepository
+
     /** 进程级 Agent 运行器：Application 级字段注入，后台运行不被 VM 销毁打断。必须在主线程启动。 */
     @Inject
     lateinit var agentRunManager: com.aiverse.feature.agent.presentation.run.AgentRunManager
@@ -402,6 +414,14 @@ class AIEditorApp : Application(), Configuration.Provider {
         appScope.launch {
             val mode = executionModeRepository.executionModeFlow.first()
             executionModeHolder.setMode(mode)
+        }
+        // 启动预热三个内置能力开关首帧值到内存缓存；设置页 ViewModel 构造时同步读取，
+        // 避免进入设置页才冷读 DataStore、首帧先 null 再纠正导致入口一闪而过。
+        appScope.launch {
+            val memory = memoryToggleRepository.enabledFlow.first()
+            val tts = ttsToggleRepository.enabledFlow.first()
+            val scheduler = schedulerToggleRepository.enabledFlow.first()
+            builtinToggleHolder.prefill(memory, tts, scheduler)
         }
         // 当前激活 profile 的连接配置变化（编辑连接/编辑 profile/切 profile/切模式）即重连，改连接即时生效。
         appScope.launch {

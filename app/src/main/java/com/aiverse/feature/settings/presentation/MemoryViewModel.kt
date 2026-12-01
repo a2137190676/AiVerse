@@ -6,6 +6,7 @@ import com.aiverse.feature.agent.domain.memory.Memory
 import com.aiverse.feature.agent.domain.memory.MemoryRepository
 import com.aiverse.feature.agent.domain.memory.MemoryScope
 import com.aiverse.feature.agent.domain.prompt.SystemPromptProvider
+import com.aiverse.feature.settings.data.repository.BuiltinToggleHolder
 import com.aiverse.feature.settings.data.repository.MemoryToggleRepository
 import com.aiverse.feature.workspace.data.repository.WorkspaceRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -38,24 +39,24 @@ class MemoryViewModel @Inject constructor(
     private val repository: MemoryRepository,
     private val workspaceRepository: WorkspaceRepository,
     private val systemPromptProvider: SystemPromptProvider,
-    private val memoryToggleRepository: MemoryToggleRepository
+    private val memoryToggleRepository: MemoryToggleRepository,
+    private val builtinToggleHolder: BuiltinToggleHolder
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(MemoryUiState())
     val state: StateFlow<MemoryUiState> = _state.asStateFlow()
 
-    /** 记忆「假插件」开关：默认开启；关闭时设置页隐藏记忆入口且 AI 不调用记忆。 */
-    private val _memoryEnabled = MutableStateFlow(false)
-    val memoryEnabled: StateFlow<Boolean> = _memoryEnabled.asStateFlow()
+    /** 记忆「假插件」开关；首帧取启动预热缓存，未预热完成时为 null，入口不渲染。 */
+    private val _memoryEnabled = MutableStateFlow<Boolean?>(builtinToggleHolder.currentMemory())
+    val memoryEnabled: StateFlow<Boolean?> = _memoryEnabled.asStateFlow()
 
     /** 设置记忆开关（只控制 UI/AI 访问，不删除既有记忆文件）。 */
     fun setMemoryEnabled(enabled: Boolean) {
+        builtinToggleHolder.setMemory(enabled)
         viewModelScope.launch { memoryToggleRepository.setEnabled(enabled) }
     }
 
     init {
-        // 配置首次读取完成前按隐藏处理，避免入口先画出再被关掉（一闪而过）。
-        viewModelScope.launch { _memoryEnabled.value = memoryToggleRepository.isEnabled() }
         refresh()
     }
 

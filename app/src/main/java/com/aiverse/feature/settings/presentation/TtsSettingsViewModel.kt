@@ -3,9 +3,9 @@ package com.aiverse.feature.settings.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aiverse.core.tts.TtsController
+import com.aiverse.feature.settings.data.repository.BuiltinToggleHolder
 import com.aiverse.feature.settings.data.repository.TtsCodeBlockMode
 import com.aiverse.feature.settings.data.repository.TtsSettingsRepository
-import com.aiverse.feature.settings.data.repository.TtsToggleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -19,18 +19,13 @@ import javax.inject.Inject
 @HiltViewModel
 class TtsSettingsViewModel @Inject constructor(
     private val repo: TtsSettingsRepository,
-    private val ttsToggleRepository: TtsToggleRepository,
+    private val builtinToggleHolder: BuiltinToggleHolder,
     val ttsController: TtsController
 ) : ViewModel() {
 
-    /** 朗读能力总开关：关闭后隐藏朗读入口与回复朗读按钮，已存配置保留。 */
-    private val _ttsEnabled = MutableStateFlow(false)
-    val ttsEnabled: StateFlow<Boolean> = _ttsEnabled.asStateFlow()
-
-    init {
-        // 配置首次读取完成前按隐藏处理，避免入口先画出再被关掉（一闪而过）。
-        viewModelScope.launch { _ttsEnabled.value = ttsToggleRepository.isEnabled() }
-    }
+    /** 朗读能力总开关；首帧取启动预热缓存，未预热完成时为 null，入口不渲染。 */
+    private val _ttsEnabled = MutableStateFlow<Boolean?>(builtinToggleHolder.currentTts())
+    val ttsEnabled: StateFlow<Boolean?> = _ttsEnabled.asStateFlow()
 
     val rate = repo.rateFlow.stateIn(viewModelScope, SharingStarted.Eagerly, 1f)
     val pitch = repo.pitchFlow.stateIn(viewModelScope, SharingStarted.Eagerly, 1f)

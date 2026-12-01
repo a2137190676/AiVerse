@@ -1141,7 +1141,7 @@ fun SettingsScreen(
                             }
                         }
                         SettingsSection.Memory -> {
-                            if (memoryEnabled) {
+                            if (memoryEnabled == true) {
                                 // 多选入口：顶栏铅笔开关，状态由 [selectionFor] 统一持有。
                                 SelectionToggleAction(selectionFor(SettingsSection.Memory))
                                 // 新建记忆：触发 MemorySection 内部的新建 dialog。
@@ -1761,7 +1761,7 @@ fun SettingsScreen(
                 }
                 SettingsSection.ScheduledTasks -> {
                     // 防御：定时任务开关关闭时入口行已隐藏，此处兜底不渲染管理内容。
-                    if (schedulerEnabled) {
+                    if (schedulerEnabled == true) {
                         val scheduledTasksViewModel: com.aiverse.feature.settings.presentation.ScheduledTasksViewModel =
                             androidx.hilt.navigation.compose.hiltViewModel()
                         ScheduledTasksSection(
@@ -2008,7 +2008,7 @@ fun SettingsScreen(
                 }
                 SettingsSection.Memory -> {
                     // 防御：记忆开关关闭时该入口行已整行隐藏，此处兜底不渲染记忆管理内容。
-                    if (memoryEnabled) {
+                    if (memoryEnabled == true) {
                         MemorySection(
                             viewModel = memoryViewModel,
                             selection = selectionFor(SettingsSection.Memory),
@@ -2067,7 +2067,7 @@ fun SettingsScreen(
                 }
                 SettingsSection.Tts -> {
                     // 防御：朗读开关关闭时入口行已隐藏，此处兜底不渲染朗读配置内容。
-                    if (ttsEnabled) {
+                    if (ttsEnabled == true) {
                         val ttsViewModel: com.aiverse.feature.settings.presentation.TtsSettingsViewModel =
                             androidx.hilt.navigation.compose.hiltViewModel()
                         TtsSettingsSection(viewModel = ttsViewModel)
@@ -2610,10 +2610,10 @@ internal fun SettingsMenu(
     scrollState: ScrollState,
     themeMode: AppThemeMode,
     terminalSettings: TerminalSettings,
-    memoryEnabled: Boolean,
+    memoryEnabled: Boolean?,
     onToggleMemory: (Boolean) -> Unit,
-    ttsEnabled: Boolean,
-    schedulerEnabled: Boolean,
+    ttsEnabled: Boolean?,
+    schedulerEnabled: Boolean?,
     currentLanguageDisplayName: String,
     welcomeEntries: List<WelcomeEntry>,
     onOpenWelcomeEntriesSheet: () -> Unit,
@@ -2723,7 +2723,7 @@ internal fun SettingsMenu(
                 title = stringResource(SettingsSection.Plugins.titleRes),
                 onClick = { onOpen(SettingsSection.Plugins) }
             )
-            if (ttsEnabled) {
+            if (ttsEnabled == true) {
                 SettingsDivider()
                 SettingsRow(
                     icon = FeatherIcons.Volume2,
@@ -2737,7 +2737,7 @@ internal fun SettingsMenu(
                 title = stringResource(SettingsSection.SubAgents.titleRes),
                 onClick = { onOpen(SettingsSection.SubAgents) }
             )
-            if (schedulerEnabled) {
+            if (schedulerEnabled == true) {
                 SettingsDivider()
                 SettingsRow(
                     icon = FeatherIcons.Clock,
@@ -2758,7 +2758,7 @@ internal fun SettingsMenu(
                 onClick = { onOpen(SettingsSection.Roles) }
             )
             // 记忆开启时显示此入口行（右侧 chevron，纯导航进管理页）；关闭后整行隐藏。启/停开关只在插件页记忆卡片。
-            if (memoryEnabled) {
+            if (memoryEnabled == true) {
                 SettingsDivider()
                 SettingsRow(
                     icon = FeatherIcons.Database,

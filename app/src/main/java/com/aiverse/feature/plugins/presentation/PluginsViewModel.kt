@@ -60,6 +60,7 @@ import com.aiverse.feature.plugins.runtime.PluginToolService
 import com.aiverse.feature.settings.data.repository.MemoryToggleRepository
 import com.aiverse.feature.settings.data.repository.SchedulerToggleRepository
 import com.aiverse.feature.settings.data.repository.TtsToggleRepository
+import com.aiverse.feature.settings.data.repository.BuiltinToggleHolder
 import com.aiverse.feature.workspace.data.repository.WorkspaceRepository
 import com.aiverse.feature.workspace.domain.FileAccessProvider
 import com.aiverse.feature.workspace.domain.PathHomeResolver
@@ -220,7 +221,8 @@ class PluginsViewModel @Inject constructor(
     private val providerService: com.aiverse.feature.plugins.runtime.PluginProviderService,
     private val memoryToggleRepository: MemoryToggleRepository,
     private val ttsToggleRepository: TtsToggleRepository,
-    private val schedulerToggleRepository: SchedulerToggleRepository
+    private val schedulerToggleRepository: SchedulerToggleRepository,
+    private val builtinToggleHolder: BuiltinToggleHolder
 ) : ViewModel() {
 
     /**
@@ -244,16 +246,19 @@ class PluginsViewModel @Inject constructor(
 
     /** 记忆「伪插件」的启停：只持久化到 DataStore，头部记忆条目随之刷新。 */
     fun setMemoryEnabled(enabled: Boolean) {
+        builtinToggleHolder.setMemory(enabled)
         viewModelScope.launch(Dispatchers.IO) { memoryToggleRepository.setEnabled(enabled) }
     }
 
     /** 朗读「伪插件」的启停。 */
     fun setTtsEnabled(enabled: Boolean) {
+        builtinToggleHolder.setTts(enabled)
         viewModelScope.launch(Dispatchers.IO) { ttsToggleRepository.setEnabled(enabled) }
     }
 
     /** 定时任务「伪插件」的启停。 */
     fun setSchedulerEnabled(enabled: Boolean) {
+        builtinToggleHolder.setScheduler(enabled)
         viewModelScope.launch(Dispatchers.IO) { schedulerToggleRepository.setEnabled(enabled) }
     }
 
