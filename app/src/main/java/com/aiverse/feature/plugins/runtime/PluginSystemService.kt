@@ -188,6 +188,7 @@ class PluginSystemService @Inject constructor(
      * - Nox / 主进程风格：`url`（登录页）、`cookieUrls`（数组，取首个 host 作为登录完成的目标域）、
      *   `title`/`finishText`/`accentColor`/`showClose`（后者在本宿主不支持，忽略）。
      * - AiVerse / 配置页风格：`loginUrl`（登录页）、`targetDomain`（登录完成的目标域）、`cookieName`、`timeoutMs`。
+     * - 可选 `localStorageKeys`：字符串数组，点「保存」时在登录页里读取这些键的 localStorage 值一并回传。
      *
      * 登录完成的判定复用 [PluginLoginActivity]：导航到 `targetDomain`（或其子域）后读取已过滤 Cookie 回传。
      */
@@ -214,6 +215,12 @@ class PluginSystemService @Inject constructor(
         }
         val cookieName = (params["cookieName"] as? JsonPrimitive)?.contentOrNull
             ?.trim()?.takeIf { it.isNotEmpty() }
+        // 2.5) 可选：插件声明要读取的 localStorage 键（最多 10 个，仅限安全字符）。
+        val localStorageKeys = (params["localStorageKeys"] as? JsonArray)?.map { item ->
+            (item as? JsonPrimitive)?.contentOrNull?.trim()
+                ?.takeIf { LOCAL_STORAGE_KEY.matches(it) }
+                ?: throw PluginHostException("PARAM_INVALID", "invalid localStorageKeys entry")
+        }?.takeIf { it.isNotEmpty() }?.take(MAX_LOCAL_STORAGE_KEYS).orEmpty()
         val timeoutMs = params["timeoutMs"]?.let {
             (it as? JsonPrimitive)?.longOrNull
                 ?: throw PluginHostException("PARAM_INVALID", "timeoutMs must be a number")
@@ -234,6 +241,9 @@ class PluginSystemService @Inject constructor(
                     .putExtra(PluginLoginActivity.EXTRA_TARGET_DOMAIN, targetDomain)
                     .putExtra(PluginLoginActivity.EXTRA_PLUGIN_NAME, resolvePluginName(pluginId))
                 cookieName?.let { intent.putExtra(PluginLoginActivity.EXTRA_COOKIE_NAME, it) }
+                if (localStorageKeys.isNotEmpty()) {
+                    intent.putExtra(PluginLoginActivity.EXTRA_LOCAL_STORAGE_KEYS, localStorageKeys.toTypedArray())
+                }
                 context.startActivity(intent)
             }
             val outcome = withTimeoutOrNull(timeoutMs) { deferred.await() }
@@ -244,6 +254,8 @@ class PluginSystemService @Inject constructor(
                     // finalUrl 别名：Nox 风格调用方读 finalUrl，配置页读 url，两者都拿到。
                     put("finalUrl", outcome.url)
                     put("cookies", outcome.cookies)
+                    // 插件声明了 localStorageKeys 时一并回传（同样只在内存里传递）
+                    outcome.localStorage?.let { put("localStorage", it) }
                 }
                 is PluginLoginActivity.Result.Failure ->
                     throw PluginHostException(outcome.code, outcome.reason)
@@ -386,6 +398,8 @@ class PluginSystemService @Inject constructor(
 
         /** 登录页目标域合法性：一个或多个点分隔的域名标签。 */
         val LOGIN_DOMAIN = Regex("^[a-z0-9-]+(\\.[a-z0-9-]+)+$")
+        private const val MAX_LOCAL_STORAGE_KEYS = 10
+        private val LOCAL_STORAGE_KEY = Regex("^[A-Za-z0-9_.:-]{1,64}$")
         const val DEFAULT_LOGIN_TIMEOUT_MS = 5L * 60 * 1000
         const val MIN_LOGIN_TIMEOUT_MS = 10_000L
         const val MAX_LOGIN_TIMEOUT_MS = 10L * 60 * 1000

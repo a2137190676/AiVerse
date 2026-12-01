@@ -52,7 +52,10 @@ import dagger.hilt.android.AndroidEntryPoint
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -89,6 +92,13 @@ class PluginLoginActivity : ComponentActivity() {
     private val pluginName by lazy { intent?.getStringExtra(EXTRA_PLUGIN_NAME).orEmpty() }
     private val cookieName by lazy { intent?.getStringExtra(EXTRA_COOKIE_NAME)?.takeIf { it.isNotEmpty() } }
     private val requestId by lazy { intent?.getStringExtra(EXTRA_REQUEST_ID).orEmpty() }
+    /** 插件声明要读取的 localStorage 键（已由系统服务校验）；为空则不读取。 */
+    private val localStorageKeys by lazy {
+        intent?.getStringArrayExtra(EXTRA_LOCAL_STORAGE_KEYS)
+            ?.filter { LOCAL_STORAGE_KEY.matches(it) }
+            ?.take(MAX_LOCAL_STORAGE_KEYS)
+            .orEmpty()
+    }
 
     /** 当前登录 WebView 实际使用的 CookieManager。 */
     private var loginCookieManager: CookieManager? = null
@@ -177,7 +187,40 @@ class PluginLoginActivity : ComponentActivity() {
             return
         }
         val cookies = parseFilteredCookies(raw)
-        resolve(Result.Success(url, cookies))
+        if (localStorageKeys.isEmpty()) {
+            resolve(Result.Success(url, cookies, null))
+            return
+        }
+        // 读取插件声明的 localStorage 键：在登录页自身（目标域）里执行，只取指定键，不遍历。
+        val wv = loginWebView
+        if (wv == null) {
+            resolve(Result.Success(url, cookies, null))
+            return
+        }
+        val keysLiteral = localStorageKeys.joinToString(",") { "\"" + it.replace("\\", "\\\\").replace("\"", "\\\"") + "\"" }
+        val script = "(function(){var o={};try{var ks=[$keysLiteral];" +
+            "for(var i=0;i<ks.length;i++){var v=window.localStorage.getItem(ks[i]);if(v!==null&&v!==undefined){o[ks[i]]=v;}}}" +
+            "catch(e){o.__error=String(e&&e.message||e);}return JSON.stringify(o);})()"
+        wv.evaluateJavascript(script) { encoded ->
+            if (finished) return@evaluateJavascript
+            val values = parseLocalStorageResult(encoded)
+            resolve(Result.Success(url, cookies, values))
+        }
+    }
+
+    /** evaluateJavascript 回调是 JSON 编码后的字符串（或 null）；解出对象，只保留声明过的键。 */
+    private fun parseLocalStorageResult(encoded: String?): JsonObject? {
+        if (encoded.isNullOrBlank() || encoded == "null") return null
+        val text = runCatching {
+            (Json.parseToJsonElement(encoded) as? JsonPrimitive)?.content
+        }.getOrNull() ?: return null
+        val obj = runCatching { Json.parseToJsonElement(text) as? JsonObject }.getOrNull() ?: return null
+        return buildJsonObject {
+            obj.forEach { (k, v) ->
+                val content = (v as? JsonPrimitive)?.contentOrNull ?: return@forEach
+                if (k == "__error" || k in localStorageKeys) put(k, content)
+            }
+        }
     }
 
     private fun toast(@StringRes resId: Int) {
@@ -397,9 +440,9 @@ class PluginLoginActivity : ComponentActivity() {
         }
     }
 
-    /** 登录结果：成功带最终 URL 与已过滤 Cookie；失败带宿主错误码（不含 Cookie 值）。 */
+    /** 登录结果：成功带最终 URL、已过滤 Cookie 与插件声明的 localStorage 键值；失败带宿主错误码（不含凭证值）。 */
     sealed interface Result {
-        data class Success(val url: String, val cookies: JsonObject) : Result
+        data class Success(val url: String, val cookies: JsonObject, val localStorage: JsonObject?) : Result
         data class Failure(val code: String, val reason: String) : Result
     }
 
@@ -412,6 +455,9 @@ class PluginLoginActivity : ComponentActivity() {
         const val EXTRA_TARGET_DOMAIN = "targetDomain"
         const val EXTRA_PLUGIN_NAME = "pluginName"
         const val EXTRA_COOKIE_NAME = "cookieName"
+        const val EXTRA_LOCAL_STORAGE_KEYS = "localStorageKeys"
+        private const val MAX_LOCAL_STORAGE_KEYS = 10
+        private val LOCAL_STORAGE_KEY = Regex("^[A-Za-z0-9_.:-]{1,64}$")
 
         /**
          * pending-result 注册表：bridge 用 requestId 挂起等待，Activity 完成后 set 结果。
