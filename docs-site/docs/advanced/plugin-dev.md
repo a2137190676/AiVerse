@@ -715,6 +715,53 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
 | `host.tip` | `text`, `title?`, `action?: { label, handler }` | 聊天内提示条；队列有界，同一插件只留最新一条；点击按钮时以 `tool.invoke` 调用 `handler` |
 | `host.http.request` | `url`, `method`（默认 GET）, `headers?`, `body?`, `timeout`（秒） | 宿主代理的 HTTP；不跟随重定向、不注入宿主凭据；响应体最多 1 MiB；有 body 未设 Content-Type 时按 `application/json`；返回 `{ status, headers, body, truncated }` |
 
+### 应用内登录 `host.webview.login`
+
+让插件在自己的应用内窗口里打开目标站点的登录页，用户登录完成后把该站点的 Cookie 回传给插件，无需跳到系统浏览器。适合插件要接入需要账号的第三方服务（网盘、论坛、模型站点等）。
+
+**流程**
+
+1. 插件调用 `host.webview.login`，宿主先弹出确认框，写明是哪个插件、要登录哪个域名；用户点允许后才加载登录页。
+2. 登录页在应用内打开，与内置浏览器共用同一套 Cookie 与主题，不会出现白框。
+3. 用户在登录页完成登录后，点右上角「保存」；宿主读取当前地址的 Cookie（含 HttpOnly），再按目标域二次过滤。
+4. 宿主回传 `{ url, finalUrl, cookies }`，`cookies` 是 `{ name: value }` 对象；Cookie 只在内存里传递，不落盘、不写日志。
+5. 回传完成后只清理本次登录页与目标域写入的 Cookie，不影响内置浏览器里其它站点的登录状态。
+
+系统返回键或关闭按钮 → 报错 `CANCELLED`；超过 `timeoutMs` → `TIMEOUT`；同一插件同时只能有一个登录请求，否则 `REQUEST_EXISTS`。
+
+**参数**
+
+| 参数 | 必填 | 说明 |
+| --- | --- | --- |
+| `loginUrl` | 是（或用兼容写法 `url`） | 登录页地址，必须是 http / https，且 host 必须等于 `targetDomain` 或是它的子域 |
+| `targetDomain` | 否 | 登录完成判定的目标域；回传时只取该域及其子域的 Cookie。缺省时取 `cookieUrls` 首个 host，再缺省取 `loginUrl` 自身 host。兼容写法 `cookieUrls`（数组） |
+| `cookieName` | 否 | 只回传指定名字的 Cookie；传了但没读到时报错，防止把「没登录」当成成功 |
+| `timeoutMs` | 否 | 登录超时毫秒数，默认 300000（5 分钟），下限 10000、上限 600000，超出自动钳制 |
+
+**返回**
+
+| 字段 | 说明 |
+| --- | --- |
+| `url` | 点「保存」时登录页的最终地址 |
+| `finalUrl` | 与 `url` 相同，兼容另一种风格插件的读取字段 |
+| `cookies` | `{ name: value }`，只含目标域及其子域的 Cookie |
+
+**示例**
+
+```js
+const r = await host.call('host.webview.login', {
+  loginUrl: 'https://example.com/login',
+  targetDomain: 'example.com',
+  cookieName: 'session',
+  timeoutMs: 180000
+});
+// r.cookies.session 即登录凭证；后续请求请用 host.http.request 自带 Cookie 头
+```
+
+::: tip 与 `host.ui.openUrl` 的区别
+`host.ui.openUrl` 只会用系统浏览器打开网址，拿不到任何 Cookie；需要在应用内登录并取凭证时用本方法。
+:::
+
 ### 密钥存储 `host.secrets.*`（4）
 
 插件私有的加密键值存储，按插件 ID 隔离。
