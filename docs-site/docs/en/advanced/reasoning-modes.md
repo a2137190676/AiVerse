@@ -36,6 +36,8 @@ Some DeepSeek, Kimi, GLM, Qwen models
 
 The higher levels get rarer as you go up: `Extra High` and `Max` are only supported by some newer models, not every "supports thinking" model has them.
 
+Besides these fixed levels, the sheet also offers **Auto**: thinking stays on but no effort value is sent (the request carries no effort parameter and the server applies the model default). When a model has no explicit level configured, the app lands on this one by default.
+
 ## 2\. Actual Support by Family
 
 ### Claude (Anthropic)

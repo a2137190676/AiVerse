@@ -73,7 +73,7 @@ App 自带 Alpine 镜像，首次启动时自动加入列表并选中，shell �
 
 | 场景 | 安装内容 |
 | --- | --- |
-| 通用开发 | 基础工具 + Node.js + Python 3 |
+| 通用开发 | 基础工具 + Node.js + Python 3 + PHP |
 | Python 开发 | 基础工具 + Python 3 + pip |
 | Node.js / 前端开发 | 基础工具 + Node.js + npm |
 | Kotlin / Android 开发 | 基础工具 + JDK 17 + Android SDK |

@@ -86,11 +86,11 @@ The first-time container preparation (extracting the system, installing base too
 
 ## 6. Start a Conversation
 
-Type in the input box and hit send. The mode button on the left of the input box switches between BUILD, PLAN and AUTO — see [Four Modes](https://www.aivapp.cn/en/guide/modes) for the differences.
+Type in the input box and hit send. The mode button on the left of the input box switches between BUILD, PLAN, AUTO and EXPERT — see [Four Modes](https://www.aivapp.cn/en/guide/modes) for the differences.
 
 ## Useful Tips
 
 - The model selected in an empty conversation on the home page becomes the default for new conversations.
 - Image recognition, image generation and title summarization can each have a dedicated model (see [Default & Dedicated Models](https://www.aivapp.cn/en/guide/default-models)).
 - The AI records a snapshot before modifying code, so you can roll back safely with one tap (see [Checkpoints & Undo](https://www.aivapp.cn/en/guide/checkpoint)).
-- Before long-running tasks like compilation, enable background keep-alive in [App Permissions](https://www.aivapp.cn/en/guide/app-permissions) to prevent the system from killing the process when switching away.
+- Before long-running tasks like compilation, enable background keep-alive in [Background Running](https://www.aivapp.cn/en/guide/background-run) to prevent the system from killing the process when switching away.

@@ -53,6 +53,10 @@ txt
 │       ├── subagent-base.md       Subagent base operating rules
 │       ├── subagent-context.md    Subagent runtime context (identity/workspace/time)
 │       ├── compact-summary.md     Long-conversation context compression
+│       ├── expert-mode.md        EXPERT mode reminder
+│       ├── goal.md                Goal-driven autonomous loop prompt
+│       ├── input-optimizer.md     "Optimize input" rewrite prompt
+│       ├── commit-generator.md    Git commit message generation
 │       ├── title-generator.md     Session title generation
 │       └── init.md                Instruction body of the /init command
 ├── prompts.custom/   Your custom snippets (overrides or additions; upgrades don't touch this)
@@ -74,7 +78,7 @@ Snippets fall into two kinds, with different naming rules:
 Custom snippets go in `prompts.custom/`:
 
 -   **Top-level files** must be named `-.md` (such as `05-opening.md`, `50-my-safety-rules.md`). The number is the identity:
--   If the number matches a built-in static baseline snippet (the built-in numbers are `00`, `10`, `15`, `20`, `30`, `40`, `50`, `60`, `70`, `99`) → it **overrides** that snippet, and the trailing name can be anything;
+-   If the number matches a built-in static baseline snippet (the built-in numbers are `00`, `10`, `15`, `20`, `30`, `40`, `50`, `60`, `70`, `80`, `99`) → it **overrides** that snippet, and the trailing name can be anything;
 -   If the number is not in that set → it becomes a **new snippet**, inserted at the corresponding position in the baseline by number (e.g. `05-opening.md` sorts between `00` and `10`).
 -   Files that don't match this format (such as `notes.md`, `2024-memo.md`) are ignored.
 -   When several files share a number, only the one that sorts first by file name is used and the rest are ignored — keep numbers unique.
@@ -229,6 +233,10 @@ Tool descriptions and path conventions
 
 Skills and MCP descriptions
 
+`80-build-environment.md`
+
+Build-environment notes (shipped in the app; override or disable with number `80`)
+
 `99-runtime-context.md`
 
 Runtime context: skills, subagents, memory, project rules, workspace, and current time (carried by variables)
@@ -252,6 +260,18 @@ Subagent runtime context: identity, workspace, and time (injected on demand)
 `agent/compact-summary.md`
 
 Prompt for long-conversation context compression
+
+`agent/expert-mode.md`
+
+EXPERT mode reminder (injected on demand; covers the expert-team roles and `reviewPr`)
+
+`agent/goal.md`
+
+Prompt for the goal-driven autonomous loop (injected on demand)
+
+`agent/input-optimizer.md`
+
+Rewrite prompt used by the "Optimize input" button (loaded on demand)
 
 `agent/title-generator.md`
 
