@@ -60,9 +60,19 @@ AI 在派发前会弹窗向你确认授权；获得同意后子代理将在后�
 - **自动匹配**：当你的需求与某个子代理的用途描述（`description`）相符时，AI 会主动选用该专属子代理；
 - **手动指定**：你也可以在指令中明确指定，例如「使用 Explore 子代理检索所有网络请求的入口」。
 
-## 内置子代理：Explore
+## 内置子代理
 
-初次启动时，系统会自动在全局目录释放内置的 **Explore** 只读探索子代理（位于 `~/.aiverse/agents/explore.md`），开箱即用。
+初次启动时，系统会自动在全局目录 `~/.aiverse/agents/` 释放五个内置子代理，开箱即用；每个文件仅在不存在时释放，你改过或删过的不会被 App 升级覆盖回来：
+
+| 文件 | 名称 | 工具 | 用途 |
+| --- | --- | --- | --- |
+| `explore.md` | Explore | readFile / list / search / websearch / webfetch / loadSkill | 只读探索：定位功能、模块、调用链与改动影响面，只回报结论 |
+| `researcher.md` | Researcher | readFile / list / search / viewImage / websearch / webfetch / loadSkill | 只读调研：代码加网络资料 |
+| `implementer.md` | Implementer | 读写文件、sendFile / generateImage、Bash / terminal、loadSkill | 实现改动 |
+| `reviewer.md` | Reviewer | readFile / list / search / viewImage / review、websearch / webfetch、loadSkill | 只读审查 |
+| `tester.md` | Tester | readFile / list / search、Bash / terminal、loadSkill | 跑测试与验证命令 |
+
+专家模式提示词里预定义的「调研 / 实现 / 审查 / 测试」四类专家对应的就是后四个文件，详见[四种模式](https://www.aivapp.cn/guide/modes)。下面以 Explore 为例说明内置子代理的配置方式。
 
 它的核心用途是只读的代码库探索与逻辑梳理：
 - **纯只读安全**：仅开放了代码与文件检索工具（`readFile`、`list`、`search`、`websearch`、`webfetch`、`loadSkill`），**不包含任何写文件与执行终端命令的工具**，不会对项目造成改动，也不需要频繁弹窗授权；

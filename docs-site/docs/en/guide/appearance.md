@@ -57,7 +57,7 @@ Settings page icons pick their color by icon name by default (each icon type has
 
 **By default four are enabled — switch model, thinking intensity, web search, and switch folder**; MCP and optimize input are off by default, and plus is on by default. Adjust them as you like. Changes sync to the chat page immediately.
 
-A single tap on the "Optimize input" button hands the content already written in the input box to the model to polish and fills it back (tapping does nothing when the input box is empty); long-pressing the button enters the "Optimize input dedicated model" setting (following the current chat model by default), see [Default Models](https://www.aivapp.cn/guide/default-models). Once the polished text is filled back, the button turns into a ↺ restore state in place: a single tap restores the text from before polishing, and a long press pops up "Restore original / Continue optimizing"; the restore state disappears once the message is sent.
+A single tap on the "Optimize input" button hands the content already written in the input box to the model to polish and fills it back (tapping does nothing when the input box is empty); long-pressing the button enters the "Optimize input dedicated model" setting (following the current chat model by default), see [Default Models](https://www.aivapp.cn/en/guide/default-models). Once the polished text is filled back, the button turns into a ↺ restore state in place: a single tap restores the text from before polishing, and a long press pops up "Restore original / Continue optimizing"; the restore state disappears once the message is sent.
 
 -   **Sort by usage frequency** (**since 1.0.0**): enabled buttons are arranged from most to least frequently used, so commonly used buttons come first.
 -   **Overflow containment** (**since 1.0.0**): buttons that don't fit are tucked into the "···" menu on the right; tap to expand and view.
@@ -92,7 +92,7 @@ Corner radius is exported / imported together with the theme pack.
 
 -   **Code block font size**: a font size slider that independently controls the code block font size (independent of the chat bubble font size).
 -   **Word wrap**: when enabled, long lines don't scroll horizontally and wrap automatically.
--   **Auto-collapse code blocks**: when enabled, overly long code blocks collapse automatically; tap "Expand all" to expand.
+-   **Auto-collapse code blocks**: when enabled, code blocks longer than 12 lines show only the first 12 lines; tap "Expand" at the end to show everything.
 -   **Show line numbers**: when enabled, line numbers appear on the left of code blocks.
 
 The code font size and the three toggles are all exported / imported with the theme pack.
@@ -134,4 +134,4 @@ You can follow the system language or directly specify one of the supported lang
 
 ## Terminal Appearance
 
-The terminal's color theme, font, font size, and cursor style are a separate set of settings; see [Terminal](https://www.aivapp.cn/guide/terminal#appearance-settings).
+The terminal's color theme, font, font size, and cursor style are a separate set of settings; see [Terminal](https://www.aivapp.cn/en/guide/terminal#appearance-settings).

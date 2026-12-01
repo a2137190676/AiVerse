@@ -4,7 +4,7 @@ After installing Chromium inside the container and registering the Playwright MC
 
 Requires a Debian / Ubuntu container
 
-Chrome for Testing binaries depend on glibc; the built-in Alpine image uses musl libc and cannot run it. First import a custom Debian or Ubuntu image as described in [Containers & Images](https://www.aivapp.cn/guide/container).
+Chrome for Testing binaries depend on glibc; the built-in Alpine image uses musl libc and cannot run it. First import a custom Debian or Ubuntu image as described in [Container & Images](https://www.aivapp.cn/en/guide/container).
 
 ## Environment Baseline
 

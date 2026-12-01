@@ -11,12 +11,14 @@ The "Files" tab at the top of the sidebar is used to browse the files of the cur
 The "Files" page is an in-place expanding, indented file tree with **two default roots**. After you enable "Show in file tree" for an SSH connection under "Connections & Sync", a server root appears as well:
 
 -   **`workspace`**: the current workspace, expanded by default.
--   **Current container**: its name is the currently selected container (such as "Built-in Alpine"), and its icon matches the "Containers and Images" list in settings. When expanded it shows the container's entire file system (`/etc`, `/root`, `/usr`, etc.), collapsed by default. In a local PRoot container you see the files inside the container; under remote SSH you see the files on the remote server.
+-   **Current container**: its name is the currently selected container (such as "Built-in Alpine"), and its icon matches the "Container & Images" list in settings. When expanded it shows the container's entire file system (`/etc`, `/root`, `/usr`, etc.), collapsed by default. In a local PRoot container you see the files inside the container; under remote SSH you see the files on the remote server.
 -   **SSH server (optional)**: turn on the "Show in file tree" switch on an SFTP connection under "Settings → Connections & Sync". It appears as an independent root after the container root, labeled with the connection name; expanding it shows the server's entire `/`. It does not follow the execution mode: even in local mode you can browse and edit remote files over a separate SFTP connection.
 
 Each root can be collapsed and expanded independently, and there is a refresh button at the top right.
 
 At the top of the file tree is a **breadcrumb navigation** (`workspace / subdirectory / …`; tapping a non-final segment folds back to that level and collapses the deeper ones). The "⋯" menu on the right gathers: new file, new folder, import (pick files from the system file picker into the workspace root), search (filter currently visible nodes by file name for the workspace/container, or recursively search the server for an SSH root), show/hide hidden files, edit mode, refresh, and sorting by name / size / modification time. **New file / new folder** at the top applies to the currently focused directory: select any root or subdirectory first and the new entry lands there.
+
+There is also an "Add local folder" button at the top: pick any folder on the phone with the system directory picker to add it as a standalone root you can browse and edit directly (storage permission required; it is not part of the workspace and cannot be mapped to workspace-relative paths, so "Send to chat" is hidden when the selection contains only local-folder items). In edit mode, after selecting files, the "⋯" menu on the right offers "Export" (copy to a location you pick); under SSH server roots the upload menu also supports "Upload folder" for whole-directory uploads.
 
 The SSH server root row itself cannot be renamed or deleted, to avoid deleting the whole `/`; files and directories below it can be created, renamed, deleted, copied, and moved normally.
 

@@ -44,13 +44,15 @@ Android 13 and above
 
 The first time you enable a switch that needs the notification permission (background keep-alive, agent completion notifications, realtime notifications, authorization approval notifications), it first requests the "Notifications" permission. If the system can't pop the authorization dialog (the permission was turned off or denied before), a dialog prompts you; tap "Go to settings" to jump to the system settings page and enable it manually. The switch has no effect until the permission is granted.
 
-For system permissions (install unknown apps, storage, battery optimization, auto-start, Shizuku), see [App Permissions](https://www.aivapp.cn/guide/app-permissions).
+For system permissions (install unknown apps, storage, battery optimization, auto-start, Shizuku), see [App Permissions](https://www.aivapp.cn/en/guide/app-permissions).
 
 ## What to Do When the Network Drops After Moving to the Background
 
 After the app has been in the background for a while, the AI conversation may be interrupted with a "Network connection lost" message. This is Android's normal restriction on background apps to save power: when the app isn't in the foreground, the system **freezes** its process, and while frozen it can neither receive nor send data, and already-established network connections get cut. This has nothing to do with whether the screen is off.
 
 **Note**: changing the system's power-saving policy to "Unrestricted" usually doesn't solve this — it only lifts the "Doze / app standby" restriction and can't control process freezing; besides, when the screen isn't off the system never enters Doze at all, so changing it shows no visible effect.
+
+At the bottom of "Settings → App Permissions" there is a **Background network troubleshooting** entry; tapping it opens a checklist dialog with per-brand paths for Huawei / Xiaomi / OPPO / vivo / Samsung. The same steps are described below.
 
 Following the steps below improves things noticeably in most cases:
 

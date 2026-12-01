@@ -8,16 +8,16 @@ When you switch back to the local container, the remote terminal tabs are closed
 
 ## Prerequisite: Set Up an SFTP Channel First
 
-Remote SSH reuses the connection details (host, port, username, password) of an **SFTP** channel on the "Connection & Sync" page, so you need to set up an SFTP connection on that page first — see [Workspace Sync](https://www.aivapp.cn/guide/sync).
+Remote SSH reuses the connection details (host, port, username, password) of an **SFTP** channel on the "Connections & Sync" page, so you need to set up an SFTP connection on that page first — see [Workspace Sync](https://www.aivapp.cn/en/guide/sync).
 
 The FTP channel does not support command execution and will not appear in the selectable list.
 
 ## Create a Remote SSH Container
 
-Under "Settings → Containers & Images", tap the + in the top-right corner and choose "Remote SSH":
+Under "Settings → Container & Images", tap the + in the top-right corner and choose "Remote SSH":
 
 -   **Name**: The alias for the configuration.
--   **SSH Connection Channel**: Pick a configured SFTP channel from the dropdown. When no channel is available, the interface prompts you to configure one on the "Connection & Sync" page first, and the save button is disabled.
+-   **SSH Connection Channel**: Pick a configured SFTP channel from the dropdown. When no channel is available, the interface prompts you to configure one on the "Connections & Sync" page first, and the save button is disabled.
 -   **Remote Workspace Path**: The directory on the server that the AI's `~/workspace` maps to. When you select a channel it is filled in automatically with the default `~/.aiverse/workspaces` (resolved against the real home directory of that user on the server, e.g. `/root/.aiverse/workspaces` for the root user); you can modify it.
 
 After saving, selecting it in the list makes it take effect.
