@@ -3,9 +3,11 @@ package com.aiverse.feature.plugins.presentation
 import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
+import android.net.http.SslError
 import android.view.ContextThemeWrapper
 import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
+import android.webkit.SslErrorHandler
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -139,10 +141,20 @@ object PluginWebViewFactory {
             settings.setSupportZoom(true)
             settings.builtInZoomControls = true
             settings.displayZoomControls = false
+            // 与浏览器工具 WebView 对齐：放行 https 登录页里的 http 子资源，避免混合内容被默认拦截致白屏。
+            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             setBackgroundColor(android.graphics.Color.WHITE)
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView, newProgress: Int) {
                     onLoadingChanged(newProgress < 100)
+                }
+
+                override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                    FileLogger.d(
+                        "PluginLoginWebView",
+                        "[console/${message.messageLevel()}] ${message.message()} (${message.sourceId()}:${message.lineNumber()})"
+                    )
+                    return true
                 }
             }
             webViewClient = object : WebViewClient() {
@@ -167,7 +179,38 @@ object PluginWebViewFactory {
                     request: WebResourceRequest,
                     error: WebResourceError
                 ) {
+                    // 主帧失败走既有报错回调；子资源错误此前零观测，这里一并落日志便于真机定位白屏/闪退根因。
+                    FileLogger.w(
+                        "PluginLoginWebView",
+                        "onReceivedError mainFrame=${request.isForMainFrame} code=${error.errorCode} " +
+                            "desc=${error.description} url=${request.url}"
+                    )
                     if (request.isForMainFrame) onMainFrameError()
+                }
+
+                override fun onReceivedHttpError(
+                    view: WebView,
+                    request: WebResourceRequest,
+                    errorResponse: WebResourceResponse
+                ) {
+                    FileLogger.w(
+                        "PluginLoginWebView",
+                        "onReceivedHttpError status=${errorResponse.statusCode} " +
+                            "reason=${errorResponse.reasonPhrase} url=${request.url}"
+                    )
+                }
+
+                override fun onReceivedSslError(
+                    view: WebView,
+                    handler: SslErrorHandler,
+                    error: SslError
+                ) {
+                    // 不贸然 proceed：证书问题保持取消，仅记录错误码与域名，避免降级成信任无效证书。
+                    FileLogger.w(
+                        "PluginLoginWebView",
+                        "onReceivedSslError error=${error.primaryError} url=${error.url}"
+                    )
+                    handler.cancel()
                 }
             }
         }

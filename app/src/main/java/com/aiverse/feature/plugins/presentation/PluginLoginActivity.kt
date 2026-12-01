@@ -356,7 +356,12 @@ class PluginLoginActivity : ComponentActivity() {
             ) {
                 loginWebView?.let { view ->
                     AndroidView(
-                        factory = { view },
+                        factory = {
+                            // Compose AndroidView 嵌入时显式允许触摸聚焦，避免点击登录输入框不弹输入法。
+                            view.isFocusable = true
+                            view.isFocusableInTouchMode = true
+                            view
+                        },
                         modifier = Modifier.fillMaxSize()
                     )
                 }
