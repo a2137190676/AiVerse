@@ -97,4 +97,4 @@ Rules from both places are loaded automatically at the start of a session and in
 
 ### Customizing the Loading Convention
 
-The loading convention for project rules corresponds to the prompt fragment `15-project-rules.md`, which can be overridden via `~/.aiverse/prompts.custom/15-project-rules.md`; see [Custom Prompts](https://www.aivapp.cn/guide/custom-prompts).
+The loading convention for project rules corresponds to the prompt fragment `15-project-rules.md`, which can be overridden via `~/.aiverse/prompts.custom/15-project-rules.md`; see [Custom Prompts](https://www.aivapp.cn/en/guide/custom-prompts).

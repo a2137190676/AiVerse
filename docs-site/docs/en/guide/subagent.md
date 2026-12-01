@@ -195,11 +195,11 @@ Skill support: injects the list of available skills, allowing the subagent to lo
 
 `memory`
 
-Memory support: injects global and project long-term memory summaries; see [Memory and Project Rules](https://www.aivapp.cn/guide/memory)
+Memory support: injects global and project long-term memory summaries; see [Memory and Project Rules](https://www.aivapp.cn/en/guide/memory)
 
 `projectRules`
 
-Project rules: injects `AGENTS.md` or `CLAUDE.md` constraints from global (`~/.aiverse`) and the workspace; see [Memory and Project Rules](https://www.aivapp.cn/guide/memory)
+Project rules: injects `AGENTS.md` or `CLAUDE.md` constraints from global (`~/.aiverse`) and the workspace; see [Memory and Project Rules](https://www.aivapp.cn/en/guide/memory)
 
 `base` and `mainRules` are the lightweight and full versions of the same rule set — **normally pick only one**. Enabling both won't error, but it injects the overlapping rule text twice, needlessly consuming context.
 
