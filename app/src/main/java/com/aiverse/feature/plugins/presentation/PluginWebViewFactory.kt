@@ -46,6 +46,18 @@ object PluginWebViewFactory {
 
     const val PAGE_BASE_URL = "https://appassets.androidplatform.net/plugin/"
 
+    /** 白屏诊断回读：就绪状态、正文节点数、可见元素数、视口宽高、WebGL 是否可用。 */
+    private val RENDER_DIAGNOSTIC_JS = """
+        (function(){try{var b=document.body;var kids=b?b.childElementCount:-1;
+        var txt=b?(b.innerText||'').trim().length:-1;var vis=0;
+        if(b){var all=b.querySelectorAll('*');for(var i=0;i<all.length;i++){var r=all[i].getBoundingClientRect();if(r.width>0&&r.height>0)vis++;}}
+        var gl=false;try{var c=document.createElement('canvas');gl=!!(c.getContext('webgl')||c.getContext('experimental-webgl'));}catch(e){}
+        return JSON.stringify({ready:document.readyState,kids:kids,textLen:txt,visible:vis,vw:window.innerWidth,vh:window.innerHeight,webgl:gl});}
+        catch(e){return 'diag-error:'+e;}})()
+    """.trimIndent()
+
+    private const val RENDER_DIAGNOSTIC_DELAY_MS = 1500L
+
     fun pageUrl(page: PluginPage): String {
         val version = page.pluginVersion.takeIf { it.isNotBlank() }?.let { "?v=$it" }.orEmpty()
         return PAGE_BASE_URL + page.pageFile + version
@@ -189,6 +201,15 @@ object PluginWebViewFactory {
                 override fun onPageFinished(view: WebView, url: String?) {
                     onLoadingChanged(false)
                     onNavigation(url ?: view.url)
+                    // 白屏诊断：页面完成后延迟回读渲染状态，区分 DOM 未挂载 / 视口为 0 / WebGL 不可用；
+                    // 只读页面结构与尺寸，不读取 Cookie、表单值等隐私内容。
+                    view.postDelayed({
+                        runCatching {
+                            view.evaluateJavascript(RENDER_DIAGNOSTIC_JS) { result ->
+                                FileLogger.i("PluginLoginWebView", "render-diag url=${view.url} result=$result")
+                            }
+                        }
+                    }, RENDER_DIAGNOSTIC_DELAY_MS)
                 }
 
                 override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
