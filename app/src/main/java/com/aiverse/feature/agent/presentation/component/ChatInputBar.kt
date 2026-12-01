@@ -291,7 +291,14 @@ internal fun ChatInputBar(
     val currentLevelCommands: List<SlashCommand> =
         drillStack.lastOrNull()?.children ?: slashCommands
     val filteredCommands = if (showSlashMenu) {
-        val query = value.trim().trimStart('/')
+        // 二级层：去掉已下钻的父命令路径前缀，只拿剩余的最后一段作为子命令过滤词；
+        // 回填 `/git` 后剩余为空，展示全部子命令，避免按父命令名把二级项过滤空。
+        val body = value.trim().trimStart('/')
+        val parentPath = drillStack.joinToString(" ") { it.name }
+        val remainder = if (drillStack.isNotEmpty() && body.startsWith(parentPath, ignoreCase = true)) {
+            body.removePrefix(parentPath).trim()
+        } else body
+        val query = remainder.split(Regex("\\s+")).lastOrNull { it.isNotEmpty() } ?: ""
         currentLevelCommands.filter { it.name.startsWith(query, ignoreCase = true) }
     } else emptyList()
 
@@ -397,7 +404,14 @@ internal fun ChatInputBar(
                                     .clip(RoundedCornerShape(Radius.sm))
                                     .clickable {
                                         if (isParent) {
+                                            // 父命令既下钻展示子命令，也把 `/父命令` 回填到输入框：
+                                            // 不选子命令时直接发送即可执行父命令本身（如打开 Git 视图）。
+                                            val path = (drillStack.map { it.name } + command.name)
+                                                .joinToString(" ")
+                                            val filled = "/$path"
                                             drillStack = drillStack + command
+                                            onValueChange(filled)
+                                            inputFieldValue = TextFieldValue(filled, TextRange(filled.length))
                                         } else {
                                             val path = (drillStack.map { it.name } + command.name)
                                                 .joinToString(" ")
