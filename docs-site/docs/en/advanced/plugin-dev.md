@@ -962,7 +962,7 @@ Page namespaces map one-to-one to process methods with the same params, returns 
 | `aicode.permissions` | `request(options)`, `cancel(requestId)` |
 | `aicode.overlay` | `create`, `update`, `close`, `postMessage`, plus overlay-page-only `self()`, `moveBy(dx, dy)`, `resize(width, height, options)`, `setDragRegion(rect)`, `setVisibilityPolicy(policy)`, `onMessage(handler)` |
 | `tip(options)` | in-chat tip banner |
-| `aicode.webview` | `login(options)` |
+| `aicode.call` | `call('webview.login', options)`; the SDK has no `aicode.webview` wrapper, so in-app login goes through the generic `call` |
 | `aicode.log` | `write(level, message, options)` |
 | `aicode.ui` | `openUrl(url)` |
 | `applyTheme(variables)` | writes host theme variables onto `document.documentElement` |
