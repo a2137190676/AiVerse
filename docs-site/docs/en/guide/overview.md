@@ -10,7 +10,8 @@ Entries marked with a version (e.g. "since 1.0.0") were introduced in that versi
 
 | Feature | Description |
 | --- | --- |
-| [Chat & workspace](https://www.aivapp.cn/en/guide/chat) | Title bar, sidebar, toolbar, message queue, workspace switching, message favorites |
+| [Quick start](https://www.aivapp.cn/en/guide/quick-start) | Full path from install, permissions and model setup to the first conversation |
+| [Chat & workspace](https://www.aivapp.cn/en/guide/chat) | Title bar, sidebar, toolbar, message queue, workspace switching, chat history search, message favorites |
 | [Roles](https://www.aivapp.cn/en/guide/roles) | Bind an AI persona to a session, customizable and toggleable; new sessions reuse the last role (since 1.0.3) |
 | [Modes (four modes)](https://www.aivapp.cn/en/guide/modes) | Permission control and use cases for Build / Plan / Auto / Expert |
 | [Session goal](https://www.aivapp.cn/en/guide/goal) | `/goal` sets a target and the AI loops toward it until done or the budget runs out (since 1.0.0) |
@@ -20,7 +21,7 @@ Entries marked with a version (e.g. "since 1.0.0") were introduced in that versi
 | [Built-in browser](https://www.aivapp.cn/en/guide/browser) | WebView browser the AI can drive (navigate, click, fill forms, screenshot); bookmarks, history, home page and manual screenshots (since 1.0.3) |
 | [File browsing & code editing](https://www.aivapp.cn/en/guide/files) | Indented tree view, syntax highlighting, built-in code editor (since 1.0.0), and where workspace files live on the phone |
 | [Sketch canvas](https://www.aivapp.cn/en/guide/canvas) | Full-screen sketch from the chat drawer with pen, eraser, color, width and undo/redo; exports PNG as an image attachment (since 1.0.6) |
-| [Git version management](https://www.aivapp.cn/en/guide/git) | Visual status management, branch switching, commit history, revert and delete, GitHub Issues browsing with batch actions (Issues since 1.0.0, batch assignee since 1.0.3) |
+| [Git version management](https://www.aivapp.cn/en/guide/git) | Visual status management, branch switching, commit history, revert and delete, credentials & commit identity (incl. GitHub device-code quick login), GitHub Issues browsing with batch actions (Issues since 1.0.0, batch assignee since 1.0.3) |
 | [Tablet & large screen](https://www.aivapp.cn/en/guide/tablet) | Responsive split panes, persistent sidebar, side-by-side workbench (since 1.0.0) |
 
 ## Settings
@@ -29,6 +30,7 @@ Entries marked with a version (e.g. "since 1.0.0") were introduced in that versi
 
 | Entry | Description |
 | --- | --- |
+| [Free vendors](https://www.aivapp.cn/en/guide/free-providers) | Model services usable without a paid key, and how to connect them |
 | [AI Vendors](https://www.aivapp.cn/en/guide/providers) | Connect model services, manage model lists, multi-key mode (since 1.0.0), custom names / weight badges (since 1.0.3), thinking effort |
 | [Default & dedicated models](https://www.aivapp.cn/en/guide/default-models) | Default model for new sessions, plus dedicated models for image recognition, image generation and title summarization |
 | [MCP servers](https://www.aivapp.cn/en/guide/mcp) | Connect external tools, global and project-level configuration |
@@ -46,7 +48,8 @@ Entries marked with a version (e.g. "since 1.0.0") were introduced in that versi
 
 | Entry | Description |
 | --- | --- |
-| [Container & images](https://www.aivapp.cn/en/guide/container) | Local Linux container, custom images, mounting phone directories, remote SSH backend |
+| [Container & images](https://www.aivapp.cn/en/guide/container) | Local Linux container, custom images, mounting phone directories |
+| [Remote SSH mode](https://www.aivapp.cn/en/guide/remote-ssh) | Switch the container backend to a remote host and work on a server workspace from the phone |
 | [Network proxy](https://www.aivapp.cn/en/guide/proxy) | Global proxy and vendor-level proxy (since 1.0.0) |
 | [Web server](https://www.aivapp.cn/en/guide/sync#web-server) | Start an embedded web service on the phone and manage sessions, files, and models from a desktop browser → [docs](https://www.aivapp.cn/en/guide/sync#web-server) |
 | [Connection & sync](https://www.aivapp.cn/en/guide/sync) | SFTP / FTP channels, workspace sync, built-in FTP server |
@@ -65,7 +68,7 @@ Entries marked with a version (e.g. "since 1.0.0") were introduced in that versi
 
 | Entry | Description |
 | --- | --- |
-| [Theme, wallpaper, language](https://www.aivapp.cn/en/guide/appearance) | Light/dark theme, preset colors, Dynamic color extraction, wallpaper, multi-language |
+| [Theme, wallpaper, language](https://www.aivapp.cn/en/guide/appearance) | Light/dark theme, preset colors, Dynamic color extraction, chat bubble styles, font size & UI scale, UI density, corner radius, input quick bar, custom wallpaper, theme pack import/export, multi-language |
 
 ### System
 
