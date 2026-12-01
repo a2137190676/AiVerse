@@ -9,13 +9,16 @@ import androidx.compose.foundation.Image as ComposeImage
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -53,15 +56,17 @@ import com.aiverse.core.theme.Brand
 import com.aiverse.core.theme.LocalUIDensityTokens
 import com.aiverse.core.theme.Spacing
 import com.aiverse.core.ui.LocalImageViewer
-import com.aiverse.core.ui.copyToShareCache
-import com.aiverse.core.ui.isShareableFile
+import com.aiverse.core.ui.MARKDOWN_MAX_EDGE
 import com.aiverse.core.ui.LocalMediaViewer
-import com.aiverse.core.ui.openFileExternal
-import com.aiverse.core.ui.saveImageToGallery
 import com.aiverse.core.ui.MediaKind
 import com.aiverse.core.ui.ThumbnailCache
 import com.aiverse.core.ui.VoiceMessageBar
+import com.aiverse.core.ui.copyToShareCache
+import com.aiverse.core.ui.decodeSampledBitmap
+import com.aiverse.core.ui.isShareableFile
 import com.aiverse.core.ui.mediaKindOf
+import com.aiverse.core.ui.openFileExternal
+import com.aiverse.core.ui.saveImageToGallery
 import com.aiverse.core.util.ApkInstaller
 import com.aiverse.core.util.shareableMimeType
 import com.aiverse.feature.agent.presentation.AgentAttachment
@@ -75,7 +80,6 @@ import compose.icons.feathericons.Music
 import compose.icons.feathericons.Video
 import java.io.File
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** 附件缩略图边长：一行一个文件时左侧的小图，够看清是截图还是照片即可。 */
@@ -145,11 +149,14 @@ private fun MessageAttachmentRow(
         )
         return
     }
-    // 消息气泡（compact=false）里视频走内联播放器；图片与其余附件保持紧凑缩略图行
-    // （44dp 缩略图 + 文件名 / 路径，点图进内置全屏查看器），与上游 AiCode 一致。
-    // 工具卡片（compact=true）同样保持原缩略图行，行为不变。
+    // 消息气泡（compact=false）里视频走内联播放器、图片走大图卡（issue #238/#397）；
+    // 工具卡片（compact=true）与解码/取源失败仍回退紧凑缩略图行。
     if (!compact && isVideo) {
         InlineVideoAttachment(attachment = attachment, isUser = isUser)
+        return
+    }
+    if (!compact && attachment.isImage) {
+        InlineImageAttachment(attachment = attachment, isUser = isUser)
         return
     }
     CompactAttachmentRow(attachment = attachment, onClick = onClick)
@@ -314,6 +321,93 @@ private fun InlineVideoAttachment(
                 MediaAttachmentCaption(attachment = attachment, isUser = isUser)
             }
         }
+    }
+}
+
+/**
+ * 消息气泡里的图片大图卡（issue #397，沿用 #238 设计）：有界卡片按 Fit 展示，竖图 / 长截图不裁切，
+ * 点图进现有全屏查看器；卡下保留名称 · 大小 · 路径说明。保存 / 分享 / 插入聊天统一收进消息「更多」菜单，
+ * 不在卡内常驻操作条。取源或解码失败回退紧凑缩略图行；工具卡片（compact=true）不走这里。
+ */
+private sealed interface InlineImageLoad {
+    object Loading : InlineImageLoad
+    object Failed : InlineImageLoad
+    data class Ready(val bitmap: ImageBitmap) : InlineImageLoad
+}
+
+@Composable
+private fun InlineImageAttachment(
+    attachment: AgentAttachment,
+    isUser: Boolean = false
+) {
+    val viewer = LocalImageViewer.current
+    val fileAccess = LocalChatFileAccess.current
+    val t = LocalUIDensityTokens.current
+
+    val state by produceState<InlineImageLoad>(InlineImageLoad.Loading, attachment) {
+        val file = withContext(Dispatchers.IO) { resolveLocalFile(attachment, fileAccess) }
+        val bitmap = file?.let {
+            withContext(Dispatchers.IO) { decodeSampledBitmap(it.absolutePath, MARKDOWN_MAX_EDGE) }
+        }
+        value = if (bitmap != null) InlineImageLoad.Ready(bitmap) else InlineImageLoad.Failed
+    }
+
+    if (state is InlineImageLoad.Failed) {
+        CompactAttachmentRow(attachment = attachment, onClick = null)
+        return
+    }
+
+    Column(
+        horizontalAlignment = if (isUser) Alignment.End else Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(t.imageCorner),
+            color = chatMutedSurfaceColor(),
+            modifier = Modifier.wrapContentWidth().heightIn(max = t.scale(220))
+        ) {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .wrapContentWidth()
+                    .heightIn(max = t.scale(220))
+                    .clip(RoundedCornerShape(t.imageCorner))
+                    .clickable(
+                        onClickLabel = stringResource(
+                            R.string.chat_attachment_preview,
+                            attachment.fileName
+                        )
+                    ) { viewer.show(attachment.toViewerRequest()) }
+            ) {
+                val ready = state as? InlineImageLoad.Ready
+                if (ready != null) {
+                    val ratio = if (ready.bitmap.height > 0) {
+                        ready.bitmap.width.toFloat() / ready.bitmap.height.toFloat()
+                    } else 1f
+                    val maxH = t.scale(220)
+                    var targetH = maxH
+                    var targetW = maxH * ratio
+                    // 宽图：宽度超出消息列宽时，改按列宽反推高度，避免横向溢出。
+                    if (targetW > maxWidth) {
+                        targetW = maxWidth
+                        targetH = targetW / ratio
+                    }
+                    ComposeImage(
+                        bitmap = ready.bitmap,
+                        contentDescription = attachment.fileName.ifBlank {
+                            stringResource(R.string.common_image_preview)
+                        },
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(targetW, targetH)
+                    )
+                } else {
+                    CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
+            }
+        }
+        MediaAttachmentCaption(attachment = attachment, isUser = isUser)
     }
 }
 
