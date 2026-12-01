@@ -1,85 +1,114 @@
-# 插件开发指南（manifest + JSON-RPC）
+# 插件开发指南
 
-AiVerse 的插件系统基于 **`plugin.json` 清单 + JSON-RPC 进程协议**：插件在清单里声明自己提供的内容，宿主按需把插件入口作为独立进程启动，双方通过 stdout/stdin 上的单行 JSON-RPC 2.0 通信；插件页面则通过页面桥 `aicode.js` 调用宿主能力。
-
-宿主只加载清单中列出的内容；无法识别的字段和贡献类型会直接拒绝安装，不会静默忽略。本文描述的是当前这套 manifest + JSON-RPC 系统，旧的 QuickJS 插件系统（`package` / `main` / `permissions` / `$ptools` / ctx API）已删除，相关写法全部失效。
+本文按 AiVerse 当前源码（`feature/plugins/`）整理，描述的是 **`plugin.json` 清单 + JSON-RPC 进程协议 + 页面桥** 这一套插件系统。所有数字、字段名、上限与行为均来自宿主实现，不是约定俗成的写法；宿主对清单做白名单校验，写错一个字段名就会拒绝安装，所以请逐项对照。
 
 ::: tip 文档约定
-本文的代码与标识符用英文，说明用中文。事件名、槽位名、`host.*` 方法名、`contributes` 字段均以 AiVerse 源码为准（`PluginManifest.kt` / `PluginManifestParser.kt` / `newmodel/PluginContent.kt` / `runtime/`）。术语统一用「插件」。
+代码与标识符用英文，说明用中文。术语统一用「插件」；「宿主」指 AiVerse App 本体；「进程」指插件 `runtime` 启动的 Node / Python 子进程；「页面」指插件包内的 HTML，由宿主 WebView 加载。
 :::
 
 ## 目录
 
-1. [包结构](#包结构)
-2. [plugin.json 全字段](#pluginjson-全字段)
-3. [contributes 十四种贡献](#contributes-十四种贡献)
-4. [runtime JSON-RPC 协议](#runtime-jsonrpc-协议)
-5. [页面桥](#页面桥)
-6. [打包、安装与调试](#打包安装与调试)
-7. [发布到商店](#发布到商店)
-8. [最小可用插件示例](#最小可用插件示例)
-9. [容易踩的坑](#容易踩的坑)
+1. [总览：一份数字表](#总览一份数字表)
+2. [包结构与安装限制](#包结构与安装限制)
+3. [plugin.json 全字段](#pluginjson-全字段)
+4. [贡献类型总表](#贡献类型总表)
+5. [九个数组型贡献](#九个数组型贡献)
+6. [五个授权型声明](#五个授权型声明)
+7. [styleTokens 与 configPage](#styletokens-与-configpage)
+8. [runtime：进程协议](#runtime进程协议)
+9. [进程侧 host.\* 方法表（87 个）](#进程侧-host-方法表87-个)
+10. [页面桥（91 个分支）](#页面桥91-个分支)
+11. [槽位与入口渲染](#槽位与入口渲染)
+12. [hooks：18 个事件](#hooks18-个事件)
+13. [委托工具执行](#委托工具执行)
+14. [会话源协议](#会话源协议)
+15. [打包、安装、侧载与依赖](#打包安装侧载与依赖)
+16. [商店、索引与更新](#商店索引与更新)
+17. [构建工具链与 SDK](#构建工具链与-sdk)
+18. [示例插件](#示例插件)
+19. [排错对照表](#排错对照表)
 
 ---
 
-## 包结构
+## 总览：一份数字表
 
-一个插件就是一个目录，根目录放 `plugin.json`，其余内容按需组织：
+| 项目 | 数量 | 说明 |
+| --- | --- | --- |
+| `plugin.json` 顶层允许的键 | 15 | 含可选的 `$schema`、`configPage`、`styleTokens`、`icon` |
+| `contributes` 允许的键 | 16 | 9 个数组 + 5 个授权对象 + `styleTokens` + `configPage` |
+| 宿主槽位 `slot` | 13 | 12 个界面槽 + 1 个数据槽 |
+| hook 事件 | 18 | 14 个 observe、3 个 transform、1 个 review |
+| 进程侧 `host.*` 方法 | 87 | 插件进程通过 stdout 发起 |
+| 页面桥分支 | 91 | 84 个与进程同名的能力 + 7 个页面专属 |
+| 样式令牌字段 | 20 | 6 圆角、5 透明度、1 尺寸、1 阴影、7 颜色 |
+| 内置示例插件 | 13 | `plugins/samples/` |
+
+一份插件的生命周期：
+
+```text
+plugin.zip
+  → 解压校验（大小 / 路径 / 重复条目）
+  → 解析 plugin.json（白名单字段、格式、引用路径）
+  → 读取引用文件（HTML / Markdown / JSON 存在性与大小）
+  → 安装预览 → 使用者确认 → 写入 plugins/<id>/
+  → 启用后按贡献类型分别生效：
+      tools / hooks / sessionSources / 动作入口 → 按需启动插件进程（JSON-RPC over stdio）
+      页面类入口 → 宿主 WebView 加载 HTML，经页面桥调用宿主
+      skills / agents / mcp / providers / styleTokens → 纯声明式，直接注册
+```
+
+---
+
+## 包结构与安装限制
+
+一个插件就是一个目录，根目录放 `plugin.json`：
 
 ```text
 demo-kit/
-├── plugin.json          # 唯一入口声明（必需）
-├── dist/
-│   └── main.js          # runtime 入口（有 tools / hooks / handler 时）
-├── schemas/
-│   └── hello.input.json # 工具的 JSON Schema
-├── pages/
-│   └── panel.html       # 页面入口（uiEntries / workspaceTools / configPage / overlay）
-├── skills/
-│   └── hello/SKILL.md   # 技能 Markdown
-├── agents/
-│   └── reviewer.md      # 子代理定义
-└── mcp/
-    └── context.json     # MCP 配置
+├── plugin.json          # 唯一入口声明
+├── dist/main.js         # runtime 入口（有 tools / hooks / sessionSources / 动作入口时）
+├── schemas/echo.input.json
+├── pages/panel.html     # 页面入口
+├── skills/hello/SKILL.md
+├── agents/reviewer.md
+└── mcp/context.json
 ```
+
+目录名随意，但**安装目录名取清单 `id`**，引用路径一律相对包根。
 
 ### 路径约束
 
-清单里所有指向包内文件的值（`runtime.entry`、`inputSchema`、`file`、`page`、`pageFile`、`icon` 路径、`configPage`）都必须是**安全的相对路径**：
+清单里所有指向包内文件的值（`runtime.entry`、`dependencies.file`、`inputSchema`、`file`、`page`、`pageFile`、`icon` 图片路径、`configPage`、overlay 的 `page`）都必须满足：
 
-- 不能是绝对路径（不以 `/` 开头），不能包含 `..` / `.` 段、空段、反斜杠或控制字符；
-- 长度不超过 200，层级不超过 8；
-- 页面文件必须是 `.html` / `.htm`；技能与子代理是 `.md`；工具 schema 与 MCP 是 `.json`。
+- 非空，长度 ≤ 200，以 `/` 分割后层级 ≤ 8；
+- 不以 `/` 开头，不含 `\`、控制字符；
+- 每一段都不能为空、不能是 `.` 或 `..`。
 
-### 禁止与大小限制
+此外按类型限定后缀：页面 `.html` / `.htm`，技能与子代理 `.md`，工具 schema 与 MCP `.json`，JavaScript 入口 `.js` / `.mjs` / `.cjs`，Python 入口 `.py`，npm 依赖文件 `.json`，pip 依赖文件 `.txt`。安装时还会检查文件真实存在、且位于包内（不越界）。
 
-包是不可信输入，安装时逐条校验，任意一项超出会拒绝整个包：
+### 压缩包限制
 
-| 项 | 限制 |
+安装时逐条校验，任意一项超出即拒绝整个包：
+
+| 项 | 上限 |
 | --- | --- |
-| 压缩包大小 | 16 MiB |
-| 文件数量 | 512 个 |
-| 单个文件 | 4 MiB |
+| 压缩包 | 16 MiB |
+| 条目数 | 512 |
+| 单个条目 | 4 MiB |
 | 解压后总大小 | 32 MiB |
-| 路径 | 见上，且不能重复（含仅大小写不同） |
+| 条目名 | 不得重复（含仅大小写不同）；不得越界 |
 
-按内容类型的单文件上限：
+ZIP 里的符号链接与权限位被忽略，所有条目以普通文件写出。按内容类型的单文件上限：
 
 | 内容 | 上限 |
 | --- | --- |
 | `plugin.json` | 256 KiB |
 | 运行时入口 | 512 KiB |
+| 页面 HTML（含 overlay 页面） | 512 KiB |
 | 技能 / 子代理 Markdown | 512 KiB |
-| 页面 HTML | 512 KiB |
 | 工具 JSON Schema | 256 KiB |
 | MCP 配置 | 256 KiB |
-| 清单图标位图（`.png` / `.webp`） | 256 KiB |
-
-不要把可执行原生产物（`.so` / `.dex` / `.apk` / `.jar` / `.wasm` / `.class` 一类）打进包里——它们不属于声明式插件内容，客户端安装与商店审核都不保证放行。ZIP 里的符号链接与权限位会被忽略，所有条目都以普通文件写出，不会在磁盘生成链接或可执行文件。
-
-### 商店下载限制
-
-从插件商店下载时，压缩包同样不得超过 16 MiB，插件索引 `index.json` 不得超过 2 MiB。
+| 清单图标位图 | 256 KiB |
 
 ---
 
@@ -87,53 +116,57 @@ demo-kit/
 
 ```json
 {
+  "$schema": "../schema/plugin.schema.json",
   "manifestVersion": 1,
   "id": "community.demo-kit",
-  "name": { "default": "Demo Kit", "zh-CN": "演示套件", "en": "Demo Kit" },
+  "name": { "default": "Demo Kit", "zh-CN": "演示套件" },
   "version": "1.0.0",
   "publisher": "community",
   "repository": "https://github.com/example/demo-kit",
-  "description": { "default": "A minimal demo plugin.", "zh-CN": "最小演示插件。" },
+  "description": { "default": "A demo plugin.", "zh-CN": "演示插件。" },
   "license": "MIT",
-  "icon": "package",
+  "icon": "icons/icon.png",
   "engines": { "pluginApi": "^1.0.0" },
   "runtime": {
     "type": "javascript",
     "entry": "dist/main.js",
+    "dependencies": { "tool": "npm", "file": "package.json" },
     "resident": true
   },
   "contributes": {}
 }
 ```
 
+顶层**只允许**这 15 个键，多出任何一个都以 `UNSUPPORTED_FIELD` 拒绝安装：
+
 | 字段 | 必填 | 说明 |
 | --- | --- | --- |
-| `manifestVersion` | 是 | 固定为整数 `1` |
-| `id` | 是 | 稳定插件标识，格式 `发布者.插件名` |
-| `name` | 是 | 展示名称，本地化文本，最多 80 字符，不能换行 |
-| `version` | 是 | 语义化版本，如 `1.0.0`、`1.1.0-beta.1` |
-| `publisher` | 是 | 发布者标识，必须等于 `id` 的第一段 |
-| `repository` | 是 | 源码仓库，必须 `https://`，不含账号、查询参数或片段 |
-| `description` | 是 | 用途说明，本地化文本，最多 600 字符，允许换行 |
-| `license` | 是 | 许可证名称，最多 100 字符 |
-| `icon` | 否 | 插件图标：Feather 内置图标名，或包内 `.png` / `.webp` 相对路径 |
-| `engines` | 是 | 目前仅接受 `{"pluginApi": "版本范围"}` |
-| `runtime` | 有 tools / hooks / 带 handler 的 uiEntries 时必填 | 业务进程入口与启动方式 |
-| `contributes` | 是 | 提供的内容，至少一项 |
-| `configPage` | 否 | 插件配置页；也可声明在 `contributes.configPage` |
-
-顶层只能出现上面这些键，出现其它键会以 `UNSUPPORTED_FIELD` 拒绝安装。
+| `$schema` | 否 | 仅给编辑器用，宿主不解析其内容 |
+| `manifestVersion` | 是 | 整数 `1`，其它值拒绝 |
+| `id` | 是 | `发布者.插件名`，正则见下 |
+| `name` | 是 | 本地化文本，≤ 80 字符，不能含换行 |
+| `version` | 是 | 严格语义化版本，构建元数据会被丢弃 |
+| `publisher` | 是 | 必须等于 `id` 第一段 |
+| `repository` | 是 | `https://`，须有主机与非空路径，不能含账号、查询串、锚点，≤ 300 |
+| `description` | 是 | 本地化文本，≤ 600 字符，允许换行 |
+| `license` | 是 | ≤ 100 字符 |
+| `icon` | 否 | 内置图标名，或包内 `.png` / `.webp` 相对路径 |
+| `engines` | 是 | 只能是 `{ "pluginApi": "范围" }` |
+| `runtime` | 条件必填 | 有 `tools` / `hooks` / `sessionSources`，或 `uiEntries` 里有带 `handler` 的入口时必填 |
+| `contributes` | 否 | 贡献集合；**可以整体省略**（例如只靠顶层 `styleTokens` 做纯外观插件） |
+| `configPage` | 否 | 配置页 HTML 路径；也可写在 `contributes.configPage` |
+| `styleTokens` | 否 | 样式令牌；也可写在 `contributes.styleTokens`（两处都写时以 `contributes` 为准） |
 
 ### id 与 publisher
 
-- `id` 形如 `community.demo-kit`：两段均以一个字母（Unicode 字母，支持中文等）开头，后续仅含字母、数字、下划线和连字符，每段最多 32 个字符（正则 `^[\p{L}][\p{L}\p{N}_-]{0,31}\.[\p{L}][\p{L}\p{N}_-]{0,31}$`，因此发布者名与插件名都可以用中文）；
-- `publisher` 必须等于 `id` 的第一段；注意 `publisher` 字段本身仍限小写 ASCII（正则 `^[a-z][a-z0-9-]{0,31}$`），与上面已放宽为 Unicode 的 `id` 不同——因此现阶段发布者名实际仍需用小写 ASCII，中文发布者要等 `publisher` 也放开后才能用；
-- `id` 同时用作安装目录名，安装后不应靠重命名区分版本；
-- 局部 ID（技能、工具、页面、hook 等的 `id`）由字母开头，仅含字母、数字、下划线、连字符，最多 64 个字符，同一类型内不可重复。
+- `id` 正则：`^[\p{L}][\p{L}\p{N}_-]{0,31}\.[\p{L}][\p{L}\p{N}_-]{0,31}$`，两段各 ≤ 32 字符，允许 Unicode 字母；
+- `publisher` 正则：`^[a-z][a-z0-9-]{0,31}$`，只允许小写 ASCII，且必须等于 `id` 第一段；
+- 因此 `id` 第一段实际仍受 `publisher` 约束，只能是 `yhdmgf` 这类小写 ASCII；第二段（插件名）可以用中文；
+- `id` 同时是安装目录名；商店侧要求第一段是作者名，`aiverse.*` 为官方保留。
 
-### 本地化文本的两种写法
+### 本地化文本
 
-`name`、`description` 以及各贡献的 `title` / `description` 既可以是单个字符串，也可以是按语言的对象：
+`name`、`description`、各贡献的 `title` / `description` / `providers[].name` 都接受两种写法：
 
 ```json
 { "name": "演示套件" }
@@ -143,20 +176,18 @@ demo-kit/
 { "name": { "default": "Demo Kit", "zh-CN": "演示套件", "en": "Demo Kit" } }
 ```
 
-对象写法里 `default` 是必写的默认项，其余键为语言标签（如 `zh-CN`、`en`），最多 16 种语言。取值顺序为：完整语言标签（`zh-CN`）→ 语言（`zh`）→ `default` → `en` → 第一项。标签大小写与 `-` / `_` 不敏感。
+对象写法规则：1～16 个键；键是 `default` 或语言标签（正则 `^[a-z]{2,3}(-[a-z0-9]{2,8})*$`，`zh_CN`、`zh-cn` 会被归一为 `zh-cn`）；值非空且不超长；归一后重复的键视为非法。`default` **不是必填**。
 
-### 图标
-
-`icon` 只接受两种值：
-
-- **Feather 内置图标名**：小写字母开头，仅含小写字母、数字和连字符，最多 32 个字符，如 `package`、`terminal`、`book`、`settings`、`tool`、`cloud`、`monitor`；未知名称回退为 `package`。
-- **包内图片**：以 `.png` 或 `.webp` 结尾的相对路径，如 `icons/logo.png`，必须位于包内，单文件不超过 256 KiB。
-
-不支持 SVG、JPEG 等其它格式，清单里写这些后缀会直接拒绝安装。插件 HTML 页面内部仍可自行使用包内 SVG 图片，那与清单图标无关。
+取值顺序：完整标签（`zh-CN`）→ 语言部分（`zh`）→ `default` → `en` → 第一项。
 
 ### version 与 engines.pluginApi
 
-`version` 是语义化版本。`engines.pluginApi` 支持 `^1.0.0`、`~1.0.0`、`>=1.0.0 <2.0.0` 与精确版本 `1.0.0`；不支持 `1.x`、`*`、`||` 和区间简写。宿主当前提供的插件 API 版本为 `1.0.0`，声明的范围必须包含它，否则以 `API_INCOMPATIBLE` 拒绝。
+- `version` 必须是 `主.次.修订`，可带 `-预发布` 与 `+构建元数据`（后者解析时丢弃）；不允许前导零。
+- `pluginApi` 是用空格分隔的一个或多个比较子，全部满足才算兼容：`^1.0.0`、`~1.0.0`、`>=1.0.0`、`>1.0.0`、`<=2.0.0`、`<2.0.0`、`=1.0.0`、`1.0.0`（精确）。不支持 `1.x`、`*`、`||`、连字符区间。宿主当前插件 API 为 `1.0.0`，范围不包含它则以 `API_INCOMPATIBLE` 拒绝。
+
+### 图标
+
+`icon` 以 `.png` / `.webp` 结尾时按包内位图处理（须满足路径约束、文件存在、≤ 256 KiB）；否则必须是内置图标名，正则 `^[a-z][a-z0-9-]{0,31}$`。写 `.svg` / `.jpg` 会被直接拒绝，不会当作图标名。未声明时用宿主默认图标。
 
 ### runtime
 
@@ -165,7 +196,7 @@ demo-kit/
   "runtime": {
     "type": "javascript",
     "entry": "dist/main.js",
-    "command": ["node", "dist/main.js"],
+    "command": ["node", "--max-old-space-size=256", "dist/main.js"],
     "dependencies": { "tool": "npm", "file": "package.json" },
     "resident": true
   }
@@ -174,48 +205,56 @@ demo-kit/
 
 | 字段 | 必填 | 说明 |
 | --- | --- | --- |
-| `type` | 是 | `javascript`（默认用 `node` 启动）或 `python`（默认用 `python3` 启动） |
-| `entry` | 是 | 包内入口文件；JavaScript 用 `.js` / `.mjs` / `.cjs`，Python 用 `.py`，最大 512 KiB |
-| `command` | 否 | 覆盖默认启动命令的字符串数组，直接交给 `execve`，不经 shell；最多 16 段，每段最多 200 字符，不得为绝对路径或包含 `..` |
-| `dependencies` | 否 | 依赖输入：`tool` 为 `npm` 或 `pip`，`file` 分别为 `.json`（如 `package.json`）或 `.txt`（如 `requirements.txt`） |
-| `resident` | 否 | 为 `true` 时进程不参与空闲回收，首次启动后常驻；停用、卸载、版本替换或 App 进程结束仍会关闭 |
+| `type` | 是 | `javascript`（默认 `node <entry>`）或 `python`（默认 `python3 <entry>`） |
+| `entry` | 是 | 包内入口，后缀须与 `type` 匹配 |
+| `command` | 否 | 覆盖启动命令，1～16 段，每段非空、≤ 200 字符、不以 `/` 开头、不含 `..`；直接交给 `execve`，不经 shell |
+| `dependencies` | 否 | `tool` 为 `npm`（`file` 须 `.json`）或 `pip`（`file` 须 `.txt`） |
+| `resident` | 否 | `true` 时进程不参与空闲回收；停用、卸载、版本替换、App 退出仍会关闭 |
 
-默认启动命令为 `node <entry>` 或 `python3 <entry>`。存在 `contributes.tools`、`contributes.hooks`，或 `uiEntries` 中有带 `handler` 的动作入口时必须声明 `runtime`；纯声明式插件（只有技能、子代理、MCP、页面等）可省略。
+`runtime` 内只允许这 5 个键。何时必须声明：`contributes.tools` 非空、`contributes.hooks` 非空、`contributes.sessionSources` 非空、或 `uiEntries` 中任一入口带 `handler`。
 
 ---
 
-## contributes 十四种贡献
+## 贡献类型总表
 
-`contributes` 是一个对象，可用键恰好是下面 14 种。出现其它键以 `UNSUPPORTED_CONTRIBUTION` 拒绝；数组类每类最多 64 项（`uiEntries` 另有每槽位上限），`contributes` 全空也无效。
+`contributes` 是一个对象，允许的键**恰好 16 个**，其它键以 `UNSUPPORTED_CONTRIBUTION` 拒绝。写了 `contributes` 但里面 16 项全空，也视为无效。
 
-| 键 | 类型 | 作用 |
-| --- | --- | --- |
-| `tools` | 数组 | AI 可调用工具 |
-| `skills` | 数组 | 技能 Markdown |
-| `agents` | 数组 | 子代理定义 |
-| `workspaceTools` | 数组 | 右侧项目工具抽屉中的页面 |
-| `uiEntries` | 数组 | 挂载到宿主槽位的入口 |
-| `hooks` | 数组 | 生命周期 hook |
-| `mcp` | 数组 | MCP 服务器配置 |
-| `providers` | 数组 | OpenAI 兼容提供商 |
-| `shizuku` | 对象 | 声明使用 Shizuku |
-| `overlay` | 对象 | 声明系统浮层 |
-| `backup` | 对象 | 声明接收备份与还原事件 |
-| `modelAccess` | 对象 | 声明调用使用者已配置的 AI 供应商 |
-| `styleTokens` | 对象 | 改宿主组件的纯装饰外观（样式令牌） |
-| `configPage` | 字符串 | 插件详情中的配置页 |
+| 键 | 形态 | 作用 | 需要 runtime |
+| --- | --- | --- | --- |
+| `tools` | 数组 ≤ 64 | AI 可调用工具 | 是 |
+| `skills` | 数组 ≤ 64 | 技能 Markdown | 否 |
+| `agents` | 数组 ≤ 64 | 子代理定义 | 否 |
+| `workspaceTools` | 数组 ≤ 64 | 右侧项目工具抽屉里的页面入口 | 否 |
+| `uiEntries` | 数组 ≤ 64 | 挂到 13 个宿主槽位的入口 | 仅带 `handler` 的入口 |
+| `hooks` | 数组 ≤ 64 | 生命周期 hook | 是 |
+| `mcp` | 数组 ≤ 64 | MCP 服务器配置文件 | 否 |
+| `providers` | 数组 ≤ 64 | OpenAI 兼容提供商 | 否（通常自行设为常驻） |
+| `sessionSources` | 数组 ≤ 64 | 外部会话源 | 是 |
+| `shizuku` | 对象 | 声明使用 Shizuku 执行系统命令 | 否 |
+| `ssh` | 对象 | 声明使用 SSH 桥 | 否 |
+| `backup` | 对象 | 声明接收备份 / 还原事件 | 否 |
+| `modelAccess` | 对象 | 声明调用使用者已配置的供应商 | 否 |
+| `overlay` | 对象 | 声明系统浮层 | 否 |
+| `styleTokens` | 对象 | 宿主组件纯装饰外观 | 否 |
+| `configPage` | 字符串 | 插件详情里的配置页 | 否 |
 
-### tools
+所有数组内的 `id` 都是局部 ID：正则 `^[A-Za-z][A-Za-z0-9_-]{0,63}$`，同一数组内不可重复（`DUPLICATE_ID`）。
+
+---
+
+## 九个数组型贡献
+
+### 1. tools —— AI 可调用工具
 
 ```json
 {
   "tools": [
     {
-      "id": "hello",
-      "title": { "default": "Hello", "zh-CN": "问好" },
-      "description": { "default": "Say hello.", "zh-CN": "问个好。" },
-      "inputSchema": "schemas/hello.input.json",
-      "handler": "tools.hello"
+      "id": "echo",
+      "title": { "default": "Echo", "zh-CN": "回显" },
+      "description": { "default": "Echo the given text.", "zh-CN": "原样回显文本。" },
+      "inputSchema": "schemas/echo.input.json",
+      "handler": "tools.echo"
     }
   ]
 }
@@ -223,38 +262,31 @@ demo-kit/
 
 | 字段 | 必填 | 说明 |
 | --- | --- | --- |
-| `id` | 是 | 局部 ID，决定 AI 工具名的一部分 |
-| `title` | 是 | 展示名称，最多 80 字符 |
-| `description` | 否 | 供 AI 参考的用途说明，最多 600 字符；省略时为空字符串 |
-| `inputSchema` | 是 | 包内 `.json` JSON Schema 文件，最大 256 KiB，根必须是 `{"type": "object"}` |
-| `handler` | 是 | runtime 导出的 handlers 表里的稳定键，如 `tools.hello` |
+| `id` | 是 | 局部 ID |
+| `title` | 是 | 本地化，≤ 80 |
+| `description` | 否 | 本地化，≤ 600；省略时为空串（供 AI 判断何时调用） |
+| `inputSchema` | 是 | 包内 `.json`，≤ 256 KiB，根必须是 `{"type": "object"}` |
+| `handler` | 是 | 进程 handlers 表里的键 |
 
-工具在 AI 侧的完整名称为 `plugin__<插件ID>__<工具ID>`，例如 `plugin__community.demo-kit__hello`；宿主据此把它与内置工具、MCP 工具区分开。
+生效方式：注册为 AI 工具，对模型暴露的名字是 `plugin__<插件ID>__<工具ID>`（如 `plugin__community.demo-kit__echo`）。首次调用才启动进程，以 `tool.invoke` 调用 `handler`，`args` 就是模型给出的工具参数，单次默认超时 120 秒。handler 返回的 JSON 直接作为工具结果交给模型；抛错则为工具失败。插件工具按外部工具处理：默认需要使用者确认，PLAN 模式下被权限策略拦截；且不能经 `host.tools.execute` 调用。
 
-::: warning 必须声明 runtime
-声明了 `tools` 却没有 `runtime`，安装会以 `FIELD_MISSING` 被拒绝——工具的 handler 要靠插件进程执行。声明不会立刻启动进程，首次调用时才启动。
-:::
-
-### skills / agents
+### 2. skills —— 技能
 
 ```json
-{
-  "skills": [{ "id": "hello", "file": "skills/hello/SKILL.md" }],
-  "agents": [{ "id": "reviewer", "file": "agents/reviewer.md" }]
-}
+{ "skills": [{ "id": "hello", "file": "skills/hello/SKILL.md" }] }
 ```
 
-| 字段 | 必填 | 说明 |
-| --- | --- | --- |
-| `id` | 是 | 局部 ID，同一类型内唯一 |
-| `file` | 是 | 包内 `.md` 相对路径，最大 512 KiB |
+`file` 是包内 `.md`（≤ 512 KiB），用宿主技能解析器解析，正文不能为空。生效后名字为 `<插件ID>:<局部ID>`；`description` 会被压成单行放进系统提示词的技能清单；**不附带资源目录**（`dirPath` 置空），技能引用的附件文件不会随包暴露给模型。
 
-贡献后，模型与使用者看到的名字是 `<插件ID>:<局部ID>`（如 `community.demo-kit:hello`），命名空间由宿主生成，插件无法覆盖内置内容或其他插件的同名内容。
+### 3. agents —— 子代理
 
-- 技能正文不能为空；描述会进系统提示词的技能清单，会被压成单行，避免借换行伪造清单条目。
-- 子代理正文须是合法的子代理定义，且**不能声明 `provider` 或 `model`**——插件子代理一律继承父会话，避免动用使用者的付费渠道。
+```json
+{ "agents": [{ "id": "reviewer", "file": "agents/reviewer.md" }] }
+```
 
-### workspaceTools
+`file` 须能被子代理解析器解析，**不得声明 `provider` 或 `model`**（一律继承父会话），`description` 同样压成单行。名字为 `<插件ID>:<局部ID>`。
+
+### 4. workspaceTools —— 项目工具页
 
 ```json
 {
@@ -262,7 +294,7 @@ demo-kit/
     {
       "id": "build-apk",
       "title": { "default": "Build APK", "zh-CN": "构建 APK" },
-      "description": { "default": "Build the current project.", "zh-CN": "构建当前项目。" },
+      "description": { "default": "Build the current project." },
       "icon": "hammer",
       "category": "构建",
       "pageFile": "pages/build-apk.html"
@@ -273,16 +305,15 @@ demo-kit/
 
 | 字段 | 必填 | 说明 |
 | --- | --- | --- |
-| `id` | 是 | 局部 ID |
-| `title` | 是 | 本地化名称，最多 80 字符 |
-| `description` | 否 | 本地化说明，最多 600 字符 |
-| `icon` | 否 | 图标名，默认 `play`，最长 32 字符 |
-| `category` | 否 | 分类名，默认 `通用`，最长 32 字符 |
-| `pageFile` | 是 | 包内 `.html` / `.htm` 页面，最大 512 KiB |
+| `id` / `title` | 是 | 局部 ID；本地化 ≤ 80 |
+| `description` | 否 | 本地化 ≤ 600，默认空串 |
+| `icon` | 否 | 任意短标签，≤ 32，默认 `play` |
+| `category` | 否 | ≤ 32，默认 `通用` |
+| `pageFile` | 是 | 包内 `.html` / `.htm`，≤ 512 KiB |
 
-`pageFile` 必须是页面文件，指向其它类型会被拒绝。
+生效方式：出现在右侧项目工具抽屉，按 `category` 分组；点击后以 WebView 打开该页面，页面可用页面桥。键名为 `<插件ID>:<局部ID>`。
 
-### uiEntries
+### 5. uiEntries —— 槽位入口
 
 ```json
 {
@@ -296,7 +327,7 @@ demo-kit/
     },
     {
       "id": "sync",
-      "title": { "zh-CN": "同步笔记", "en": "Sync notes" },
+      "title": { "zh-CN": "同步笔记" },
       "slot": "drawer.footer",
       "icon": "refresh",
       "handler": "actions.sync",
@@ -308,41 +339,17 @@ demo-kit/
 
 | 字段 | 必填 | 说明 |
 | --- | --- | --- |
-| `id` | 是 | 局部 ID，同一插件的入口不可重名 |
-| `title` | 是 | 本地化名称，最多 80 字符 |
-| `slot` | 是 | 宿主槽位，仅可取下表的值 |
-| `page` | 二选一 | 包内 `.html` / `.htm` 页面，最大 512 KiB |
-| `handler` | 二选一 | runtime 的 handler 名；需要声明 `runtime` |
-| `confirm` | 否 | 仅动作入口：执行前让宿主弹确认框 |
-| `icon` | 否 | 图标名，默认 `book`，最长 32 字符 |
+| `id` | 是 | 局部 ID，同一插件内唯一 |
+| `title` | 是 | 本地化 ≤ 80 |
+| `slot` | 是 | 13 个槽位之一（见[槽位与入口渲染](#槽位与入口渲染)） |
+| `page` | 二选一 | 包内 `.html` / `.htm` |
+| `handler` | 二选一 | 进程 handler 名；需要 `runtime` |
+| `confirm` | 否 | 只能配合 `handler`，执行前弹确认框 |
+| `icon` | 否 | ≤ 32，默认 `book` |
 
-`page` 与 `handler` 必须且只能出现一个。每个插件**最多声明 2 条** `uiEntries`（`backup.data` 槽位最多 1 条），超出在安装时拒绝。动作入口返回 `{message}` 时宿主用 toast 显示。
+规则：`page` 与 `handler` 必须且只能出现一个；**每个槽位最多 2 条**，数组总长 ≤ 64。动作入口以 `ui.invoke` 调用，`args` 固定带 `entryId`、`slot`，以及当前上下文里存在的 `sessionId`、`path`、`isDirectory`、`selection`、`language`、`lineStart`、`lineEnd`；返回 `{ "message": "..." }` 时宿主展示该文案。
 
-**13 个槽位（12 个界面槽 + 1 个数据槽）：**
-
-| `slot` | 位置 | 限制 |
-| --- | --- | --- |
-| `settings.general` | 设置页「通用」分组末尾 | 只接受 `page` |
-| `settings.ai` | 设置页「AI 配置」分组末尾 | 只接受 `page` |
-| `settings.environment` | 设置页「运行环境」分组末尾 | 只接受 `page` |
-| `settings.permissions` | 设置页「权限与后台」分组末尾 | 只接受 `page` |
-| `settings.data` | 设置页「数据与诊断」分组末尾 | 只接受 `page` |
-| `settings.help` | 设置页「帮助与关于」分组末尾 | 只接受 `page` |
-| `drawer.footer` | 侧栏底部，浏览器与设置之上 | `page` 或 `handler` |
-| `chat.header.menu` | 聊天顶栏「更多」菜单底部 | `page` 或 `handler` |
-| `chat.welcome` | 聊天空态建议区 | `page` 或 `handler` |
-| `chat.session.menu` | 会话长按菜单 | `page` 或 `handler` |
-| `files.tree.menu` | 文件树文件/目录长按菜单 | 只接受 `handler`（动作） |
-| `editor.selection.menu` | 代码编辑器选中文本后的浮动菜单 | 只接受 `handler`（动作） |
-| `backup.data` | 备份页「选择导出数据」组末尾（当前宿主未接入） | 只接受数据选项 |
-
-`settings.*` 槽位只接受页面入口；`files.tree.menu` 与 `editor.selection.menu` 是动作型槽位，只接受 `handler`；`backup.data` 只接受数据选项（只写 `id` / `title` / `icon`，不能写 `page` / `handler` / `confirm`）。入口排序由宿主决定，插件不能指定插入位置。
-
-**宿主渲染范围**：12 个界面槽位已全部接入。`settings.general` / `settings.ai` / `settings.environment` / `settings.permissions` / `settings.data` / `settings.help` 出现在对应设置分组末尾；`drawer.footer` 在侧栏底部；`chat.header.menu` 在聊天顶栏「更多」菜单底部；`chat.welcome` 在聊天空态建议区；`chat.session.menu` 在会话长按菜单；`files.tree.menu` 在文件树长按菜单；`editor.selection.menu` 在代码编辑器选中文本后的浮动菜单。入口只在插件启用时出现：`page` 入口打开插件页面，`handler` 入口执行动作，动作返回 `{message}` 时宿主用 toast 显示。
-
-`backup.data` 是数据槽，清单解析和安装校验已支持，但宿主目前没有可挂载的数据导出项，所以声明后不会出现在备份页；等接入备份导出时再启用。
-
-### hooks
+### 6. hooks —— 生命周期 hook
 
 ```json
 {
@@ -357,93 +364,21 @@ demo-kit/
 | 字段 | 必填 | 说明 |
 | --- | --- | --- |
 | `id` | 是 | 局部 ID |
-| `event` | 是 | 必须是宿主支持的事件（见下表） |
-| `handler` | 是 | runtime 导出的 handlers 表里的稳定键 |
-| `mode` | 否 | `observe`（默认）、`transform`、`review` |
+| `event` | 是 | 18 个事件之一 |
+| `handler` | 是 | 进程 handler 名 |
+| `mode` | 否 | `observe`（默认）、`transform`、`review`；**必须与事件所属模式完全一致** |
 
-**三种模式：**
+详细载荷、返回值与超时见 [hooks：18 个事件](#hooks18-个事件)。`backup.*` 事件必须同时声明 `contributes.backup`。
 
-| 模式 | 行为 | 适用 |
-| --- | --- | --- |
-| `observe` | 宿主异步派发，插件只返回日志或自身结果，不影响主流程 | 记录、统计、通知 |
-| `transform` | 宿主在固定拦截点等待结果，校验通过后应用；失败、超时或格式错误保持原值 | 拒绝危险调用、改写参数、脱敏结果、改写请求 |
-| `review` | 仅在宿主判定需要使用者确认（ASK）后运行，返回 `allow` / `deny` / `pass` | 代审核 |
-
-`transform` 与 `review` 事件必须在清单里显式声明对应 `mode`，声明错误会导致拒绝安装。
-
-**事件表（共 19 个）：**
-
-| 事件 | 时机 | 模式 |
-| --- | --- | --- |
-| `app.started` | App 进程启动完成；用于常驻插件初始化 | observe |
-| `agent.run.started` | 一轮对话开始处理 | observe |
-| `agent.run.finished` | 一轮对话结束（成功/失败/取消都会发出） | observe |
-| `agent.request.started` | 一次模型请求即将发出 | observe |
-| `agent.request.finished` | 一次模型响应结束 | observe |
-| `agent.tool.started` | 一次工具调用真正开始执行 | observe |
-| `agent.tool.finished` | 一次工具调用结束 | observe |
-| `agent.compaction` | 上下文被压缩 | observe |
-| `agent.tool.before` | 一次工具调用执行前，权限判定前 | transform |
-| `agent.tool.after` | 一次工具调用成功结束后 | transform |
-| `agent.http.before` | 每次实际发出 provider HTTP 请求前 | transform |
-| `agent.permission.review` | 宿主判定需确认后、弹窗前 | review |
-| `plugin.installed` | 插件安装或版本替换完成；只派发给该插件自身 | observe |
-| `plugin.uninstalled` | 插件卸载生效前；安装与数据目录仍可访问 | observe |
-| `plugin.enabled` | 插件启用生效后 | observe |
-| `plugin.disabled` | 插件停用生效前；插件仍可运行 | observe |
-| `backup.export.before` | 一次完整备份写入归档前 | observe（需 `backup`） |
-| `backup.import.finished` | 一次还原成功后 | observe（需 `backup`） |
-
-`agent.tool.before` 可返回 `decision: "deny"` 阻止执行，或 `arguments` 改写参数（改写后宿主会重新走完整权限判断），或 `delegate: {handler}` 选择插件执行方。`agent.tool.after` 可改写成功结果的 `data`。`agent.http.before` 可改写 `url` / `headers` / `body`；其敏感请求头在 payload 中只以占位符出现，插件原样回传占位符且请求仍发往原 origin 时，宿主才恢复真实值。
-
-### 委托工具执行
-
-声明 `agent.tool.before`、`mode: "transform"` 的插件可以返回 `delegate: {handler: "tools.remote"}`。before handler 只能选择执行方，不应在这里执行工具或产生工具副作用。宿主收齐最终参数并重新完成权限与模式检查后，才调用选中的执行 handler；`decision: "allow"` 也不能跳过检查。委托执行受原工具相同的权限边界约束，不扩大 PLAN 或 DENY 的权限。
-
-多个 hook 按原顺序处理，首个合法委托固定归属其插件、版本与 handler；后续 hook 仍可改参数或拒绝，但不能抢占执行方。执行时使用最终参数。宿主生成独立执行标识并绑定运行、工具调用与插件，不能指定其他插件。插件停用、更新、执行错误、超时或取消均不会回退本地工具。委托保留原工具卡片、进度与 started/finished 通知，但不创建本地文件修改检查点。插件不得代审已委托给自身执行的原生工具调用。
-
-使用 SDK 的 `toolDelegate` 包装执行 handler：异步生成器 `yield` 进度文本，`return` 最终 JSON 数据，抛异常表示失败。需要取消的网络请求、子进程等应监听 `signal` 并终止实际工作；宿主取消等待不等于能强制终止插件的任意外部副作用。
-
-```ts
-import { definePlugin, toolDelegate } from '@jieapi/plugin-sdk';
-
-definePlugin({ handlers: {
-  'hooks.route': (payload) => payload.toolName === 'readFile'
-    ? { delegate: { handler: 'tools.remote' } }
-    : {},
-  'tools.remote': toolDelegate(async function* ({ arguments: args, signal }) {
-    yield 'Reading remote file';
-    const response = await fetch(String(args.path), { signal });
-    if (!response.ok) throw new Error(`Read failed: ${response.status}`);
-    return { content: await response.text() };
-  })
-} });
-```
-
-非 SDK 实现使用同一 handler 的 `start` / `next` / `cancel` 操作：请求包含 `executionId`、`runId`、`callId`、`toolName`，只有 start 包含最终 `arguments`。响应必须回传相同 executionId，格式为 `{type: "progress", chunk}`、`{type: "pending"}`、`{type: "completed", data}` 或 `{type: "error", message}`。next 应长轮询约 25 秒，单次 RPC 上限 35 秒；同一 executionId 不得重复启动或并发读取。SDK 每次只拉取一个增量，限制单条进度为 64 Ki 字符，避免无界队列。完成、失败或取消后的执行标识在当前进程内保留 31 分钟用于拒绝重复启动；进程重启不保证跨进程去重，执行方仍应对外部副作用使用业务幂等标识。宿主总执行上限 30 分钟，异常或取消后最多等待 2 秒发送 cancel；SDK 通过 AbortSignal 通知执行方并清理状态。
-
-### 主动授权请求
-
-插件可以通过 `hostCall('host.permissions.request', ...)` 请求 App 原生单次授权卡片；请求绑定来源插件与会话，不产生永久授权，也不能覆盖宿主工具的 DENY/PLAN。页面对应 `aicode.permissions.request(options)` / `cancel(requestId)`。卡片由 App 固定标注插件来源，返回 `allow` / `deny` / `cancel`，默认等待 2 分钟，可用 `timeoutMs` 设置 1 秒至 10 分钟；超时、工作区切换、会话移除或插件停用时取消。
-
-`plugin.installed` / `plugin.enabled` 异步派发；`plugin.uninstalled` / `plugin.disabled` 在状态变更前同步等待（单次最多约 10 秒），给插件清理自己数据的机会，但插件不能阻止操作。这四个事件只派发给事件对应的插件。
-
-`backup.export.before` 与 `backup.import.finished` 会带出完整备份包或写入暂存区，**必须同时声明 `contributes.backup`**，否则安装被拒绝。
-
-### mcp
+### 7. mcp —— MCP 服务器
 
 ```json
 { "mcp": [{ "id": "project-context", "file": "mcp/project-context.json" }] }
 ```
 
-| 字段 | 必填 | 说明 |
-| --- | --- | --- |
-| `id` | 是 | 局部 ID |
-| `file` | 是 | 包内 `.json` 文件，最大 256 KiB，内容为 `{"mcpServers": {...}}` 结构 |
+`file` 是包内 `.json`（≤ 256 KiB），内容为 `{"mcpServers": {...}}`，解析不出任何 server 视为无效。每个 server 名会被改写为 `plugin__<插件ID>__<局部ID>__<原名>`（非字母数字下划线连字符的字符替换为 `_`），避免覆盖使用者的全局 MCP 配置。
 
-配置里的 server 名会被宿主加上插件命名空间（形如 `plugin__<插件ID>__<局部ID>__<server名>`），避免覆盖使用者的全局 MCP 配置。
-
-### providers
+### 8. providers —— OpenAI 兼容提供商
 
 ```json
 {
@@ -462,20 +397,61 @@ definePlugin({ handlers: {
 | 字段 | 必填 | 说明 |
 | --- | --- | --- |
 | `id` | 是 | 局部 ID |
-| `name` | 是 | 本地化名称，最多 80 字符 |
-| `description` | 否 | 本地化说明，最多 600 字符 |
-| `format` | 是 | 目前仅支持 `openai` |
-| `baseUrl` | 是 | `http` / `https` 绝对地址，不含账号、查询参数或片段，最长 2048 字符 |
+| `name` | 是 | 本地化 ≤ 80 |
+| `description` | 否 | 本地化 ≤ 600 |
+| `format` | 是 | 目前只有 `openai` |
+| `baseUrl` | 是 | `http` / `https` 绝对地址，不含账号、查询串、锚点，≤ 2048；末尾 `/` 会被去掉 |
 
-插件负责启动兼容服务并保证宿主可访问；这类插件通常应把 `runtime.resident` 设为 `true`，让服务进程保持常驻。启用插件后，宿主会注册一个 id 为 `plugin:<插件ID>:<供应商ID>` 的提供商条目（带「插件」标记）；停用或卸载会移除该条目。宿主复用现有 OpenAI 适配器请求，不内置新的上游协议。
+生效方式：启用后在供应商列表注册一个 id 为 `plugin:<插件ID>:<提供商ID>` 的条目，带「插件」标记；停用或卸载即移除。宿主复用现有 OpenAI 适配器请求，不内置其它协议。插件通常要自己启动兼容服务，并把 `runtime.resident` 设为 `true`。进程可通过 `host.providers.*` 维护该提供商的模型列表、上下文窗口与单 Key。
 
-### shizuku / overlay / backup / modelAccess
+### 9. sessionSources —— 外部会话源
 
-这四种是**授权型声明**，都只需一个 `purpose` 用途说明（最多 200 字符），展示在安装预览与插件详情的授权界面；声明不会自动获得授权，需使用者在插件详情中单独开启。
+```json
+{
+  "sessionSources": [
+    {
+      "id": "team",
+      "title": { "zh-CN": "团队群聊", "en": "Team chat" },
+      "handlers": {
+        "listSessions": "sources.list",
+        "readSession": "sources.read",
+        "sendMessage": "sources.send",
+        "interruptSession": "sources.interrupt",
+        "createSession": "sources.create",
+        "refresh": "sources.refresh"
+      }
+    }
+  ]
+}
+```
+
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| `id` | 是 | 局部 ID |
+| `title` | 是 | 本地化 ≤ 80 |
+| `handlers.listSessions` / `readSession` | 是 | 进程 handler 名 |
+| `handlers.sendMessage` / `interruptSession` / `createSession` / `refresh` | 否 | 缺省时对应操作不可用 |
+
+生效方式：侧栏出现该来源的分组；宿主通过 `ui.invoke` 调用上述 handler 拉取会话与消息，不把外部消息写入本地数据库。协议见[会话源协议](#会话源协议)。
+
+---
+
+## 五个授权型声明
+
+`shizuku`、`ssh`、`backup`、`modelAccess` 都是 `{ "purpose": "..." }`（1～200 字符），`overlay` 多一个 `surfaces` 数组。它们只出现在安装预览与插件详情的授权界面，本身不授予任何能力。
+
+| 声明 | 解锁的能力 | 授权方式 |
+| --- | --- | --- |
+| `shizuku` | 进程 `host.shizuku.exec`、页面 `aicode.shizuku.exec` | 使用者在插件详情单独开启；且系统 Shizuku 服务须处于就绪状态 |
+| `ssh` | 进程 `host.ssh.list` / `host.ssh.exec`、页面 `aicode.ssh.*` | 使用者单独开启；只能在**使用者已配置**的 SSH 服务器上执行 |
+| `backup` | `backup.export.before` / `backup.import.finished` 事件；`backup.data` 槽位 | 使用者单独开启 |
+| `modelAccess` | 进程 `host.model.*`、页面 `aicode.model.*` | **无需单独授权**，声明即可；未声明调用返回 `MODEL_ACCESS_NOT_DECLARED` |
+| `overlay` | 宿主托管的系统浮层 | 使用者单独开启，且 App 须有「显示在其他应用上层」权限 |
 
 ```json
 {
   "shizuku": { "purpose": "切换免打扰与查询系统设置" },
+  "ssh": { "purpose": "在使用者已配置的服务器上执行部署命令" },
   "backup": { "purpose": "把额外数据随备份一起导出" },
   "modelAccess": { "purpose": "在团队群聊中轮流调用多个模型" },
   "overlay": {
@@ -487,538 +463,701 @@ definePlugin({ handlers: {
 }
 ```
 
-- **shizuku**：授权后插件可在 Android 系统直接执行命令（页面桥 `shizuku.exec` / 进程 `host.shizuku.exec`）。系统中的 Shizuku 服务须正在运行。
-- **backup**：授权后可接收 `backup.export.before` / `backup.import.finished` 事件，并在 `backup.data` 槽位声明一个数据选项；该槽位目前只做清单校验，宿主尚未提供可挂载的导出项。
-- **modelAccess**：授权后插件可调用使用者已配置的 AI 供应商（进程 `host.model.*`、页面 `aicode.model.*`）。声明本身不授予 Key 读取权限——请求经宿主适配器发出，会计入对应渠道的用量。未声明时调用返回 `MODEL_ACCESS_NOT_DECLARED`。
-- **overlay**：声明系统浮层，`surfaces` 至少 1 个、最多 3 个。每个 surface：
+### overlay 的 surfaces
 
-  | 字段 | 必填 | 说明 |
-  | --- | --- | --- |
-  | `id` | 是 | 局部 ID，同一插件内唯一 |
-  | `page` | 是 | 包内 `.html` / `.htm` 页面 |
-  | `width` | 否 | 默认宽度（dp），默认 240，范围 48–720 |
-  | `height` | 否 | 默认高度（dp），默认 320，范围 48–1200 |
-  | `draggable` | 否 | 是否允许拖动，默认 `true` |
-  | `snap` | 否 | 松手吸附轴：`none`、`x`、`y`、`both`，默认 `none` |
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| `id` | 是 | 局部 ID，同一插件内唯一 |
+| `page` | 是 | 包内 `.html` / `.htm`，≤ 512 KiB |
+| `width` | 否 | 默认 240，范围 48–720（dp） |
+| `height` | 否 | 默认 320，范围 48–1200（dp） |
+| `draggable` | 否 | 默认 `true` |
+| `snap` | 否 | `none`（默认）、`x`、`y`、`both` |
 
-  浮层需单独授权，且 App 需获得「显示在其他应用上层」的系统权限。
+`surfaces` 至少 1 个、最多 3 个。声明只定义默认外观；真正显示由进程调用 `host.overlay.create`（或页面 `aicode.overlay.create`）。浮层页面用 `aicode.overlay.postMessage` 发给进程（进程收到 `overlay.message` handler，`args` 为 `{overlayId, payload}`），进程用 `host.overlay.postMessage` 回传，页面用 `aicode.overlay.onMessage` 接收。可见性策略 `setVisibilityPolicy` 取 `foreground` / `background` / `always`。
 
-### configPage
+---
 
-```json
-{ "configPage": "pages/config.html" }
-```
+## styleTokens 与 configPage
 
-也可写在 `contributes.configPage`。必须是包内 `.html` / `.htm` 文件，最大 512 KiB。配置页只出现在「设置 → 插件」的插件详情中，不会混入设置主菜单。配置页适用于填写 API Key、开关和选项，仅在插件启用且首次切到配置标签时加载；停留在原生管理标签时不会提前执行页面脚本。停用、卸载或替换安装会使旧页面桥失效并取消该桥的在途任务、文件订阅和模型流；重新启用后需要重新打开页面，旧桥不会恢复授权。
+### styleTokens —— 纯装饰外观
 
-### styleTokens
-
-`styleTokens` 让插件改写宿主组件的**纯装饰外观**（样式令牌）：聊天气泡、输入框、顶栏、侧栏、卡片、按钮、图标等的圆角、透明度、底色与文字颜色。它只改「长什么样」，不改变任何功能、布局或内容，也不能读取或修改使用者的数据。
-
-```json
-{
-  "styleTokens": {
-    "bubbleRadius": 22,
-    "bubbleUserColor": "cardSurface",
-    "userBubbleOpacity": 85,
-    "chatInputRadius": 28
-  }
-}
-```
-
-字段全部可选，按字段单独生效；只声明想改的那几项，其余沿用使用者现有设置。每个字段只取**第一个声明它的已启用插件**的值，后续插件对同一字段的声明不再生效。
-
-优先级为**插件 > 使用者设置 > 默认值**：某字段一旦被插件声明，就以插件为准；没有任何插件声明时，回退到使用者在「外观」里的设置，仍未设置则用内置默认。因此插件适合做整体美化主题，而使用者仍保有最终控制权——停用或卸载插件即恢复原样。
-
-**字段与取值范围**（越界或非法值会使整个清单无效、拒绝安装）：
+写在顶层或 `contributes.styleTokens`（后者优先）。只改宿主组件「长什么样」，不改功能、布局、内容，也接触不到使用者数据。每个字段独立可选；同一字段以**第一个声明它的已启用插件**为准，整体优先级为 插件 > 使用者设置 > 默认值；停用即恢复。至少写一个字段，空对象无效。
 
 | 字段 | 类型 | 范围 | 作用 |
 | --- | --- | --- | --- |
-| `chatInputRadius` | 圆角 | 0–48 dp | 聊天输入框圆角 |
-| `cardRadius` | 圆角 | 0–48 dp | 卡片圆角 |
-| `buttonRadius` | 圆角 | 0–48 dp | 按钮圆角 |
-| `fieldRadius` | 圆角 | 0–48 dp | 输入框/文本域圆角 |
-| `bubbleRadius` | 圆角 | 0–48 dp | 聊天气泡圆角 |
-| `imageRadius` | 圆角 | 0–48 dp | 图片圆角 |
-| `chatInputMinHeight` | 尺寸 | 0–160 dp | 聊天输入框最小高度 |
-| `chatInputShadow` | 阴影 | 0–40 dp | 聊天输入框阴影强度 |
-| `userBubbleOpacity` | 透明度 | 10–100（%） | 使用者气泡不透明度 |
-| `assistantBubbleOpacity` | 透明度 | 10–100（%） | AI 回复气泡不透明度 |
-| `chatPanelOpacity` | 透明度 | 10–100（%） | 聊天面板（输入框、悬浮面板、气泡等）不透明度 |
-| `topBarOpacity` | 透明度 | 10–100（%） | 聊天顶栏不透明度；颜色未声明时回退主题底色，随明暗主题自适应 |
-| `drawerOpacity` | 透明度 | 10–100（%） | 侧栏不透明度；颜色未声明时回退页面背景，随明暗主题自适应 |
-| `bubbleUserColor` | 颜色 | 语义令牌名 / 十六进制 | 使用者气泡底色 |
-| `bubbleUserTextColor` | 颜色 | 语义令牌名 / 十六进制 | 使用者气泡文字颜色 |
-| `topBarColor` | 颜色 | 语义令牌名 / 十六进制 | 聊天顶栏可选底色，默认不铺色 |
-| `topBarTextColor` | 颜色 | 语义令牌名 / 十六进制 | 聊天顶栏标题颜色 |
-| `drawerColor` | 颜色 | 语义令牌名 / 十六进制 | 侧栏底色 |
-| `drawerTextColor` | 颜色 | 语义令牌名 / 十六进制 | 侧栏条目文字颜色 |
-| `iconColor` | 颜色 | 语义令牌名 / 十六进制 | 图标颜色 |
+| `chatInputRadius` | 圆角 | 0–48 | 聊天输入框圆角 |
+| `cardRadius` | 圆角 | 0–48 | 卡片圆角 |
+| `buttonRadius` | 圆角 | 0–48 | 按钮圆角 |
+| `fieldRadius` | 圆角 | 0–48 | 输入框 / 文本域圆角 |
+| `bubbleRadius` | 圆角 | 0–48 | 聊天气泡圆角 |
+| `imageRadius` | 圆角 | 0–48 | 图片圆角 |
+| `userBubbleOpacity` | 透明度 % | 10–100 | 使用者气泡 |
+| `assistantBubbleOpacity` | 透明度 % | 10–100 | AI 回复气泡 |
+| `chatPanelOpacity` | 透明度 % | 10–100 | 聊天面板（输入框、悬浮面板、气泡等） |
+| `topBarOpacity` | 透明度 % | 10–100 | 聊天顶栏；未声明颜色时回退主题底色 |
+| `drawerOpacity` | 透明度 % | 10–100 | 侧栏；未声明颜色时回退页面背景 |
+| `chatInputMinHeight` | 尺寸 dp | 0–160 | 聊天输入框最小高度 |
+| `chatInputShadow` | 阴影 dp | 0–40 | 聊天输入框阴影强度；声明后覆盖宿主原阴影，填 `0` 即无阴影 |
+| `bubbleUserColor` | 颜色 | 令牌名 / 十六进制 | 使用者气泡底色 |
+| `bubbleUserTextColor` | 颜色 | 同上 | 使用者气泡文字色 |
+| `topBarColor` | 颜色 | 同上 | 聊天顶栏底色 |
+| `topBarTextColor` | 颜色 | 同上 | 聊天顶栏标题色 |
+| `drawerColor` | 颜色 | 同上 | 侧栏底色 |
+| `drawerTextColor` | 颜色 | 同上 | 侧栏条目文字色 |
+| `iconColor` | 颜色 | 同上 | 图标颜色 |
 
-圆角、尺寸与阴影字段填整数（dp），透明度填 10–100 的整数百分比，非法类型或超出范围都会拒绝安装。
+数值字段只接受整数（不能是字符串），越界或类型不对使整个清单无效。颜色接受 16 个语义令牌名之一（`primary`、`onPrimary`、`secondary`、`tertiary`、`surface`、`surfaceVariant`、`background`、`onSurface`、`onSurfaceVariant`、`outline`、`error`、`success`、`warning`、`info`、`cardSurface`、`pageBackground`）或 `#RRGGBB` / `#AARRGGBB`；令牌名跟随亮暗主题自动变化。
 
-声明 `chatInputShadow` 时会以插件值为准，覆盖宿主原有的输入框阴影（含 HyperOS 风格档的默认阴影）。只声明这一项时其它圆角、颜色等保持不变；想让输入框恢复无阴影，填 `0` 即可。
+```json
+{ "styleTokens": { "bubbleRadius": 22, "bubbleUserColor": "cardSurface", "userBubbleOpacity": 85, "topBarOpacity": 90 } }
+```
 
-颜色字段接受两种写法：
+### configPage —— 配置页
 
-- **语义令牌名**（推荐）：自动跟随 App 的亮/暗主题与配色方案，主题切换时同步变化。代码实际接受以下 16 个语义色名：`primary`、`onPrimary`、`secondary`、`tertiary`、`surface`、`surfaceVariant`、`background`、`onSurface`、`onSurfaceVariant`、`outline`、`error`、`success`、`warning`、`info`、`cardSurface`、`pageBackground`；
-- **十六进制色值**：`#RRGGBB` 或带透明通道的 `#AARRGGBB`。
-
-写法非法（拼错、超出范围、不在上表内的令牌名、不存在的令牌名）会使整个清单无效、拒绝安装。
-
-::: tip 纯声明式贡献
-`styleTokens` 是声明型贡献，**不需要声明 `runtime`**，安装启用后即生效；禁用或卸载插件，外观立即恢复到使用者此前的设置。
-:::
+顶层或 `contributes.configPage` 写一个包内 `.html` / `.htm` 路径（≤ 512 KiB）。它只出现在「设置 → 插件 → 插件详情 → 配置」标签，不会混入设置主菜单；仅在插件启用且首次切到配置标签时加载。配置页是普通插件页面，可用页面桥全部能力。停用、卸载或替换安装会使旧页面桥失效并取消其在途任务；重新启用后需重新打开页面。
 
 ---
 
-## runtime JSON-RPC 协议
+## runtime：进程协议
 
-插件入口作为独立进程运行，宿主与它通过 **stdout / stdin 上的单行 JSON-RPC 2.0** 通信：每一行是一条完整的 JSON-RPC 消息。插件主动发出的请求（带 `method`）是调用宿主 API；无 `id` 的是通知。宿主下发的调用主要是工具调用（`tool.invoke`）与 hook 派发，插件用 `handlers` 表里的键路由。
+### 启动与环境
 
-### host.* 方法表
+- 进程在**当前激活的 Linux 容器**里运行（远程 SSH 模式下仍在手机端容器），工作目录是插件安装目录在容器内的映射 `/root/.aiverse/plugins/<id>/`，因此可以直接读包内文件、`node_modules` 或 `.venv`；
+- 容器未初始化时进程无法启动，所有经进程的调用返回 `PLUGIN_RUNTIME_UNAVAILABLE`；
+- 启动时注入环境变量：`AICODE_PLUGIN_ID`、`AICODE_PLUGIN_VERSION`、`AICODE_DATA_DIR`（插件数据目录的容器路径）、`AICODE_WORKSPACE`（当前工作区根）；
+- 默认命令 `node <entry>` / `python3 <entry>`，可用 `runtime.command` 覆盖；
+- 非常驻进程空闲 10 分钟后回收；调用超时时，非常驻进程会被关闭，下次调用重启；常驻进程只在停用、卸载、版本替换或 App 退出时关闭。
 
-进程侧可调用以下宿主方法（`id` + `method` + `params`，宿主回 `result` 或 `error`）：
+### 消息格式
 
-**聊天与会话**
+宿主与进程之间通过 **stdin / stdout 单行 JSON-RPC 2.0** 通信，一行一条：
 
-| 方法 | 说明 |
-| --- | --- |
-| `host.chat.openSession` | 打开（跳转到）一个会话 |
-| `host.chat.getSession` | 读取会话信息 |
-| `host.chat.renameSession` | 重命名会话 |
-| `host.chat.pinSession` | 置顶 / 取消置顶会话 |
-| `host.chat.deleteSession` | 删除会话 |
-| `host.chat.getRunState` | 读取会话当前运行状态 |
-| `host.chat.waitForRun` | 等待一轮运行结束（可带超时） |
-| `host.chat.listApprovals` | 列出待审批请求 |
-| `host.chat.resolveToolApproval` | 处理工具审批 |
-| `host.chat.resolveQuestion` | 处理向使用者提问 |
-| `host.chat.resolvePlanApproval` | 处理计划审批 |
+```text
+宿主 → 插件：{"jsonrpc":"2.0","id":"...","method":"tool.invoke","params":{"handler":"tools.echo","args":{...}}}
+插件 → 宿主：{"jsonrpc":"2.0","id":"...","result":{...}}
+插件 → 宿主：{"jsonrpc":"2.0","id":"host-1","method":"host.fs.read","params":{"path":"data://notes.md"}}
+宿主 → 插件：{"jsonrpc":"2.0","id":"host-1","result":{...}}
+插件 → 宿主：{"jsonrpc":"2.0","method":"plugin.event","params":{"name":"...","payload":...}}   （通知，无 id）
+```
 
-（同一服务还提供 `host.chat.listSessions` / `createSession` / `listMessages` / `sendMessage` / `setDraft` / `stop`，用于读写当前工作区的会话与消息。）
+宿主只会向插件下发三种 `method`，都按 `params.handler` 路由到进程的 handlers 表：
 
-**模型句柄**
+| method | 触发 | `params.args` |
+| --- | --- | --- |
+| `tool.invoke` | AI 调用工具；槽位动作；会话源 handler；浮层消息；tip 按钮回调；委托执行 | 工具参数 / 入口上下文 / 会话源请求 / `{overlayId, payload}` / 委托操作 |
+| `hook.invoke` | 事件派发 | 事件载荷 |
+| `ui.invoke` | 槽位动作入口、会话源 handler、`sessionSource.follow` / `unfollow` | 见各节 |
 
-| 方法 | 说明 |
-| --- | --- |
-| `host.model.listProviders` | 列出使用者已配置的供应商 |
-| `host.model.listModels` | 列出某供应商的模型 |
-| `host.model.create` | 创建模型句柄 |
-| `host.model.start` | 发起一次流式请求 |
-| `host.model.read` | 读取流式事件（text / reasoning / retry / keySwitch） |
-| `host.model.cancel` | 取消一次流 |
-| `host.model.close` | 关闭模型句柄 |
+handler 返回值序列化为 `result`；返回 `undefined` 时宿主收到 `null`；抛错转成 `error`。进程写到 stderr 的内容会转入应用日志；handler 还可返回 `logs` 数组（≤ 50 行、单行 500 字符）主动写日志。
 
-需要 `contributes.modelAccess` 授权；插件拿不到 Key，请求经宿主适配器发出并计入渠道用量。
+插件主动发出的通知只有 `plugin.event` 会被处理（转发给同插件已打开的页面），其它通知被忽略。
 
-**剪贴板 / 分享 / 打开链接 / 应用信息 / 日志**
+### 最小 runtime（纯 Node，无 SDK）
 
-| 方法 | 说明 |
-| --- | --- |
-| `host.clipboard.read` | 读取系统剪贴板 |
-| `host.clipboard.write` | 写入系统剪贴板 |
-| `host.share.text` | 调起系统分享文本 |
-| `host.share.image` | 调起系统分享工作区图片 |
-| `host.share.file` | 调起系统分享工作区任意文件 |
-| `host.ui.openUrl` | 用系统浏览器打开 `http` / `https` 链接 |
-| `host.app.info` | 读取应用信息 |
-| `host.log` | 写宿主日志，便于排查 |
-| `host.app.isForeground` | 查询 App 前后台状态 |
+```js
+const readline = require('readline');
+const send = (msg) => process.stdout.write(JSON.stringify(msg) + '\n');
 
-**工具**
+const handlers = {
+  'tools.echo': async (args) => ({ message: `Hello, ${args.name || 'world'}!` }),
+  'actions.sync': async () => ({ message: '已同步' })
+};
 
-| 方法 | 说明 |
-| --- | --- |
-| `host.tools.list` | 列出宿主 AI 工具与 MCP server 状态（只读） |
-| `host.tools.execute` | 执行一个内置 / MCP 工具（插件工具 `plugin__` 不能经此调用） |
-| `host.tools.pending` | 查询待审批的工具执行 |
-| `host.tools.resolve` | 处理工具审批（需确认时 execute 会挂起） |
+readline.createInterface({ input: process.stdin }).on('line', (line) => {
+  let msg; try { msg = JSON.parse(line); } catch { return; }
+  if (!msg || typeof msg.method !== 'string' || msg.id == null) return;
+  const handler = handlers[msg.params?.handler];
+  if (!handler) return send({ jsonrpc: '2.0', id: msg.id, error: { code: 'HANDLER_NOT_FOUND', message: msg.params?.handler } });
+  Promise.resolve().then(() => handler(msg.params.args || {})).then(
+    (result) => send({ jsonrpc: '2.0', id: msg.id, result: result ?? null }),
+    (err) => send({ jsonrpc: '2.0', id: msg.id, error: { code: err.code || 'PLUGIN_ERROR', message: String(err.message || err) } })
+  );
+});
+```
 
-**MCP / HTTP**
+### 委托执行的 handler 协议（非 SDK）
 
-| 方法 | 说明 |
-| --- | --- |
-| `host.mcp.status` | 查询 MCP server 连接状态 |
-| `host.http.request` | 由宿主代理的 HTTP 请求；不注入宿主凭据、不跟随重定向 |
-| `host.webview.login` | 主进程能力，应用内打开目标站点登录页并取该域 Cookie（含 HttpOnly）。兼容两套参数：Nox 风格（`url` + `cookieUrls`）与 AiVerse 风格（`loginUrl` + `targetDomain` / `cookieName` / `timeoutMs`）；返回 `{ url, finalUrl, cookies }`（进程侧比页面桥多一个 `finalUrl`）。需用户确认且校验域名白名单，Cookie 用后即清、不落盘；用户取消时抛 `LOGIN_CANCELED` |
-
-进程侧还可用 `host.fs.*`（`read` / `write` / `list` / `delete` / `stat` / `mkdir` / `rename` / `copy` / `append` / `readBinary` / `writeBinary`）、`host.bash`、`host.notify`、`host.tip`、`host.shizuku.exec`、`host.overlay.*`、`host.terminal.*`、`host.secrets.*` 等方法，与页面桥能力一一对应（见下节）。
+被委托执行工具的 handler 会收到 `operation` 为 `start` / `next` / `cancel` 的请求，响应格式见[委托工具执行](#委托工具执行)。
 
 ---
 
-## 页面桥
+## 进程侧 host.* 方法表（87 个）
 
-插件页面（`uiEntries` 的 `page`、`workspaceTools` 的 `pageFile`、`configPage`、overlay 的 `page`）由宿主 WebView 加载，通过页面桥调用宿主能力。页面里引入：
+进程用 `{"jsonrpc":"2.0","id":"...","method":"host.xxx","params":{...}}` 调用，宿主回 `result` 或 `error`（`error.code` 是稳定错误码，如 `PARAM_MISSING`、`PATH_DENIED`、`TOO_LARGE`、`PLUGIN_INACTIVE`）。方法名与 SDK `HostMethodMap` 一一对应，由 `scripts/check-host-methods.mjs` 校验。
+
+### 文件 `host.fs.*`（11）
+
+路径为当前执行环境的真实绝对路径：本地模式是容器内路径（与终端一致），SSH 模式是远端路径；`~` 展开到 home；裸相对路径挂到工作区根；`data://` 映射到插件自己的数据目录（卸载时清除）。单次读 ≤ 512 KiB，写 ≤ 1 MiB，列表最多 500 项，路径 ≤ 1024 字符，不能修改受保护的根目录。
+
+| 方法 | 入参 | 返回 |
+| --- | --- | --- |
+| `host.fs.read` | `path`，可选 `offset` / `limit`（字节） | `{ content, size, returned, nextOffset, truncated }`；不传 `limit` 且整文件超 512 KiB 报 `TOO_LARGE` |
+| `host.fs.write` | `path`, `content` | `{ ok }` |
+| `host.fs.append` | `path`, `content` | `{ ok }` |
+| `host.fs.list` | `path` | 目录条目列表 |
+| `host.fs.stat` | `path` | 大小、是否目录、修改时间等 |
+| `host.fs.mkdir` | `path` | `{ ok }` |
+| `host.fs.delete` | `path` | `{ ok }` |
+| `host.fs.rename` | `from`, `to` | `{ ok }` |
+| `host.fs.copy` | `from`, `to`, `overwrite`（默认 false） | `{ ok }` |
+| `host.fs.readBinary` | `path` | `{ base64, size }` |
+| `host.fs.writeBinary` | `path`, `base64` | `{ ok }` |
+
+### Shell 与终端（8）
+
+| 方法 | 入参 | 返回 / 说明 |
+| --- | --- | --- |
+| `host.bash` | `command`（≤ 4000 字符），`timeout`（秒，默认 30，上限 300） | `{ output, exitCode, truncated }`；在当前工作区一次性执行 |
+| `host.terminal.run` | `command`, `title`（≤ 120） | `{ tabId, state }`；在共享终端新建标签，页面关闭不停止 |
+| `host.terminal.poll` | `tabId`, `offset` | `{ output, offset, state, exitCode?, truncated }` |
+| `host.terminal.write` | `tabId`, `text`, `appendNewline`（默认 true） | `{ ok }` |
+| `host.terminal.stop` | `tabId` | 发 Ctrl-C；超时则关标签 |
+| `host.terminal.close` | `tabId` | 关闭标签 |
+| `host.terminal.list` | — | 本插件创建的标签及状态 |
+| `host.shizuku.exec` | `command`, `timeout`（秒，默认 120） | `{ output, exitCode, truncated }`；需声明并授权 `shizuku` |
+
+### SSH（2，需声明并授权 `ssh`）
+
+| 方法 | 入参 | 返回 |
+| --- | --- | --- |
+| `host.ssh.list` | — | 使用者已配置的服务器 `[{ id, name }]` |
+| `host.ssh.exec` | `serverId`, `command`, `timeout`（秒，默认 120） | `{ output, exitCode, truncated }`；独立连接，用完即关 |
+
+### 端口映射（3）
+
+| 方法 | 入参 | 返回 |
+| --- | --- | --- |
+| `host.ports.forward` | `requestedPort`（必填），`targetHost`（默认 127.0.0.1），`targetPort`（默认同 requestedPort） | `{ localPort }` |
+| `host.ports.close` | `port`（即 requestedPort） | `{ closed }` |
+| `host.ports.list` | — | `[{ requestedPort, localPort }]` |
+
+进程退出时该插件的全部映射被回收。
+
+### 聊天与会话 `host.chat.*`（17）
+
+全部限定当前工作区。
+
+| 方法 | 入参 | 返回 |
+| --- | --- | --- |
+| `host.chat.listSessions` | `includeSubagents`（默认 false），`limit` | `{ sessions: [...] }` |
+| `host.chat.createSession` | `title?`, `mode?` | `{ session }` |
+| `host.chat.listMessages` | `sessionId`, `limit`, `before` / `after`（时间戳，二选一） | `{ sessionId, messages, hasMore }` |
+| `host.chat.sendMessage` | `sessionId`, `text` | `{ sessionId, accepted }`；真正发送一轮对话 |
+| `host.chat.setDraft` | `sessionId?`, `text`, `append`（默认 false） | `{ accepted }` |
+| `host.chat.stop` | `sessionId` | `{ accepted }` |
+| `host.chat.openSession` | `sessionId` | 跳转到该会话 |
+| `host.chat.getSession` | `sessionId` | `{ session }` |
+| `host.chat.renameSession` | `sessionId`, `title` | `{ ok, session }` |
+| `host.chat.pinSession` | `sessionId`, `pinned` | `{ ok, session }` |
+| `host.chat.deleteSession` | `sessionId` | `{ accepted }` |
+| `host.chat.getRunState` | `sessionId` | `{ sessionId, run }` |
+| `host.chat.waitForRun` | `sessionId`, `timeoutMs` | `{ sessionId, timedOut, run }` |
+| `host.chat.listApprovals` | `sessionId` | `{ tool, question, plan }`，无则为 `null` |
+| `host.chat.resolveToolApproval` | `sessionId`, `requestId`, `choice`（`once` / `allow` / `always` / `reject` / `deny`） | `{ ok }`；不可记忆的请求写 `always` 报 `NOT_REMEMBERABLE` |
+| `host.chat.resolveQuestion` | `sessionId`, `requestId`, `answers: [{ question, selected: [...], customText? }]` | `{ ok }` |
+| `host.chat.resolvePlanApproval` | `sessionId`, `requestId`, `choice` | `{ ok }` |
+
+### 模型句柄 `host.model.*`（7，需声明 `modelAccess`）
+
+插件拿不到 Key；请求经宿主适配器发出并计入对应渠道用量。每个插件最多同时持有 16 个句柄、8 条流；`start` 请求体 ≤ 3 Mi 字符，`read` 单次最多 500 个事件、最长等待 20 秒。
+
+| 方法 | 入参 | 返回 |
+| --- | --- | --- |
+| `host.model.listProviders` | — | `{ providers: [{ id, name, type, enabled, hasKey, isPlugin, isDefault, defaultModel, selectedModel, modelCount }] }`；不含 Key、地址、自定义头、代理 |
+| `host.model.listModels` | `providerId` | `{ providerId, models: [...], truncated? }`；不联网 |
+| `host.model.create` | `providerId`, `model?`, `systemPrompt?`, `params?`, `name?` | `{ handle }`；`params` 支持 `temperature`、`maxOutputTokens`、`reasoningEffort` |
+| `host.model.start` | `handleId`, `messages`, `tools?`, `systemPrompt?`, `params?` | `{ streamId }` |
+| `host.model.read` | `streamId`, `cursor`（默认 0）, `maxEvents`, `waitMs` | `{ streamId, events, cursor, done, status?, final?, error? }`；事件类型 `text` / `reasoning` / `retry` / `keySwitch` / `usage` |
+| `host.model.cancel` | `streamId` | `{ ok }` |
+| `host.model.close` | `handleId` | `{ ok }` |
+
+### 插件提供商维护 `host.providers.*`（5）
+
+只作用于调用方插件自己通过 `contributes.providers` 注册的提供商。
+
+| 方法 | 入参 | 说明 |
+| --- | --- | --- |
+| `host.providers.listModels` | `providerId` | 该提供商当前模型列表 |
+| `host.providers.addModel` | `providerId`, `model`, `options.contextTokens?` | 追加模型，重复视为成功；无选中模型时自动选中 |
+| `host.providers.deleteModel` | `providerId`, `model` | 删除；删的是选中模型时回退 |
+| `host.providers.setModelContext` | `providerId`, `model`, `contextTokens` | 设置上下文窗口 |
+| `host.providers.setApiKey` | `providerId`, `apiKey` | 单 Key，空串清除；只加密落盘、不回显 |
+
+### 宿主工具（4）
+
+| 方法 | 入参 | 说明 |
+| --- | --- | --- |
+| `host.tools.list` | `includeSchema`（默认 false） | 宿主 AI 工具与 MCP server 状态（只读） |
+| `host.tools.execute` | `name`, `arguments`, `timeoutMs?`, 会话上下文 | 执行内置 / MCP 工具；`plugin__` 工具与需要会话的工具不允许；受权限策略约束，需确认时挂起等使用者处理 |
+| `host.tools.pending` | `sessionId` | 本插件发起的待审批请求 `{ approval }` |
+| `host.tools.resolve` | `requestId`, `choice` | 回传使用者的选择（仅限本插件发起的请求） |
+
+### 会话源推送 `host.sessionSource.*`（6，需声明 `sessionSources`）
+
+见[会话源协议](#会话源协议)。
+
+### 系统能力（13）
+
+| 方法 | 入参 | 说明 |
+| --- | --- | --- |
+| `host.clipboard.read` | — | `{ text }` |
+| `host.clipboard.write` | `text` | `{ ok }` |
+| `host.share.text` | `text`, `title?` | 系统分享文本 |
+| `host.share.image` | `path`, `title?` | 分享工作区图片（≤ 20 MiB） |
+| `host.share.file` | `path`, `title?` | 分享工作区文件（≤ 20 MiB） |
+| `host.ui.openUrl` | `url`（http / https） | 系统浏览器打开 |
+| `host.webview.login` | `loginUrl`, `targetDomain` / `cookieName` / `timeoutMs`（或 `url` + `cookieUrls`） | 应用内打开登录页并取该域 Cookie（含 HttpOnly）；需使用者确认且校验域名白名单；Cookie 用后即清、不落盘；取消抛 `LOGIN_CANCELED`；返回 `{ url, finalUrl, cookies }` |
+| `host.app.info` | — | `{ packageName, versionName, versionCode, sdkInt, languageTag }` |
+| `host.app.isForeground` | — | 布尔 |
+| `host.log` | `level`, `message`, `tag?` | 写应用日志 |
+| `host.notify` | `title`, `body`, `key?` | 系统通知；每个插件独立 tag，不覆盖他人通知 |
+| `host.tip` | `text`, `title?`, `action?: { label, handler }` | 聊天内提示条；队列有界，同一插件只留最新一条；点击按钮时以 `tool.invoke` 调用 `handler` |
+| `host.http.request` | `url`, `method`（默认 GET）, `headers?`, `body?`, `timeout`（秒） | 宿主代理的 HTTP；不跟随重定向、不注入宿主凭据；响应体最多 1 MiB；有 body 未设 Content-Type 时按 `application/json`；返回 `{ status, headers, body, truncated }` |
+
+### 密钥存储 `host.secrets.*`（4）
+
+插件私有的加密键值存储，按插件 ID 隔离。
+
+| 方法 | 入参 | 返回 |
+| --- | --- | --- |
+| `host.secrets.get` | `key` | `{ value }`，不存在为空串 |
+| `host.secrets.set` | `key`, `value` | `{ ok }` |
+| `host.secrets.delete` | `key` | `{ ok }` |
+| `host.secrets.list` | — | `{ keys: [...] }`，只返回键名 |
+
+### 浮层 `host.overlay.*`（4，需声明并授权 `overlay`）
+
+| 方法 | 入参 | 说明 |
+| --- | --- | --- |
+| `host.overlay.create` | `surface`（清单里的 surface id），可选位置 / 尺寸 | 显示一个已声明的浮层 |
+| `host.overlay.update` | `overlayId`, 尺寸 / 位置 | 更新 |
+| `host.overlay.close` | `overlayId` 或 `surface` | 关闭 |
+| `host.overlay.postMessage` | `overlayId` 或 `surface`, `payload` | 发给浮层页面 |
+
+浮层页面的消息会以 `overlay.message` handler 回到进程。
+
+### 原生授权卡片 `host.permissions.*`（2）
+
+| 方法 | 入参 | 返回 |
+| --- | --- | --- |
+| `host.permissions.request` | `title`（≤ 200）, `operation`（对象，≤ 8000 字符，`kind` 用于卡片标注）, `timeoutMs`（1 秒～10 分钟，默认 2 分钟） | `{ decision }`：`allow` / `deny` / `cancel`；超时 `reason: "timeout"` |
+| `host.permissions.cancel` | `requestId` | 取消 |
+
+卡片由 App 显示并标注来源插件，只对本次有效，不产生永久授权，也不能覆盖宿主工具的 DENY / PLAN；工作区切换、会话移除或插件停用时自动取消。
+
+### MCP 与诊断（2）
+
+| 方法 | 说明 |
+| --- | --- |
+| `host.mcp.status` | MCP server 连接状态 |
+| （`host.tools.list` 已含） | — |
+
+---
+
+## 页面桥（91 个分支）
+
+插件页面（槽位 `page`、`workspaceTools.pageFile`、`configPage`、overlay `page`）由宿主 WebView 加载，资源只经虚拟域提供：
+
+- `https://appassets.androidplatform.net/plugin/` → 插件安装目录；
+- `https://appassets.androidplatform.net/__aicode/` → 宿主 UI 资产；
+- 不暴露本地文件系统。
+
+页面 CSP：脚本只允许包内与内联；样式、图片、字体允许 https；`connect-src` 允许 http / https；**禁止 iframe、object、远程脚本**；页面资源不走浏览器缓存，插件更新后不会继续用旧内容。
+
+### 引入与调用
 
 ```html
 <script src="/__aicode/aicode.js"></script>
+<script src="/__aicode/vue.global.prod.js"></script>
+<script src="/__aicode/aicode-ui-vue.js"></script>
+<link rel="stylesheet" href="/__aicode/ui.css">
 ```
 
-页面资源只经虚拟域加载：`/plugin/` 映射插件安装目录，`/__aicode/` 提供宿主 UI 资产，**不暴露本地文件系统**。
-
-### 调用方式
-
-所有方法返回 Promise。核心入口是 `window.aicode.call(method, params)`，常用的能力都封装成了命名空间：
+宿主统一暴露 `window.aiverse`，并提供同对象别名 `window.aicode`（旧页面兼容）。所有方法返回 Promise；底层入口是 `window.aicode.call(method, params)`。失败时 reject 的 Error 带 `code`（与进程侧错误码一致）。
 
 ```js
 const ctx = await window.aicode.context();
 await window.aicode.toast('已同步');
 const out = await window.aicode.bash('ls -1', { timeout: 10 });
 await window.aicode.ui.openUrl('https://example.com');
+window.aicode.events.on((event) => console.log(event.name, event.payload));
 ```
 
-宿主页面桥统一暴露 `window.aiverse`，并为兼容旧页面提供别名 `window.aicode`（两者指向同一对象）。`window.aicode.events.on(handler)` 用于监听插件进程与宿主推送的事件，返回取消订阅函数。
-
-### 方法表
-
-| 命名空间 / 方法 | 说明 |
-| --- | --- |
-| `aicode.context()` | 读取页面上下文 |
-| `aicode.toast(message)` | 弹 toast |
-| `aicode.tip(options)` | 在对话内显示可关闭提示条（可带点击回调） |
-| `aicode.app.info()` / `aicode.app.isForeground()` | 应用信息 / 前后台状态 |
-| `aicode.ui.close()` / `openUrl(url)` / `setOverlay(visible, rect)` / `onBack(handler)` | 关闭页面、打开链接、页面内全屏弹层、注册返回处理 |
-| `aicode.webview.login(options)` | 应用内打开目标站点登录页并取该域 Cookie（含 HttpOnly），返回 `{ url, cookies }`；需用户确认且校验域名白名单，Cookie 用后即清、不落盘。进程侧对应 `host.webview.login`，返回值多一个 `finalUrl` |
-| `aicode.fs.read/write/list/delete/stat/mkdir/rename/copy/append/readBinary/writeBinary/watch` | 文件操作。路径为执行环境的真实绝对路径；`~` 展开到 home；插件私有数据用 `data://` 虚拟根。`fs.read` 支持可选 `offset` / `limit`（字节）分段读取大文件，返回额外字段 `returned`（本次返回字节数）与 `nextOffset`（下一窗口起点，读到尾等于 `size`）；`size` 始终是文件总字节数，不受 `offset` / `limit` 影响 |
-| `aicode.chat.listSessions/createSession/listMessages/sendMessage/setDraft/stop/openSession/getSession/renameSession/pinSession/deleteSession/getRunState/waitForRun/listApprovals/resolveToolApproval/resolveQuestion/resolvePlanApproval` | 会话与消息；读取范围限定当前工作区 |
-| `aicode.model.listProviders/listModels/create/close/start/read/cancel/stream` | 模型句柄（需 `modelAccess`） |
-| `aicode.tools.list/execute/pending/resolve` | 宿主工具目录与执行；只允许内置 / MCP 工具，受授权策略约束 |
-| `aicode.mcp.status()` | MCP server 状态 |
-| `aicode.http.request(options)` | 宿主代理的 HTTP 请求 |
-| `aicode.clipboard.read()` / `write(text)` | 系统剪贴板 |
-| `aicode.share.text(text, options)` | 系统分享 |
-| `aicode.share.image(path, options)` / `file(path, options)` | 分享工作区图片 / 任意文件 |
-| `aicode.secrets.get/set/delete/list` | 插件私有的加密键值存储；`list` 只返回键名 |
-| `aicode.bash(command, options)` | 在当前工作区执行一次性 Shell 命令，返回 `{ output, exitCode, truncated }` |
-| `aicode.terminal.run/poll/stop/close/write/list` | 共享终端标签：命令后台运行，页面关闭也不停止 |
-| `aicode.shizuku.exec(command, options)` | 经 Shizuku 在 Android 系统执行命令（需声明 `shizuku` 并授权） |
-| `aicode.overlay.create/update/close/self/setDragRegion/moveBy/resize/setVisibilityPolicy/onMessage/postMessage` | 宿主托管的系统浮层 |
-| `aicode.invoke(handler, args)` | 调用同一插件常驻进程的 handler（不支持跨插件） |
-| `aicode.log.write(level, message, options)` | 写宿主日志 |
-| `aicode.applyTheme(variables)` | 应用宿主主题变量到页面 |
-
-### 宿主 UI 资源
-
-`/__aicode/` 下提供宿主内置的 UI 资产，页面可直接引用：
+### 宿主 UI 资产
 
 | 资源 | 用途 |
 | --- | --- |
 | `aicode.js` | 页面桥脚本 |
-| `vue.global.prod.js` | 全局 Vue 构建，供页面写声明式 UI |
-| `aicode-ui-vue.js` | 基于 Vue 的宿主 UI 组件库（需先加载 `vue.global.prod.js`） |
+| `vue.global.prod.js` | 全局 Vue 构建 |
+| `aicode-ui-vue.js` | 宿主 UI 组件库（先加载 Vue） |
 | `ui.css` | 宿主 UI 样式 |
-| `theme.css` | 跟随明暗主题动态生成的 CSS 变量 |
+| `theme.css` | 跟随明暗主题的 CSS 变量 |
 | `eruda.min.js` | 页面内调试控制台 |
-| `markdown/` | Markdown 渲染相关资源 |
+| `markdown/` | Markdown 渲染资源 |
 
-引用示例：
+### 页面专属分支（7）
 
-```html
-<script src="/__aicode/vue.global.prod.js"></script>
-<script src="/__aicode/aicode-ui-vue.js"></script>
-<link rel="stylesheet" href="/__aicode/ui.css">
-```
+| 调用 | 说明 |
+| --- | --- |
+| `aicode.context()` | `{ pluginId, pageId, slot?, sessionId?, path?, isDirectory?, selection?, language?, lineStart?, lineEnd?, version, languageTag, theme, workspaceName, contextKey, visible, home, workspace, dataDir }` |
+| `aicode.toast(message)` | 系统 Toast |
+| `aicode.ui.close()` | 关闭当前页面 |
+| `aicode.ui.onBack(handler)` | 注册返回键处理；后注册先执行，返回 `true` 表示已消费 |
+| `aicode.ui.setOverlay(visible, rect)` | 页面内全屏弹层 |
+| `aicode.invoke(handler, args)` | 调用同一插件进程的 handler（`ui.invoke`）；不支持跨插件 |
+| `aicode.fs.watch(path, recursive, handler)` / `aicode.fs.unwatch(id)` | 订阅工作区内文件变更；页面关闭自动取消 |
 
-页面响应附带 CSP，禁止远程脚本、iframe 与 object；页面资源禁用浏览器缓存，插件覆盖与 APK 更新后 WebView 不会继续用旧内容。
+### 与进程同名的 84 个能力
+
+页面命名空间与进程方法一一对应，入参、返回值与限制相同，只是前缀换成 `aicode.`：
+
+| 命名空间 | 方法 |
+| --- | --- |
+| `aicode.app` | `info()`、`isForeground()` |
+| `aicode.fs` | `read`、`write`、`append`、`list`、`stat`、`mkdir`、`delete`、`rename`、`copy`、`readBinary`、`writeBinary` |
+| `aicode.bash(command, options)` | 同 `host.bash` |
+| `aicode.terminal` | `run`、`poll`、`write`、`stop`、`close`、`list` |
+| `aicode.shizuku` | `exec(command, options)` |
+| `aicode.ssh` | `list()`、`exec(options)` |
+| `aicode.chat` | `listSessions`、`createSession`、`listMessages`、`sendMessage`、`setDraft`、`stop`、`openSession`、`getSession`、`renameSession`、`pinSession`、`deleteSession`、`getRunState`、`waitForRun`、`listApprovals`、`resolveToolApproval`、`resolveQuestion`、`resolvePlanApproval` |
+| `aicode.model` | `listProviders`、`listModels`、`create`、`close`、`start`、`read`、`cancel`，另有页面专属便捷方法 `stream` |
+| `aicode.providers` | `listModels`、`addModel`、`deleteModel`、`setModelContext`、`setApiKey` |
+| `aicode.sessionSource` | `setMessages`、`pushEvent` |
+| `aicode.tools` | `list`、`execute`、`pending`、`resolve` |
+| `aicode.mcp` | `status()` |
+| `aicode.http` | `request(options)` |
+| `aicode.clipboard` | `read()`、`write(text)` |
+| `aicode.share` | `text(text, options)`、`image(path, options)`、`file(path, options)` |
+| `aicode.secrets` | `get`、`set`、`delete`、`list` |
+| `aicode.permissions` | `request(options)`、`cancel(requestId)` |
+| `aicode.overlay` | `create`、`update`、`close`、`postMessage`，另有浮层页面专属 `self()`、`moveBy(dx, dy)`、`resize(width, height, options)`、`setDragRegion(rect)`、`setVisibilityPolicy(policy)`、`onMessage(handler)` |
+| `aicode.tip(options)` | 聊天内提示条 |
+| `aicode.webview` | `login(options)` |
+| `aicode.log` | `write(level, message, options)` |
+| `aicode.ui` | `openUrl(url)` |
+| `aicode.applyTheme(variables)` | 把宿主主题变量写到 `document.documentElement` |
+
+页面**没有**端口映射（`host.ports.*` 仅进程侧）。
+
+### 事件
+
+进程用 SDK `emit(name, payload)`（即 `plugin.event` 通知）推送的事件，宿主转发给同插件已打开的页面：`aicode.events.on(handler)` 收到 `{ name, payload }`；宿主也会推送运行状态（`chat.run.started` / `chat.run.finished`）与页面生命周期（`ui.lifecycle`）事件。返回取消订阅函数。
 
 ---
 
-## 打包、安装与调试
+## 槽位与入口渲染
+
+`uiEntries[].slot` 只接受以下 13 个值：
+
+| `slot` | 位置 | 接受的入口 | 每插件上限 |
+| --- | --- | --- | --- |
+| `settings.general` | 设置页「通用」分组末尾 | 只接受 `page` | 2 |
+| `settings.ai` | 设置页「AI 配置」分组末尾 | 只接受 `page` | 2 |
+| `settings.environment` | 设置页「运行环境」分组末尾 | 只接受 `page` | 2 |
+| `settings.permissions` | 设置页「权限与后台」分组末尾 | 只接受 `page` | 2 |
+| `settings.data` | 设置页「数据与诊断」分组末尾 | 只接受 `page` | 2 |
+| `settings.help` | 设置页「帮助与关于」分组末尾 | 只接受 `page` | 2 |
+| `drawer.footer` | 侧栏底部，浏览器与设置之上 | `page` 或 `handler` | 2 |
+| `chat.header.menu` | 聊天顶栏「更多」菜单底部 | `page` 或 `handler` | 2 |
+| `chat.welcome` | 聊天空态建议区 | `page` 或 `handler` | 2 |
+| `chat.session.menu` | 会话长按菜单 | `page` 或 `handler` | 2 |
+| `files.tree.menu` | 文件树文件 / 目录长按菜单 | 只接受 `handler` | 2 |
+| `editor.selection.menu` | 代码编辑器选中文本后的浮动菜单 | 只接受 `handler` | 2 |
+| `backup.data` | 备份页「选择导出数据」 | 只接受数据选项（仅 `id` / `title` / `icon`） | 1 |
+
+12 个界面槽位已全部接入宿主 UI；入口只在插件启用时出现，排序由宿主决定。`files.tree.menu` 与 `editor.selection.menu` 的动作会带上下文：前者 `path` / `isDirectory`，后者 `selection` / `language` / `lineStart` / `lineEnd`。
+
+`backup.data` 是数据槽：清单解析与安装校验都支持，但宿主目前没有可挂载的导出项，声明后不会显示在备份页。声明它还有两个前置条件：同时声明 `contributes.backup`，且 hooks 里有 `backup.export.before`。
+
+---
+
+## hooks：18 个事件
+
+所有 hook 共用的载荷字段：`runId`、`sessionId`、`mode`、`scope`、`agentName`（可为 null）。仅 `plugin.*` 四个事件的载荷是 `{ pluginId, version, ... }`，且**只派发给事件对应的插件自身**。
+
+### observe（14 个，默认模式）
+
+异步派发，返回值只用于日志，不影响主流程。单个 hook 超时 30 秒。
+
+| 事件 | 时机 | 额外载荷 |
+| --- | --- | --- |
+| `app.started` | App 进程启动完成；常驻插件用它初始化 | `launchId`, `startedAt`, `appVersion`, `process` |
+| `agent.run.started` | 一轮对话开始 | `status`, `toolCalls`, `errorCode` |
+| `agent.run.finished` | 一轮对话结束（成功 / 失败 / 取消） | `status`, `toolCalls`, `errorCode` |
+| `agent.request.started` | 一次模型请求即将发出 | `requestId`, `messageCount`, `toolCount`, `estimatedInputTokens` |
+| `agent.request.finished` | 一次模型响应结束 | `requestId`, `status`, `inputTokens`, `outputTokens`, `toolCalls`, `durationMs`, `stopReason`, `errorCode` |
+| `agent.tool.started` | 工具调用开始执行 | `callId`, `toolName` |
+| `agent.tool.finished` | 工具调用结束 | `callId`, `toolName`, `status`, `durationMs` |
+| `agent.compaction` | 上下文被压缩 | `compacted`, `estimatedInputTokens` |
+| `plugin.installed` | 安装或版本替换完成 | `pluginId`, `version`, `installedAt` |
+| `plugin.enabled` | 启用生效后 | `pluginId`, `version` |
+| `plugin.disabled` | 停用生效前，同步等待（≤ 10 秒） | `pluginId`, `version` |
+| `plugin.uninstalled` | 卸载生效前，安装与数据目录仍可访问，同步等待（≤ 10 秒） | `pluginId`, `version` |
+| `backup.export.before` | 完整备份写入归档前（需 `backup` 且已授权） | `dir`（暂存目录的 `data://` 路径，插件把要随备份导出的文件写进去） |
+| `backup.import.finished` | 还原成功后（需 `backup` 且已授权，且该插件区段非空） | `dir`（暂存目录的 `data://` 路径）、`files`（文件数）、`stats` |
+
+同时运行的 hook RPC 上限 8；同一 hook 连续失败 3 次后熔断 60 秒。
+
+### transform（3 个，必须显式 `mode: "transform"`）
+
+宿主在拦截点等待结果；多个 hook 按顺序串行，每个拿到前一个改写后的值；返回格式错误、超时或异常时保持原值继续。
+
+| 事件 | 载荷 | 可返回 | 超时 |
+| --- | --- | --- | --- |
+| `agent.tool.before` | `callId`, `toolName`, `arguments` | `{ decision: "allow" \| "deny", reason?, arguments?, delegate?: { handler } }` | 单个 10 秒，总计 20 秒 |
+| `agent.tool.after` | `callId`, `toolName`, `status: "success"`, `data` | `{ data }` | 单个 10 秒，总计 20 秒 |
+| `agent.http.before` | `url`, `method`, `headers`, `body` | `{ url?, headers?, body? }` | 单个 3 秒，总计 5 秒 |
+
+- `agent.tool.before` 返回 `deny` 阻止执行；返回 `arguments` 改写参数（改写后重新走完整权限判断）；`delegate` 选择由插件代为执行（见下节）。`reason` ≤ 500 字符。
+- `agent.http.before` 每次实际发送都触发（重试、换 Key 可能重复），插件应保持幂等。敏感请求头在载荷里只以占位符 `{{Token}}` 出现；插件原样回传占位符且 URL 仍指向原 origin 时，宿主才恢复真实值。返回的 `url` ≤ 4096、`headers` ≤ 64 项且单值 ≤ 8192、`body` ≤ 4 MiB。
+- 返回 JSON 整体 ≤ 256 KiB，只接受白名单字段。
+
+### review（1 个，必须 `mode: "review"`）
+
+| 事件 | 载荷 | 可返回 | 超时 |
+| --- | --- | --- | --- |
+| `agent.permission.review` | `callId`, `toolName`, `arguments`, `appForeground` | `{ decision: "allow" \| "deny" \| "pass", reason? }` | 5 分钟 |
+
+只在宿主判定需要使用者确认（ASK）后、弹窗前运行；按插件顺序逐个询问，`allow` / `deny` 立即生效，`pass` 交给下一个，全部 `pass` 则回到 UI 确认。插件**不能审核自己提供的工具**。
+
+---
+
+## 委托工具执行
+
+`agent.tool.before` 返回 `delegate: { handler: "tools.remote" }` 可把这次工具调用交给插件执行。before handler 只选择执行方，不应在这里执行；宿主收齐最终参数并重新完成权限与模式检查后，才以 `tool.invoke` 调用该 handler，受原工具相同的权限边界约束，不扩大 PLAN / DENY 的权限。首个合法委托固定归属其插件、版本与 handler，后续 hook 仍可改参数或拒绝，但不能抢占执行方。委托保留原工具卡片、进度与 started / finished 通知，不创建本地文件修改检查点。
+
+执行 handler 收到的 `args`：
+
+| `operation` | 字段 |
+| --- | --- |
+| `start` | `executionId`, `runId`, `callId`, `toolName`, `arguments`（最终参数） |
+| `next` | `executionId`, `runId`, `callId`, `toolName` |
+| `cancel` | 同 `next` |
+
+响应必须回传相同 `executionId`，`type` 取：
+
+```json
+{ "executionId": "...", "type": "progress", "chunk": "读取中…" }
+{ "executionId": "...", "type": "pending" }
+{ "executionId": "...", "type": "completed", "data": { ... } }
+{ "executionId": "...", "type": "error", "message": "..." }
+```
+
+约束：`next` 长轮询约 25 秒，单次 RPC 上限 35 秒；同一 `executionId` 不得重复启动或并发读取；单条进度 ≤ 64 Ki 字符；宿主总执行上限 30 分钟，异常或取消后最多等 2 秒发 `cancel`；完成后的执行标识在进程内保留 31 分钟用于拒绝重复启动。插件停用、更新、执行错误、超时或取消都不会回退到本地工具。
+
+使用 SDK 的 `toolDelegate` 包装：异步生成器 `yield` 进度文本，`return` 最终 JSON，抛异常表示失败；需要取消的网络请求或子进程应监听 `signal`。
+
+```ts
+import { definePlugin, toolDelegate } from '@jieapi/plugin-sdk';
+
+definePlugin({ handlers: {
+  'hooks.route': (p) => p.toolName === 'readFile' ? { delegate: { handler: 'tools.remote' } } : {},
+  'tools.remote': toolDelegate(async function* ({ arguments: args, signal }) {
+    yield 'Reading remote file';
+    const response = await fetch(String(args.path), { signal });
+    if (!response.ok) throw new Error(`Read failed: ${response.status}`);
+    return { content: await response.text() };
+  })
+} });
+```
+
+---
+
+## 会话源协议
+
+宿主以 `ui.invoke` 调用 `sessionSources[].handlers` 里声明的 handler 名，单次超时 60 秒（`refresh` 20 秒）。
+
+### 宿主 → 插件
+
+| handler | `args` | 插件应返回 |
+| --- | --- | --- |
+| `listSessions` | `sourceId`, `offset: 0`, `limit: 200` | `{ sessions: [{ sessionId, title, status?, running?, updatedAt?, hostName?, workspaceTitle?, group?, capabilities?, providerId?, model?, executionMode? }], errors?: [{ message }] }` |
+| `readSession` | `sourceId`, `sessionId`, `cursor?`, `maxMessages`（1–100） | `{ sessionId, title?, status?, hasMore?, messages: [{ id, role?, createdAt?, status?, blocks: [...] }] }` |
+| `sendMessage` | `sourceId`, `sessionId`, `message`（≤ 32000）, `operationId`（幂等键） | 任意 JSON，表示已接受 |
+| `interruptSession` | `sourceId`, `sessionId` | 任意 JSON |
+| `createSession` | 由插件自定义 | 任意 JSON |
+| `refresh` | `sourceId` | 立即返回，随后用 `host.sessionSource.setSessions` 异步推送 |
+| `sessionSource.follow` | `sessionId` | 开始实时跟随时调用；插件随后用 `pushEvent` 推增量 |
+| `sessionSource.unfollow` | `sessionId` | 离开会话时调用 |
+
+`sessionSource.follow` / `unfollow` 不在清单里声明，宿主直接按这两个名字调用进程 handler；未实现时静忽略并退化为轮询。
+
+消息块 `blocks[].type`：`text`（`text`）、`reasoning`（`text`）、`tool`（`name`, `callId`, `status`, `input`, `output`）、`attachment`（`kind`, `name`, `mimeType`, `path`）、`notice`（`text`）；未知类型按 `text` 处理。
+
+### 插件 → 宿主（`host.sessionSource.*`）
+
+| 方法 | 入参 |
+| --- | --- |
+| `setSessions` | `sourceId`, `sessions`（≤ 1000，字段同上） |
+| `setLoading` | `sourceId`, `loading` |
+| `setError` | `sourceId`, `error`（字符串或对象，≤ 1000） |
+| `setThinking` | `sourceId`, `sessionId`, `visible`, `text?`（≤ 200） |
+| `setMessages` | `sourceId`, `sessionId`, `page: { messages: [...], hasMore? }`, `revision?` |
+| `pushEvent` | `sourceId`, `sessionId`, `type`: `message` \| `turn-end` \| `tool-start` \| `tool-output` \| `tool-end`（`tool-*` 须带 `callId`） |
+
+---
+
+## 打包、安装、侧载与依赖
 
 ### 打包
 
-在插件目录中执行，注意命令末尾的 `.`（保证 `plugin.json` 位于压缩包根目录）：
-
 ```bash
 cd demo-kit
-zip -r ../demo-kit-1.0.0.zip .
-```
-
-容器中未安装 `zip` 时可用 Python：
-
-```bash
+zip -r ../demo-kit-1.0.0.zip .          # 注意末尾的 .
 python3 -c "import shutil; shutil.make_archive('../demo-kit-1.0.0', 'zip', '.')"
 ```
 
-打包后检查压缩包根目录应为：
-
-```text
-demo-kit-1.0.0.zip
-├── plugin.json
-├── dist/
-├── schemas/
-└── ...
-```
-
-若打开 zip 后看到的是 `demo-kit/plugin.json`，说明多嵌套了一层目录，导入时会提示压缩包根目录里没有 `plugin.json`。建议排除 `node_modules`、`.git`、构建缓存和本地测试数据；依赖通过 `runtime.dependencies` 声明，由使用者点「准备依赖」安装，或由作者在发布前 bundle 进入口。
+压缩包根目录必须直接有 `plugin.json`；若打开后看到的是 `demo-kit/plugin.json`，说明多嵌套一层。建议排除 `node_modules`、`.git`、`.venv`、构建缓存与本地测试数据。
 
 ### 安装
 
-打开「设置 → 插件」，点右上角 **+** 导入 `.zip`。安装确认页会列出插件提供的能力，确认后启用。同一 `id` 的新版本会覆盖安装；停用只关闭能力、不删除数据；卸载会清理插件目录和 `data://` 数据。
+「设置 → 插件 → 右上角 +」导入 `.zip`：解压校验 → 安装预览（列出全部贡献与授权项）→ 确认 → 写入 `plugins/<id>/`。同一 `id` 的新版本覆盖安装；停用只关闭能力、不删数据；卸载删除插件目录与 `plugins/data/<id>/`（即 `data://`）。
 
-### 开发者模式
+### 开发者侧载
 
-反复打包导入效率低时，使用开发者侧载：
+1. 「设置 → 插件 → 右上角设置」开启「开发者侧载」；
+2. 把项目目录放进容器的 `~/.aiverse/plugin-dev/<项目目录>/`（宿主侧为 `filesDir/aiverse/plugin-dev/`），每个目录须含 `plugin.json`；
+3. 回到插件页「开发中」标签，点「安装」或「重载」；保存文件自动重载，下拉可重新扫描。
 
-1. 在「设置 → 插件」点右上角设置按钮，在插件设置中开启「开发者侧载」；
-2. 把项目目录放入容器的 `~/.aiverse/plugin-dev/<项目目录>/`，每个目录须包含 `plugin.json`；
-3. 回到插件页，在「开发中」标签页打开项目详情，点「安装」或「重载」。开启期间保存文件会自动重载，下拉该列表可重新扫描目录。
+侧载打包会跳过 `.git`、`node_modules`、`.venv`、`__pycache__`、`.idea`，只接受普通文件；打包上限 2000 个文件、64 MiB，但安装时仍受上面的安装限制约束。侧载不参与在线更新。远程 SSH 模式下该目录位于远端服务器。
 
-侧载不参与在线更新，普通 `.zip` 导入仍可用；侧载打包会跳过 `node_modules`、`.git` 等目录，但最终仍受安装限制约束。远程 SSH 模式下，`~/.aiverse/plugin-dev` 位于远端服务器上。
+### 准备依赖
 
-### 排查清单
+声明了 `runtime.dependencies` 时，插件详情出现「准备依赖」。宿主在本地容器、插件安装目录里执行固定命令（不接受插件传入）：
+
+| tool | 命令 |
+| --- | --- |
+| `npm` | 有 `package-lock.json` 则 `npm ci`，否则 `npm install --no-audit --no-fund` |
+| `pip` | `python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check -r <file>` |
+
+依赖文件变化（按摘要判断）后需重新准备；容器缺少 node / npm 或 python3 / venv 时会提示去终端「环境安装」。`node_modules` 与 `.venv` 留在插件目录内，进程可直接引用。
+
+---
+
+## 商店、索引与更新
+
+### 索引来源
+
+商店索引地址可在插件设置里添加（支持多个来源），默认指向 `https://raw.githubusercontent.com/yhdmgf/aiverserules/main/index.json`。索引直连拉取，不套镜像；`index.json` ≤ 2 MiB，`schema_version` 必须为 1，条目 ≤ 5000，`id` 全表唯一且符合插件 ID 规则。
+
+| 条目字段 | 约束 |
+| --- | --- |
+| `id` | 合法插件 ID |
+| `name` / `description` | 本地化文本，≤ 120 / 2000 |
+| `author` | 正则 `^[\p{L}][\p{L}\p{N}_-]{0,31}$`，允许中文；**必须等于 `id` 第一段** |
+| `repository` | `https` 且主机为 `github.com` |
+| `version` | 合法语义化版本，不带 `v` 前缀 |
+| `min_app_version` | 合法语义化版本；高于当前 App 版本时商店标记为「不兼容」、不可安装 |
+| `logo` / `homepage` | 必须 `https` |
+| `icon` | 可选，内置图标名 |
+| `license` | 可选 |
+| `tags` | ≤ 4 个且不重复，取值 `provider` / `tool` / `skill` / `agent` / `mcp` / `ui` / `integration` / `other` |
+| `package_url` | 可选，插件包直链 |
+
+「官方」标记按 `author` 是否在官方白名单判定，不是 tag。
+
+### 下载与安装
+
+有条目 `package_url` 时直接下载；否则通过 GitHub Contents API 在该插件仓库 **main 分支 `packages/` 目录**找 `{id}_{version}.zip`（条目无 `version` 时取 `{id}_*.zip` 中最高版本），不回退 GitHub Release。包下载经镜像 `https://gh.aivapp.cn/` 加速，压缩包 ≤ 16 MiB。安装前校验清单 `publisher` 必须等于条目 `author`，清单 `repository` 必须与条目一致，否则拒绝。
+
+### 上传到商店
+
+App 商店页的上传按钮：选择 `.zip` → 首次上传时弹窗填写「作者名」（必填，之后固定复用）→ 以 `multipart/form-data`（`file` + `uploader`）匿名 POST 到 `https://api.aivapp.cn/upload` 进入待审。后续流程在商店服务端完成：人工审核 → 写入仓库 `packages/{id}_{version}.zip` 与 `index.json`（main 分支）。文件名中的 `id` 第一段须为作者名、不能以 `aiverse` 开头。
+
+### 更新
+
+App 启动后静默检查所有已安装插件（逐来源，单个来源失败只跳过）；检测到可升级版本时聊天页底部出现「检测到 N 个插件可更新」提示条；插件管理页「已安装」标签提供「全部更新」，串行完成下载 → 预览 → 校验 → 安装，单个失败不阻断其余。在线更新依赖 `version` 变化，发布新版本务必递增。商店列表变更后需下拉刷新。
+
+---
+
+## 构建工具链与 SDK
+
+### 仓库内的工具
+
+```bash
+cd plugins
+npm install
+node build.mjs                      # 构建全部示例：runtime → dist/main.js，src/pages/*.vue → pages/*.html
+node build.mjs --plugin capability-demo
+node build.mjs --watch
+npm run typecheck:plugins
+npm run check:host-methods          # 宿主 host.* ↔ SDK HostMethodMap
+npm run check:page-bridge           # 页面桥分支 ↔ 页面 SDK 类型
+npm run check:manifests             # 示例清单 ↔ schema
+```
+
+`plugins/template/` 是最小 TypeScript 模板（一个 echo 工具 + 一个配置页），`plugins/schema/plugin.schema.json` 供编辑器校验 `plugin.json`。
+
+### SDK `@jieapi/plugin-sdk`
+
+```ts
+import { definePlugin, hostCall, emit, log, permissions, sessionSource, toolDelegate } from '@jieapi/plugin-sdk';
+
+definePlugin({
+  handlers: {
+    'tools.echo': async (args) => ({ message: String(args.text) }),
+    'hooks.runFinished': async (payload) => { log(`run ${payload.status}`); },
+    'actions.sync': async () => { const r = await hostCall('host.fs.read', { path: 'data://notes.md' }); return { message: 'ok' }; }
+  }
+});
+```
+
+| 导出 | 作用 |
+| --- | --- |
+| `definePlugin({ handlers })` | 启动 stdin 消息循环，按 `params.handler` 路由 `tool.invoke` / `hook.invoke` / `ui.invoke`；每进程只能调用一次 |
+| `hostCall(method, params)` | 调用宿主方法，入参与返回值按 `HostMethodMap` 自动推导 |
+| `emit(name, payload)` | 向同插件已打开页面推送事件（`plugin.event`） |
+| `log(message)` | 写 stderr，宿主转入应用日志 |
+| `permissions.request(options)` / `cancel(requestId)` | 原生授权卡片 |
+| `sessionSource.setMessages(options)` / `pushEvent(options)` | 会话源推送 |
+| `toolDelegate(generator)` | 包装委托执行 handler |
+
+SDK 只做进程侧；页面侧类型通过 `@jieapi/plugin-sdk/page` 与 `@jieapi/plugin-sdk/page/vue` 引入。
+
+---
+
+## 示例插件
+
+| 目录 | 贡献 | 演示内容 |
+| --- | --- | --- |
+| `community.demo-kit` | skills, agents, hooks, tools, workspaceTools | 最小声明式套件 + 项目快照页 |
+| `capability-demo` | tools, uiEntries, shizuku, configPage | 工具 schema、设置页、Shizuku |
+| `ui-gallery` | uiEntries, configPage | 宿主 UI 组件库用法 |
+| `dev-tools` | workspaceTools | 项目工具抽屉：构建 APK、清缓存 |
+| `memory-manager` | uiEntries | 设置页里的记忆管理面板 |
+| `chat-bridge` | uiEntries, hooks | 页面与进程互发事件 |
+| `background-approval` | overlay, hooks | 浮层 + 代审核 |
+| `backup-helper` | backup, hooks, uiEntries | 备份事件与 `backup.data` |
+| `provider-demo` | providers, hooks, tools, configPage | 常驻进程启动本地 OpenAI 兼容服务 |
+| `external-api` | tools, configPage | 调用外部 API 的工具 |
+| `ssh-manager` | hooks, uiEntries, tools | `app.started` 连接服务器并暴露工具 |
+| `team-chat` | modelAccess, uiEntries | 用使用者供应商做群聊 |
+
+---
+
+## 排错对照表
 
 | 现象 | 常见原因 |
 | --- | --- |
 | 压缩包根目录里没有 `plugin.json` | 打包多嵌套了一层目录 |
-| 清单缺少 / 无效字段 | 提示会写出具体路径，按上文逐字段对照 |
-| 此版本不支持的字段 / 内容类型 | 用了未实现的能力；未知字段不会被忽略 |
-| hooks 或 uiEntries 声明了 handler 但未声明 runtime | 带 handler 的贡献均需 `runtime` |
-| `uiEntries` 的 `slot` 无效 | 拼错槽位名会使整个清单无效，按上面 13 个槽位表核对 |
-| `uiEntries` 的 `page` 不是 HTML | `page` 必须指向包内 `.html` / `.htm` |
-| `uiEntries` 同时声明或缺少入口类型 | `page`、`handler` 必须且只能出现一个 |
-| `backup.data` 写了 page / handler / confirm | 该槽位只接受数据选项 |
-| 声明了备份事件但未声明 `contributes.backup` | 安装会被拒绝 |
-| 内容无效 | 技能 / 子代理正文为空、子代理声明了 `provider` / `model`、schema 根不是 `type: object`、MCP 文件无有效 server |
-| 清单引用的文件不存在 | 路径与压缩包实际路径不符，注意大小写 |
-| 路径不安全 | 含 `..`、绝对路径、反斜杠或层级过深 |
-| 文件太大 / 重复文件 | 对照上文大小上限；重复含仅大小写不同 |
+| `UNSUPPORTED_FIELD` / `UNSUPPORTED_CONTRIBUTION` | 清单里有不存在的键；宿主不忽略未知字段 |
+| `FIELD_MISSING: runtime` | 有 tools / hooks / sessionSources，或 uiEntries 带 handler，却没声明 `runtime` |
+| `FIELD_INVALID: contributes` | 写了 `contributes` 但 16 项全空 |
+| `FIELD_INVALID: *.mode` | hook 的 `mode` 与事件模式不一致 |
+| `FIELD_MISSING: contributes.backup` | 声明了 `backup.*` 事件或 `backup.data` 槽位却没声明 `backup` |
+| `FIELD_MISSING: contributes.hooks` | 声明了 `backup.data` 却没有 `backup.export.before` hook |
+| `FIELD_INVALID: uiEntries[i]` | `page` 与 `handler` 不是恰好一个；`settings.*` 写了 handler；动作槽写了 page；`backup.data` 带了 page / handler / confirm |
+| `FIELD_INVALID: uiEntries[i].slot` | 同一槽位超过 2 条（`backup.data` 超过 1 条） |
+| `API_INCOMPATIBLE` | `pluginApi` 范围不包含 `1.0.0` |
+| `FILE_MISSING` | 清单引用的文件不存在或不在包内，注意大小写 |
+| `CONTENT_INVALID` | 技能 / 子代理正文为空；子代理声明了 `provider` / `model`；schema 根不是 `type: object`；MCP 文件无 server；文件超过类型上限 |
+| `PLUGIN_RUNTIME_UNAVAILABLE` | 容器未安装 / 未初始化，先用「终端」初始化 |
+| `METHOD_UNKNOWN` | 调用了不存在的 `host.*`；用 `npm run check:host-methods` 对账 |
+| `MODEL_ACCESS_NOT_DECLARED` / `SHIZUKU_NOT_DECLARED` / `SSH_NOT_DECLARED` / `OVERLAY_NOT_DECLARED` | 未声明对应授权型贡献 |
+| `SHIZUKU_NOT_READY` / `SHIZUKU_NOT_AUTHORIZED` / `SSH_NOT_AUTHORIZED` / `OVERLAY_DENIED` / `OVERLAY_SYSTEM_PERMISSION_MISSING` | 使用者未在插件详情开启授权，或系统条件不满足（Shizuku 未运行、App 无悬浮窗权限） |
+| `TOO_LARGE` / `PATH_DENIED` / `PATH_INVALID` | 文件超过读写上限、试图修改根目录、路径含非法段 |
+| `TOOL_NOT_ALLOWED` | 经 `tools.execute` 调用了 `plugin__` 工具或需要会话的工具 |
+| `REPOSITORY_MISMATCH` / publisher 校验失败 | 商店条目与包内清单的 `repository` / `author` 不一致 |
 
-日志：插件进程启动、调用失败、hook 超时和浮层创建失败均写入应用日志，打开「设置 → 日志」搜索插件 ID 或 `Plugin` 关键字。handler 可返回 `logs`（最多 50 行、单行 500 字符）主动写日志。调试建议先用最小插件验证清单与运行时，再逐项加能力；改了 `plugin.json` 必须重载或重新导入，宿主不监听清单变化。
-
----
-
-## 发布到商店
-
-插件通过插件索引（`index.json`）分发，插件包统一放在商店仓库 **main 分支的 `packages/` 目录**（文件名 `{id}_{version}.zip`），**不使用 GitHub Release**。整体流程：
-
-1. **上传图标**：在插件商店的发布入口上传插件图标；
-2. **填写作者名**：首次上传时会弹出对话框要求填写「作者名」（uploader），**必填且首次填写后固定**，用于插件所有者校验；
-3. **暂存仓库**：把插件提交为待审条目（`.zip` 文件名建议用 `{id}_{version}.zip`）；
-4. **审核**：提交由**后端人工审核**，通过后才进入商店；
-5. **发布到 main**：审核通过后，后端用 GitHub Contents API 把插件包写入 `packages/{id}_{version}.zip`，并更新仓库根目录的 `index.json` 条目，均提交到 main 分支；
-   > 包文件名 `{id}_{version}.zip` 中的 `id` 第一段必须是作者名、不能以 `aiverse` 开头（`aiverse.*` 为官方保留），版本号用下划线连接且不带 `v` 前缀，例如 `yhdmgf.desktop-pet_1.1.0.zip`；不符该格式会在上传/审核环节被拒。
-5. **进入商店**：客户端从 main 分支拉 `index.json` 列表，再从 `packages/` 下载对应 `{id}_{version}.zip` 安装。
-
-> 客户端只从 main 分支的 `packages/` 下载，仓库或目录不存在时会直接提示未找到（HTTP 404）。更新插件时递增 `version` 并重新走一遍发布流程即可。
->
-> 除上面这条主路径外，`index.json` 条目还支持 `package_url` **直链托管**：服务端把插件包放在任意可直下的 URL 并写进条目，客户端命中该字段就直接下载，不再依赖作者仓库的 `packages/` 目录与命名约定。索引本身改为**直连拉取**，不再套镜像；镜像加速仅用于插件包下载。
-
-### 插件所有者校验
-
-为防止插件 ID 被冒名顶替，商店服务端实施**所有者校验**机制：
-
-- **首次上传**：填写「作者名」（uploader）作为插件所有者标识，记录在待审核队列；
-- **后续更新**：必须匹配首次上传时填写的作者名，否则会被拒绝（HTTP 403「该插件属于其他作者，你不能更新」）；
-- **管理员特权**：管理员登录后台审核时，不受所有者限制，可以更新任何插件；
-- **所有者转移**：管理员可在后台「ID 管理」功能里手动修改插件所有者（转移所有权）。
-
-> 注意：作者名（uploader）和 plugin.json 里的 `author` 字段是两个概念：
-> - `uploader`：上传者标识，用于所有者校验，只在后台审核队列显示；
-> - `author`：插件作者，在商店和客户端显示，记录在 `index.json` 条目里，正则已放宽为 Unicode（`^[\p{L}][\p{L}\p{N}_-]{0,31}$`），可以是中文；仍须与 `id` 第一段一致。
->
-> 两者可以不同（例如：张三开发插件，李四帮忙上传，则 `author=张三`、`uploader=李四`）。
-
-> 说明：上传 → 暂存 → 人工审核 → 写入 `packages/` 与 `index.json` 这条链路运行在插件商店的服务端，不在 App 客户端里；客户端只负责从 `main` 拉取 `index.json` 并下载 `packages/` 里的包。
-
-### index.json 的字段与校验
-
-`index.json` 由商店服务端维护，客户端拉取后按下列规则严格校验，任一条不满足会拒绝整个索引：
-
-| 字段 | 约束 |
-| --- | --- |
-| `schema_version` | 必须为 `1` |
-| 插件条目数 | 不超过上限 `MAX_PLUGINS` |
-| `id` | 符合插件 ID 规则，且全表不得重复 |
-| `author` | 正则 `^[\p{L}][\p{L}\p{N}_-]{0,31}$`（放宽为 Unicode，允许中文作者），且必须与 `id` 第一段（发布者）一致 |
-| `repository` | 必须是 `https` 且 host 为 `github.com` |
-| `version` | 禁止 `v` 前缀，须为合法语义化版本 |
-| `min_app_version` | 须为合法语义化版本 |
-| `logo` / `homepage` | 必须是 `https` |
-| `icon` | 可选，清单内置图标名（如 `zap` / `users`）；没有图片 `logo` 时客户端用它选一个内置图标 |
-| `package_url` | 可选，插件包的直链地址；命中时客户端直接按该地址下载，跳过对作者仓库 `packages/` 的 Release 查找 |
-| `tags` | 取值只能来自 `provider` / `tool` / `skill` / `agent` / `mcp` / `ui` / `integration` / `other`，最多 4 个且不得重复 |
-
-> 「官方」标记不是 `tags` 里的一个值，而是按索引里 `author` 是否在官方白名单判定。
-
-**审计拦截**：上传与审核阶段（商店服务端）会拦截可疑内容，包括路径越界（`..`、绝对路径）、可执行产物，以及代码里的 `eval`、`Runtime`、`su`、`pm install`、`sh -c` 等高危调用。这是商店侧的审核行为，不是客户端安装时的强制校验。
-
-**放行**：Node / Python 的正常能力是放行的，例如 `child_process`、`spawn`、`fs`、`http` 等标准库与 API 的常规使用不算违规——插件本就运行在自己的进程里，靠宿主的授权策略约束危险动作。
-
-**幂等**：重复提交同一 `id` + `version` 的条目是幂等的，不会产生重复条目；更新插件时递增 `version` 再提交即可。
-
-商店索引更新后，在商店页**下拉刷新**即可拉到最新列表。
-
----
-
-### 插件的更新机制
-
-已安装插件的升级由宿主自动检测，无需手动比对版本：
-
-- **启动自动检查**：App 启动后在后台静默检查一次所有已装插件是否有可升级版本。检查按来源逐个进行，单个来源失败只跳过该来源，整个过程异常吞掉，不打扰用户。
-- **主界面提示条**：检测到可升级插件后，聊天页底部出现「检测到 N 个插件可更新」提示条，配高对比的「去安装」按钮。提示条可关闭，关闭后本次启动不再提示；点击按钮跳转到插件管理页。
-- **一键更新全部**：插件管理页「已安装」Tab 提供「全部更新（N）」按钮，串行逐个完成下载 → 预览 → 校验 → 安装。单个插件失败不阻断其余插件，全部结束后提示失败数量。
-
----
-
-## 最小可用插件示例
-
-一个最小但完整的插件：一个 AI 工具 + 一个设置页 + 一句技能。目录结构：
-
-```text
-hello-plugin/
-├── plugin.json
-├── schemas/
-│   └── hello.input.json
-├── dist/
-│   └── main.js
-└── pages/
-    └── panel.html
-```
-
-**plugin.json**
-
-```json
-{
-  "manifestVersion": 1,
-  "id": "community.hello-plugin",
-  "name": { "default": "Hello Plugin", "zh-CN": "问好插件" },
-  "version": "1.0.0",
-  "publisher": "community",
-  "repository": "https://github.com/example/hello-plugin",
-  "description": { "default": "A minimal hello plugin.", "zh-CN": "最小问好插件。" },
-  "license": "MIT",
-  "icon": "package",
-  "engines": { "pluginApi": "^1.0.0" },
-  "runtime": { "type": "javascript", "entry": "dist/main.js" },
-  "contributes": {
-    "tools": [
-      {
-        "id": "hello",
-        "title": { "default": "Hello", "zh-CN": "问好" },
-        "description": { "default": "Return a greeting.", "zh-CN": "返回一句问候。" },
-        "inputSchema": "schemas/hello.input.json",
-        "handler": "tools.hello"
-      }
-    ],
-    "uiEntries": [
-      {
-        "id": "panel",
-        "title": { "default": "Hello Panel", "zh-CN": "问好面板" },
-        "slot": "settings.general",
-        "page": "pages/panel.html",
-        "icon": "book"
-      }
-    ]
-  }
-}
-```
-
-**schemas/hello.input.json**
-
-```json
-{
-  "type": "object",
-  "properties": {
-    "name": { "type": "string", "description": "Who to greet." }
-  },
-  "required": []
-}
-```
-
-**dist/main.js**
-
-```js
-// 与宿主之间的 JSON-RPC 消息循环：读一行、处理、写一行。
-const readline = require('readline');
-
-const handlers = {
-  'tools.hello': async (params) => {
-    const name = (params && params.name) || 'world';
-    return { data: { message: `Hello, ${name}!` } };
-  }
-};
-
-function send(msg) {
-  process.stdout.write(JSON.stringify(msg) + '\n');
-}
-
-const rl = readline.createInterface({ input: process.stdin });
-rl.on('line', (line) => {
-  let msg;
-  try { msg = JSON.parse(line); } catch (e) { return; }
-  if (!msg || typeof msg.method !== 'string') return;
-
-  // 工具调用与 hook 派发都按 handlers 表的键路由。
-  const handler = handlers[msg.method];
-  if (!handler) {
-    if (msg.id != null) {
-      send({ jsonrpc: '2.0', id: msg.id, error: { code: -32601, message: 'method not found' } });
-    }
-    return;
-  }
-  Promise.resolve(handler(msg.params || {})).then(
-    (result) => { if (msg.id != null) send({ jsonrpc: '2.0', id: msg.id, result }); },
-    (err) => {
-      if (msg.id != null) {
-        send({ jsonrpc: '2.0', id: msg.id, error: { code: -32000, message: String(err && err.message || err) } });
-      }
-    }
-  );
-});
-```
-
-**pages/panel.html**
-
-```html
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Hello Panel</title>
-  <script src="/__aicode/aicode.js"></script>
-  <link rel="stylesheet" href="/__aicode/ui.css">
-</head>
-<body>
-  <main style="padding:16px; font-family: system-ui, sans-serif;">
-    <h2>问好插件</h2>
-    <p id="ctx">读取上下文中…</p>
-    <button id="greet">打个招呼</button>
-  </main>
-  <script>
-    (async () => {
-      try {
-        const ctx = await window.aicode.context();
-        document.getElementById('ctx').textContent = '工作区已就绪';
-      } catch (e) {
-        document.getElementById('ctx').textContent = '上下文不可用：' + e.message;
-      }
-      document.getElementById('greet').addEventListener('click', async () => {
-        await window.aicode.toast('Hello from plugin!');
-      });
-    })();
-  </script>
-</body>
-</html>
-```
-
-打包后即可在「设置 → 插件」导入，或放入 `~/.aiverse/plugin-dev/hello-plugin/` 用开发者模式侧载。
-
----
-
-## 容易踩的坑
-
-- **slot 拼错致清单无效**：`slot` 只接受上文 12 个值，写错（如 `settings.General`、`drawer_footer`）会让整个 `uiEntries` 判为无效并拒绝安装。
-- **contributes 全空无效**：`contributes` 必须至少有一项贡献，空对象会被拒绝。
-- **最多 2 条 uiEntries**：每个插件最多声明 2 条 `uiEntries`（`backup.data` 最多 1 条），超出在安装时拒绝。
-- **backup.data 不能带 page**：`backup.data` 槽位只接受数据选项（`id` / `title` / `icon`），写 `page` / `handler` / `confirm` 都无效。
-- **声明 tools 必须 runtime**：有 `tools`、`hooks`，或 `uiEntries` 带 `handler` 时必须声明 `runtime`，否则 `FIELD_MISSING`。
-- **页面文件必须存在**：`page` / `pageFile` / `configPage` / overlay `page` 指向的 HTML 必须真实存在于包内，且是 `.html` / `.htm`。
-- **常驻插件 resident:true**：需要长期监听 `app.started`、维持 provider 兼容服务或保持状态的服务型插件，应把 `runtime.resident` 设为 `true`，否则进程可能被空闲回收。
-- **改版本号才触发更新**：在线更新依赖 `version` 变化；发布更新时务必递增版本号。
-- **商店索引更新后下拉刷新**：索引更新后商店列表不会自动变化，需手动下拉刷新。
-- **子代理别绑 provider / model**：插件子代理声明 `provider` 或 `model` 会被拒绝，一律继承父会话。
-- **runtime 进程依赖 Linux 容器**：`runtime` 声明的入口是跑在宿主内置 Linux 容器里的独立进程（Node / Python）。**容器未安装/未初始化时进程无法启动**，所有经 runtime 的调用（`tool.invoke`、`hook`、`ui.invoke`）都会返回 `PLUGIN_RUNTIME_UNAVAILABLE`，而纯页面型插件（无 runtime）不受影响。遇到这个错误先确认设备上「终端」功能已把容器初始化好，别急着改插件代码。
-- **插件 ID 第一段必须是作者名**：`id` 形如 `作者名.插件名`，宿主强制校验 `id` 第一段等于 `publisher`（见 [`id` 与 `publisher`](#id-与-publisher)）。`aiverse.*` 是官方保留命名空间，第三方插件用它会被商店判为冒充官方并拒绝。发布包文件名也须是 `作者名.插件名_版本号.zip`。
+日志：进程启动、调用失败、hook 超时与熔断、浮层创建失败都写入应用日志，「设置 → 日志」搜索插件 ID 或 `Plugin`。handler 返回 `logs` 可主动写日志。修改 `plugin.json` 后需重载或重新导入，宿主不监听已安装插件的清单变化。
