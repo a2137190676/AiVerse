@@ -29,7 +29,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,16 +71,13 @@ import com.aiverse.feature.agent.presentation.AgentAttachment
 import com.aiverse.feature.workspace.domain.FileAccessProvider
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.ChevronRight
-import compose.icons.feathericons.Download
 import compose.icons.feathericons.FileText
 import compose.icons.feathericons.Image
 import compose.icons.feathericons.Maximize
 import compose.icons.feathericons.Music
-import compose.icons.feathericons.Share2
 import compose.icons.feathericons.Video
 import java.io.File
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** 附件缩略图边长：一行一个文件时左侧的小图，够看清是截图还是照片即可。 */
@@ -328,8 +324,8 @@ private fun InlineVideoAttachment(
 
 /**
  * 消息气泡里的图片大图卡（issue #397，沿用 #238 设计）：有界卡片按 Fit 展示，竖图 / 长截图不裁切，
- * 点图进现有全屏查看器；卡下保留名称 · 大小 · 路径说明，操作条接保存到相册与系统分享。
- * 取源或解码失败回退紧凑缩略图行；工具卡片（compact=true）不走这里。
+ * 点图进现有全屏查看器；卡下保留名称 · 大小 · 路径说明。保存 / 分享 / 插入聊天统一收进消息「更多」菜单，
+ * 不在卡内常驻操作条。取源或解码失败回退紧凑缩略图行；工具卡片（compact=true）不走这里。
  */
 private sealed interface InlineImageLoad {
     object Loading : InlineImageLoad
@@ -345,7 +341,6 @@ private fun InlineImageAttachment(
     val viewer = LocalImageViewer.current
     val context = LocalContext.current
     val fileAccess = LocalChatFileAccess.current
-    val scope = rememberCoroutineScope()
     val t = LocalUIDensityTokens.current
 
     val state by produceState<InlineImageLoad>(InlineImageLoad.Loading, attachment) {
@@ -378,7 +373,7 @@ private fun InlineImageAttachment(
                             attachment.fileName
                         )
                     ) { viewer.show(attachment.toViewerRequest()) },
-                contentAlignment = Alignment.Center
+                contentAlignment = if (isUser) Alignment.CenterEnd else Alignment.CenterStart
             ) {
                 val ready = state as? InlineImageLoad.Ready
                 if (ready != null) {
@@ -398,54 +393,6 @@ private fun InlineImageAttachment(
             }
         }
         MediaAttachmentCaption(attachment = attachment, isUser = isUser)
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            ImageActionChip(
-                icon = FeatherIcons.Download,
-                label = stringResource(R.string.chat_attachment_save)
-            ) {
-                scope.launch { saveImageAttachment(context, attachment, fileAccess) }
-            }
-            ImageActionChip(
-                icon = FeatherIcons.Share2,
-                label = stringResource(R.string.chat_attachment_share)
-            ) {
-                scope.launch { shareAttachment(context, attachment, fileAccess) }
-            }
-        }
-    }
-}
-
-/** 图片卡下方的轻量操作按钮：图标 + 文案，圆角浅色底。 */
-@Composable
-private fun ImageActionChip(
-    icon: ImageVector,
-    label: String,
-    onClick: () -> Unit
-) {
-    Surface(
-        shape = RoundedCornerShape(Spacing.sm),
-        color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier
-            .clip(RoundedCornerShape(Spacing.sm))
-            .clickable(onClick = onClick)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-            modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs)
-        ) {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = Brand.IconGray,
-                modifier = Modifier.size(16.dp)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
     }
 }
 
