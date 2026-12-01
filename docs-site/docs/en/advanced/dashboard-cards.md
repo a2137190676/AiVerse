@@ -234,6 +234,24 @@ Provider API key
 
 Provider base URL
 
+`AIVERSE_PROVIDER_ID`
+
+`prov_1a2b`
+
+Provider record ID
+
+`AIVERSE_PROVIDER_DEFAULT_MODEL`
+
+`gpt-4o`
+
+Default model for new sessions
+
+`AIVERSE_PROVIDER_SELECTED_MODEL`
+
+`gpt-4o-mini`
+
+Currently selected model
+
 #### Custom Script Parameters (Panel / DIY Scripts)
 
 In "Provider edit → Panel (DIY)" you can configure any number of custom script parameters (Key-Value). When the panel script runs, each parameter is injected into the script's environment as `AIVERSE_KEY_`:

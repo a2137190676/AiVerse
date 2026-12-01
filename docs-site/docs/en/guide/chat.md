@@ -101,13 +101,33 @@ A workspace is the project root the AI operates in, and the AI's code reads/writ
 
 Typing `/` in the input box pops up a command menu, with **built-in commands listed first (alphabetically) and skills after them (also alphabetically)**. When there are many commands, you can scroll up and down inside the menu; continuing to type the command name filters the list, and tapping an entry completes it into the input box.
 
-Built-in commands:
+Built-in commands (some added in **1.0.6**; the menu lists them alphabetically):
+
+Conversation and goals:
 
 -   `/compress`: manually triggers context compression for the current session.
 -   `/init`: has the AI analyze the current workspace's codebase and generate or improve the project rules file `AGENTS.md` (improving `CLAUDE.md` when the project root already has `CLAUDE.md` but no `AGENTS.md`). You can pass arguments to specify focus areas, e.g. `/init focus on testing and release process`.
 -   `/usage`: view today's and cumulative call counts, token usage, and estimated cost (global statistics, across sessions).
 -   `/goal`: set / view / pause / resume / clear the current session's ongoing goal, with the AI autonomously looping toward it until achieved or the budget runs out. See [Session Goals](https://www.aivapp.cn/guide/goal).
 -   `/schedule`: create, list, enable, disable, or delete scheduled tasks; see [Scheduled Tasks](#scheduled-tasks-schedule).
+-   `/new`: start a new blank session.
+-   `/export`: export the current session as a Markdown file.
+
+Help:
+
+-   `/help`: searches the AiVerse docs site to answer a question, rewriting keywords and citing sources. You can include the question directly, e.g. `/help how to configure MCP`.
+
+Navigation and toggles (open the matching page or toggle the switch immediately; nothing is sent to the model):
+
+-   `/terminal`: open the terminal.
+-   `/git`: open the Git page; two sub-commands live under it: `/git close-issue <n>` closes the given issue (e.g. `/git close-issue #12`) and `/git merge-pr <n>` merges the given Pull Request (e.g. `/git merge-pr #8`), each asking for confirmation first.
+-   `/mcp`: open MCP server settings.
+-   `/skills`: open skill management.
+-   `/thinking`: open the thinking-effort sheet.
+-   `/models`: open the model picker.
+-   `/web-search`: toggle web search on / off.
+-   `/web-search-list`: open search provider settings.
+-   `/workspace`: open the workspace switcher.
 
 Skills:
 

@@ -72,11 +72,11 @@ AiVerse 自身不提供模型，需要先接入一个模型服务。
 
 ## 4. 开始对话
 
-在输入框输入内容后点击发送。输入框下方工具栏最左侧的模式按钮可以在 BUILD、PLAN、AUTO 之间切换，区别见[四种模式](https://www.aivapp.cn/guide/modes)。
+在输入框输入内容后点击发送。输入框下方工具栏最左侧的模式按钮可以在 BUILD、PLAN、AUTO、EXPERT 之间切换，区别见[四种模式](https://www.aivapp.cn/guide/modes)。
 
 ## 实用贴士
 
 - 在主页空会话中选择的模型将被记录为新会话的默认模型，后续新建会话自动沿用。
 - 识图、生图与标题总结支持独立指定专属模型，详见[默认模型](https://www.aivapp.cn/guide/default-models)。
 - AI 修改代码前会自动创建快照，支持一键安全回滚，详见[检查点与撤销](https://www.aivapp.cn/guide/checkpoint)。
-- 执行编译等耗时任务前，建议开启[软件权限](https://www.aivapp.cn/guide/app-permissions)中的后台运行保活，防止系统在切换后台时终止进程。
+- 执行编译等耗时任务前，建议开启[后台运行](https://www.aivapp.cn/guide/background-run)中的后台运行保活，防止系统在切换后台时终止进程。

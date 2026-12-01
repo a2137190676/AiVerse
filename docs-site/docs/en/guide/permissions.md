@@ -15,7 +15,7 @@ When denied by a permission rule, the prompt the AI receives includes the **matc
 
 In addition, the system has a built-in whitelist: a small set of completely harmless, read-only commands that spawn no child processes (`ls`, `pwd`, `cat`, `grep`, `ps`, `top`, `git status`, etc.) are allowed directly without a prompt.
 
-Exceptions: the `Shizuku` tool (operating the host Android system directly) is high-risk — every command pops up for confirmation, "Always allow" is not supported, and the built-in whitelist does not apply; `ShizukuControl` (controlling the phone directly, such as opening apps, taking screenshots, simulating taps) is even higher-risk, forcing confirmation every time, not exempt even by "Disable safety interception", and it requires the overlay permission. See [Shizuku Tools](https://www.aivapp.cn/guide/shizuku) for details on both.
+Exceptions: the `Shizuku` tool (operating the host Android system directly) is high-risk — every command pops up for confirmation, "Always allow" is not supported, and the built-in whitelist does not apply; The phone-control tool `PhoneControl` (operating the phone through the accessibility service, e.g. opening apps, reading the screen, tapping, typing) is not governed by this page; its confirmation policy is configured separately under "Settings → Phone Control" (ask every time / skip for this task / never ask), and "Disable safety interception" has no effect on it. See [Shizuku Tools](https://www.aivapp.cn/guide/shizuku) for `Shizuku`, and the "Phone Control" section on that page for `PhoneControl`.
 
 ## Authorization with Parallel Sessions
 
@@ -38,8 +38,8 @@ Each rule shows a decision icon (a checkmark for allow, a cross for deny), the t
 
 There is a "Disable safety interception" switch at the top of the page, off by default.
 
--   Off (default): AUTO mode still blocks catastrophic deletions — `rm` on the root directory, critical system directories (`/etc`, `/usr`, etc.), the workspace root directory, or the user home directory are rejected outright. Commands that cannot be judged statically and look destructive (such as `rm -rf $(...)`, `cat > /etc/xxx`) — those containing command substitution, sub-shells, or absolute-path redirections — are also blocked (the deletion target cannot be confirmed). At the same time, under AUTO the `Shizuku` and `ShizukuControl` tools still pop up for confirmation one by one (they are not exempted by "allow everything"). This is the bottom line against accidental deletion.
--   On: in AUTO mode even this layer of interception is removed, all commands are allowed, and the `Shizuku` tool no longer prompts. Note that "Shizuku cannot be remembered" is not affected by this switch: under BUILD mode it is still confirmed one by one and cannot be remembered. `ShizukuControl` is stricter still: even "Disable safety interception" cannot exempt it, and it always forces confirmation every time. Safety interception under BUILD / PLAN modes is unaffected.
+-   Off (default): AUTO mode still blocks catastrophic deletions — `rm` on the root directory, critical system directories (`/etc`, `/usr`, etc.), the workspace root directory, or the user home directory are rejected outright. Commands that cannot be judged statically and look destructive (such as `rm -rf $(...)`, `cat > /etc/xxx`) — those containing command substitution, sub-shells, or absolute-path redirections — are also blocked (the deletion target cannot be confirmed). At the same time, under AUTO the `Shizuku` tool still pops up for confirmation every time (not exempted by "allow everything"); whether `PhoneControl` asks depends only on the "Phone Control" settings. This is the bottom line against accidental deletion.
+-   On: in AUTO mode even this layer of interception is removed, all commands are allowed, and the `Shizuku` tool no longer prompts. Note that "Shizuku cannot be remembered" is not affected by this switch: under BUILD mode it is still confirmed one by one and cannot be remembered. `PhoneControl` is not affected by this switch and always follows the confirmation mode set on the "Phone Control" page. Safety interception under BUILD / PLAN modes is unaffected.
 
 Before the switch is turned on, a confirmation dialog pops up, and its confirm button carries a **5-second countdown** that cannot be tapped until the countdown ends, to avoid accidental taps.
 
@@ -51,7 +51,7 @@ Once enabled, destructive commands like `rm` under AUTO mode have no fallback at
 
 Outside PLAN mode, catastrophic operations such as `rm` on the root directory, critical system directories (`/etc`, `/usr`, etc.), the workspace root directory, or the user home directory are rejected outright by the built-in safety guard. If the AI judges that execution is truly necessary, it retries with `elevate: true` — instead of being rejected outright, a dialog asks you to **authorize once** (the dialog title is "High-risk operation elevation confirmation").
 
--   Available in both BUILD and AUTO modes; the cases where a dialog appears under AUTO are: catastrophic-deletion elevation confirmation, and `Shizuku` / `ShizukuControl` tool calls.
+-   Available in both BUILD and AUTO modes; the cases where a dialog appears under AUTO are: catastrophic-deletion elevation confirmation, and `Shizuku` tool calls (`PhoneControl` follows its own settings).
 -   Elevation applies only to that single call and does not create a remembered rule ("Always allow" is unavailable).
 -   PLAN mode remains a hard block and is not affected by elevation.
 

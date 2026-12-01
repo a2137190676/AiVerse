@@ -20,7 +20,7 @@ Entries marked with a version (e.g. "since 1.0.0") were introduced in that versi
 | [Built-in browser](https://www.aivapp.cn/en/guide/browser) | WebView browser the AI can drive (navigate, click, fill forms, screenshot); bookmarks, history, home page and manual screenshots (since 1.0.3) |
 | [File browsing & code editing](https://www.aivapp.cn/en/guide/files) | Indented tree view, syntax highlighting, built-in code editor (since 1.0.0), and where workspace files live on the phone |
 | [Sketch canvas](https://www.aivapp.cn/en/guide/canvas) | Full-screen sketch from the chat drawer with pen, eraser, color, width and undo/redo; exports PNG as an image attachment (since 1.0.6) |
-| [Git version management](https://www.aivapp.cn/en/guide/git) | Visual status management, branch switching, commit history, revert and delete, GitHub Issues browsing with batch actions (since 1.0.3) |
+| [Git version management](https://www.aivapp.cn/en/guide/git) | Visual status management, branch switching, commit history, revert and delete, GitHub Issues browsing with batch actions (Issues since 1.0.0, batch assignee since 1.0.3) |
 | [Tablet & large screen](https://www.aivapp.cn/en/guide/tablet) | Responsive split panes, persistent sidebar, side-by-side workbench (since 1.0.0) |
 
 ## Settings
@@ -36,7 +36,7 @@ Entries marked with a version (e.g. "since 1.0.0") were introduced in that versi
 | [Subagents](https://www.aivapp.cn/en/guide/subagent) | Spawn independent sessions to run tasks in parallel; create, edit, enable and disable in settings, with custom models and tool sets (since 1.0.0) |
 | [Shizuku tool](https://www.aivapp.cn/en/guide/shizuku) | The AI's `Shizuku` tool for running system commands (since 1.0.0) |
 | [Phone control](https://www.aivapp.cn/en/guide/shizuku) | The AI operates the phone through the accessibility service, with a floating bar (since 1.0.0) |
-| [Search providers](https://www.aivapp.cn/en/guide/browser) | Configure the search service used by `websearch`, with multiple providers (since 1.0.0) |
+| [Search providers](https://www.aivapp.cn/en/guide/browser#search-providers-websearch-tool) | Configure the search service used by `websearch`, with multiple providers (since 1.0.0) |
 | [Text to speech](https://www.aivapp.cn/en/guide/tts) | Read AI replies aloud with system TTS (offline, free) or an online TTS service |
 | [Custom prompts](https://www.aivapp.cn/en/guide/custom-prompts) | Override and customize AI system prompt fragments |
 | [Memory & project rules](https://www.aivapp.cn/en/guide/memory) | Cross-session long-term memory, plus AGENTS.md / CLAUDE.md project rules |
@@ -48,7 +48,8 @@ Entries marked with a version (e.g. "since 1.0.0") were introduced in that versi
 | --- | --- |
 | [Container & images](https://www.aivapp.cn/en/guide/container) | Local Linux container, custom images, mounting phone directories, remote SSH backend |
 | [Network proxy](https://www.aivapp.cn/en/guide/proxy) | Global proxy and vendor-level proxy (since 1.0.0) |
-| [Connection & sync](https://www.aivapp.cn/en/guide/sync) | SFTP / FTP channels, workspace sync, built-in FTP server and web server |
+| [Web server](https://www.aivapp.cn/en/guide/sync#web-server) | Start an embedded web service on the phone and manage sessions, files, and models from a desktop browser → [docs](https://www.aivapp.cn/en/guide/sync#web-server) |
+| [Connection & sync](https://www.aivapp.cn/en/guide/sync) | SFTP / FTP channels, workspace sync, built-in FTP server |
 
 ### Tools & Permissions
 
@@ -64,7 +65,7 @@ Entries marked with a version (e.g. "since 1.0.0") were introduced in that versi
 
 | Entry | Description |
 | --- | --- |
-| [Theme, wallpaper, language](https://www.aivapp.cn/en/guide/appearance) | Light/dark theme, preset colors, Monet color extraction, wallpaper, multi-language |
+| [Theme, wallpaper, language](https://www.aivapp.cn/en/guide/appearance) | Light/dark theme, preset colors, Dynamic color extraction, wallpaper, multi-language |
 
 ### System
 

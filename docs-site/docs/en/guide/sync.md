@@ -1,6 +1,6 @@
 # Workspace Sync
 
-Sync the workspace directory on your phone to a remote server. The entry point is "Settings → Runtime Environment → Connection & Sync", and the page has four tabs at the bottom.
+Sync the workspace directory on your phone to a remote server. The entry point is "Settings → Runtime Environment → Connection & Sync", and the page has three tabs at the bottom: Connection Configuration, Mount Directories, and Built-in FTP. Sync settings live behind the settings icon in the top-right of that page. The "Web Server" section at the end of this page is a separate entry in the main settings menu, not part of this page.
 
 Division of Labor Between This Page and "Containers & Images"
 
@@ -15,6 +15,7 @@ Tap + in the top-right to create a connection channel:
 -   **Host address**: IP or domain.
 -   **Port / username / authentication**: required. For authentication you can choose **password**, or choose **key** (select from private keys already added on the "SSH Keys" page; the passphrase for an encrypted private key is entered on the key edit page and is not asked for again here).
 -   **Test connectivity**: you can test before saving.
+-   **Show in file tree**: once enabled for an SFTP connection, the "Files" sidebar gains a server root named after that connection, where you can browse and edit files on that server directly (over an independent SFTP connection, regardless of the current execution mode). See [File browsing & code editor](https://www.aivapp.cn/en/guide/files).
 
 **Sorting**: long-press the name area of a channel row and drag up or down to reorder (the order persists after restart). This order has a real effect — the "Associated connection channel" dropdown when creating a mount and the "SSH channel" dropdown when editing a container both default to the first item in the list.
 
@@ -74,7 +75,7 @@ Allowing anonymous access means any device on the same network can read and writ
 
 ## Web Server
 
-Start an embedded web service on the phone (default port 7676) that provides a web interface (Web UI), letting you access and manage AiVerse's sessions, files, models, and favorites from a computer browser.
+The entry point is "Settings → Runtime Environment → Web Server" (a standalone page, not part of "Connection & Sync"). It starts an embedded web service on the phone (default port 7676) that provides a web interface (Web UI), letting you access and manage AiVerse's sessions, files, models, and favorites from a computer browser.
 
 Configurable options:
 
@@ -97,4 +98,4 @@ The "Start / Stop" button in the bottom-right controls the service, and a failed
 
 In addition, the sync engine always ignores common build and cache directories (`node_modules`, `.git`, `build`, `dist`, etc.) with no manual configuration needed.
 
-After changing settings, tap "Save settings" at the bottom to apply.
+Open sync settings via the settings icon in the top-right of the "Connection & Sync" page; after changing settings, tap "Save settings" at the bottom to apply.

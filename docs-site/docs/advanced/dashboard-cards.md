@@ -83,6 +83,9 @@ AI 助手与开发者可以依据此规范，编写面板脚本（Python / Node 
 | `AIVERSE_PROVIDER_TYPE` | `OPENAI` | 上游格式（OPENAI / ANTHROPIC / GEMINI） |
 | `AIVERSE_PROVIDER_API_KEY` | `sk-...` | 供应商 API Key |
 | `AIVERSE_PROVIDER_BASE_URL` | `https://api.openai.com/` | 供应商 Base URL |
+| `AIVERSE_PROVIDER_ID` | `prov_1a2b` | 供应商记录 ID |
+| `AIVERSE_PROVIDER_DEFAULT_MODEL` | `gpt-4o` | 新会话默认模型 |
+| `AIVERSE_PROVIDER_SELECTED_MODEL` | `gpt-4o-mini` | 当前选中的模型 |
 
 #### 自定义脚本参数（面板 / DIY 脚本）
 

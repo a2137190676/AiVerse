@@ -37,7 +37,7 @@ Settings page icons pick their color by icon name by default (each icon type has
 
 ## Chat Bubble Style
 
-"Appearance → Chat bubbles" sets the bubble style for **user messages** and **AI replies** separately (**since 1.0.0** they're split into independent configs that don't affect each other). The selection screen shows the send and receive sides side by side for easy comparison. Both sides include: Classic white outline, Soft shadow, Minimal pure white, Dark night, Comic, Fresh green, Heartfelt moment, and Original; **the AI reply side additionally has "No bubble"** (**since 1.0.0**, which removes the bubble container so AI replies are laid directly on the page). Choosing either side takes effect immediately and is remembered; the default is Classic white outline.
+"Appearance → Chat bubbles" sets the bubble style for **user messages** and **AI replies** separately (**since 1.0.0** they're split into independent configs that don't affect each other). The selection screen shows the send and receive sides side by side for easy comparison. Both sides include: Classic white outline, Soft shadow, Minimal pure white, Dark night, Comic, Fresh green, Heartfelt moment, and Theme color; **the AI reply side additionally has "No bubble"** (**since 1.0.0**, which removes the bubble container so AI replies are laid directly on the page). Choosing either side takes effect immediately and is remembered; the default is Classic white outline.
 
 **Bubble transparency** (**since 1.0.3**): user bubbles and AI bubbles each have their own slider, adjustable from 10% to 100%, defaulting to 100% (fully opaque). While dragging, a preview stays below, rendering live according to the currently selected style and transparency, and only commits on release. Bubble transparency is exported / imported together with the theme pack.
 
@@ -55,7 +55,7 @@ Settings page icons pick their color by icon name by default (each icon type has
 -   **Optimize input quick button** (**since 1.0.3**, see below)
 -   **Plus quick button** (**since 1.0.3**, the attachment upload entry)
 
-**By default only three are enabled — switch folder, switch model, and thinking intensity**; MCP, web search, optimize input, and plus are off by default and can be enabled yourself. Changes sync to the chat page immediately.
+**By default four are enabled — switch model, thinking intensity, web search, and switch folder**; MCP and optimize input are off by default, and plus is on by default. Adjust them as you like. Changes sync to the chat page immediately.
 
 A single tap on the "Optimize input" button hands the content already written in the input box to the model to polish and fills it back (tapping does nothing when the input box is empty); long-pressing the button enters the "Optimize input dedicated model" setting (following the current chat model by default), see [Default Models](https://www.aivapp.cn/guide/default-models). Once the polished text is filled back, the button turns into a ↺ restore state in place: a single tap restores the text from before polishing, and a long press pops up "Restore original / Continue optimizing"; the restore state disappears once the message is sent.
 
@@ -103,7 +103,7 @@ When you start a new blank conversation, a row of clickable **quick entry cards*
 
 In "Appearance → New conversation entries" you can add, remove, reorder, enable/disable, and customize icons, **up to 6**:
 
--   Three actions are supported: open terminal, open Git, and fill a prompt into the input box.
+-   Five actions are supported: open terminal, view Git changes, fill a prompt into the input box, open browser, and open conversation history.
 -   Icons support vector icons, text, or images.
 -   Deleting a single entry and restoring presets both require a second confirmation; restoring presets rebuilds the default four entries and removes any added or modified entries.
 
