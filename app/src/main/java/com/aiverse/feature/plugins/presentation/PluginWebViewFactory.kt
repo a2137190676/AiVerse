@@ -46,7 +46,7 @@ object PluginWebViewFactory {
 
     const val PAGE_BASE_URL = "https://appassets.androidplatform.net/plugin/"
 
-    /** 白屏诊断回读：就绪状态、节点/可见元素数、视口与滚动尺寸、首个可见元素矩形与配色、遮挡层、WebGL。 */
+    /** 白屏诊断回读：就绪状态、节点/可见元素数、视口与滚动尺寸、首元素矩形配色、固定遮挡层详情、WebGL。 */
     private val RENDER_DIAGNOSTIC_JS = """
         (function(){
           try{
@@ -56,8 +56,20 @@ object PluginWebViewFactory {
             for(var i=0;i<all.length;i++){var r=all[i].getBoundingClientRect();if(r.width>0&&r.height>0){vis++;if(!first)first=all[i];}}
             var fr=first?first.getBoundingClientRect():null;
             var cs=first?getComputedStyle(first):null;
-            var fixed=0, fixedOpaque=0;
-            for(var j=0;j<all.length;j++){var s=getComputedStyle(all[j]);if(s.position==='fixed'){fixed++;var bg=s.backgroundColor;if(bg&&bg!=='rgba(0, 0, 0, 0)'&&bg!=='transparent')fixedOpaque++;}}
+            var fixed=0, fixedOpaque=0, fixedDetails=[];
+            for(var j=0;j<all.length;j++){
+              var el=all[j], s=getComputedStyle(el);
+              if(s.position==='fixed'){
+                fixed++;
+                var bg=s.backgroundColor;
+                var r=el.getBoundingClientRect();
+                var opaque=bg&&bg!=='rgba(0, 0, 0, 0)'&&bg!=='transparent';
+                if(opaque)fixedOpaque++;
+                fixedDetails.push({tag:el.tagName.toLowerCase(),bg:bg,op:s.opacity,z:s.zIndex,w:Math.round(r.width),h:Math.round(r.height),t:Math.round(r.top),l:Math.round(r.left),kids:el.childElementCount,txt:(el.innerText||'').trim().slice(0,20)});
+              }
+            }
+            var bodyKids=[];
+            if(b){for(var k=0;k<b.children.length;k++){var c=b.children[k], cr=c.getBoundingClientRect();bodyKids.push({tag:c.tagName.toLowerCase(),w:Math.round(cr.width),h:Math.round(cr.height),t:Math.round(cr.top),l:Math.round(cr.left)});}}
             var gl=false;try{var c=document.createElement('canvas');gl=!!(c.getContext('webgl')||c.getContext('experimental-webgl'));}catch(e){}
             var info={
               ready:document.readyState,
@@ -72,7 +84,8 @@ object PluginWebViewFactory {
               firstRect:fr?{t:Math.round(fr.top),l:Math.round(fr.left),w:Math.round(fr.width),h:Math.round(fr.height)}:null,
               firstColor:cs?cs.color:null,
               firstBg:cs?cs.backgroundColor:null,
-              fixedLayer:fixed, fixedOpaque:fixedOpaque,
+              fixedLayer:fixed, fixedOpaque:fixedOpaque, fixedLayers:fixedDetails,
+              bodyKids:bodyKids,
               webgl:gl
             };
             return JSON.stringify(info);
