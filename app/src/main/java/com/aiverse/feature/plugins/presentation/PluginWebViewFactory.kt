@@ -143,6 +143,11 @@ object PluginWebViewFactory {
             settings.displayZoomControls = false
             // 与浏览器工具 WebView 对齐：放行 https 登录页里的 http 子资源，避免混合内容被默认拦截致白屏。
             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            // 登录流程常经 window.open / target=_blank 弹授权页；默认关闭多窗口且拦截 JS 自动开窗，
+            // 新窗口会没有载体，当前页停住表现为白屏。这里允许开窗并由当前登录 WebView 承接目标页。
+            runCatching { settings.setSupportMultipleWindows(true) }
+            settings.javaScriptCanOpenWindowsAutomatically = true
+            settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
             setBackgroundColor(android.graphics.Color.WHITE)
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView, newProgress: Int) {
@@ -156,6 +161,28 @@ object PluginWebViewFactory {
                     )
                     return true
                 }
+
+                override fun onCreateWindow(
+                    view: WebView,
+                    isDialog: Boolean,
+                    isUserGesture: Boolean,
+                    resultMsg: android.os.Message
+                ): Boolean {
+                    val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
+                    // 单 WebView 复用：被打开的目标页在当前登录 WebView 内加载，避免新窗口无载体而空白；
+                    // 系统随后会把该窗口请求的目标 URL 推送给这个 WebView。
+                    transport.webView = view
+                    resultMsg.sendToTarget()
+                    FileLogger.d(
+                        "PluginLoginWebView",
+                        "onCreateWindow isDialog=$isDialog userGesture=$isUserGesture"
+                    )
+                    return true
+                }
+
+                override fun onCloseWindow(view: WebView) {
+                    FileLogger.d("PluginLoginWebView", "onCloseWindow")
+                }
             }
             webViewClient = object : WebViewClient() {
                 // 放行导航：登录页要能跳转、能走 OAuth，不阻断外链。
@@ -163,6 +190,10 @@ object PluginWebViewFactory {
                     view: WebView,
                     request: WebResourceRequest
                 ): Boolean = false
+
+                override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                    FileLogger.d("PluginLoginWebView", "onPageStarted url=$url")
+                }
 
                 override fun onPageFinished(view: WebView, url: String?) {
                     onLoadingChanged(false)
