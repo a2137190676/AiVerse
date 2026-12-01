@@ -1175,6 +1175,34 @@ SDK 只做进程侧；页面侧类型通过 `@jieapi/plugin-sdk/page` 与 `@jiea
 | `ssh-manager` | hooks, uiEntries, tools | `app.started` 连接服务器并暴露工具 |
 | `team-chat` | modelAccess, uiEntries | 用使用者供应商做群聊 |
 
+### 线上插件仓库：让 AI 照着现成压缩包写
+
+上面的示例源码在 AiVerse 仓库的 `plugins/samples/`，而**插件商店实际分发的压缩包**在另一个仓库 [yhdmgf/aiverseRules](https://github.com/yhdmgf/aiverserules)：
+
+| 内容 | 地址 |
+| --- | --- |
+| 商店索引（JSON，含每个插件的 `id` / `version` / `package_url`） | `https://raw.githubusercontent.com/yhdmgf/aiverserules/main/index.json`（国内可用前缀 `https://gh.aivapp.cn/`） |
+| 已打包的插件压缩包 | 仓库 `packages/` 目录，如 `aiverse.dev-tools_1.1.1.zip` |
+| 插件图标 | 仓库 `icons/` 目录 |
+
+压缩包就是最终安装到手机里的形态（根目录含 `plugin.json`），结构比源码仓库更直接，适合让 AI「解压一个、照着改」。在本地容器的终端里，或在对话里直接让 AI 执行：
+
+```bash
+# 1. 取索引，挑一个和目标功能接近的插件
+curl -L https://gh.aivapp.cn/https://raw.githubusercontent.com/yhdmgf/aiverserules/main/index.json
+
+# 2. 下载并解压到开发目录（以 dev-tools 为例），目录名随意
+mkdir -p ~/.aiverse/plugin-dev/my-plugin && cd ~/.aiverse/plugin-dev/my-plugin
+curl -L -o pkg.zip https://gh.aivapp.cn/https://raw.githubusercontent.com/yhdmgf/aiverserules/main/packages/aiverse.dev-tools_1.1.1.zip
+unzip -o pkg.zip && rm pkg.zip
+
+# 3. 改 plugin.json 里的 id / name / version（id 必须与原插件不同），再按需改 main.js 与页面
+```
+
+保存后到「设置 → 插件 → 开发中」点「重载」即可看到效果（见[开发者侧载](#开发者侧载)）。注意：压缩包里的运行时是构建产物（`main.js` 由 TypeScript / Vue 编译而来），直接改它可行；要从源码改请用 `plugins/template/` 模板配合 `node build.mjs` 重新构建。
+
+想批量参考，也可以直接克隆整个仓库：`git clone https://github.com/yhdmgf/aiverserules`。
+
 ---
 
 ## 排错对照表
