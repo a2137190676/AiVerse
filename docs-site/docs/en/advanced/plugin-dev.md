@@ -758,6 +758,47 @@ const r = await host.call('host.webview.login', {
 // r.cookies.session is the credential; pass it as a Cookie header in later host.http.request calls
 ```
 
+**Where the cookies live and how the plugin uses them**
+
+The host **does not store** the cookies. When "Save" is tapped, the host reads the current site's cookies from the login WebView's cookie manager, hands them to the plugin once inside the returned `cookies`, and clears the cookies written for that domain as soon as the login page closes. Therefore:
+
+| Question | Answer |
+| --- | --- |
+| Does the host persist cookies to disk or the system cookie store | No. They are passed in memory to the caller only, never written to disk or logs |
+| Will the built-in / sidebar browser be logged in afterwards | No. The login state is cleared per domain after returning; the two are not shared |
+| Are cookies attached automatically to later plugin requests | No. `host.http.request` injects no host credentials; the plugin must set the `Cookie` header itself |
+| Where should the plugin keep them | Call `host.secrets.set` to store them in the plugin's own encrypted store (isolated by plugin ID) |
+
+Recommended pattern: right after a successful login, serialize `cookies` into `host.secrets`; on every later request, read them back and build the header.
+
+```js
+// 1) Log in and persist to the plugin's private encrypted store
+const r = await host.call('host.webview.login', {
+  loginUrl: 'https://example.com/login',
+  targetDomain: 'example.com',
+  cookieName: 'session'
+});
+await host.call('host.secrets.set', {
+  key: 'example_cookies',
+  value: JSON.stringify(r.cookies)
+});
+
+// 2) Later requests: read back → build header → send
+async function apiGet(path) {
+  const { value } = await host.call('host.secrets.get', { key: 'example_cookies' });
+  if (!value) throw new Error('not logged in');
+  const cookieHeader = Object.entries(JSON.parse(value))
+    .map(([k, v]) => `${k}=${v}`).join('; ');
+  return host.call('host.http.request', {
+    url: 'https://example.com' + path,
+    headers: { Cookie: cookieHeader }
+  });
+}
+
+// 3) On 401 / 403: drop the stale credential and run step 1 again
+await host.call('host.secrets.delete', { key: 'example_cookies' });
+```
+
 ::: tip Difference from `host.ui.openUrl`
 `host.ui.openUrl` only opens a URL in the system browser and cannot read any cookies. Use this method when you need an in-app login and the resulting credential.
 :::

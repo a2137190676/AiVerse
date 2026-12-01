@@ -758,6 +758,47 @@ const r = await host.call('host.webview.login', {
 // r.cookies.session 即登录凭证；后续请求请用 host.http.request 自带 Cookie 头
 ```
 
+**Cookie 存在哪里、插件怎么取用**
+
+宿主**不保存** Cookie。点「保存」时宿主从登录 WebView 的 Cookie 管理器读出当前站点的 Cookie，装进返回值的 `cookies` 一次性交给插件；登录页关闭后会立刻清掉本次写入该域的 Cookie。因此：
+
+| 问题 | 答案 |
+| --- | --- |
+| 宿主有没有把 Cookie 存到文件或系统 Cookie 里 | 没有。只在内存里传给调用方，不落盘、不写日志 |
+| 内置浏览器 / 侧边栏浏览器会不会因此处于登录态 | 不会。登录态在回传后按域清理，两边不共享 |
+| 插件后续请求会不会自动带上 Cookie | 不会。`host.http.request` 不注入任何宿主凭据，需要插件自己放进 `Cookie` 请求头 |
+| 插件该把 Cookie 存在哪 | 自己调用 `host.secrets.set` 存到插件私有的加密存储里（按插件 ID 隔离） |
+
+推荐写法：登录成功后立刻把 `cookies` 序列化存进 `host.secrets`，之后每次请求先取出、拼接请求头。
+
+```js
+// 1) 登录并持久化到插件私有加密存储
+const r = await host.call('host.webview.login', {
+  loginUrl: 'https://example.com/login',
+  targetDomain: 'example.com',
+  cookieName: 'session'
+});
+await host.call('host.secrets.set', {
+  key: 'example_cookies',
+  value: JSON.stringify(r.cookies)
+});
+
+// 2) 之后每次请求：取出 → 拼请求头 → 发请求
+async function apiGet(path) {
+  const { value } = await host.call('host.secrets.get', { key: 'example_cookies' });
+  if (!value) throw new Error('未登录');
+  const cookieHeader = Object.entries(JSON.parse(value))
+    .map(([k, v]) => `${k}=${v}`).join('; ');
+  return host.call('host.http.request', {
+    url: 'https://example.com' + path,
+    headers: { Cookie: cookieHeader }
+  });
+}
+
+// 3) 服务端返回 401 / 403 时：删掉旧凭证并重新走第 1 步
+await host.call('host.secrets.delete', { key: 'example_cookies' });
+```
+
 ::: tip 与 `host.ui.openUrl` 的区别
 `host.ui.openUrl` 只会用系统浏览器打开网址，拿不到任何 Cookie；需要在应用内登录并取凭证时用本方法。
 :::
