@@ -41,15 +41,15 @@ class ScheduledTasksViewModel @Inject constructor(
     private val schedulerToggleRepository: SchedulerToggleRepository
 ) : ViewModel() {
 
-    /** 定时任务能力总开关：关闭后隐藏入口且不再触发，已存任务与历史保留。 */
-    private val _schedulerEnabled = MutableStateFlow(false)
-    val schedulerEnabled: StateFlow<Boolean> = _schedulerEnabled.asStateFlow()
+    /** 定时任务能力总开关；null 表示配置尚未读到，此时入口不渲染，避免先画后改的一闪而过。 */
+    private val _schedulerEnabled = MutableStateFlow<Boolean?>(null)
+    val schedulerEnabled: StateFlow<Boolean?> = _schedulerEnabled.asStateFlow()
 
     private val _state = MutableStateFlow(ScheduledTasksUiState())
     val state: StateFlow<ScheduledTasksUiState> = _state.asStateFlow()
 
     init {
-        // 配置首次读取完成前按隐藏处理，避免入口先画出再被关掉（一闪而过）。
+        // 配置读到前保持 null：未就绪时入口不渲染，就绪后再按真实开关显隐，两种状态都不闪。
         viewModelScope.launch { _schedulerEnabled.value = schedulerToggleRepository.isEnabled() }
         viewModelScope.launch {
             repository.observeAll().collect { tasks ->

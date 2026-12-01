@@ -23,12 +23,12 @@ class TtsSettingsViewModel @Inject constructor(
     val ttsController: TtsController
 ) : ViewModel() {
 
-    /** 朗读能力总开关：关闭后隐藏朗读入口与回复朗读按钮，已存配置保留。 */
-    private val _ttsEnabled = MutableStateFlow(false)
-    val ttsEnabled: StateFlow<Boolean> = _ttsEnabled.asStateFlow()
+    /** 朗读能力总开关；null 表示配置尚未读到，此时入口不渲染，避免先画后改的一闪而过。 */
+    private val _ttsEnabled = MutableStateFlow<Boolean?>(null)
+    val ttsEnabled: StateFlow<Boolean?> = _ttsEnabled.asStateFlow()
 
     init {
-        // 配置首次读取完成前按隐藏处理，避免入口先画出再被关掉（一闪而过）。
+        // 配置读到前保持 null：未就绪时入口不渲染，就绪后再按真实开关显隐，两种状态都不闪。
         viewModelScope.launch { _ttsEnabled.value = ttsToggleRepository.isEnabled() }
     }
 

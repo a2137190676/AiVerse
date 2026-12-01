@@ -44,9 +44,9 @@ class MemoryViewModel @Inject constructor(
     private val _state = MutableStateFlow(MemoryUiState())
     val state: StateFlow<MemoryUiState> = _state.asStateFlow()
 
-    /** 记忆「假插件」开关：默认开启；关闭时设置页隐藏记忆入口且 AI 不调用记忆。 */
-    private val _memoryEnabled = MutableStateFlow(false)
-    val memoryEnabled: StateFlow<Boolean> = _memoryEnabled.asStateFlow()
+    /** 记忆「假插件」开关；null 表示配置尚未读到，此时入口不渲染，避免先画后改的一闪而过。 */
+    private val _memoryEnabled = MutableStateFlow<Boolean?>(null)
+    val memoryEnabled: StateFlow<Boolean?> = _memoryEnabled.asStateFlow()
 
     /** 设置记忆开关（只控制 UI/AI 访问，不删除既有记忆文件）。 */
     fun setMemoryEnabled(enabled: Boolean) {
@@ -54,7 +54,7 @@ class MemoryViewModel @Inject constructor(
     }
 
     init {
-        // 配置首次读取完成前按隐藏处理，避免入口先画出再被关掉（一闪而过）。
+        // 配置读到前保持 null：未就绪时入口不渲染，就绪后再按真实开关显隐，两种状态都不闪。
         viewModelScope.launch { _memoryEnabled.value = memoryToggleRepository.isEnabled() }
         refresh()
     }
