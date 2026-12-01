@@ -173,7 +173,7 @@ object PluginWebViewFactory {
                     // 系统随后会把该窗口请求的目标 URL 推送给这个 WebView。
                     transport.webView = view
                     resultMsg.sendToTarget()
-                    FileLogger.d(
+                    FileLogger.i(
                         "PluginLoginWebView",
                         "onCreateWindow isDialog=$isDialog userGesture=$isUserGesture"
                     )
@@ -181,7 +181,7 @@ object PluginWebViewFactory {
                 }
 
                 override fun onCloseWindow(view: WebView) {
-                    FileLogger.d("PluginLoginWebView", "onCloseWindow")
+                    FileLogger.i("PluginLoginWebView", "onCloseWindow")
                 }
             }
             webViewClient = object : WebViewClient() {
@@ -192,7 +192,7 @@ object PluginWebViewFactory {
                 ): Boolean = false
 
                 override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
-                    FileLogger.d("PluginLoginWebView", "onPageStarted url=$url")
+                    FileLogger.i("PluginLoginWebView", "onPageStarted url=$url")
                 }
 
                 override fun onPageFinished(view: WebView, url: String?) {
