@@ -230,6 +230,10 @@ internal fun ChatInputBar(
     forceOpenModelSheet: Boolean = false,
     /** 外部触发打开模型选择抽屉的信号：每次递增时打开（供斜杠命令 /models 调用）。 */
     modelSheetOpenSignal: Int = 0,
+    /** 外部触发打开思考强度弹层的信号：每次递增时打开（供斜杠命令 /thinking 调用）。 */
+    thinkingSheetOpenSignal: Int = 0,
+    /** 外部触发打开工作区选择抽屉的信号：每次递增时打开（供斜杠命令 /workspace 调用）。 */
+    folderSheetOpenSignal: Int = 0,
     onSelectModelInOnboarding: (() -> Unit)? = null,
     onModelSheetDismiss: (() -> Unit)? = null,
     /** 长按模型图标时打开 AI 供应商设置页。 */
@@ -287,7 +291,14 @@ internal fun ChatInputBar(
     val currentLevelCommands: List<SlashCommand> =
         drillStack.lastOrNull()?.children ?: slashCommands
     val filteredCommands = if (showSlashMenu) {
-        val query = value.trim().trimStart('/')
+        // 二级层：去掉已下钻的父命令路径前缀，只拿剩余的最后一段作为子命令过滤词；
+        // 回填 `/git` 后剩余为空，展示全部子命令，避免按父命令名把二级项过滤空。
+        val body = value.trim().trimStart('/')
+        val parentPath = drillStack.joinToString(" ") { it.name }
+        val remainder = if (drillStack.isNotEmpty() && body.startsWith(parentPath, ignoreCase = true)) {
+            body.removePrefix(parentPath).trim()
+        } else body
+        val query = remainder.split(Regex("\\s+")).lastOrNull { it.isNotEmpty() } ?: ""
         currentLevelCommands.filter { it.name.startsWith(query, ignoreCase = true) }
     } else emptyList()
 
@@ -393,7 +404,14 @@ internal fun ChatInputBar(
                                     .clip(RoundedCornerShape(Radius.sm))
                                     .clickable {
                                         if (isParent) {
+                                            // 父命令既下钻展示子命令，也把 `/父命令` 回填到输入框：
+                                            // 不选子命令时直接发送即可执行父命令本身（如打开 Git 视图）。
+                                            val path = (drillStack.map { it.name } + command.name)
+                                                .joinToString(" ")
+                                            val filled = "/$path"
                                             drillStack = drillStack + command
+                                            onValueChange(filled)
+                                            inputFieldValue = TextFieldValue(filled, TextRange(filled.length))
                                         } else {
                                             val path = (drillStack.map { it.name } + command.name)
                                                 .joinToString(" ")
@@ -812,6 +830,8 @@ internal fun ChatInputBar(
                             var folderOpenSignal by remember { mutableStateOf(0) }
                             // 内部溢出菜单点击信号 + 外部（斜杠命令）打开信号合并后传给模型弹层。
                             val modelCombinedSignal = modelOpenSignal + modelSheetOpenSignal
+                            val thinkingCombinedSignal = thinkingOpenSignal + thinkingSheetOpenSignal
+                            val folderCombinedSignal = folderOpenSignal + folderSheetOpenSignal
                             // 快捷栏按钮顺序统一为设置页「快捷栏」排序（按使用频率，高频靠前）。
                             // 每个可开关项携带图标/中文名/触发逻辑，供溢出菜单以「图标+文字」项展示。
                             val quickSlots: List<QuickActionSlot> = buildList {
@@ -860,7 +880,7 @@ internal fun ChatInputBar(
                                                 viewModel = ws,
                                                 hasRunningSessions = hasRunningSessions,
                                                 onSwitchConfirmed = onSwitchWorkspaceConfirmed,
-                                                openSignal = folderOpenSignal,
+                                                openSignal = folderCombinedSignal,
                                                 modifier = Modifier.size(32.dp),
                                                 iconSize = 20.dp
                                             )
@@ -870,7 +890,7 @@ internal fun ChatInputBar(
                                                 viewModel = ws,
                                                 hasRunningSessions = hasRunningSessions,
                                                 onSwitchConfirmed = onSwitchWorkspaceConfirmed,
-                                                openSignal = folderOpenSignal,
+                                                openSignal = folderCombinedSignal,
                                                 buttonVisible = false
                                             )
                                         }
@@ -906,7 +926,7 @@ internal fun ChatInputBar(
                                             model = activeProvider?.effectiveModel.orEmpty(),
                                             onChange = onReasoningEffortChange,
                                             enabled = !isBusy,
-                                            openSignal = thinkingOpenSignal
+                                            openSignal = thinkingCombinedSignal
                                         )
                                     },
                                     hostContent = @Composable {
@@ -917,7 +937,7 @@ internal fun ChatInputBar(
                                             model = activeProvider?.effectiveModel.orEmpty(),
                                             onChange = onReasoningEffortChange,
                                             enabled = !isBusy,
-                                            openSignal = thinkingOpenSignal,
+                                            openSignal = thinkingCombinedSignal,
                                             buttonVisible = false
                                         )
                                     }
