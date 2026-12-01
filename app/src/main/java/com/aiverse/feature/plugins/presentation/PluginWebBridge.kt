@@ -627,6 +627,7 @@ class PluginWebBridge(
      * 完成条件只在当前 URL host 命中目标域（或其子域）时判成功，返回前再按 domain 二次过滤，
      * 绝不返回第三方域 Cookie；用户先在 [PluginLoginActivity] 确认弹窗允许后才加载登录页；
      * Cookie 仅内存传递，不落盘、不写日志、不进入异常 message。
+     * 可选 `localStorageKeys`：点「保存」时在登录页里读取这些键的值，随 `localStorage` 字段一并回传，同样只在内存里传递。
      *
      * 实现统一收敛到 [PluginSystemService.openLoginWebView]，与插件主进程 `host.webview.login`
      * 共用同一套登录会话与 pending 表。成功返回 `{ url, finalUrl, cookies }`，失败抛
