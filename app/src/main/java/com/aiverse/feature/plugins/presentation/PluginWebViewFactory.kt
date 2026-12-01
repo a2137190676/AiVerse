@@ -149,6 +149,8 @@ object PluginWebViewFactory {
             settings.javaScriptCanOpenWindowsAutomatically = true
             settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
             setBackgroundColor(android.graphics.Color.WHITE)
+            // 与浏览器工具 WebView 对齐：显式硬件加速层，避免软件层在页面导航/长截图后渲染停滞。
+            setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView, newProgress: Int) {
                     onLoadingChanged(newProgress < 100)
