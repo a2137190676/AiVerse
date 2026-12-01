@@ -2924,7 +2924,7 @@ class AIAgentViewModel @Inject constructor(
      */
     private fun runResolvedCommand(resolved: ResolvedCommand, input: String, sessionId: String) {
         viewModelScope.launch {
-            agentRunManager.markCommandStarted(sessionId)
+            if (!agentRunManager.markCommandStarted(sessionId)) return@launch
             try {
                 messagePersistenceUseCase.persist(sessionId, MessageRole.USER, input)
                 sessionUseCase.touch(sessionId, messagePersistenceUseCase.nextTimestamp())

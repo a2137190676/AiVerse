@@ -80,6 +80,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
@@ -226,6 +227,10 @@ class AgentRunManager @Inject constructor(
     fun started(sessionId: String) = agentRunStateStore.started(sessionId)
 
     fun isSessionRunning(sessionId: String): Boolean = sessionJobs[sessionId]?.isActive == true
+
+    /** 会话是否被占用：有活跃 run，或正在执行命令（压缩、斜杠命令）。准入判定必须在 `synchronized(sessionJobs)` 内原子完成。 */
+    private fun isSessionBusy(sessionId: String): Boolean =
+        sessionJobs[sessionId]?.isActive == true || sessionId in _runningCommandSessions.value
 
     fun hasActiveSessions(sessionIds: Collection<String>): Boolean =
         sessionIds.any { sessionJobs[it]?.isActive == true }
@@ -568,8 +573,20 @@ class AgentRunManager @Inject constructor(
         targetSessionId: String? = null
     ) {
         val sid = targetSessionId ?: return
-        val isCurrentRunning = sessionJobs[sid]?.isActive == true || sid in _runningCommandSessions.value
-        if (isCurrentRunning) {
+        val started = executeAgentRequestStream(
+            request = request,
+            modelRequest = modelRequest,
+            currentFile = currentFile,
+            selectedCode = selectedCode,
+            projectRoot = projectRoot,
+            inputImages = inputImages,
+            inputAttachments = inputAttachments,
+            targetSessionId = sid,
+            isAutoTrigger = isAutoTrigger,
+            persistUserMessage = persistUserMessage
+        )
+        if (started != null) return
+        run {
             val req = QueuedRequest(
                 id = UUID.randomUUID().toString(),
                 request = request,
@@ -584,20 +601,9 @@ class AgentRunManager @Inject constructor(
             )
             val currentList = _queuedRequests.value[sid] ?: emptyList()
             _queuedRequests.value = _queuedRequests.value + (sid to (currentList + req))
-        } else {
-            executeAgentRequestStream(
-                request = request,
-                modelRequest = modelRequest,
-                currentFile = currentFile,
-                selectedCode = selectedCode,
-                projectRoot = projectRoot,
-                inputImages = inputImages,
-                inputAttachments = inputAttachments,
-                targetSessionId = sid,
-                isAutoTrigger = isAutoTrigger,
-                persistUserMessage = persistUserMessage
-            )
         }
+        // 入队期间阻塞方可能刚好结束并已走完消费队列的步骤，这里复查一次避免请求滞留。
+        processNextInQueue(sid)
     }
 
     fun removeQueuedRequest(sessionId: String, id: String) {
@@ -651,11 +657,10 @@ class AgentRunManager @Inject constructor(
     }
 
     private fun processNextInQueue(sessionId: String) {
-        if (sessionJobs[sessionId]?.isActive == true) return
         val queue = _queuedRequests.value[sessionId] ?: return
         val next = queue.firstOrNull() ?: return
-        _queuedRequests.value = _queuedRequests.value + (sessionId to queue.drop(1))
-        executeAgentRequestStream(
+        // 先准入再出队：会话仍被占用时请求留在队列里，由占用方结束时的 finally/onCommandFinished 继续消费。
+        val started = executeAgentRequestStream(
             request = next.request,
             modelRequest = next.modelRequest,
             currentFile = next.currentFile,
@@ -666,6 +671,9 @@ class AgentRunManager @Inject constructor(
             targetSessionId = sessionId,
             isAutoTrigger = next.isAutoTrigger,
             persistUserMessage = next.persistUserMessage
+        ) ?: return
+        _queuedRequests.value = _queuedRequests.value + (
+            sessionId to queue.filterNot { it.id == next.id }
         )
     }
 
@@ -677,9 +685,14 @@ class AgentRunManager @Inject constructor(
         processNextInQueue(sessionId)
     }
 
-    fun markCommandStarted(sessionId: String) {
+    /** 登记命令占用；会话已被占用时不登记并返回 false，调用方应放弃本次命令。 */
+    fun markCommandStarted(sessionId: String): Boolean {
+        synchronized(sessionJobs) {
+            if (isSessionBusy(sessionId)) return false
+            _runningCommandSessions.value = _runningCommandSessions.value + sessionId
+        }
         streamingAssistantStore.setCommandRunning(sessionId, true)
-        _runningCommandSessions.value = _runningCommandSessions.value + sessionId
+        return true
     }
 
     /** 回滚前停止会话任务并清空运行态（队列、运行中工具、流式内容、压缩与重试提示）。 */
@@ -699,7 +712,7 @@ class AgentRunManager @Inject constructor(
 
     /** /compress：手动压缩当前会话上下文；结束后续跑队列。 */
     fun compactSession(sessionId: String) {
-        if (isSessionRunning(sessionId)) return
+        if (!markCommandStarted(sessionId)) return
         scope.launch {
             clearStreamingAssistant(sessionId)
             setCompacting(sessionId, true)
@@ -744,7 +757,7 @@ class AgentRunManager @Inject constructor(
                 )
             } finally {
                 setCompacting(sessionId, false)
-                processNextInQueue(sessionId)
+                onCommandFinished(sessionId)
             }
         }
     }
@@ -1104,7 +1117,7 @@ class AgentRunManager @Inject constructor(
     )
 
     private fun flushPendingNotifications(sessionId: String) {
-        if (sessionJobs[sessionId]?.isActive == true || sessionId in _runningCommandSessions.value) return
+        if (isSessionBusy(sessionId)) return
         val items = agentNotificationCenter.peek(sessionId)
         if (items.isEmpty()) return
         FileLogger.d(
@@ -1152,13 +1165,10 @@ class AgentRunManager @Inject constructor(
         persistUserMessage: Boolean = true,
         skipTitleUpdate: Boolean = false,
         notificationSeqs: List<Long> = emptyList()
-    ): Job {
+    ): Job? {
+        val sessionId = targetSessionId ?: return null
         val runToken = Any()
-        if (targetSessionId != null) {
-            streamingAssistantStore.startRun(targetSessionId, runToken)
-        }
-        return scope.launch {
-        val sessionId = targetSessionId ?: return@launch
+        val job = scope.launch(start = CoroutineStart.LAZY) {
         coroutineContext[Job]?.let { sessionJobs[sessionId] = it }
         val currentSession = sessionUseCase.getSessionById(sessionId)
         if (currentSession != null && (currentSession.providerId.isNullOrBlank() || currentSession.model.isNullOrBlank())) {
@@ -1641,12 +1651,19 @@ class AgentRunManager @Inject constructor(
                 releaseKeepalive()
             }
         }
-    }.also { job ->
-        if (targetSessionId != null) {
-            sessionJobs[targetSessionId] = job
-            job.invokeOnCompletion { streamingAssistantStore.finishRun(targetSessionId, runToken) }
         }
-    }
+        // LAZY job 在 start() 前 isActive 为 false，登记与启动必须在同一把锁内完成，其他入口才不会在空档里误判空闲。
+        synchronized(sessionJobs) {
+            if (isSessionBusy(sessionId)) {
+                job.cancel()
+                return null
+            }
+            sessionJobs[sessionId] = job
+            streamingAssistantStore.startRun(sessionId, runToken)
+            job.invokeOnCompletion { streamingAssistantStore.finishRun(sessionId, runToken) }
+            job.start()
+        }
+        return job
     }
 
     private suspend fun maybeQueueGoalContinuation(sessionId: String, isGoalTurn: Boolean, hadActivity: Boolean) {
