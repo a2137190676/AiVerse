@@ -378,7 +378,8 @@ class PluginLoginActivity : ComponentActivity() {
                     .fillMaxWidth()
                     .weight(1f)
             ) {
-                val host = remember { FrameLayout(LocalContext.current) }
+                val context = LocalContext.current
+                val host = remember { FrameLayout(context) }
                 loginWebView?.let { view ->
                     AndroidView(
                         factory = {
