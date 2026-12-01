@@ -510,7 +510,8 @@ class PluginRuntimeManager @Inject constructor(
         val timeoutSeconds = (params["timeout"] as? JsonPrimitive)?.longOrNull
             ?: PluginHostPaths.DEFAULT_BASH_TIMEOUT_SECONDS
         val timeoutMs = timeoutSeconds.coerceIn(1L, PluginHostPaths.MAX_BASH_TIMEOUT_SECONDS) * 1000L
-        val result = commandEngine.runCommandSyncWithExit(command, workspaceRepository.currentPath(), timeoutMs)
+        // 插件路径不走 AI 工具链的限幅：输出原样返回，只在硬上限处截断（移植上游 dd29cbec）。
+        val result = commandEngine.runCommandSyncUnbounded(command, workspaceRepository.currentPath(), timeoutMs)
         return buildJsonObject {
             put("output", result.output)
             put("exitCode", result.exitCode)
