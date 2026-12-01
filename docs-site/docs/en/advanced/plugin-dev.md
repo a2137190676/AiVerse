@@ -792,9 +792,50 @@ window.aiverse.events.on((event) => console.log(event.name, event.payload));
 | `vue.global.prod.js` | global Vue build |
 | `aicode-ui-vue.js` | host UI component library (load Vue first) |
 | `ui.css` | host UI styles |
-| `theme.css` | CSS variables following light/dark theme |
+| `theme.css` | Virtual path `/__aicode/theme.css`: CSS variables generated live from the current theme (see the next section) |
 | `eruda.min.js` | in-page debug console |
 | `markdown/` | Markdown rendering assets |
+
+### Page Styling and Theme Variables
+
+After loading `ui.css`, the class set below gives pages the same look as the app's settings screens (sizes match the Compose components, so you do not have to invent indentation or box sizes):
+
+| Layer | Class | Styles provided by the host |
+| --- | --- | --- |
+| Page root | `.aicode-page` | Column flex, min-height 100%, page background; **no padding of its own** |
+| Header | `.aicode-page-header` / `.aicode-page-title` | Sticky, 64 high, title 22 (scales with font size), single line with ellipsis |
+| Group | `.aicode-group` / `.aicode-group-header` | Column flex, group title 13 |
+| Card | `.aicode-card` | Card surface, radius 14, no border, overflow clipped |
+| List row | `.aicode-row` | Padding 11 vertical / 16 horizontal; icon 16, title 16, subtitle 14, divider inset 16 |
+| Markdown | `.aicode-markdown` | Padding 12 vertical / 16 horizontal, font 14 × scale, line-height 1.6; `pre` padding 10, radius 8 |
+| Forms | `.aicode-field` / `.aicode-input` / `.aicode-textarea` | Outlined inputs, 44 minimum touch target |
+
+Because `.aicode-page` has no padding, wrap the content in your own container to decide the page indentation; the official samples all use:
+
+```css
+main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;            /* spacing between groups */
+  max-width: 860px;     /* limit body width and center on tablets / landscape */
+  margin: 0 auto;
+  padding: 12px 16px 36px;
+}
+```
+
+Colors, spacing, radii and fonts all come from `/__aicode/theme.css`, which the host injects at page load (a virtual path generated live from the current theme, not a file in the package). It is written into `:root`; every variable exists under both the `--aiverse-*` prefix and the legacy `--aicode-*` prefix, and `aicode.js` re-applies them to the root element when the theme changes (light/dark, theme color, font scale):
+
+| Category | Variables | Source |
+| --- | --- | --- |
+| Surfaces & text | `page-bg` `card-surface` `surface` `surface-variant` `on-surface` `on-surface-variant` `subtle-text` `subtle-border` | Current color scheme |
+| Accent | `primary` `on-primary` `primary-container` `primary-soft` (12% alpha) `tertiary` `tertiary-soft` | Theme color |
+| Semantic | `error` `success` `success-soft` `warning` `warning-soft` | Fixed semantic colors |
+| Outline | `outline` `outline-soft` `text-field-border` `text-field-focused-bg` `text-field-disabled-border` `text-field-disabled-text` | Theme + input state |
+| Spacing | `space-xs` 4 / `space-sm` 8 / `space-md` 12 / `space-lg` 16 / `space-xl` 24 | Fixed base values |
+| Radius | `radius-xs` 4 / `radius-sm` 8 / `radius-md` 10 / `radius-md-large` 12 / `radius-lg` 14 / `radius-xl` 16 | Fixed base values |
+| Other | `font-scale` (follows the app's font scale) `font-sans` `font-mono` `touch-target` 44 `switch-track` `switch-thumb` `dialog-surface` | — |
+
+Use `var(--aiverse-space-md)` and `var(--aiverse-radius-lg)` instead of hard-coded pixels so the page follows the app's theme and density; only write literal numbers where a fixed value is genuinely intended (like `gap: 12px` in the sample).
 
 ### Page-only branches (7)
 

@@ -792,9 +792,50 @@ window.aicode.events.on((event) => console.log(event.name, event.payload));
 | `vue.global.prod.js` | 全局 Vue 构建 |
 | `aicode-ui-vue.js` | 宿主 UI 组件库（先加载 Vue） |
 | `ui.css` | 宿主 UI 样式 |
-| `theme.css` | 跟随明暗主题的 CSS 变量 |
+| `theme.css` | 虚拟路径 `/__aicode/theme.css`，由 App 按当前主题实时生成的 CSS 变量（见下节） |
 | `eruda.min.js` | 页面内调试控制台 |
 | `markdown/` | Markdown 渲染资源 |
+
+### 页面样式与主题变量
+
+页面加载 `ui.css` 后，用下面这套类名就能得到与 App 设置页一致的观感（尺寸对齐 Compose 组件，无需自己写缩进和方框大小）：
+
+| 层级 | 类名 | 宿主给定的样式 |
+| --- | --- | --- |
+| 页面根 | `.aicode-page` | 纵向 flex，最小高度 100%，背景取页面底色；**本身没有内边距** |
+| 顶栏 | `.aicode-page-header` / `.aicode-page-title` | 吸顶，高 64，标题 22（随字号缩放）单行省略 |
+| 分组 | `.aicode-group` / `.aicode-group-header` | 纵向 flex，分组标题 13 |
+| 卡片 | `.aicode-card` | 卡片底色，圆角 14，无边框，溢出裁切 |
+| 列表行 | `.aicode-row` | 内边距 上下 11 / 左右 16；图标 16，标题 16，副标题 14，分隔线左右缩进 16 |
+| Markdown | `.aicode-markdown` | 内边距 上下 12 / 左右 16，字号 14 × 缩放，行高 1.6；`pre` 内边距 10、圆角 8 |
+| 表单 | `.aicode-field` / `.aicode-input` / `.aicode-textarea` | 描边输入框，触控目标最小 44 |
+
+因为 `.aicode-page` 不带内边距，建议自己套一层容器决定页面缩进，官方示例统一用：
+
+```css
+main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;            /* 分组之间的间隔 */
+  max-width: 860px;     /* 平板 / 横屏时限制正文宽度并居中 */
+  margin: 0 auto;
+  padding: 12px 16px 36px;
+}
+```
+
+颜色、间距、圆角、字体全部来自宿主在页面加载时注入的 `/__aicode/theme.css`（虚拟路径，由 App 按当前主题实时生成，不是包内文件）。它写入 `:root`，每个变量同时提供 `--aiverse-*` 与兼容旧页面的 `--aicode-*` 两个前缀，主题切换（明暗、主题色、字号缩放）时由 `aicode.js` 重新应用到根元素：
+
+| 类别 | 变量 | 取值来源 |
+| --- | --- | --- |
+| 表面与文字 | `page-bg` `card-surface` `surface` `surface-variant` `on-surface` `on-surface-variant` `subtle-text` `subtle-border` | 当前配色方案 |
+| 强调色 | `primary` `on-primary` `primary-container` `primary-soft`（12% 透明） `tertiary` `tertiary-soft` | 主题色 |
+| 语义色 | `error` `success` `success-soft` `warning` `warning-soft` | 固定语义色 |
+| 描边 | `outline` `outline-soft` `text-field-border` `text-field-focused-bg` `text-field-disabled-border` `text-field-disabled-text` | 主题 + 输入框状态 |
+| 间距 | `space-xs` 4 / `space-sm` 8 / `space-md` 12 / `space-lg` 16 / `space-xl` 24 | 固定基准值 |
+| 圆角 | `radius-xs` 4 / `radius-sm` 8 / `radius-md` 10 / `radius-md-large` 12 / `radius-lg` 14 / `radius-xl` 16 | 固定基准值 |
+| 其它 | `font-scale`（跟随 App 字号缩放） `font-sans` `font-mono` `touch-target` 44 `switch-track` `switch-thumb` `dialog-surface` | — |
+
+写样式时用 `var(--aiverse-space-md)`、`var(--aiverse-radius-lg)` 这类变量，而不是写死像素值，这样页面会随 App 的主题与密度一起变化；只有确实需要固定值的地方（如示例里的 `gap: 12px`）才直接写数字。
 
 ### 页面专属分支（7）
 
