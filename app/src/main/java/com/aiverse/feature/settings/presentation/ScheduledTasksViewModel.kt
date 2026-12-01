@@ -6,7 +6,7 @@ import com.aiverse.feature.scheduler.data.repository.ScheduledTaskRepository
 import com.aiverse.feature.scheduler.domain.model.ScheduledTask
 import com.aiverse.feature.scheduler.domain.model.TaskExecutionLog
 import com.aiverse.feature.scheduler.domain.parser.ScheduleParser
-import com.aiverse.feature.settings.data.repository.SchedulerToggleRepository
+import com.aiverse.feature.settings.data.repository.BuiltinToggleHolder
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,19 +38,17 @@ sealed interface CreateTaskResult {
 @HiltViewModel
 class ScheduledTasksViewModel @Inject constructor(
     private val repository: ScheduledTaskRepository,
-    private val schedulerToggleRepository: SchedulerToggleRepository
+    private val builtinToggleHolder: BuiltinToggleHolder
 ) : ViewModel() {
 
-    /** 定时任务能力总开关；null 表示配置尚未读到，此时入口不渲染，避免先画后改的一闪而过。 */
-    private val _schedulerEnabled = MutableStateFlow<Boolean?>(null)
+    /** 定时任务能力总开关；首帧取启动预热缓存，未预热完成时为 null，入口不渲染。 */
+    private val _schedulerEnabled = MutableStateFlow<Boolean?>(builtinToggleHolder.currentScheduler())
     val schedulerEnabled: StateFlow<Boolean?> = _schedulerEnabled.asStateFlow()
 
     private val _state = MutableStateFlow(ScheduledTasksUiState())
     val state: StateFlow<ScheduledTasksUiState> = _state.asStateFlow()
 
     init {
-        // 配置读到前保持 null：未就绪时入口不渲染，就绪后再按真实开关显隐，两种状态都不闪。
-        viewModelScope.launch { _schedulerEnabled.value = schedulerToggleRepository.isEnabled() }
         viewModelScope.launch {
             repository.observeAll().collect { tasks ->
                 _state.value = _state.value.copy(tasks = tasks)
