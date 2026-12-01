@@ -3,6 +3,9 @@ name: PR 检查
 # PR 合入前的兜底门禁：快检查（迁移/插件/镜像脚本）→ universal debug 编译冒烟 → 单元测试。
 # 目的是在合入阶段就拦住编译错误与回归，而不是推迟到打 tag 发版当天才暴露。
 # 打 v* tag 的发版构建走 android-release.yml，不在这里。
+#
+# 结构：build（编译 + 出包）与 unit-test（单元测试）两个 job 并行独立跑，互不等待、
+# 互不阻断；gate 汇总两者结果，只有两个都成功（或被跳过）才放行，任一失败则拦截合入。
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -39,11 +42,14 @@ concurrency:
 permissions:
   contents: read
 
+# 手动触发一律跑；PR 仅在非草稿时跑，草稿不白烧一轮构建。
+pr_guard: &pr_guard
+  if: ${{ github.event_name == 'workflow_dispatch' || ! github.event.pull_request.draft }}
+
 jobs:
-  test:
-    # 手动触发一律跑；PR 仅在非草稿时跑，草稿不白烧一轮构建。
-    if: ${{ github.event_name == 'workflow_dispatch' || ! github.event.pull_request.draft }}
-    name: Build & Test
+  build:
+    <<: *pr_guard
+    name: Build universal debug
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -120,10 +126,7 @@ jobs:
           -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m -XX:+UseParallelGC"
           --stacktrace
 
-      # 先把 debug APK 作为产物上传，再跑单测。
-      # 目的：APK 在构建一完成就上架，使用者可立刻下载真机验证，
-      # 不必等后面的单测跑完（单测耗时或失败都不耽误拿包）。
-      # 本容器内存紧张、构建慢，统一用云端产物代替本地冒烟出包。
+      # 把 debug APK 作为产物上传；构建失败时仍尽量兜底上传已有产物，便于真机排查。
       - name: Upload debug APK
         if: always()
         uses: actions/upload-artifact@v4
@@ -133,9 +136,31 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      # 单元测试（app/src/test 下的 Kotlin 单测），放在 APK 上传之后跑。
-      # 不设 continue-on-error：单测是合并门禁的一部分，失败就让 run 变红拦住合入，
-      # 避免带回归的改动借绿灯溜进 main；APK 已在上一步上传，真机验证包不受影响。
+  unit-test:
+    <<: *pr_guard
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x ./gradlew
+
+      # 单元测试（app/src/test 下的 Kotlin 单测），与编译 job 并行独立跑。
       # 只跑 universal debug 变体：单测逻辑与 flavor 无关（flavor 仅影响 abiFilters/assets），
       # 跑全 flavor 6 变体是重复编译，无额外覆盖。
       - name: Run unit tests
@@ -152,3 +177,22 @@ jobs:
                 -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m -XX:+UseParallelGC" \
                 --stacktrace
             }
+
+  # 汇总门禁：等 build 与 unit-test 都结束后判定。两者并行、互不阻断；
+  # 仅当两个 job 都成功（或被跳过）时放行，任一失败或被取消则拦截合入。
+  gate:
+    name: Gate (build + tests)
+    needs: [build, unit-test]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Aggregate check results
+        run: |
+          BUILD="${{ needs.build.result }}"
+          TEST="${{ needs.unit-test.result }}"
+          is_ok() { [ "$1" = "success" ] || [ "$1" = "skipped" ]; }
+          if ! is_ok "$BUILD" || ! is_ok "$TEST"; then
+            echo "::error::构建或单测未通过（build=$BUILD, unit-test=$TEST）"
+            exit 1
+          fi
+          echo "构建与单测均通过（build=$BUILD, unit-test=$TEST）"
