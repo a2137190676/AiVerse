@@ -20,7 +20,7 @@
 | 内置浏览器 | WebView 浏览器，支持 AI 自动化操作网页（导航、点击、填表、截图等），书签 / 历史记录 / 主页 / 手动截图（书签等 1.0.3 起）→ [文档](https://www.aivapp.cn/guide/browser) |
 | 文件浏览与代码编辑 | 缩进树形目录、语法高亮、内置代码编辑器（1.0.0 起），以及工作区文件在手机上的位置与访问 → [文档](https://www.aivapp.cn/guide/files) |
 | 手绘画布 | 聊天抽屉里的全屏手绘草图，支持画笔 / 橡皮 / 颜色 / 粗细 / 撤销重做，导出 PNG 作为图片附件发送（1.0.6 起）→ [文档](https://www.aivapp.cn/guide/canvas) |
-| Git 版本管理 | 可视化状态管理、分支切换、提交历史、回退与删除、GitHub Issues 查看与批量操作（1.0.3 起）→ [文档](https://www.aivapp.cn/guide/git) |
+| Git 版本管理 | 可视化状态管理、分支切换、提交历史、回退与删除、GitHub Issues 查看与批量操作（Issues 1.0.0 起，批量分配受理人 1.0.3 起）→ [文档](https://www.aivapp.cn/guide/git) |
 | 平板与大屏适配 | 响应式分栏、常驻侧边栏、并排双栏工作台（1.0.0 起）→ [文档](https://www.aivapp.cn/guide/tablet) |
 
 ## 设置项与扩展能力速查
@@ -29,8 +29,8 @@
 
 | 入口 | 说明 |
 | --- | --- |
-| 偏好设置 | 全局偏好：无效模型清理、启动时会话、回车发送、首字与间隔超时、重试次数、自动压缩阈值、sendFile 单文件上限（1.0.0 起）→ [文档](https://www.aivapp.cn/guide/general) |
-| 外观主题、背景图、语言 | 主题明暗、预设配色、莫奈取色、背景图与多语言 → [文档](https://www.aivapp.cn/guide/appearance) |
+| 偏好设置 | 全局偏好：无效模型清理、启动时会话、回车发送、首字节与数据块间隔超时、重试次数、自动压缩阈值、sendFile 单文件上限（1.0.0 起）→ [文档](https://www.aivapp.cn/guide/general) |
+| 外观主题、背景图、语言 | 主题明暗、预设配色、动态取色、背景图与多语言 → [文档](https://www.aivapp.cn/guide/appearance) |
 | 终端设置 | 终端配色、字体大小与光标样式 → [文档](https://www.aivapp.cn/guide/terminal) |
 
 ### AI 配置与扩展
@@ -48,7 +48,6 @@
 | 子代理 | 派生独立会话并行执行任务，可在设置内新建、编辑与启停，支持自定义模型与工具集（1.0.0 起）→ [文档](https://www.aivapp.cn/guide/subagent) |
 | Shizuku 工具 | AI 的 `Shizuku` 工具：用 Shizuku 执行系统命令（1.0.0 起）→ [文档](https://www.aivapp.cn/guide/shizuku) |
 | 手机控制 | AI 通过无障碍服务控制手机，带悬浮条（灵动岛）（1.0.0 起）→ [文档](https://www.aivapp.cn/guide/shizuku) |
-| 搜索提供商 | 配置 `websearch` 使用的搜索服务，支持多服务接入（1.0.0 起）→ [文档](https://www.aivapp.cn/guide/browser) |
 | 自定义提示词 | 覆盖与定制 AI 系统的提示词片段 → [文档](https://www.aivapp.cn/guide/custom-prompts) |
 | 记忆与项目规则 | 跨会话长期记忆，以及 AGENTS.md / CLAUDE.md 项目规则 → [文档](https://www.aivapp.cn/guide/memory) |
 
@@ -58,7 +57,9 @@
 | --- | --- |
 | 容器与镜像 | 本地 Linux 容器、自定义镜像、挂载手机目录、远程 SSH 后端 → [文档](https://www.aivapp.cn/guide/container) |
 | 网络代理 | 全局代理与供应商级代理（1.0.0 起）→ [文档](https://www.aivapp.cn/guide/proxy) |
-| 连接与同步 | SFTP / FTP 通道、工作区同步、内置 FTP 服务端、网页服务器 → [文档](https://www.aivapp.cn/guide/sync) |
+| 连接与同步 | SFTP / FTP 通道、工作区同步、内置 FTP 服务端 → [文档](https://www.aivapp.cn/guide/sync) |
+| 网页服务器 | 在手机上启动内嵌 Web 服务，从电脑浏览器管理会话、文件与模型 → [文档](https://www.aivapp.cn/guide/sync#网页服务器) |
+| 搜索提供商 | 配置 `websearch` 使用的搜索服务，支持多服务接入（1.0.0 起）→ [文档](https://www.aivapp.cn/guide/browser#搜索提供商-websearch-工具) |
 
 ### 权限与后台
 

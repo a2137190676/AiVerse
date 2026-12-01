@@ -95,6 +95,17 @@ Keep them off by default. Enable only when you've confirmed the official direct 
 - **Script arguments**: inject extra environment variable `AIVERSE_KEY_<KEY>` into the dashboard script. Values support placeholders like `{{PROVIDER_API_KEY}}` (current key), `{{BASE_URL}}`, `{{MODEL}}`, substituted before the script runs.
 :::
 
+### Balance display
+
+The vendor edit page has a "Balance display" section (enabled by default for DeepSeek) where you configure a custom balance endpoint, so the "Balance" button in the input box quick bar can show this vendor's balance. Fields:
+
+- **URL**: the balance endpoint, supporting `{{baseUrl}}` (vendor base URL) and `{{apiKey}}` (key actually used) placeholders.
+- **Request headers**: defaults to `Authorization: Bearer {{apiKey}}`; add or remove headers as needed.
+- **Result JSON key**: the field holding the balance, supporting dots and array indexes (e.g. `balance_infos[0].total_balance`).
+- **Restore defaults**: reset to the default config for this service type.
+
+Each service type has its own default: DeepSeek is enabled by default, pointing to `/user/balance` with key `balance_infos[0].total_balance`; SiliconFlow is off by default, pointing to `/user/info`; other unknown / relay / custom vendors are off by default and fall back to the generic `data.balance`. Once enabled, the Balance button in the chat page shows the result, or an error state when it cannot be fetched.
+
 ## Model Management
 
 Switch to the "Models" tab of the edit page.
@@ -103,7 +114,8 @@ Switch to the "Models" tab of the edit page.
 
 **Manual add**: relay model lists are sometimes incomplete — tap + and type the model name. In the edit dialog you can also customize:
 
-- **Context window**: affects when automatic context compression kicks in.
+- **Context window**: total capacity for input plus output; affects when automatic context compression kicks in.
+- **Input window**: the maximum input the model accepts, configured independently of the context window.
 - **Output window**: the max length of a single reply.
 - **Pricing**: input / output / cache-read / cache-write tiers, in USD per million tokens, used for cost statistics.
 - **Capability toggles**: image input, image output, tool calls, reasoning.
@@ -118,6 +130,8 @@ Your values take priority; unfilled ones fall back to auto-detected results. If 
 - When the levels can't be detected (relay renamed the model, or a custom model), every level is listed with a "may not take effect" hint.
 
 The choice is remembered and carried over when a new session uses this model. For the per-family support matrix and how to verify a setting really took effect, see [Reasoning modes](https://www.aivapp.cn/advanced/reasoning-modes).
+
+**Batch operations**: when the model list is not empty, a multi-select button appears on the right of the top bar. In selection mode you can select all / deselect all, batch-test the selected models, or batch-delete them after a confirmation; tap the back arrow or system back to leave.
 
 **Test**: every model row has a "Test" button that sends one real request to verify connectivity, with the result shown below the row.
 

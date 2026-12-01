@@ -10,11 +10,11 @@ The selected role's settings are injected into the system prompt at the start of
 
 ## Switching the Conversation Role
 
-The top bar of the chat shows the role used by the current conversation. Tap it to open the role selection drawer, which lists all available roles (with avatars and names); selecting one binds that role to the **current conversation**.
+At the bottom of the sidebar there is a role entry (**moved from the chat top bar to the sidebar in 1.0.5**) showing the avatar, name, and bound workspace of the role used by the current conversation. Tap it to open the role selection drawer, which lists all available roles (with avatars and names); selecting one binds that role to the **current conversation**.
 
 -   **Default Role**: Choosing "Default Role" means no specific role is bound and the AI answers in its default manner.
 -   **Bound to the Current Conversation**: Switching roles only affects the current conversation and does not change other conversations.
--   Role avatars appear in the top bar, the role selection drawer, the chat input area, and other places.
+-   Role avatars appear in the sidebar role entry, the role selection drawer, and other places.
 
 ## New Conversations Carry Over the Last Role
 
