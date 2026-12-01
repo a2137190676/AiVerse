@@ -1,532 +1,300 @@
-# Plugin Development Guide (manifest + JSON-RPC)
+# Plugin Development Guide
 
-AiVerse's plugin system is built on a **`plugin.json` manifest + JSON-RPC process protocol**: a plugin declares what it provides in the manifest, the host launches the plugin's entry as a separate process on demand, and the two sides communicate via single-line JSON-RPC 2.0 over stdout/stdin; plugin pages call host capabilities through the page bridge `aicode.js`.
+This document is derived from the current AiVerse source (`feature/plugins/`) and describes the **`plugin.json` manifest + JSON-RPC process protocol + page bridge** plugin system. Every number, field name, limit and behaviour below comes from the host implementation. The host validates the manifest against a whitelist: one misspelled field rejects the whole package, so check each item carefully.
 
-The host only loads what the manifest lists; unrecognized fields and contribution types cause the install to be rejected outright rather than silently ignored. This document describes the current manifest + JSON-RPC system; the old QuickJS plugin system (`package` / `main` / `permissions` / `$ptools` / ctx API) has been removed and all related approaches no longer work.
-
-Document conventions
-
-Code and identifiers in this document are in English and explanations are in English. Event names, slot names, `host.*` method names and the `contributes` fields follow the AiVerse source (`PluginManifest.kt` / `PluginManifestParser.kt` / `newmodel/PluginContent.kt` / `runtime/`). The term "plugin" is used consistently throughout.
+::: tip Conventions
+Code and identifiers are in English. "Host" means the AiVerse app itself; "process" means the Node / Python child process started by the plugin's `runtime`; "page" means an HTML file inside the plugin package, loaded by the host WebView.
+:::
 
 ## Contents
 
-1.  [Package structure](#package-structure)
-2.  [plugin.json all fields](#pluginjson-all-fields)
-3.  [The fourteen contributes types](#the-fourteen-contributes-types)
-4.  [runtime JSON-RPC protocol](#runtime-jsonrpc-protocol)
-5.  [Page bridge](#page-bridge)
-6.  [Packaging, installing & debugging](#packaging-installing--debugging)
-7.  [Publishing to the store](#publishing-to-the-store)
-8.  [Minimal working plugin example](#minimal-working-plugin-example)
-9.  [Common pitfalls](#common-pitfalls)
+1. [Overview: the numbers](#overview-the-numbers)
+2. [Package layout and install limits](#package-layout-and-install-limits)
+3. [plugin.json fields](#pluginjson-fields)
+4. [Contribution types](#contribution-types)
+5. [The nine array contributions](#the-nine-array-contributions)
+6. [The five authorization declarations](#the-five-authorization-declarations)
+7. [styleTokens and configPage](#styletokens-and-configpage)
+8. [runtime: the process protocol](#runtime-the-process-protocol)
+9. [Process-side host.\* methods (87)](#process-side-host-methods-87)
+10. [Page bridge (91 branches)](#page-bridge-91-branches)
+11. [Slots and entry rendering](#slots-and-entry-rendering)
+12. [hooks: 18 events](#hooks-18-events)
+13. [Delegated tool execution](#delegated-tool-execution)
+14. [Session source protocol](#session-source-protocol)
+15. [Packaging, install, sideloading and dependencies](#packaging-install-sideloading-and-dependencies)
+16. [Store, index and updates](#store-index-and-updates)
+17. [Build toolchain and SDK](#build-toolchain-and-sdk)
+18. [Sample plugins](#sample-plugins)
+19. [Troubleshooting](#troubleshooting)
 
-\---
+---
 
-## Package Structure
+## Overview: the numbers
 
-A plugin is just a directory with `plugin.json` at its root; organize the rest as needed:
+| Item | Count | Notes |
+| --- | --- | --- |
+| Keys allowed at the top level of `plugin.json` | 15 | Includes optional `$schema`, `configPage`, `styleTokens`, `icon` |
+| Keys allowed in `contributes` | 16 | 9 arrays + 5 authorization objects + `styleTokens` + `configPage` |
+| Host slots (`slot`) | 13 | 12 UI slots + 1 data slot |
+| Hook events | 18 | 14 observe, 3 transform, 1 review |
+| Process-side `host.*` methods | 87 | Issued by the plugin process over stdout |
+| Page bridge branches | 91 | 84 capabilities shared with the process side + 7 page-only |
+| Style token fields | 20 | 6 radius, 5 opacity, 1 size, 1 shadow, 7 colors |
+| Bundled sample plugins | 13 | `plugins/samples/` |
 
-text
+A plugin's lifecycle:
 
+```text
+plugin.zip
+  → extract and validate (size / paths / duplicate entries)
+  → parse plugin.json (whitelisted fields, formats, referenced paths)
+  → read referenced files (HTML / Markdown / JSON existence and size)
+  → install preview → user confirms → written to plugins/<id>/
+  → once enabled, each contribution type takes effect separately:
+      tools / hooks / sessionSources / action entries → process started on demand (JSON-RPC over stdio)
+      page entries → host WebView loads the HTML, calls the host through the page bridge
+      skills / agents / mcp / providers / styleTokens → purely declarative, registered directly
 ```
+
+---
+
+## Package layout and install limits
+
+A plugin is a directory with `plugin.json` at its root:
+
+```text
 demo-kit/
-├── plugin.json          # The single entry declaration (required)
-├── dist/
-│   └── main.js          # runtime entry (when there are tools / hooks / a handler)
-├── schemas/
-│   └── hello.input.json # JSON Schema for the tool
-├── pages/
-│   └── panel.html       # Page entry (uiEntries / workspaceTools / configPage / overlay)
-├── skills/
-│   └── hello/SKILL.md   # Skill Markdown
-├── agents/
-│   └── reviewer.md      # Sub-agent definition
-└── mcp/
-    └── context.json     # MCP config
+├── plugin.json          # the only entry declaration
+├── dist/main.js         # runtime entry (needed for tools / hooks / sessionSources / action entries)
+├── schemas/echo.input.json
+├── pages/panel.html     # page entry
+├── skills/hello/SKILL.md
+├── agents/reviewer.md
+└── mcp/context.json
 ```
 
-### Path Constraints
+The directory name is free, but the **install directory is named after the manifest `id`**, and all referenced paths are relative to the package root.
 
-Every value in the manifest that points to a file inside the package (`runtime.entry`, `inputSchema`, `file`, `page`, `pageFile`, `icon` paths, `configPage`) must be a **safe relative path**:
+### Path constraints
 
--   It cannot be absolute (must not start with `/`), and cannot contain `..` / `.` segments, empty segments, backslashes or control characters;
--   Length at most 200, at most 8 levels deep;
--   Page files must be `.html` / `.htm`; skills and sub-agents `.md`; tool schemas and MCP `.json`.
+Every value in the manifest that points at a file inside the package (`runtime.entry`, `dependencies.file`, `inputSchema`, `file`, `page`, `pageFile`, image paths in `icon`, `configPage`, overlay `page`) must:
 
-### Prohibitions & Size Limits
+- be non-empty, ≤ 200 characters, and at most 8 levels deep when split on `/`;
+- not start with `/` and contain no `\` or control characters;
+- have no empty segment and no `.` or `..` segment.
 
-A package is untrusted input and is validated item by item at install time; exceeding any single limit rejects the whole package:
+Extensions are also fixed per type: pages `.html` / `.htm`, skills and agents `.md`, tool schemas and MCP `.json`, JavaScript entries `.js` / `.mjs` / `.cjs`, Python entries `.py`, npm dependency files `.json`, pip dependency files `.txt`. At install time the host also checks that the file exists and lies inside the package.
 
-Item
+### Archive limits
 
-Limit
+Each item is checked during install; exceeding any one rejects the whole package:
 
-Archive size
+| Item | Limit |
+| --- | --- |
+| Archive | 16 MiB |
+| Entries | 512 |
+| Single entry | 4 MiB |
+| Total extracted size | 32 MiB |
+| Entry names | No duplicates (case-insensitive); no escaping paths |
 
-16 MiB
+Symbolic links and permission bits in the ZIP are ignored; every entry is written as a plain file. Per-content-type limits:
 
-File count
+| Content | Limit |
+| --- | --- |
+| `plugin.json` | 256 KiB |
+| Runtime entry | 512 KiB |
+| Page HTML (including overlay pages) | 512 KiB |
+| Skill / agent Markdown | 512 KiB |
+| Tool JSON Schema | 256 KiB |
+| MCP config | 256 KiB |
+| Manifest icon bitmap | 256 KiB |
 
-512
+---
 
-Single file
+## plugin.json fields
 
-4 MiB
-
-Total uncompressed size
-
-32 MiB
-
-Paths
-
-See above, and must be unique (including differing only by case)
-
-Per-content-type single-file caps:
-
-Content
-
-Cap
-
-`plugin.json`
-
-256 KiB
-
-Runtime entry
-
-512 KiB
-
-Skill / sub-agent Markdown
-
-512 KiB
-
-Page HTML
-
-512 KiB
-
-Tool JSON Schema
-
-256 KiB
-
-MCP config
-
-256 KiB
-
-Manifest icon bitmaps (`.png` / `.webp`)
-
-256 KiB
-
-Do not pack executable native artifacts (`.so` / `.dex` / `.apk` / `.jar` / `.wasm` / `.class` and the like) into the package — they are not declarative plugin content, and neither client install nor store review guarantees they'll be allowed through. Symlinks and permission bits inside the ZIP are ignored; every entry is written out as a plain file, and no links or executables are created on disk.
-
-### Store Download Limits
-
-When downloading from the plugin store, the archive likewise must not exceed 16 MiB, and the plugin index `index.json` must not exceed 2 MiB.
-
-\---
-
-## plugin.json All Fields
-
-json
-
-```
+```json
 {
+  "$schema": "../schema/plugin.schema.json",
   "manifestVersion": 1,
   "id": "community.demo-kit",
-  "name": { "default": "Demo Kit", "zh-CN": "演示套件", "en": "Demo Kit" },
+  "name": { "default": "Demo Kit", "zh-CN": "演示套件" },
   "version": "1.0.0",
   "publisher": "community",
   "repository": "https://github.com/example/demo-kit",
-  "description": { "default": "A minimal demo plugin.", "zh-CN": "最小演示插件。" },
+  "description": { "default": "A demo plugin.", "zh-CN": "演示插件。" },
   "license": "MIT",
-  "icon": "package",
+  "icon": "icons/icon.png",
   "engines": { "pluginApi": "^1.0.0" },
   "runtime": {
     "type": "javascript",
     "entry": "dist/main.js",
+    "dependencies": { "tool": "npm", "file": "package.json" },
     "resident": true
   },
   "contributes": {}
 }
 ```
 
-Field
+**Exactly these 15 keys** are allowed at the top level; anything else is rejected with `UNSUPPORTED_FIELD`:
 
-Required
+| Field | Required | Notes |
+| --- | --- | --- |
+| `$schema` | no | Editor hint only; the host ignores its content |
+| `manifestVersion` | yes | Integer `1`; any other value is rejected |
+| `id` | yes | `publisher.name`, regex below |
+| `name` | yes | Localized text, ≤ 80 characters, no newlines |
+| `version` | yes | Strict semver; build metadata is dropped |
+| `publisher` | yes | Must equal the first segment of `id` |
+| `repository` | yes | `https://`, must have a host and a non-empty path, no credentials / query / fragment, ≤ 300 |
+| `description` | yes | Localized text, ≤ 600 characters, newlines allowed |
+| `license` | yes | ≤ 100 characters |
+| `icon` | no | Built-in icon name, or an in-package `.png` / `.webp` path |
+| `engines` | yes | Must be `{ "pluginApi": "range" }` |
+| `runtime` | conditional | Required when `tools` / `hooks` / `sessionSources` are non-empty, or any `uiEntries` item has a `handler` |
+| `contributes` | no | The contribution set; **may be omitted entirely** (e.g. a pure-appearance plugin that only uses top-level `styleTokens`) |
+| `configPage` | no | Config page HTML path; may also be written as `contributes.configPage` |
+| `styleTokens` | no | Style tokens; may also be written as `contributes.styleTokens` (when both exist, `contributes` wins) |
 
-Description
+### id and publisher
 
-`manifestVersion`
+- `id` regex: `^[\p{L}][\p{L}\p{N}_-]{0,31}\.[\p{L}][\p{L}\p{N}_-]{0,31}$`, each segment ≤ 32 characters, Unicode letters allowed;
+- `publisher` regex: `^[a-z][a-z0-9-]{0,31}$`, lowercase ASCII only, and must equal the first segment of `id`;
+- Consequently the first segment of `id` is still restricted by `publisher` to lowercase ASCII such as `yhdmgf`; the second segment (plugin name) may use Chinese;
+- `id` is also the install directory name. On the store side the first segment must be the author name; `aiverse.*` is reserved for official plugins.
 
-Yes
+### Localized text
 
-Fixed to the integer `1`
+`name`, `description`, the `title` / `description` of each contribution and `providers[].name` all accept two forms:
 
-`id`
-
-Yes
-
-Stable plugin identifier, format `publisher.plugin-name`
-
-`name`
-
-Yes
-
-Display name, localized text, max 80 characters, no line breaks
-
-`version`
-
-Yes
-
-Semantic version, e.g. `1.0.0`, `1.1.0-beta.1`
-
-`publisher`
-
-Yes
-
-Publisher identifier, must equal the first segment of `id`
-
-`repository`
-
-Yes
-
-Source repository, must be `https://`, without account, query params or fragments
-
-`description`
-
-Yes
-
-Purpose description, localized text, max 600 characters, line breaks allowed
-
-`license`
-
-Yes
-
-License name, max 100 characters
-
-`icon`
-
-No
-
-Plugin icon: a Feather built-in icon name, or a relative path to an in-package `.png` / `.webp`
-
-`engines`
-
-Yes
-
-Currently only `{"pluginApi": "version range"}` is accepted
-
-`runtime`
-
-Required when there are tools / hooks / uiEntries with a handler
-
-Business process entry and launch method
-
-`contributes`
-
-Yes
-
-Provided content, at least one item
-
-`configPage`
-
-No
-
-Plugin config page; may also be declared in `contributes.configPage`
-
-Only the keys above may appear at the top level; any other key causes the install to be rejected with `UNSUPPORTED_FIELD`.
-
-### id & publisher
-
--   `id` looks like `community.demo-kit`: both segments start with one letter (a Unicode letter, so Chinese and other scripts are allowed), followed only by letters, digits, underscores and hyphens, max 32 characters each (regex `^[\p{L}][\p{L}\p{N}_-]{0,31}\.[\p{L}][\p{L}\p{N}_-]{0,31}$`, so both the publisher name and the plugin name may be non-ASCII);
--   `publisher` must equal the first segment of `id`; note that the `publisher` field itself is still limited to lowercase ASCII (regex `^[a-z][a-z0-9-]{0,31}$`), unlike the `id` which has been widened to Unicode — so for now the publisher name still has to be lowercase ASCII in practice, and a non-ASCII publisher will only work once `publisher` is widened too;
--   `id` is also used as the install directory name, so versions shouldn't be distinguished by renaming after install;
--   Local IDs (the `id` of skills, tools, pages, hooks, etc.) start with a letter and contain only letters, digits, underscores and hyphens, max 64 characters, and must be unique within their type.
-
-### The Two Forms of Localized Text
-
-`name`, `description` and each contribution's `title` / `description` can be either a single string or a per-language object:
-
-json
-
-```
+```json
 { "name": "演示套件" }
 ```
 
-json
-
-```
+```json
 { "name": { "default": "Demo Kit", "zh-CN": "演示套件", "en": "Demo Kit" } }
 ```
 
-In the object form `default` is the required default entry and the remaining keys are language tags (such as `zh-CN`, `en`), up to 16 languages. The lookup order is: full language tag (`zh-CN`) → language (`zh`) → `default` → `en` → first item. Tag case and `-` / `_` don't matter.
+Object form: 1–16 keys; keys are `default` or a language tag (regex `^[a-z]{2,3}(-[a-z0-9]{2,8})*$`; `zh_CN` and `zh-cn` normalize to `zh-cn`); values are non-empty and within the length limit; duplicate keys after normalization are invalid. `default` is **not** mandatory.
+
+Lookup order: full tag (`zh-CN`) → language part (`zh`) → `default` → `en` → first entry.
+
+### version and engines.pluginApi
+
+- `version` must be `major.minor.patch`, optionally with `-prerelease` and `+build` (the latter is dropped when parsed); no leading zeros.
+- `pluginApi` is one or more whitespace-separated comparators; all must match: `^1.0.0`, `~1.0.0`, `>=1.0.0`, `>1.0.0`, `<=2.0.0`, `<2.0.0`, `=1.0.0`, or a bare `1.0.0` (exact). `1.x`, `*`, `||` and hyphen ranges are not supported. The host's plugin API is `1.0.0`; a range that does not include it is rejected with `API_INCOMPATIBLE`.
 
 ### Icon
 
-`icon` accepts only two kinds of values:
-
--   **Feather built-in icon name**: starts with a lowercase letter, contains only lowercase letters, digits and hyphens, max 32 characters, e.g. `package`, `terminal`, `book`, `settings`, `tool`, `cloud`, `monitor`; unknown names fall back to `package`.
--   **In-package image**: a relative path ending in `.png` or `.webp`, e.g. `icons/logo.png`, must be inside the package, single file up to 256 KiB.
-
-SVG, JPEG and other formats aren't supported; listing those suffixes in the manifest causes the install to be rejected outright. Plugin HTML pages can still use in-package SVG images internally on their own — that has nothing to do with the manifest icon.
-
-### version & engines.pluginApi
-
-`version` is a semantic version. `engines.pluginApi` supports `^1.0.0`, `~1.0.0`, `>=1.0.0 &lt;2.0.0` and the exact version `1.0.0`; `1.x`, `*`, `||` and range shorthand aren't supported. The plugin API version the host currently provides is `1.0.0`; the declared range must include it, otherwise the install is rejected with `API_INCOMPATIBLE`.
+If `icon` ends with `.png` / `.webp` it is treated as an in-package bitmap (must satisfy the path constraints, exist, and be ≤ 256 KiB); otherwise it must be a built-in icon name matching `^[a-z][a-z0-9-]{0,31}$`. `.svg` / `.jpg` are rejected outright rather than treated as names. If omitted, the host default icon is used.
 
 ### runtime
 
-json
-
-```
+```json
 {
   "runtime": {
     "type": "javascript",
     "entry": "dist/main.js",
-    "command": ["node", "dist/main.js"],
+    "command": ["node", "--max-old-space-size=256", "dist/main.js"],
     "dependencies": { "tool": "npm", "file": "package.json" },
     "resident": true
   }
 }
 ```
 
-Field
-
-Required
-
-Description
-
-`type`
-
-Yes
-
-`javascript` (launched with `node` by default) or `python` (launched with `python3` by default)
-
-`entry`
-
-Yes
-
-In-package entry file; `.js` / `.mjs` / `.cjs` for JavaScript, `.py` for Python, max 512 KiB
-
-`command`
-
-No
-
-String array overriding the default launch command, handed straight to `execve` without a shell; max 16 segments, each at most 200 characters, must not be an absolute path or contain `..`
-
-`dependencies`
-
-No
-
-Dependency input: `tool` is `npm` or `pip`, and `file` is `.json` (e.g. `package.json`) or `.txt` (e.g. `requirements.txt`) respectively
-
-`resident`
-
-No
-
-When `true`, the process is exempt from idle reclamation and stays resident after its first start; it still closes on disable, uninstall, version replacement or when the app process ends
-
-The default launch command is `node ` or `python3 `. You must declare `runtime` when there's `contributes.tools`, `contributes.hooks`, or an action entry with a `handler` in `uiEntries`; purely declarative plugins (only skills, sub-agents, MCP, pages, etc.) can omit it.
-
-\---
-
-## The Fourteen contributes Types
-
-`contributes` is an object whose usable keys are exactly the 14 below. Any other key causes a rejection with `UNSUPPORTED_CONTRIBUTION`; each array type allows at most 64 entries (`uiEntries` has an additional per-slot cap), and a completely empty `contributes` is also invalid.
-
-Key
-
-Type
-
-Purpose
-
-`tools`
-
-Array
-
-Tools the AI can call
-
-`skills`
-
-Array
-
-Skill Markdown
-
-`agents`
-
-Array
-
-Sub-agent definitions
-
-`workspaceTools`
-
-Array
-
-Pages in the right-side project tools drawer
-
-`uiEntries`
-
-Array
-
-Entries mounted into host slots
-
-`hooks`
-
-Array
-
-Lifecycle hooks
-
-`mcp`
-
-Array
-
-MCP server config
-
-`providers`
-
-Array
-
-OpenAI-compatible providers
-
-`shizuku`
-
-Object
-
-Declares use of Shizuku
-
-`overlay`
-
-Object
-
-Declares a system overlay
-
-`backup`
-
-Object
-
-Declares receiving backup & restore events
-
-`modelAccess`
-
-Object
-
-Declares calling the user's configured AI providers
-
-`styleTokens`
-
-Object
-
-Changes the purely decorative look of host components (style tokens)
-
-`configPage`
-
-String
-
-Config page in the plugin details
-
-### tools
-
-json
-
-```
+| Field | Required | Notes |
+| --- | --- | --- |
+| `type` | yes | `javascript` (default `node <entry>`) or `python` (default `python3 <entry>`) |
+| `entry` | yes | In-package entry; extension must match `type` |
+| `command` | no | Overrides the launch command: 1–16 parts, each non-empty, ≤ 200 characters, not starting with `/`, no `..`; passed to `execve` directly, no shell |
+| `dependencies` | no | `tool` is `npm` (`file` must be `.json`) or `pip` (`file` must be `.txt`) |
+| `resident` | no | When `true` the process is exempt from idle recycling; it is still closed on disable, uninstall, version replacement or app exit |
+
+Only these 5 keys are allowed inside `runtime`. `runtime` is mandatory when: `contributes.tools` is non-empty, `contributes.hooks` is non-empty, `contributes.sessionSources` is non-empty, or any `uiEntries` item has a `handler`.
+
+---
+
+## Contribution types
+
+`contributes` is an object whose allowed keys are **exactly these 16**; any other key is rejected with `UNSUPPORTED_CONTRIBUTION`. Writing `contributes` with all 16 items empty is also invalid.
+
+| Key | Shape | Purpose | Needs runtime |
+| --- | --- | --- | --- |
+| `tools` | array ≤ 64 | AI-callable tools | yes |
+| `skills` | array ≤ 64 | Skill Markdown | no |
+| `agents` | array ≤ 64 | Sub-agent definitions | no |
+| `workspaceTools` | array ≤ 64 | Page entries in the project tools drawer | no |
+| `uiEntries` | array ≤ 64 | Entries mounted into 13 host slots | only entries with a `handler` |
+| `hooks` | array ≤ 64 | Lifecycle hooks | yes |
+| `mcp` | array ≤ 64 | MCP server config files | no |
+| `providers` | array ≤ 64 | OpenAI-compatible providers | no (usually set resident anyway) |
+| `sessionSources` | array ≤ 64 | External session sources | yes |
+| `shizuku` | object | Declares Shizuku use for system commands | no |
+| `ssh` | object | Declares SSH bridge use | no |
+| `backup` | object | Declares receiving backup / restore events | no |
+| `modelAccess` | object | Declares calling the user's configured providers | no |
+| `overlay` | object | Declares system overlays | no |
+| `styleTokens` | object | Purely decorative host appearance | no |
+| `configPage` | string | Config page inside the plugin detail | no |
+
+Every `id` inside an array is a local ID: regex `^[A-Za-z][A-Za-z0-9_-]{0,63}$`, unique within its array (`DUPLICATE_ID`).
+
+---
+
+## The nine array contributions
+
+### 1. tools — AI-callable tools
+
+```json
 {
   "tools": [
     {
-      "id": "hello",
-      "title": { "default": "Hello", "zh-CN": "问好" },
-      "description": { "default": "Say hello.", "zh-CN": "问个好。" },
-      "inputSchema": "schemas/hello.input.json",
-      "handler": "tools.hello"
+      "id": "echo",
+      "title": { "default": "Echo", "zh-CN": "回显" },
+      "description": { "default": "Echo the given text.", "zh-CN": "原样回显文本。" },
+      "inputSchema": "schemas/echo.input.json",
+      "handler": "tools.echo"
     }
   ]
 }
 ```
 
-Field
+| Field | Required | Notes |
+| --- | --- | --- |
+| `id` | yes | Local ID |
+| `title` | yes | Localized, ≤ 80 |
+| `description` | no | Localized, ≤ 600; empty string when omitted (the model uses it to decide when to call) |
+| `inputSchema` | yes | In-package `.json`, ≤ 256 KiB, root must be `{"type": "object"}` |
+| `handler` | yes | Key in the process handlers table |
 
-Required
+Effect: registered as an AI tool exposed to the model as `plugin__<pluginId>__<toolId>` (e.g. `plugin__community.demo-kit__echo`). The process starts on first call; the host invokes `handler` with `tool.invoke`, where `args` is exactly what the model produced, with a default 120-second timeout per call. Whatever JSON the handler returns becomes the tool result; a thrown error is a tool failure. Plugin tools are treated as external tools: they require user confirmation by default, are blocked by the permission policy in PLAN mode, and cannot be invoked through `host.tools.execute`.
 
-Description
+### 2. skills
 
-`id`
-
-Yes
-
-Local ID; determines part of the AI tool name
-
-`title`
-
-Yes
-
-Display name, max 80 characters
-
-`description`
-
-No
-
-Purpose description for the AI's reference, max 600 characters; empty string when omitted
-
-`inputSchema`
-
-Yes
-
-In-package `.json` JSON Schema file, max 256 KiB, root must be `{"type": "object"}`
-
-`handler`
-
-Yes
-
-Stable key in the runtime-exported handlers table, e.g. `tools.hello`
-
-The tool's full name on the AI side is `plugin____`, e.g. `plugin__community.demo-kit__hello`; the host uses that to distinguish it from built-in and MCP tools.
-
-runtime must be declared
-
-Declaring `tools` without `runtime` causes the install to be rejected with `FIELD_MISSING` — a tool's handler has to run inside the plugin process. Declaring doesn't start the process right away; it starts on first call.
-
-### skills / agents
-
-json
-
-```
-{
-  "skills": [{ "id": "hello", "file": "skills/hello/SKILL.md" }],
-  "agents": [{ "id": "reviewer", "file": "agents/reviewer.md" }]
-}
+```json
+{ "skills": [{ "id": "hello", "file": "skills/hello/SKILL.md" }] }
 ```
 
-Field
+`file` is an in-package `.md` (≤ 512 KiB) parsed by the host skill parser; the body must not be empty. Once enabled the skill is named `<pluginId>:<localId>`; its `description` is flattened to one line in the skill list injected into the system prompt; **no resource directory is attached** (`dirPath` is cleared), so files referenced by the skill are not exposed to the model.
 
-Required
+### 3. agents
 
-Description
-
-`id`
-
-Yes
-
-Local ID, unique within its type
-
-`file`
-
-Yes
-
-In-package `.md` relative path, max 512 KiB
-
-After contributing, the name the model and the user see is `:` (e.g. `community.demo-kit:hello`); the namespace is generated by the host, and the plugin cannot override built-in content or another plugin's same-named content.
-
--   A skill body must not be empty; the description goes into the skill list of the system prompt and gets flattened to a single line, to prevent faking extra list entries via line breaks.
--   A sub-agent body must be a valid sub-agent definition and **must not declare `provider` or `model`** — plugin sub-agents always inherit the parent session, so they can't tap the user's paid channels.
-
-### workspaceTools
-
-json
-
+```json
+{ "agents": [{ "id": "reviewer", "file": "agents/reviewer.md" }] }
 ```
+
+`file` must parse with the sub-agent parser and **must not declare `provider` or `model`** (always inherits the parent session); `description` is flattened to one line as well. Name: `<pluginId>:<localId>`.
+
+### 4. workspaceTools — project tool pages
+
+```json
 {
   "workspaceTools": [
     {
       "id": "build-apk",
       "title": { "default": "Build APK", "zh-CN": "构建 APK" },
-      "description": { "default": "Build the current project.", "zh-CN": "构建当前项目。" },
+      "description": { "default": "Build the current project." },
       "icon": "hammer",
       "category": "构建",
       "pageFile": "pages/build-apk.html"
@@ -535,55 +303,19 @@ json
 }
 ```
 
-Field
+| Field | Required | Notes |
+| --- | --- | --- |
+| `id` / `title` | yes | Local ID; localized ≤ 80 |
+| `description` | no | Localized ≤ 600, empty by default |
+| `icon` | no | Any short label, ≤ 32, default `play` |
+| `category` | no | ≤ 32, default `通用` |
+| `pageFile` | yes | In-package `.html` / `.htm`, ≤ 512 KiB |
 
-Required
+Effect: appears in the project tools drawer on the right, grouped by `category`; tapping opens the page in a WebView, which can use the page bridge. Key: `<pluginId>:<localId>`.
 
-Description
+### 5. uiEntries — slot entries
 
-`id`
-
-Yes
-
-Local ID
-
-`title`
-
-Yes
-
-Localized name, max 80 characters
-
-`description`
-
-No
-
-Localized description, max 600 characters
-
-`icon`
-
-No
-
-Icon name, default `play`, max 32 characters
-
-`category`
-
-No
-
-Category name, default `通用` (General), max 32 characters
-
-`pageFile`
-
-Yes
-
-In-package `.html` / `.htm` page, max 512 KiB
-
-`pageFile` must be a page file; pointing it at another type causes a rejection.
-
-### uiEntries
-
-json
-
-```
+```json
 {
   "uiEntries": [
     {
@@ -595,7 +327,7 @@ json
     },
     {
       "id": "sync",
-      "title": { "zh-CN": "同步笔记", "en": "Sync notes" },
+      "title": { "zh-CN": "同步笔记" },
       "slot": "drawer.footer",
       "icon": "refresh",
       "handler": "actions.sync",
@@ -605,153 +337,21 @@ json
 }
 ```
 
-Field
-
-Required
-
-Description
-
-`id`
-
-Yes
-
-Local ID; entries within the same plugin must not share a name
-
-`title`
-
-Yes
-
-Localized name, max 80 characters
-
-`slot`
-
-Yes
-
-Host slot; only the values in the table below are accepted
-
-`page`
-
-One of two
-
-In-package `.html` / `.htm` page, max 512 KiB
-
-`handler`
-
-One of two
-
-runtime handler name; requires declaring `runtime`
-
-`confirm`
-
-No
-
-Action entries only: makes the host show a confirmation dialog before executing
-
-`icon`
-
-No
-
-Icon name, default `book`, max 32 characters
-
-Exactly one of `page` and `handler` must appear. Each plugin may declare **at most 2** `uiEntries` (the `backup.data` slot allows at most 1); exceeding that causes rejection at install time. When an action entry returns `{message}`, the host shows it as a toast.
-
-**13 slots (12 UI slots + 1 data slot):**
-
-`slot`
-
-Location
-
-Restriction
-
-`settings.general`
-
-End of the "General" group on the settings page
-
-Accepts only `page`
-
-`settings.ai`
-
-End of the "AI config" group on the settings page
-
-Accepts only `page`
-
-`settings.environment`
-
-End of the "Runtime environment" group on the settings page
-
-Accepts only `page`
-
-`settings.permissions`
-
-End of the "Permissions & background" group on the settings page
-
-Accepts only `page`
-
-`settings.data`
-
-End of the "Data & diagnostics" group on the settings page
-
-Accepts only `page`
-
-`settings.help`
-
-End of the "Help & about" group on the settings page
-
-Accepts only `page`
-
-`drawer.footer`
-
-Bottom of the sidebar, above Browser and Settings
-
-`page` or `handler`
-
-`chat.header.menu`
-
-Bottom of the chat top bar's "More" menu
-
-`page` or `handler`
-
-`chat.welcome`
-
-Chat empty-state suggestions area
-
-`page` or `handler`
-
-`chat.session.menu`
-
-Session long-press menu
-
-`page` or `handler`
-
-`files.tree.menu`
-
-File/directory long-press menu in the file tree
-
-Accepts only `handler` (action)
-
-`editor.selection.menu`
-
-Floating menu after selecting text in the code editor
-
-Accepts only `handler` (action)
-
-`backup.data`
-
-End of the "Choose export data" group on the backup page (not wired in the host yet)
-
-Accepts only data options
-
-`settings.*` slots accept only page entries; `files.tree.menu` and `editor.selection.menu` are action-type slots and accept only `handler`; `backup.data` accepts only data options (write only `id` / `title` / `icon`, not `page` / `handler` / `confirm`). Entry ordering is decided by the host; plugins cannot specify an insertion position.
-
-**Host rendering status:** All 12 UI slots are wired. `settings.general` / `settings.ai` / `settings.environment` / `settings.permissions` / `settings.data` / `settings.help` appear at the end of their settings groups; `drawer.footer` at the bottom of the drawer; `chat.header.menu` at the bottom of the chat top bar's "More" menu; `chat.welcome` in the empty-state suggestions area; `chat.session.menu` in the session long-press menu; `files.tree.menu` in the file-tree long-press menu; and `editor.selection.menu` in the floating menu after selecting text in the code editor. Entries appear only while the plugin is enabled: page entries open the plugin page, handler entries run the action, and `{message}` is shown as a toast.
-
-`backup.data` is a data slot. The manifest parser and install validation accept it, but the host has no data-export mount yet, so declaring it does not add anything to the backup page.
-
-### hooks
-
-json
-
-```
+| Field | Required | Notes |
+| --- | --- | --- |
+| `id` | yes | Local ID, unique within the plugin |
+| `title` | yes | Localized ≤ 80 |
+| `slot` | yes | One of the 13 slots (see [Slots and entry rendering](#slots-and-entry-rendering)) |
+| `page` | exactly one | In-package `.html` / `.htm` |
+| `handler` | exactly one | Process handler name; needs `runtime` |
+| `confirm` | no | Only with `handler`; shows a confirmation dialog before running |
+| `icon` | no | ≤ 32, default `book` |
+
+Rules: exactly one of `page` / `handler`; **at most 2 entries per slot**, array length ≤ 64. Action entries are invoked with `ui.invoke`; `args` always contains `entryId` and `slot`, plus whichever of `sessionId`, `path`, `isDirectory`, `selection`, `language`, `lineStart`, `lineEnd` exist in the current context. Returning `{ "message": "..." }` shows that text in the host.
+
+### 6. hooks — lifecycle hooks
+
+```json
 {
   "hooks": [
     { "id": "run-log", "event": "agent.run.finished", "handler": "hooks.runFinished" },
@@ -761,251 +361,26 @@ json
 }
 ```
 
-Field
+| Field | Required | Notes |
+| --- | --- | --- |
+| `id` | yes | Local ID |
+| `event` | yes | One of the 18 events |
+| `handler` | yes | Process handler name |
+| `mode` | no | `observe` (default), `transform`, `review`; **must exactly match the event's mode** |
 
-Required
+Payloads, return values and timeouts: [hooks: 18 events](#hooks-18-events). `backup.*` events also require `contributes.backup`.
 
-Description
+### 7. mcp — MCP servers
 
-`id`
-
-Yes
-
-Local ID
-
-`event`
-
-Yes
-
-Must be an event the host supports (see the table below)
-
-`handler`
-
-Yes
-
-Stable key in the runtime-exported handlers table
-
-`mode`
-
-No
-
-`observe` (default), `transform`, `review`
-
-**Three modes:**
-
-Mode
-
-Behavior
-
-Use cases
-
-`observe`
-
-The host dispatches asynchronously; the plugin only returns logs or its own result and doesn't affect the main flow
-
-Logging, statistics, notifications
-
-`transform`
-
-The host waits at a fixed interception point for the result and applies it after validation; failures, timeouts or malformed results keep the original value
-
-Blocking dangerous calls, rewriting arguments, redacting results, rewriting requests
-
-`review`
-
-Runs only after the host decides user confirmation (ASK) is needed; returns `allow` / `deny` / `pass`
-
-Review on behalf of
-
-`transform` and `review` events must explicitly declare the matching `mode` in the manifest; getting the declaration wrong causes rejection at install time.
-
-**Event table (19 total):**
-
-Event
-
-Timing
-
-Mode
-
-`app.started`
-
-App process has finished starting; used for resident-plugin initialization
-
-observe
-
-`agent.run.started`
-
-A round of conversation begins processing
-
-observe
-
-`agent.run.finished`
-
-A round of conversation ends (emitted on success, failure and cancellation)
-
-observe
-
-`agent.request.started`
-
-A model request is about to be sent
-
-observe
-
-`agent.request.finished`
-
-A model response ends
-
-observe
-
-`agent.tool.started`
-
-A tool call actually starts executing
-
-observe
-
-`agent.tool.finished`
-
-A tool call ends
-
-observe
-
-`agent.compaction`
-
-Context was compacted
-
-observe
-
-`agent.tool.before`
-
-Before a tool call executes, before the permission check
-
-transform
-
-`agent.tool.after`
-
-After a tool call finishes successfully
-
-transform
-
-`agent.http.before`
-
-Before each actual provider HTTP request is sent
-
-transform
-
-`agent.permission.review`
-
-After the host decides confirmation is needed, before the dialog
-
-review
-
-`plugin.installed`
-
-Plugin installed or version replaced; dispatched only to that plugin itself
-
-observe
-
-`plugin.uninstalled`
-
-Before a plugin uninstall takes effect; install and data directories are still accessible
-
-observe
-
-`plugin.enabled`
-
-After a plugin enable takes effect
-
-observe
-
-`plugin.disabled`
-
-Before a plugin disable takes effect; the plugin can still run
-
-observe
-
-`backup.export.before`
-
-Before a full backup is written to the archive
-
-observe (requires `backup`)
-
-`backup.import.finished`
-
-After a restore succeeds
-
-observe (requires `backup`)
-
-`agent.tool.before` can return `decision: "deny"` to block execution, or `arguments` to rewrite arguments (the host re-runs the full permission check after rewriting), or `delegate: {handler}` to pick the executing party. `agent.tool.after` can rewrite the `data` of a successful result. `agent.http.before` can rewrite `url` / `headers` / `body`; sensitive request headers appear in the payload only as placeholders, and the host restores the real values only if the plugin returns the placeholders unchanged and the request still goes to the original origin.
-
-### Delegating Tool Execution
-
-A plugin declaring `agent.tool.before` with `mode: "transform"` can return `delegate: {handler: "tools.remote"}`. The before handler can only choose the executing party — it shouldn't execute the tool or produce tool side effects here. The host calls the chosen executing handler only after collecting the final arguments and re-completing the permission and mode checks; `decision: "allow"` can't skip the checks either. Delegated execution is subject to the same permission boundaries as the original tool and doesn't broaden PLAN or DENY permissions.
-
-Multiple hooks are processed in their original order; the first valid delegation is fixed to its plugin, version and handler, and later hooks can still rewrite arguments or deny, but can't take over the executing party. The final arguments are used at execution time. The host generates a separate execution identifier and binds the run, the tool call and the plugin to it; you can't target another plugin. Disabling, updating, execution errors, timeouts or cancellation of the plugin do not fall back to the local tool. Delegation keeps the original tool card, progress and started/finished notifications, but does not create a local file-modification checkpoint. A plugin must not review on behalf of native tool calls that were delegated to itself.
-
-Using the SDK's `toolDelegate` to wrap the executing handler: an async generator `yield`s progress text and `return`s the final JSON data; throwing an exception means failure. Network requests, subprocesses and the like that support cancellation should listen on `signal` and terminate the actual work; the host canceling its wait doesn't mean it can forcibly terminate the plugin's arbitrary external side effects.
-
-ts
-
-```
-import { definePlugin, toolDelegate } from '@jieapi/plugin-sdk';
-
-definePlugin({ handlers: {
-  'hooks.route': (payload) => payload.toolName === 'readFile'
-    ? { delegate: { handler: 'tools.remote' } }
-    : {},
-  'tools.remote': toolDelegate(async function* ({ arguments: args, signal }) {
-    yield 'Reading remote file';
-    const response = await fetch(String(args.path), { signal });
-    if (!response.ok) throw new Error(`Read failed: ${response.status}`);
-    return { content: await response.text() };
-  })
-} });
-```
-
-Non-SDK implementations use the same handler's `start` / `next` / `cancel` operations: the request contains `executionId`, `runId`, `callId`, `toolName`, and only `start` carries the final `arguments`. Responses must return the same executionId, in the format `{type: "progress", chunk}`, `{type: "pending"}`, `{type: "completed", data}` or `{type: "error", message}`. `next` should long-poll for about 25 seconds, with a 35-second cap per RPC; the same executionId must not be started twice or read concurrently. The SDK pulls one increment at a time and caps a single progress entry at 64 Ki characters to avoid an unbounded queue. After completion, failure or cancellation, the execution identifier is retained for 31 minutes within the current process to reject duplicate starts; a process restart doesn't guarantee cross-process deduplication, so the executing party should still use business-idempotent identifiers for external side effects. The host's overall execution cap is 30 minutes, and after an exception or cancellation it waits at most 2 seconds to send a cancel; the SDK notifies the executing party via AbortSignal and cleans up state.
-
-### Proactive Authorization Requests
-
-A plugin can call `hostCall('host.permissions.request', ...)` to request the app's native one-shot authorization card; the request is bound to the originating plugin and session, produces no permanent authorization, and can't override the host's own DENY/PLAN tools. On the page it's `aicode.permissions.request(options)` / `cancel(requestId)`. The card is fixedly labeled by the app with the plugin's origin and returns `allow` / `deny` / `cancel`, waiting 2 minutes by default, configurable from 1 second to 10 minutes via `timeoutMs`; it cancels on timeout, workspace switch, session removal, or plugin disable.
-
-`plugin.installed` / `plugin.enabled` are dispatched asynchronously; `plugin.uninstalled` / `plugin.disabled` wait synchronously before the state changes (at most about 10 seconds each), giving the plugin a chance to clean up its own data, but the plugin can't block the operation. These four events are dispatched only to the plugin they concern.
-
-`backup.export.before` and `backup.import.finished` carry out a full backup package or write to a staging area, and **must be declared together with `contributes.backup`**, otherwise the install is rejected.
-
-### mcp
-
-json
-
-```
+```json
 { "mcp": [{ "id": "project-context", "file": "mcp/project-context.json" }] }
 ```
 
-Field
+`file` is an in-package `.json` (≤ 256 KiB) with the shape `{"mcpServers": {...}}`; if no server can be parsed the file is invalid. Each server name is rewritten to `plugin__<pluginId>__<localId>__<original>` (characters outside letters, digits, `_`, `-` become `_`) so it cannot override the user's global MCP config.
 
-Required
+### 8. providers — OpenAI-compatible providers
 
-Description
-
-`id`
-
-Yes
-
-Local ID
-
-`file`
-
-Yes
-
-In-package `.json` file, max 256 KiB, with `{"mcpServers": {...&#125;&#125;` structure
-
-Server names in the config get the plugin namespace added by the host (of the form `plugin______`), to avoid overriding the user's global MCP config.
-
-### providers
-
-json
-
-```
+```json
 {
   "providers": [
     {
@@ -1019,57 +394,68 @@ json
 }
 ```
 
-Field
+| Field | Required | Notes |
+| --- | --- | --- |
+| `id` | yes | Local ID |
+| `name` | yes | Localized ≤ 80 |
+| `description` | no | Localized ≤ 600 |
+| `format` | yes | Only `openai` |
+| `baseUrl` | yes | Absolute `http` / `https`, no credentials / query / fragment, ≤ 2048; trailing `/` is stripped |
 
-Required
+Effect: once enabled, a provider entry with id `plugin:<pluginId>:<providerId>` is registered and marked as a plugin; disabling or uninstalling removes it. The host reuses its existing OpenAI adapter and adds no other protocol. The plugin usually runs the compatible service itself and should set `runtime.resident` to `true`. The process can maintain that provider's model list, context window and single key through `host.providers.*`.
 
-Description
+### 9. sessionSources — external session sources
 
-`id`
-
-Yes
-
-Local ID
-
-`name`
-
-Yes
-
-Localized name, max 80 characters
-
-`description`
-
-No
-
-Localized description, max 600 characters
-
-`format`
-
-Yes
-
-Currently only `openai` is supported
-
-`baseUrl`
-
-Yes
-
-Absolute `http` / `https` address, without account, query params or fragments, max 2048 characters
-
-The plugin is responsible for starting the compatible service and making sure the host can reach it; such plugins should usually set `runtime.resident` to `true` so the service process stays resident. After the plugin is enabled, the host registers a provider entry with the id `plugin::` (tagged "plugin"); disabling or uninstalling removes that entry. The host reuses its existing OpenAI adapter to make requests and doesn't build in a new upstream protocol.
-
-### shizuku / overlay / backup / modelAccess
-
-These four are **authorization-type declarations**; each needs only a `purpose` description (max 200 characters), shown on the install preview and the plugin details' authorization screen. Declaring doesn't grant authorization automatically — the user must enable it separately in the plugin details.
-
-json
-
-```
+```json
 {
-  "shizuku": { "purpose": "切换免打扰与查询系统设置" },
-  "backup": { "purpose": "把额外数据随备份一起导出" },
-  "modelAccess": { "purpose": "在团队群聊中轮流调用多个模型" },
+  "sessionSources": [
+    {
+      "id": "team",
+      "title": { "zh-CN": "团队群聊", "en": "Team chat" },
+      "handlers": {
+        "listSessions": "sources.list",
+        "readSession": "sources.read",
+        "sendMessage": "sources.send",
+        "interruptSession": "sources.interrupt",
+        "createSession": "sources.create",
+        "refresh": "sources.refresh"
+      }
+    }
+  ]
+}
+```
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| `id` | yes | Local ID |
+| `title` | yes | Localized ≤ 80 |
+| `handlers.listSessions` / `readSession` | yes | Process handler names |
+| `handlers.sendMessage` / `interruptSession` / `createSession` / `refresh` | no | The corresponding action is unavailable when omitted |
+
+Effect: a group for this source appears in the sidebar; the host calls the handlers above via `ui.invoke` to fetch sessions and messages and never writes external messages into the local database. Protocol: [Session source protocol](#session-source-protocol).
+
+---
+
+## The five authorization declarations
+
+`shizuku`, `ssh`, `backup`, `modelAccess` are all `{ "purpose": "..." }` (1–200 characters); `overlay` adds a `surfaces` array. They only appear in the install preview and the authorization UI of the plugin detail; by themselves they grant nothing.
+
+| Declaration | Unlocks | How it is granted |
+| --- | --- | --- |
+| `shizuku` | Process `host.shizuku.exec`, page `aicode.shizuku.exec` | User toggles it in the plugin detail; the system Shizuku service must also be ready |
+| `ssh` | Process `host.ssh.list` / `host.ssh.exec`, page `aicode.ssh.*` | User toggles it; commands run only on servers the **user has already configured** |
+| `backup` | `backup.export.before` / `backup.import.finished` events; the `backup.data` slot | User toggles it |
+| `modelAccess` | Process `host.model.*`, page `aicode.model.*` | **No separate grant**; declaring is enough. Calling without it returns `MODEL_ACCESS_NOT_DECLARED` |
+| `overlay` | Host-managed system overlays | User toggles it, and the app needs the "display over other apps" permission |
+
+```json
+{
+  "shizuku": { "purpose": "Toggle DND and read system settings" },
+  "ssh": { "purpose": "Run deploy commands on servers the user configured" },
+  "backup": { "purpose": "Export extra data with each backup" },
+  "modelAccess": { "purpose": "Rotate models in a team chat" },
   "overlay": {
-    "purpose": "悬浮小组件与状态 HUD",
+    "purpose": "Floating widget and status HUD",
     "surfaces": [
       { "id": "pet", "page": "pages/pet.html", "width": 240, "height": 320, "draggable": true, "snap": "x" }
     ]
@@ -1077,866 +463,701 @@ json
 }
 ```
 
--   **shizuku**: once authorized, the plugin can execute commands directly in the Android system (page bridge `shizuku.exec` / process `host.shizuku.exec`). The system's Shizuku service must be running.
--   **backup**: once authorized, it can receive the `backup.export.before` / `backup.import.finished` events and declare one data option in the `backup.data` slot. That slot is manifest-validated only; the host does not expose a data-export mount yet.
--   **modelAccess**: once authorized, the plugin can call the user's configured AI providers (process `host.model.*`, page `aicode.model.*`). The declaration itself doesn't grant key-read permission — requests are sent through the host's adapter and count against that channel's usage. When not declared, calls return `MODEL_ACCESS_NOT_DECLARED`.
--   **overlay**: declares a system overlay; `surfaces` needs at least 1 and at most 3 entries. Each surface:
+### overlay surfaces
 
-Field
+| Field | Required | Notes |
+| --- | --- | --- |
+| `id` | yes | Local ID, unique within the plugin |
+| `page` | yes | In-package `.html` / `.htm`, ≤ 512 KiB |
+| `width` | no | Default 240, range 48–720 (dp) |
+| `height` | no | Default 320, range 48–1200 (dp) |
+| `draggable` | no | Default `true` |
+| `snap` | no | `none` (default), `x`, `y`, `both` |
 
-Required
+`surfaces`: at least 1, at most 3. The declaration only defines the default appearance; an overlay is actually shown when the process calls `host.overlay.create` (or a page calls `aicode.overlay.create`). Overlay pages send to the process with `aicode.overlay.postMessage` (the process receives an `overlay.message` handler with `args` = `{overlayId, payload}`); the process sends back with `host.overlay.postMessage` and the page receives it via `aicode.overlay.onMessage`. Visibility policy for `setVisibilityPolicy` is `foreground` / `background` / `always`.
 
-Description
+---
 
-`id`
+## styleTokens and configPage
 
-Yes
+### styleTokens — purely decorative appearance
 
-Local ID, unique within the plugin
+Write it at the top level or as `contributes.styleTokens` (the latter wins). It only changes how host components **look** — no behavior, layout or content changes, and no access to user data. Every field is independently optional; for a given field the **first enabled plugin that declares it** wins; overall precedence is plugin > user setting > default; disabling restores the previous look. At least one field is required; an empty object is invalid.
 
-`page`
+| Field | Type | Range | Applies to |
+| --- | --- | --- | --- |
+| `chatInputRadius` | radius | 0–48 | Chat input corner radius |
+| `cardRadius` | radius | 0–48 | Card corner radius |
+| `buttonRadius` | radius | 0–48 | Button corner radius |
+| `fieldRadius` | radius | 0–48 | Input / textarea corner radius |
+| `bubbleRadius` | radius | 0–48 | Chat bubble corner radius |
+| `imageRadius` | radius | 0–48 | Image corner radius |
+| `userBubbleOpacity` | opacity % | 10–100 | User bubble |
+| `assistantBubbleOpacity` | opacity % | 10–100 | Assistant bubble |
+| `chatPanelOpacity` | opacity % | 10–100 | Chat panel (input, floating panels, bubbles, …) |
+| `topBarOpacity` | opacity % | 10–100 | Chat top bar; falls back to the themed surface when no color is declared |
+| `drawerOpacity` | opacity % | 10–100 | Sidebar; falls back to the page background when no color is declared |
+| `chatInputMinHeight` | size dp | 0–160 | Chat input minimum height |
+| `chatInputShadow` | shadow dp | 0–40 | Chat input shadow strength; declaring it overrides the host shadow, `0` means no shadow |
+| `bubbleUserColor` | color | token / hex | User bubble background |
+| `bubbleUserTextColor` | color | same | User bubble text color |
+| `topBarColor` | color | same | Chat top bar background |
+| `topBarTextColor` | color | same | Chat top bar title color |
+| `drawerColor` | color | same | Sidebar background |
+| `drawerTextColor` | color | same | Sidebar item text color |
+| `iconColor` | color | same | Icon color |
 
-Yes
+Numeric fields accept integers only (not strings); out-of-range or wrong types invalidate the whole manifest. Colors are one of 16 semantic tokens (`primary`, `onPrimary`, `secondary`, `tertiary`, `surface`, `surfaceVariant`, `background`, `onSurface`, `onSurfaceVariant`, `outline`, `error`, `success`, `warning`, `info`, `cardSurface`, `pageBackground`) or `#RRGGBB` / `#AARRGGBB`; tokens follow the light/dark theme automatically.
 
-In-package `.html` / `.htm` page
-
-`width`
-
-No
-
-Default width (dp), default 240, range 48–720
-
-`height`
-
-No
-
-Default height (dp), default 320, range 48–1200
-
-`draggable`
-
-No
-
-Whether dragging is allowed, default `true`
-
-`snap`
-
-No
-
-Snap axis on release: `none`, `x`, `y`, `both`, default `none`
-
-The overlay needs separate authorization, and the app must have the "display over other apps" system permission.
+```json
+{ "styleTokens": { "bubbleRadius": 22, "bubbleUserColor": "cardSurface", "userBubbleOpacity": 85, "topBarOpacity": 90 } }
+```
 
 ### configPage
 
-json
+A single in-package `.html` / `.htm` path (≤ 512 KiB), at the top level or as `contributes.configPage`. It appears only under "Settings → Plugins → plugin detail → Config" and never in the main settings menu; it loads only when the plugin is enabled and the Config tab is first opened. A config page is a regular plugin page with the full page bridge. Disabling, uninstalling or replacing the plugin invalidates the old page bridge and cancels its in-flight work; after re-enabling, the page must be reopened.
 
-```
-{ "configPage": "pages/config.html" }
-```
+---
 
-It can also be written in `contributes.configPage`. It must be an in-package `.html` / `.htm` file, max 512 KiB. The config page appears only in the plugin details under "Settings → Plugins" and is never mixed into the main settings menu. Config pages are for entering API keys, toggles and options, and are loaded only when the plugin is enabled and you switch to the config tab for the first time; while you stay on the native management tab, page scripts aren't executed early. Disabling, uninstalling or replacing the install invalidates the old page bridge and cancels that bridge's in-flight tasks, file subscriptions and model streams; after re-enabling, the page must be reopened — the old bridge doesn't restore its authorization.
+## runtime: the process protocol
 
-### styleTokens
+### Launch and environment
 
-`styleTokens` lets a plugin restyle the **purely decorative look** of host components (style tokens): the corner radius, transparency, background and text colors of chat bubbles, the input box, top bar, drawer, cards, buttons and icons. It only changes how things look — it never alters functionality, layout or content, and it cannot read or modify the user's data.
+- The process runs in the **currently active Linux container** (in remote SSH mode it still runs in the on-device container), with the working directory set to the container mapping of the plugin install directory `/root/.aiverse/plugins/<id>/`, so package files, `node_modules` or `.venv` can be used directly;
+- If the container is not initialized the process cannot start and every process-backed call returns `PLUGIN_RUNTIME_UNAVAILABLE`;
+- Environment variables injected at launch: `AICODE_PLUGIN_ID`, `AICODE_PLUGIN_VERSION`, `AICODE_DATA_DIR` (container path of the plugin data directory), `AICODE_WORKSPACE` (current workspace root);
+- Default commands are `node <entry>` / `python3 <entry>`; override with `runtime.command`;
+- Non-resident processes are recycled after 10 idle minutes; on a call timeout a non-resident process is closed and restarted on the next call; resident processes are closed only on disable, uninstall, version replacement or app exit.
 
-```json
-{
-  "styleTokens": {
-    "bubbleRadius": 22,
-    "bubbleUserColor": "cardSurface",
-    "userBubbleOpacity": 85,
-    "chatInputRadius": 28
-  }
-}
-```
+### Message format
 
-All fields are optional and take effect per field; declare only the ones you want to change and the rest keep the user's current settings. For each field, only the **first enabled plugin that declares it** wins; later plugins' declarations for the same field have no effect.
+Host and process talk over **single-line JSON-RPC 2.0 on stdin / stdout**, one message per line:
 
-The priority is **plugin > user setting > default**: once a plugin declares a field, the plugin's value is used; when no plugin declares it, it falls back to the user's "Appearance" settings, and if that isn't set either, to the built-in default. Plugins are therefore best suited to full theme makeovers, while the user keeps the final say — disabling or uninstalling the plugin restores the previous look.
-
-**Fields and value ranges** (out-of-range or invalid values invalidate the whole manifest and the install is rejected):
-
-| Field | Type | Range | Controls |
-| --- | --- | --- | --- |
-| `chatInputRadius` | Corner radius | 0–48 dp | Chat input box corner radius |
-| `cardRadius` | Corner radius | 0–48 dp | Card corner radius |
-| `buttonRadius` | Corner radius | 0–48 dp | Button corner radius |
-| `fieldRadius` | Corner radius | 0–48 dp | Text field corner radius |
-| `bubbleRadius` | Corner radius | 0–48 dp | Chat bubble corner radius |
-| `imageRadius` | Corner radius | 0–48 dp | Image corner radius |
-| `chatInputMinHeight` | Size | 0–160 dp | Chat input box minimum height |
-| `chatInputShadow` | Shadow | 0–40 dp | Chat input box shadow strength |
-| `userBubbleOpacity` | Opacity | 10–100 (%) | User bubble opacity |
-| `assistantBubbleOpacity` | Opacity | 10–100 (%) | AI reply bubble opacity |
-| `chatPanelOpacity` | Opacity | 10–100 (%) | Chat panel (input box, floating panels, bubbles, etc.) opacity |
-| `topBarOpacity` | Opacity | 10–100 (%) | Chat top bar opacity; falls back to the themed surface when no color is declared, adapting to light/dark |
-| `drawerOpacity` | Opacity | 10–100 (%) | Drawer opacity; falls back to the themed page background when no color is declared, adapting to light/dark |
-| `bubbleUserColor` | Color | Semantic token name / hex | User bubble background |
-| `bubbleUserTextColor` | Color | Semantic token name / hex | User bubble text color |
-| `topBarColor` | Color | Semantic token name / hex | Optional chat top bar tint, no fill by default |
-| `topBarTextColor` | Color | Semantic token name / hex | Chat top bar title color |
-| `drawerColor` | Color | Semantic token name / hex | Drawer background |
-| `drawerTextColor` | Color | Semantic token name / hex | Drawer item text color |
-| `iconColor` | Color | Semantic token name / hex | Icon color |
-
-Corner radius, size and shadow fields take integers (dp); opacity takes an integer percentage from 10 to 100; a wrong type or an out-of-range value causes the install to be rejected.
-
-Declaring `chatInputShadow` overrides the host's existing input box shadow with the plugin's value, including the default shadow of the HyperOS style preset. Other tokens such as radii and colors stay unchanged when only this field is declared; set it to `0` to restore a shadow-less input box.
-
-Color fields accept two forms:
-
-- **Semantic token names** (recommended): these automatically follow the app's light/dark theme and color scheme and change in sync when the theme switches. The code accepts exactly these 16 semantic color names: `primary`, `onPrimary`, `secondary`, `tertiary`, `surface`, `surfaceVariant`, `background`, `onSurface`, `onSurfaceVariant`, `outline`, `error`, `success`, `warning`, `info`, `cardSurface`, `pageBackground`;
-- **Hex colors**: `#RRGGBB`, or `#AARRGGBB` with an alpha channel.
-
-An invalid form (a typo, an out-of-range value, a token name not listed above, or a non-existent token name) invalidates the whole manifest and the install is rejected.
-
-::: tip Purely declarative contribution
-`styleTokens` is a declarative contribution and **does not require a `runtime`**. It takes effect once the plugin is installed and enabled; disabling or uninstalling the plugin immediately restores the user's previous appearance.
-:::
-
-\---
-
-## runtime JSON-RPC Protocol
-
-The plugin entry runs as a separate process, and the host communicates with it via **single-line JSON-RPC 2.0 over stdout / stdin**: every line is a complete JSON-RPC message. Requests the plugin initiates (with `method`) are calls into the host API; those without an `id` are notifications. The calls the host sends down are mainly tool invocations (`tool.invoke`) and hook dispatches, which the plugin routes using keys in its `handlers` table.
-
-### host.\* Method Table
-
-The process side can call the following host methods (`id` + `method` + `params`; the host replies with `result` or `error`):
-
-**Chat & sessions**
-
-Method
-
-Description
-
-`host.chat.openSession`
-
-Open (jump to) a session
-
-`host.chat.getSession`
-
-Read session info
-
-`host.chat.renameSession`
-
-Rename a session
-
-`host.chat.pinSession`
-
-Pin / unpin a session
-
-`host.chat.deleteSession`
-
-Delete a session
-
-`host.chat.getRunState`
-
-Read the session's current run state
-
-`host.chat.waitForRun`
-
-Wait for a round of running to end (with an optional timeout)
-
-`host.chat.listApprovals`
-
-List pending approval requests
-
-`host.chat.resolveToolApproval`
-
-Handle a tool approval
-
-`host.chat.resolveQuestion`
-
-Handle a question to the user
-
-`host.chat.resolvePlanApproval`
-
-Handle a plan approval
-
-(The same service also offers `host.chat.listSessions` / `createSession` / `listMessages` / `sendMessage` / `setDraft` / `stop` for reading and writing the current workspace's sessions and messages.)
-
-**Model handles**
-
-Method
-
-Description
-
-`host.model.listProviders`
-
-List the providers the user has configured
-
-`host.model.listModels`
-
-List a provider's models
-
-`host.model.create`
-
-Create a model handle
-
-`host.model.start`
-
-Start a streaming request
-
-`host.model.read`
-
-Read stream events (text / reasoning / retry / keySwitch)
-
-`host.model.cancel`
-
-Cancel a stream
-
-`host.model.close`
-
-Close a model handle
-
-Requires `contributes.modelAccess` authorization; the plugin can't get the key — requests go through the host adapter and count against channel usage.
-
-**Clipboard / share / open link / app info / logs**
-
-Method
-
-Description
-
-`host.clipboard.read`
-
-Read the system clipboard
-
-`host.clipboard.write`
-
-Write to the system clipboard
-
-`host.share.text`
-
-Invoke the system share for text
-
-`host.share.image`
-
-Invoke the system share for a workspace image
-
-`host.share.file`
-
-Invoke the system share for any workspace file
-
-`host.ui.openUrl`
-
-Open an `http` / `https` link in the system browser
-
-`host.app.info`
-
-Read app info
-
-`host.log`
-
-Write to the host log, handy for troubleshooting
-
-`host.app.isForeground`
-
-Query the app's foreground/background state
-
-**Tools**
-
-Method
-
-Description
-
-`host.tools.list`
-
-List host AI tools and MCP server status (read-only)
-
-`host.tools.execute`
-
-Execute a built-in / MCP tool (plugin tools `plugin__` can't be called this way)
-
-`host.tools.pending`
-
-Query pending tool executions awaiting approval
-
-`host.tools.resolve`
-
-Handle a tool approval (execute hangs while confirmation is needed)
-
-**MCP / HTTP**
-
-Method
-
-Description
-
-`host.mcp.status`
-
-Query MCP server connection status
-
-`host.http.request`
-
-An HTTP request proxied by the host; doesn't inject host credentials and doesn't follow redirects
-
-`host.webview.login`
-
-Main-process capability: open the target site's sign-in page in-app and retrieve that domain's cookies (including HttpOnly). Accepts two parameter styles — Nox style (`url` + `cookieUrls`) and AiVerse style (`loginUrl` + `targetDomain` / `cookieName` / `timeoutMs`); returns `{ url, finalUrl, cookies }` (the process side has one more field, `finalUrl`, than the page bridge). Requires user confirmation and a domain allow-list; cookies are cleared after use and never stored; a user cancellation raises `LOGIN_CANCELED`
-
-The process side can also use methods like `host.fs.*` (`read` / `write` / `list` / `delete` / `stat` / `mkdir` / `rename` / `copy` / `append` / `readBinary` / `writeBinary`), `host.bash`, `host.notify`, `host.tip`, `host.shizuku.exec`, `host.overlay.*`, `host.terminal.*`, `host.secrets.*`, which map one-to-one to the page bridge capabilities (see the next section).
-
-\---
-
-## Page Bridge
-
-Plugin pages (the `page` of `uiEntries`, the `pageFile` of `workspaceTools`, `configPage`, the overlay's `page`) are loaded by the host WebView and call host capabilities through the page bridge. Include in the page:
-
-html
-
+```text
+host → plugin: {"jsonrpc":"2.0","id":"...","method":"tool.invoke","params":{"handler":"tools.echo","args":{...}}}
+plugin → host: {"jsonrpc":"2.0","id":"...","result":{...}}
+plugin → host: {"jsonrpc":"2.0","id":"host-1","method":"host.fs.read","params":{"path":"data://notes.md"}}
+host → plugin: {"jsonrpc":"2.0","id":"host-1","result":{...}}
+plugin → host: {"jsonrpc":"2.0","method":"plugin.event","params":{"name":"...","payload":...}}   (notification, no id)
 ```
 
-```
+The host sends only three `method` values to the plugin, all routed by `params.handler` into the process handlers table:
 
-Page resources are served only through the virtual domain: `/plugin/` maps to the plugin's install directory and `/__aicode/` serves the host UI assets — the local file system is **not exposed**.
+| method | Triggered by | `params.args` |
+| --- | --- | --- |
+| `tool.invoke` | AI tool calls; slot actions; session-source handlers; overlay messages; tip button callbacks; delegated execution | tool arguments / entry context / session-source request / `{overlayId, payload}` / delegation operation |
+| `hook.invoke` | event dispatch | event payload |
+| `ui.invoke` | slot action entries, session-source handlers, `sessionSource.follow` / `unfollow` | see each section |
 
-### How to Call
+The handler's return value is serialized as `result`; returning `undefined` yields `null` on the host side; a thrown error becomes `error`. Anything the process writes to stderr is forwarded to the app log; a handler may also return a `logs` array (≤ 50 lines, 500 characters each) to write log lines explicitly.
 
-All methods return Promises. The core entry is `window.aicode.call(method, params)`, and the commonly used capabilities are wrapped into namespaces:
+Of the notifications a plugin can send, only `plugin.event` is handled (forwarded to the plugin's open pages); others are ignored.
 
-js
+### Minimal runtime (plain Node, no SDK)
 
-```
-const ctx = await window.aicode.context();
-await window.aicode.toast('已同步');
-const out = await window.aicode.bash('ls -1', { timeout: 10 });
-await window.aicode.ui.openUrl('https://example.com');
-```
-
-The host page bridge uniformly exposes `window.aiverse`, and provides the alias `window.aicode` for compatibility with older pages (both point at the same object). `window.aicode.events.on(handler)` listens for events pushed by the plugin process and the host, and returns an unsubscribe function.
-
-### Method Table
-
-Namespace / method
-
-Description
-
-`aicode.context()`
-
-Read the page context
-
-`aicode.toast(message)`
-
-Show a toast
-
-`aicode.tip(options)`
-
-Show a dismissible tip bar inside the conversation (with an optional click callback)
-
-`aicode.app.info()` / `aicode.app.isForeground()`
-
-App info / foreground-background state
-
-`aicode.ui.close()` / `openUrl(url)` / `setOverlay(visible, rect)` / `onBack(handler)`
-
-Close the page, open a link, show a full-screen in-page overlay, register a back handler
-
-`aicode.webview.login(options)`
-
-Open the target site's sign-in page in-app and retrieve that domain's cookies (including HttpOnly); returns `{ url, cookies }`. Requires user confirmation and a domain allow-list; cookies are cleared after use and never stored. The process-side counterpart is `host.webview.login`, whose result has an extra `finalUrl` field
-
-`aicode.fs.read/write/list/delete/stat/mkdir/rename/copy/append/readBinary/writeBinary/watch`
-
-File operations. Paths are real absolute paths in the execution environment; `~` expands to home; plugin-private data uses the `data://` virtual root. `fs.read` accepts optional `offset` / `limit` (bytes) to read a large file in windows, and returns two extra fields: `returned` (bytes returned this call) and `nextOffset` (start of the next window, equal to `size` at EOF). `size` is always the total file size in bytes, unaffected by `offset` / `limit`
-
-`aicode.chat.listSessions/createSession/listMessages/sendMessage/setDraft/stop/openSession/getSession/renameSession/pinSession/deleteSession/getRunState/waitForRun/listApprovals/resolveToolApproval/resolveQuestion/resolvePlanApproval`
-
-Sessions and messages; read scope is limited to the current workspace
-
-`aicode.model.listProviders/listModels/create/close/start/read/cancel/stream`
-
-Model handles (requires `modelAccess`)
-
-`aicode.tools.list/execute/pending/resolve`
-
-Host tool catalog and execution; only built-in / MCP tools allowed, subject to the authorization policy
-
-`aicode.mcp.status()`
-
-MCP server status
-
-`aicode.http.request(options)`
-
-An HTTP request proxied by the host
-
-`aicode.clipboard.read()` / `write(text)`
-
-System clipboard
-
-`aicode.share.text(text, options)`
-
-System share
-
-`aicode.share.image(path, options)` / `file(path, options)`
-
-Share a workspace image / any workspace file
-
-`aicode.secrets.get/set/delete/list`
-
-Plugin-private encrypted key-value store; `list` returns only key names
-
-`aicode.bash(command, options)`
-
-Run a one-off Shell command in the current workspace, returning `{ output, exitCode, truncated }`
-
-`aicode.terminal.run/poll/stop/close/write/list`
-
-Shared terminal tabs: commands run in the background and don't stop when the page closes
-
-`aicode.shizuku.exec(command, options)`
-
-Execute a command in the Android system via Shizuku (requires declaring `shizuku` and authorization)
-
-`aicode.overlay.create/update/close/self/setDragRegion/moveBy/resize/setVisibilityPolicy/onMessage/postMessage`
-
-Host-hosted system overlays
-
-`aicode.invoke(handler, args)`
-
-Call a handler of the same plugin's resident process (cross-plugin isn't supported)
-
-`aicode.log.write(level, message, options)`
-
-Write to the host log
-
-`aicode.applyTheme(variables)`
-
-Apply host theme variables to the page
-
-### Host UI Resources
-
-`/__aicode/` provides host built-in UI assets that pages can reference directly:
-
-Resource
-
-Purpose
-
-`aicode.js`
-
-Page bridge script
-
-`vue.global.prod.js`
-
-Global Vue build, for writing declarative UI in pages
-
-`aicode-ui-vue.js`
-
-Vue-based host UI component library (requires loading `vue.global.prod.js` first)
-
-`ui.css`
-
-Host UI styles
-
-`theme.css`
-
-CSS variables generated dynamically to follow the light/dark theme
-
-`eruda.min.js`
-
-In-page debugging console
-
-`markdown/`
-
-Markdown rendering related resources
-
-Reference example:
-
-html
-
-```
-
-
-
-```
-
-Page responses carry a CSP that forbids remote scripts, iframes and object; page resources have browser caching disabled, so after plugin updates and APK updates the WebView won't keep serving stale content.
-
-\---
-
-## Packaging, Installing & Debugging
-
-### Packaging
-
-Run this in the plugin directory, noting the trailing `.` (which keeps `plugin.json` at the archive root):
-
-bash
-
-```
-cd demo-kit
-zip -r ../demo-kit-1.0.0.zip .
-```
-
-When `zip` isn't installed in the container, use Python:
-
-bash
-
-```
-python3 -c "import shutil; shutil.make_archive('../demo-kit-1.0.0', 'zip', '.')"
-```
-
-After packaging, check that the archive root looks like:
-
-text
-
-```
-demo-kit-1.0.0.zip
-├── plugin.json
-├── dist/
-├── schemas/
-└── ...
-```
-
-If you see `demo-kit/plugin.json` after opening the zip, an extra directory level got nested in, and import will report that there's no `plugin.json` in the archive root. It's a good idea to exclude `node_modules`, `.git`, build caches and local test data; dependencies are declared via `runtime.dependencies` and installed when the user clicks "Prepare dependencies", or bundled into the entry by the author before publishing.
-
-### Installing
-
-Open "Settings → Plugins" and click **+** in the top-right corner to import a `.zip`. The install confirmation page lists the capabilities the plugin provides; confirm to enable it. A newer version with the same `id` overwrites the install; disabling only turns off capabilities without deleting data; uninstalling cleans up the plugin directory and `data://` data.
-
-### Developer Mode
-
-When repeatedly packaging and importing is inefficient, use developer sideloading:
-
-1.  In "Settings → Plugins", click the settings button in the top-right corner and turn on "Developer sideload" in the plugin settings;
-2.  Put the project directory into the container's `~/.aiverse/plugin-dev//`, and each directory must contain a `plugin.json`;
-3.  Back on the plugins page, open the project details in the "In development" tab and click "Install" or "Reload". While it's on, saving files triggers an automatic reload, and pulling down that list rescans the directories.
-
-Sideloading doesn't participate in online updates, and plain `.zip` import still works; sideload packaging skips directories like `node_modules` and `.git`, but is ultimately still subject to the install limits. In remote SSH mode, `~/.aiverse/plugin-dev` lives on the remote server.
-
-### Troubleshooting Checklist
-
-Symptom
-
-Common cause
-
-No `plugin.json` in the archive root
-
-Packaging nested an extra directory level
-
-Missing / invalid field in the manifest
-
-The message spells out the exact path; compare field by field against the above
-
-Fields / contribution types this version doesn't support
-
-You used an unimplemented capability; unknown fields aren't ignored
-
-hooks or uiEntries declare a handler but no runtime
-
-Contributions with handlers all require `runtime`
-
-Invalid `slot` in `uiEntries`
-
-A misspelled slot name invalidates the whole manifest; check against the 13-slot table above
-
-`page` in `uiEntries` isn't HTML
-
-`page` must point to an in-package `.html` / `.htm`
-
-`uiEntries` declares both or neither entry type
-
-Exactly one of `page`, `handler` must appear
-
-`backup.data` has a page / handler / confirm
-
-That slot accepts only data options
-
-Backup events declared without `contributes.backup`
-
-The install is rejected
-
-Invalid content
-
-Empty skill / sub-agent body, sub-agent declares `provider` / `model`, schema root isn't `type: object`, MCP file has no valid server
-
-File referenced by the manifest doesn't exist
-
-The path doesn't match the actual path in the archive; watch out for case
-
-Unsafe path
-
-Contains `..`, an absolute path, a backslash, or is too deeply nested
-
-File too large / duplicate files
-
-Compare against the size caps above; duplicates include differing only by case
-
-Logs: plugin process starts, call failures, hook timeouts and overlay creation failures are all written to the app log — open "Settings → Logs" and search for the plugin ID or the `Plugin` keyword. A handler can return `logs` (up to 50 lines, 500 characters per line) to proactively write logs. For debugging, validate the manifest and runtime with a minimal plugin first, then add capabilities one at a time; after changing `plugin.json` you must reload or re-import, since the host doesn't watch manifest changes.
-
-\---
-
-## Publishing to the Store
-
-Plugins are distributed via a plugin index (`index.json`), with plugin packages placed in the store repository's **`packages/` directory on the `main` branch** (file name `{id}_{version}.zip`) — **GitHub Releases aren't used**. The overall flow:
-
-1.  **Upload the icon**: upload the plugin icon at the store's publish entry;
-2.  **Enter the author name**: the first upload pops a dialog asking for an "author name" (uploader), which is **required and fixed after the first entry**, used for plugin-owner verification;
-3.  **Stage in the repository**: submit the plugin as a pending-review entry (name the `.zip` file `{id}_{version}.zip`);
-4.  **Review**: submissions are **reviewed manually on the backend** and only enter the store after passing;
-5.  **Publish to main**: after approval, the backend uses the GitHub Contents API to write the package to `packages/{id}_{version}.zip` and update the `index.json` entry at the repository root, both committed to the `main` branch;
-
-\> In the package file name `{id}_{version}.zip`, the first segment of `id` must be the author name and must not start with `aiverse` (`aiverse.*` is officially reserved); the version uses underscores and no `v` prefix, e.g. `yhdmgf.desktop-pet_1.1.0.zip`. Not matching that format gets rejected at upload/review.
-
-1.  **Enter the store**: the client pulls the `index.json` list from the `main` branch, then downloads the matching `{id}_{version}.zip` from `packages/` to install.
-
-\> The client only downloads from the `packages/` directory on the `main` branch, and reports "not found" (HTTP 404) straight away if the repository or directory is missing. To update a plugin, just bump `version` and go through the publish flow again.
->
-> Besides this main path, an `index.json` entry also supports **direct-link hosting** via `package_url`: the backend puts the package at any directly downloadable URL and writes it into the entry, and the client downloads straight from it once the field is present, without relying on the author repository's `packages/` directory and naming convention. The index itself is now pulled over a **direct connection** and no longer goes through a mirror; mirror acceleration is only used for package downloads.
-
-### Plugin-Owner Verification
-
-To prevent plugin IDs from being impersonated, the store backend implements an **owner verification** mechanism:
-
--   **First upload**: you enter an "author name" (uploader) as the plugin-owner identifier, recorded in the review queue;
--   **Subsequent updates**: they must match the author name entered at first upload, otherwise they're rejected (HTTP 403 "This plugin belongs to another author; you can't update it");
--   **Admin privilege**: when an admin logs into the backend to review, they aren't subject to the owner restriction and can update any plugin;
--   **Owner transfer**: an admin can manually change a plugin's owner (transfer ownership) in the backend's "ID management" feature.
-
-\> Note that the author name (uploader) and the `author` field in plugin.json are two different concepts: > - `uploader`: the uploader identifier, used for owner verification, shown only in the backend review queue; > - `author`: the plugin author, shown in the store and the client, recorded in the `index.json` entry; the regex has been widened to Unicode (`^[\p{L}][\p{L}\p{N}_-]{0,31}$`), so it can be non-ASCII, but it must still match the first segment of `id`. > > The two can differ (e.g. Alice develops the plugin and Bob helps upload, giving `author=Alice` and `uploader=Bob`).
-
-\> Note: the chain of upload → staging → manual review → writing to `packages/` and `index.json` runs on the plugin store's backend, not inside the app client; the client is only responsible for pulling `index.json` from `main` and downloading the packages in `packages/`.
-
-### index.json Fields & Validation
-
-`index.json` is maintained by the store backend; the client validates it strictly per the rules below after pulling it, and any single failing rule rejects the whole index:
-
-Field
-
-Constraint
-
-`schema_version`
-
-Must be `1`
-
-Plugin entry count
-
-Not more than the cap `MAX_PLUGINS`
-
-`id`
-
-Follows the plugin ID rules, and must not repeat across the table
-
-`author`
-
-Matches the regex `^[\p{L}][\p{L}\p{N}_-]{0,31}$` (widened to Unicode, non-ASCII authors allowed), and must be consistent with the first segment of `id` (the publisher)
-
-`repository`
-
-Must be `https` with host `github.com`
-
-`version`
-
-No `v` prefix allowed; must be a valid semantic version
-
-`min_app_version`
-
-Must be a valid semantic version
-
-`logo` / `homepage`
-
-Must be `https`
-
-`icon`
-
-Optional; a built-in icon name from the manifest (e.g. `zap` / `users`). When there is no image `logo`, the client uses it to pick a built-in icon
-
-`package_url`
-
-Optional; a direct link to the plugin package. When present, the client downloads straight from it and skips the Release lookup in the author repository's `packages/`
-
-`tags`
-
-Values only from `provider` / `tool` / `skill` / `agent` / `mcp` / `ui` / `integration` / `other`, at most 4 and without repeats
-
-\> The "Official" marker isn't a value in `tags`; it's decided by whether the index entry's `author` is on the official whitelist.
-
-**Audit blocking**: at the upload and review stages (store backend), suspicious content is blocked, including path traversal (`..`, absolute paths), executable artifacts, and high-risk calls in the code such as `eval`, `Runtime`, `su`, `pm install`, `sh -c`. This is store-side review behavior, not a hard check at client install time.
-
-**What's allowed**: Node / Python's normal capabilities are allowed — routine use of standard libraries and APIs such as `child_process`, `spawn`, `fs`, `http` isn't a violation — plugins run in their own process by design, and dangerous actions are constrained by the host's authorization policy.
-
-**Idempotency**: resubmitting an entry with the same `id` + `version` is idempotent and doesn't produce a duplicate; to update a plugin, bump `version` and submit again.
-
-After the store index updates, a **pull-to-refresh** on the store page fetches the latest list.
-
-\---
-
-### The Plugin Update Mechanism
-
-Upgrades for installed plugins are detected automatically by the host, with no need to compare versions manually:
-
--   **Automatic check on startup**: after the app starts, it quietly checks once in the background whether any installed plugins have an upgradable version. The check runs per source; a failure for one source only skips that source, and any exception in the whole process is swallowed without bothering the user.
--   **Main-screen notice bar**: when an upgradable plugin is detected, a "Detected N plugins to update" notice bar appears at the bottom of the chat page with a high-contrast "Install now" button. The bar can be dismissed, and after dismissal it won't be shown again this launch; tapping the button jumps to the plugin management page.
--   **Update all at once**: the plugin management page's "Installed" tab offers an "Update all (N)" button that serially completes download → preview → verify → install for each plugin. A single plugin failing doesn't block the rest, and a count of failures is shown once everything finishes.
-
-\---
-
-## Minimal Working Plugin Example
-
-A minimal but complete plugin: one AI tool + one settings page + one skill. Directory structure:
-
-text
-
-```
-hello-plugin/
-├── plugin.json
-├── schemas/
-│   └── hello.input.json
-├── dist/
-│   └── main.js
-└── pages/
-    └── panel.html
-```
-
-**plugin.json**
-
-json
-
-```
-{
-  "manifestVersion": 1,
-  "id": "community.hello-plugin",
-  "name": { "default": "Hello Plugin", "zh-CN": "问好插件" },
-  "version": "1.0.0",
-  "publisher": "community",
-  "repository": "https://github.com/example/hello-plugin",
-  "description": { "default": "A minimal hello plugin.", "zh-CN": "最小问好插件。" },
-  "license": "MIT",
-  "icon": "package",
-  "engines": { "pluginApi": "^1.0.0" },
-  "runtime": { "type": "javascript", "entry": "dist/main.js" },
-  "contributes": {
-    "tools": [
-      {
-        "id": "hello",
-        "title": { "default": "Hello", "zh-CN": "问好" },
-        "description": { "default": "Return a greeting.", "zh-CN": "返回一句问候。" },
-        "inputSchema": "schemas/hello.input.json",
-        "handler": "tools.hello"
-      }
-    ],
-    "uiEntries": [
-      {
-        "id": "panel",
-        "title": { "default": "Hello Panel", "zh-CN": "问好面板" },
-        "slot": "settings.general",
-        "page": "pages/panel.html",
-        "icon": "book"
-      }
-    ]
-  }
-}
-```
-
-**schemas/hello.input.json**
-
-json
-
-```
-{
-  "type": "object",
-  "properties": {
-    "name": { "type": "string", "description": "Who to greet." }
-  },
-  "required": []
-}
-```
-
-**dist/main.js**
-
-js
-
-```
-// JSON-RPC message loop with the host: read a line, process it, write a line.
+```js
 const readline = require('readline');
+const send = (msg) => process.stdout.write(JSON.stringify(msg) + '\n');
 
 const handlers = {
-  'tools.hello': async (params) => {
-    const name = (params && params.name) || 'world';
-    return { data: { message: `Hello, ${name}!` } };
-  }
+  'tools.echo': async (args) => ({ message: `Hello, ${args.name || 'world'}!` }),
+  'actions.sync': async () => ({ message: 'Synced' })
 };
 
-function send(msg) {
-  process.stdout.write(JSON.stringify(msg) + '\n');
-}
-
-const rl = readline.createInterface({ input: process.stdin });
-rl.on('line', (line) => {
-  let msg;
-  try { msg = JSON.parse(line); } catch (e) { return; }
-  if (!msg || typeof msg.method !== 'string') return;
-
-  // Tool calls and hook dispatches are both routed by keys in the handlers table.
-  const handler = handlers[msg.method];
-  if (!handler) {
-    if (msg.id != null) {
-      send({ jsonrpc: '2.0', id: msg.id, error: { code: -32601, message: 'method not found' } });
-    }
-    return;
-  }
-  Promise.resolve(handler(msg.params || {})).then(
-    (result) => { if (msg.id != null) send({ jsonrpc: '2.0', id: msg.id, result }); },
-    (err) => {
-      if (msg.id != null) {
-        send({ jsonrpc: '2.0', id: msg.id, error: { code: -32000, message: String(err && err.message || err) } });
-      }
-    }
+readline.createInterface({ input: process.stdin }).on('line', (line) => {
+  let msg; try { msg = JSON.parse(line); } catch { return; }
+  if (!msg || typeof msg.method !== 'string' || msg.id == null) return;
+  const handler = handlers[msg.params?.handler];
+  if (!handler) return send({ jsonrpc: '2.0', id: msg.id, error: { code: 'HANDLER_NOT_FOUND', message: msg.params?.handler } });
+  Promise.resolve().then(() => handler(msg.params.args || {})).then(
+    (result) => send({ jsonrpc: '2.0', id: msg.id, result: result ?? null }),
+    (err) => send({ jsonrpc: '2.0', id: msg.id, error: { code: err.code || 'PLUGIN_ERROR', message: String(err.message || err) } })
   );
 });
 ```
 
-**pages/panel.html**
+### Delegation handler protocol (no SDK)
 
-html
+A handler that executes delegated tools receives requests whose `operation` is `start` / `next` / `cancel`; response format: [Delegated tool execution](#delegated-tool-execution).
 
+---
+
+## Process-side host.* methods (87)
+
+The process calls `{"jsonrpc":"2.0","id":"...","method":"host.xxx","params":{...}}`; the host replies with `result` or `error` (`error.code` is a stable code such as `PARAM_MISSING`, `PATH_DENIED`, `TOO_LARGE`, `PLUGIN_INACTIVE`). Method names correspond one-to-one with the SDK `HostMethodMap`, verified by `scripts/check-host-methods.mjs`.
+
+### Files `host.fs.*` (11)
+
+Paths are real absolute paths of the current execution environment: container paths in local mode (same as in the terminal), remote paths in SSH mode; `~` expands to home; bare relative paths attach to the workspace root; `data://` maps to the plugin's own data directory (cleared on uninstall). Per call: read ≤ 512 KiB, write ≤ 1 MiB, list ≤ 500 entries, path ≤ 1024 characters, protected roots cannot be modified.
+
+| Method | Params | Returns |
+| --- | --- | --- |
+| `host.fs.read` | `path`, optional `offset` / `limit` (bytes) | `{ content, size, returned, nextOffset, truncated }`; without `limit`, a file over 512 KiB fails with `TOO_LARGE` |
+| `host.fs.write` | `path`, `content` | `{ ok }` |
+| `host.fs.append` | `path`, `content` | `{ ok }` |
+| `host.fs.list` | `path` | directory entries |
+| `host.fs.stat` | `path` | size, is-directory, mtime, … |
+| `host.fs.mkdir` | `path` | `{ ok }` |
+| `host.fs.delete` | `path` | `{ ok }` |
+| `host.fs.rename` | `from`, `to` | `{ ok }` |
+| `host.fs.copy` | `from`, `to`, `overwrite` (default false) | `{ ok }` |
+| `host.fs.readBinary` | `path` | `{ base64, size }` |
+| `host.fs.writeBinary` | `path`, `base64` | `{ ok }` |
+
+### Shell and terminal (8)
+
+| Method | Params | Returns / notes |
+| --- | --- | --- |
+| `host.bash` | `command` (≤ 4000 chars), `timeout` (seconds, default 30, max 300) | `{ output, exitCode, truncated }`; one-shot command in the current workspace |
+| `host.terminal.run` | `command`, `title` (≤ 120) | `{ tabId, state }`; new tab in the shared terminal, survives page close |
+| `host.terminal.poll` | `tabId`, `offset` | `{ output, offset, state, exitCode?, truncated }` |
+| `host.terminal.write` | `tabId`, `text`, `appendNewline` (default true) | `{ ok }` |
+| `host.terminal.stop` | `tabId` | sends Ctrl-C; closes the tab if it does not exit in time |
+| `host.terminal.close` | `tabId` | closes the tab |
+| `host.terminal.list` | — | tabs created by this plugin and their state |
+| `host.shizuku.exec` | `command`, `timeout` (seconds, default 120) | `{ output, exitCode, truncated }`; requires `shizuku` declared and granted |
+
+### SSH (2, requires `ssh` declared and granted)
+
+| Method | Params | Returns |
+| --- | --- | --- |
+| `host.ssh.list` | — | servers the user configured: `[{ id, name }]` |
+| `host.ssh.exec` | `serverId`, `command`, `timeout` (seconds, default 120) | `{ output, exitCode, truncated }`; dedicated connection, closed afterwards |
+
+### Port mappings (3)
+
+| Method | Params | Returns |
+| --- | --- | --- |
+| `host.ports.forward` | `requestedPort` (required), `targetHost` (default 127.0.0.1), `targetPort` (default = requestedPort) | `{ localPort }` |
+| `host.ports.close` | `port` (the requestedPort) | `{ closed }` |
+| `host.ports.list` | — | `[{ requestedPort, localPort }]` |
+
+All mappings of a plugin are released when its process exits.
+
+### Chat and sessions `host.chat.*` (17)
+
+All scoped to the current workspace.
+
+| Method | Params | Returns |
+| --- | --- | --- |
+| `host.chat.listSessions` | `includeSubagents` (default false), `limit` | `{ sessions: [...] }` |
+| `host.chat.createSession` | `title?`, `mode?` | `{ session }` |
+| `host.chat.listMessages` | `sessionId`, `limit`, `before` / `after` (timestamps, mutually exclusive) | `{ sessionId, messages, hasMore }` |
+| `host.chat.sendMessage` | `sessionId`, `text` | `{ sessionId, accepted }`; actually sends a conversational turn |
+| `host.chat.setDraft` | `sessionId?`, `text`, `append` (default false) | `{ accepted }` |
+| `host.chat.stop` | `sessionId` | `{ accepted }` |
+| `host.chat.openSession` | `sessionId` | navigates to the session |
+| `host.chat.getSession` | `sessionId` | `{ session }` |
+| `host.chat.renameSession` | `sessionId`, `title` | `{ ok, session }` |
+| `host.chat.pinSession` | `sessionId`, `pinned` | `{ ok, session }` |
+| `host.chat.deleteSession` | `sessionId` | `{ accepted }` |
+| `host.chat.getRunState` | `sessionId` | `{ sessionId, run }` |
+| `host.chat.waitForRun` | `sessionId`, `timeoutMs` | `{ sessionId, timedOut, run }` |
+| `host.chat.listApprovals` | `sessionId` | `{ tool, question, plan }`, `null` when absent |
+| `host.chat.resolveToolApproval` | `sessionId`, `requestId`, `choice` (`once` / `allow` / `always` / `reject` / `deny`) | `{ ok }`; `always` on a non-rememberable request fails with `NOT_REMEMBERABLE` |
+| `host.chat.resolveQuestion` | `sessionId`, `requestId`, `answers: [{ question, selected: [...], customText? }]` | `{ ok }` |
+| `host.chat.resolvePlanApproval` | `sessionId`, `requestId`, `choice` | `{ ok }` |
+
+### Model handles `host.model.*` (7, requires `modelAccess`)
+
+The plugin never sees API keys; requests go through the host adapter and count against the channel's usage. Each plugin may hold at most 16 handles and 8 concurrent streams; a `start` request is ≤ 3 Mi characters, and `read` returns at most 500 events per call with a maximum 20-second wait.
+
+| Method | Params | Returns |
+| --- | --- | --- |
+| `host.model.listProviders` | — | `{ providers: [{ id, name, type, enabled, hasKey, isPlugin, isDefault, defaultModel, selectedModel, modelCount }] }`; no keys, URLs, custom headers or proxies |
+| `host.model.listModels` | `providerId` | `{ providerId, models: [...], truncated? }`; offline |
+| `host.model.create` | `providerId`, `model?`, `systemPrompt?`, `params?`, `name?` | `{ handle }`; `params` supports `temperature`, `maxOutputTokens`, `reasoningEffort` |
+| `host.model.start` | `handleId`, `messages`, `tools?`, `systemPrompt?`, `params?` | `{ streamId }` |
+| `host.model.read` | `streamId`, `cursor` (default 0), `maxEvents`, `waitMs` | `{ streamId, events, cursor, done, status?, final?, error? }`; event types `text` / `reasoning` / `retry` / `keySwitch` / `usage` |
+| `host.model.cancel` | `streamId` | `{ ok }` |
+| `host.model.close` | `handleId` | `{ ok }` |
+
+### Plugin provider maintenance `host.providers.*` (5)
+
+Only affects providers the calling plugin registered through `contributes.providers`.
+
+| Method | Params | Notes |
+| --- | --- | --- |
+| `host.providers.listModels` | `providerId` | current model list of that provider |
+| `host.providers.addModel` | `providerId`, `model`, `options.contextTokens?` | appends a model; duplicates succeed; auto-selected when none is selected |
+| `host.providers.deleteModel` | `providerId`, `model` | deletes; falls back if the selected model was removed |
+| `host.providers.setModelContext` | `providerId`, `model`, `contextTokens` | sets the context window |
+| `host.providers.setApiKey` | `providerId`, `apiKey` | single key; empty string clears; stored encrypted, never echoed |
+
+### Host tools (4)
+
+| Method | Params | Notes |
+| --- | --- | --- |
+| `host.tools.list` | `includeSchema` (default false) | host AI tools and MCP server status (read-only) |
+| `host.tools.execute` | `name`, `arguments`, `timeoutMs?`, session context | runs a built-in / MCP tool; `plugin__` tools and session-bound tools are not allowed; subject to the permission policy, suspends for user approval when needed |
+| `host.tools.pending` | `sessionId` | pending approval requests initiated by this plugin: `{ approval }` |
+| `host.tools.resolve` | `requestId`, `choice` | relays the user's choice (only for requests this plugin initiated) |
+
+### Session source pushes `host.sessionSource.*` (6, requires `sessionSources`)
+
+See [Session source protocol](#session-source-protocol).
+
+### System capabilities (13)
+
+| Method | Params | Notes |
+| --- | --- | --- |
+| `host.clipboard.read` | — | `{ text }` |
+| `host.clipboard.write` | `text` | `{ ok }` |
+| `host.share.text` | `text`, `title?` | system share, text |
+| `host.share.image` | `path`, `title?` | share a workspace image (≤ 20 MiB) |
+| `host.share.file` | `path`, `title?` | share a workspace file (≤ 20 MiB) |
+| `host.ui.openUrl` | `url` (http / https) | opens in the system browser |
+| `host.webview.login` | `loginUrl`, `targetDomain` / `cookieName` / `timeoutMs` (or `url` + `cookieUrls`) | opens the login page in-app and captures that domain's cookies (incl. HttpOnly); requires user confirmation and a domain allowlist; cookies are kept in memory only; cancel throws `LOGIN_CANCELED`; returns `{ url, finalUrl, cookies }` |
+| `host.app.info` | — | `{ packageName, versionName, versionCode, sdkInt, languageTag }` |
+| `host.app.isForeground` | — | boolean |
+| `host.log` | `level`, `message`, `tag?` | writes to the app log |
+| `host.notify` | `title`, `body`, `key?` | system notification; each plugin has its own tag and never overrides others |
+| `host.tip` | `text`, `title?`, `action?: { label, handler }` | in-chat tip banner; bounded queue, one per plugin; the button invokes `handler` via `tool.invoke` |
+| `host.http.request` | `url`, `method` (default GET), `headers?`, `body?`, `timeout` (seconds) | host-proxied HTTP; no redirects, no host credentials injected; response body capped at 1 MiB; a body without Content-Type is sent as `application/json`; returns `{ status, headers, body, truncated }` |
+
+### Secret store `host.secrets.*` (4)
+
+Encrypted per-plugin key/value store, isolated by plugin ID.
+
+| Method | Params | Returns |
+| --- | --- | --- |
+| `host.secrets.get` | `key` | `{ value }`, empty string when missing |
+| `host.secrets.set` | `key`, `value` | `{ ok }` |
+| `host.secrets.delete` | `key` | `{ ok }` |
+| `host.secrets.list` | — | `{ keys: [...] }`, names only |
+
+### Overlays `host.overlay.*` (4, requires `overlay` declared and granted)
+
+| Method | Params | Notes |
+| --- | --- | --- |
+| `host.overlay.create` | `surface` (a surface id from the manifest), optional position / size | shows a declared overlay |
+| `host.overlay.update` | `overlayId`, size / position | updates |
+| `host.overlay.close` | `overlayId` or `surface` | closes |
+| `host.overlay.postMessage` | `overlayId` or `surface`, `payload` | sends to the overlay page |
+
+Messages from an overlay page come back to the process as the `overlay.message` handler.
+
+### Native permission card `host.permissions.*` (2)
+
+| Method | Params | Returns |
+| --- | --- | --- |
+| `host.permissions.request` | `title` (≤ 200), `operation` (object, ≤ 8000 chars; `kind` labels the card), `timeoutMs` (1 s – 10 min, default 2 min) | `{ decision }`: `allow` / `deny` / `cancel`; on timeout `reason: "timeout"` |
+| `host.permissions.cancel` | `requestId` | cancels |
+
+The app renders the card with the plugin's name on it; it is valid once, creates no permanent grant and cannot override DENY / PLAN for host tools; it is cancelled on workspace switch, session removal or plugin disable.
+
+### MCP and diagnostics (2)
+
+| Method | Notes |
+| --- | --- |
+| `host.mcp.status` | MCP server connection status |
+| (`host.tools.list` already listed) | — |
+
+---
+
+## Page bridge (91 branches)
+
+Plugin pages (slot `page`, `workspaceTools.pageFile`, `configPage`, overlay `page`) are loaded by the host WebView; assets are served only through the virtual domain:
+
+- `https://appassets.androidplatform.net/plugin/` → plugin install directory;
+- `https://appassets.androidplatform.net/__aicode/` → host UI assets;
+- the local filesystem is never exposed.
+
+Page CSP: scripts only from the package or inline; styles, images and fonts may use https; `connect-src` allows http / https; **iframes, objects and remote scripts are blocked**; page assets bypass the browser cache so a plugin update never keeps serving stale content.
+
+### Including and calling
+
+```html
+<script src="/__aicode/aicode.js"></script>
+<script src="/__aicode/vue.global.prod.js"></script>
+<script src="/__aicode/aicode-ui-vue.js"></script>
+<link rel="stylesheet" href="/__aicode/ui.css">
 ```
-&lt;!DOCTYPE html>
 
+The host exposes `window.aiverse` and the alias `window.aicode` pointing at the same object (for older pages). Every method returns a Promise; the low-level entry is `window.aicode.call(method, params)`. Rejections carry an Error with a `code` identical to the process-side codes.
 
-  
-  
-  Hello Panel
-  
-  
-
-
-  
-    问好插件
-    读取上下文中…
-    打个招呼
-  
-  
-    (async () => {
-      try {
-        const ctx = await window.aicode.context();
-        document.getElementById('ctx').textContent = '工作区已就绪';
-      } catch (e) {
-        document.getElementById('ctx').textContent = '上下文不可用：' + e.message;
-      }
-      document.getElementById('greet').addEventListener('click', async () => {
-        await window.aicode.toast('Hello from plugin!');
-      });
-    })();
-  
-
-
+```js
+const ctx = await window.aiverse.context();
+await window.aiverse.toast('Synced');
+const out = await window.aiverse.bash('ls -1', { timeout: 10 });
+await window.aiverse.ui.openUrl('https://example.com');
+window.aiverse.events.on((event) => console.log(event.name, event.payload));
 ```
 
-Once packaged, you can import it under "Settings → Plugins", or drop it into `~/.aiverse/plugin-dev/hello-plugin/` and sideload it via developer mode.
+### Host UI assets
 
-\---
+| Asset | Purpose |
+| --- | --- |
+| `aicode.js` | page bridge script |
+| `vue.global.prod.js` | global Vue build |
+| `aicode-ui-vue.js` | host UI component library (load Vue first) |
+| `ui.css` | host UI styles |
+| `theme.css` | CSS variables following light/dark theme |
+| `eruda.min.js` | in-page debug console |
+| `markdown/` | Markdown rendering assets |
 
-## Common Pitfalls
+### Page-only branches (7)
 
--   **A misspelled slot invalidates the manifest**: `slot` accepts only the 12 values above; writing it wrong (e.g. `settings.General`, `drawer_footer`) makes the entire `uiEntries` invalid and rejects the install.
--   **A completely empty contributes is invalid**: `contributes` needs at least one contribution; an empty object is rejected.
--   **At most 2 uiEntries**: each plugin may declare at most 2 `uiEntries` (at most 1 for `backup.data`); exceeding that is rejected at install time.
--   **backup.data can't carry a page**: the `backup.data` slot accepts only data options (`id` / `title` / `icon`); writing `page` / `handler` / `confirm` has no effect.
--   **Declaring tools requires runtime**: with `tools`, `hooks`, or a `handler` on a `uiEntries` entry, `runtime` must be declared, otherwise `FIELD_MISSING`.
--   **Page files must exist**: the HTML that `page` / `pageFile` / `configPage` / the overlay's `page` point to must actually exist in the package and be `.html` / `.htm`.
--   **Resident plugins and resident:true**: service-type plugins that need to listen for `app.started` over the long term, maintain a provider-compatible service or hold state should set `runtime.resident` to `true`, otherwise the process may be reclaimed while idle.
--   **Only a version bump triggers an update**: online updates depend on `version` changing; always bump the version when publishing an update.
--   **Pull to refresh after the store index updates**: the store list doesn't change automatically after the index updates; you need to pull down to refresh manually.
--   **Don't bind provider / model on sub-agents**: a plugin sub-agent declaring `provider` or `model` is rejected; they always inherit the parent session.
--   **The runtime process depends on the Linux container**: the entry declared in `runtime` runs as a separate process inside the host's built-in Linux container (Node / Python). **If the container isn't installed/initialized, the process can't start**, and every call that goes through the runtime (`tool.invoke`, `hook`, `ui.invoke`) returns `PLUGIN_RUNTIME_UNAVAILABLE`, while purely page-based plugins (without a runtime) are unaffected. When you hit this error, first confirm the "Terminal" feature on the device has initialized the container properly before rushing to change plugin code.
--   **The first segment of the plugin ID must be the author name**: `id` takes the form `author-name.plugin-name`, and the host enforces that the first segment of `id` equals `publisher` (see [`id` & `publisher`](#id--publisher)). `aiverse.*` is an officially reserved namespace, and a third-party plugin using it is judged by the store as impersonating the official one and rejected. The published package file name must also be `author-name.plugin-name_version.zip`.
+| Call | Notes |
+| --- | --- |
+| `aicode.context()` | `{ pluginId, pageId, slot?, sessionId?, path?, isDirectory?, selection?, language?, lineStart?, lineEnd?, version, languageTag, theme, workspaceName, contextKey, visible, home, workspace, dataDir }` |
+| `aicode.toast(message)` | system toast |
+| `aicode.ui.close()` | closes the current page |
+| `aicode.ui.onBack(handler)` | registers a back handler; last registered runs first; returning `true` consumes the event |
+| `aicode.ui.setOverlay(visible, rect)` | in-page fullscreen panel |
+| `aicode.invoke(handler, args)` | calls a handler of the same plugin's process (`ui.invoke`); no cross-plugin calls |
+| `aicode.fs.watch(path, recursive, handler)` / `aicode.fs.unwatch(id)` | subscribes to file changes inside the workspace; cancelled automatically when the page closes |
+
+### The 84 capabilities shared with the process
+
+Page namespaces map one-to-one to process methods with the same params, returns and limits. Under the `window.aiverse` / `window.aicode` object:
+
+| Namespace | Methods |
+| --- | --- |
+| `aicode.app` | `info()`, `isForeground()` |
+| `aicode.fs` | `read`, `write`, `append`, `list`, `stat`, `mkdir`, `delete`, `rename`, `copy`, `readBinary`, `writeBinary` |
+| `bash(command, options)` | same as `host.bash` |
+| `aicode.terminal` | `run`, `poll`, `write`, `stop`, `close`, `list` |
+| `aicode.shizuku` | `exec(command, options)` |
+| `aicode.ssh` | `list()`, `exec(options)` |
+| `aicode.chat` | `listSessions`, `createSession`, `listMessages`, `sendMessage`, `setDraft`, `stop`, `openSession`, `getSession`, `renameSession`, `pinSession`, `deleteSession`, `getRunState`, `waitForRun`, `listApprovals`, `resolveToolApproval`, `resolveQuestion`, `resolvePlanApproval` |
+| `aicode.model` | `listProviders`, `listModels`, `create`, `close`, `start`, `read`, `cancel`, plus the page-only convenience `stream` |
+| `aicode.providers` | `listModels`, `addModel`, `deleteModel`, `setModelContext`, `setApiKey` |
+| `aicode.sessionSource` | `setMessages`, `pushEvent` |
+| `aicode.tools` | `list`, `execute`, `pending`, `resolve` |
+| `aicode.mcp` | `status()` |
+| `aicode.http` | `request(options)` |
+| `aicode.clipboard` | `read()`, `write(text)` |
+| `aicode.share` | `text(text, options)`, `image(path, options)`, `file(path, options)` |
+| `aicode.secrets` | `get`, `set`, `delete`, `list` |
+| `aicode.permissions` | `request(options)`, `cancel(requestId)` |
+| `aicode.overlay` | `create`, `update`, `close`, `postMessage`, plus overlay-page-only `self()`, `moveBy(dx, dy)`, `resize(width, height, options)`, `setDragRegion(rect)`, `setVisibilityPolicy(policy)`, `onMessage(handler)` |
+| `tip(options)` | in-chat tip banner |
+| `aicode.webview` | `login(options)` |
+| `aicode.log` | `write(level, message, options)` |
+| `aicode.ui` | `openUrl(url)` |
+| `applyTheme(variables)` | writes host theme variables onto `document.documentElement` |
+
+Pages do **not** get port mappings (`host.ports.*` is process-only).
+
+### Events
+
+Events pushed by the process via the SDK `emit(name, payload)` (the `plugin.event` notification) are forwarded to the same plugin's open pages: `aicode.events.on(handler)` receives `{ name, payload }`. The host also pushes run-state (`chat.run.started` / `chat.run.finished`) and page-lifecycle (`ui.lifecycle`) events. Returns an unsubscribe function.
+
+---
+
+## Slots and entry rendering
+
+`uiEntries[].slot` accepts exactly these 13 values:
+
+| `slot` | Location | Accepts | Per plugin |
+| --- | --- | --- | --- |
+| `settings.general` | end of the "General" group in Settings | `page` only | 2 |
+| `settings.ai` | end of the "AI config" group in Settings | `page` only | 2 |
+| `settings.environment` | end of the "Runtime" group in Settings | `page` only | 2 |
+| `settings.permissions` | end of the "Permissions & background" group in Settings | `page` only | 2 |
+| `settings.data` | end of the "Data & diagnostics" group in Settings | `page` only | 2 |
+| `settings.help` | end of the "Help & about" group in Settings | `page` only | 2 |
+| `drawer.footer` | bottom of the sidebar, above Browser and Settings | `page` or `handler` | 2 |
+| `chat.header.menu` | bottom of the chat top bar "More" menu | `page` or `handler` | 2 |
+| `chat.welcome` | empty-state suggestion area of the chat | `page` or `handler` | 2 |
+| `chat.session.menu` | session long-press menu | `page` or `handler` | 2 |
+| `files.tree.menu` | file / directory long-press menu in the file tree | `handler` only | 2 |
+| `editor.selection.menu` | floating menu after selecting text in the code editor | `handler` only | 2 |
+| `backup.data` | "Choose data to export" on the backup page | data option only (`id` / `title` / `icon`) | 1 |
+
+All 12 UI slots are wired into the host UI; entries appear only while the plugin is enabled, and ordering is decided by the host. Actions in `files.tree.menu` and `editor.selection.menu` receive context: the former `path` / `isDirectory`, the latter `selection` / `language` / `lineStart` / `lineEnd`.
+
+`backup.data` is a data slot: manifest parsing and install validation support it, but the host currently has no export item to mount, so declaring it does not show anything on the backup page. Declaring it has two prerequisites: `contributes.backup` must be declared and the hooks must include `backup.export.before`.
+
+---
+
+## hooks: 18 events
+
+Common payload fields for all hooks: `runId`, `sessionId`, `mode`, `scope`, `agentName` (may be null). Only the four `plugin.*` events carry `{ pluginId, version, ... }` and are **dispatched only to the plugin the event is about**.
+
+### observe (14, default mode)
+
+Dispatched asynchronously; the return value is only used for logging and never affects the main flow. Per-hook timeout 30 seconds.
+
+| Event | When | Extra payload |
+| --- | --- | --- |
+| `app.started` | App process finished starting; resident plugins use it to initialize | `launchId`, `startedAt`, `appVersion`, `process` |
+| `agent.run.started` | a conversation turn starts | `status`, `toolCalls`, `errorCode` |
+| `agent.run.finished` | a turn ends (success / failure / cancel) | `status`, `toolCalls`, `errorCode` |
+| `agent.request.started` | a model request is about to be sent | `requestId`, `messageCount`, `toolCount`, `estimatedInputTokens` |
+| `agent.request.finished` | a model response ends | `requestId`, `status`, `inputTokens`, `outputTokens`, `toolCalls`, `durationMs`, `stopReason`, `errorCode` |
+| `agent.tool.started` | a tool call starts executing | `callId`, `toolName` |
+| `agent.tool.finished` | a tool call ends | `callId`, `toolName`, `status`, `durationMs` |
+| `agent.compaction` | context was compacted | `compacted`, `estimatedInputTokens` |
+| `plugin.installed` | install or version replacement finished | `pluginId`, `version`, `installedAt` |
+| `plugin.enabled` | after enabling takes effect | `pluginId`, `version` |
+| `plugin.disabled` | before disabling takes effect; awaited synchronously (≤ 10 s) | `pluginId`, `version` |
+| `plugin.uninstalled` | before uninstalling; install and data directories still accessible; awaited synchronously (≤ 10 s) | `pluginId`, `version` |
+| `backup.export.before` | before a full backup is written to the archive (requires `backup`, granted) | `dir` (`data://` path of the staging directory; write files to export there) |
+| `backup.import.finished` | after a successful restore (requires `backup`, granted, and a non-empty section for this plugin) | `dir` (`data://` path of the staging directory), `files` (count), `stats` |
+
+At most 8 hook RPCs run concurrently; a hook that fails 3 times in a row is circuit-broken for 60 seconds.
+
+### transform (3, must declare `mode: "transform"` explicitly)
+
+The host waits at the interception point; multiple hooks run sequentially and each receives the value rewritten by the previous one; malformed returns, timeouts or exceptions keep the current value.
+
+| Event | Payload | May return | Timeout |
+| --- | --- | --- | --- |
+| `agent.tool.before` | `callId`, `toolName`, `arguments` | `{ decision: "allow" \| "deny", reason?, arguments?, delegate?: { handler } }` | 10 s each, 20 s total |
+| `agent.tool.after` | `callId`, `toolName`, `status: "success"`, `data` | `{ data }` | 10 s each, 20 s total |
+| `agent.http.before` | `url`, `method`, `headers`, `body` | `{ url?, headers?, body? }` | 3 s each, 5 s total |
+
+- `agent.tool.before`: `deny` blocks execution; `arguments` rewrites the arguments (the full permission check runs again afterwards); `delegate` hands execution to the plugin (next section). `reason` ≤ 500 characters.
+- `agent.http.before` fires on every actual send (retries and key switches may repeat it); keep it idempotent. Sensitive headers appear only as the placeholder `{{Token}}`; the host restores the real value only if the plugin returns the placeholder untouched and the URL still targets the original origin. Returned `url` ≤ 4096, `headers` ≤ 64 entries with values ≤ 8192, `body` ≤ 4 MiB.
+- The returned JSON as a whole is ≤ 256 KiB and only whitelisted fields are accepted.
+
+### review (1, must be `mode: "review"`)
+
+| Event | Payload | May return | Timeout |
+| --- | --- | --- | --- |
+| `agent.permission.review` | `callId`, `toolName`, `arguments`, `appForeground` | `{ decision: "allow" \| "deny" \| "pass", reason? }` | 5 minutes |
+
+Runs only after the host decides the user must confirm (ASK) and before the dialog; plugins are asked in order, `allow` / `deny` take effect immediately, `pass` moves to the next plugin, and if all pass the UI dialog is shown. A plugin **cannot review its own tools**.
+
+---
+
+## Delegated tool execution
+
+Returning `delegate: { handler: "tools.remote" }` from `agent.tool.before` lets the plugin execute that tool call itself. The before handler only chooses the executor and must not run the tool; the host collects the final arguments, re-runs the permission and mode checks, and only then calls that handler with `tool.invoke`, bounded by the original tool's permission scope — PLAN / DENY are never widened. The first valid delegation is bound to its plugin, version and handler; later hooks may still rewrite arguments or deny but cannot take over execution. Delegation preserves the original tool card, progress and started / finished notifications, and creates no local file-modification checkpoint.
+
+The executing handler receives:
+
+| `operation` | Fields |
+| --- | --- |
+| `start` | `executionId`, `runId`, `callId`, `toolName`, `arguments` (final) |
+| `next` | `executionId`, `runId`, `callId`, `toolName` |
+| `cancel` | same as `next` |
+
+Responses must echo the same `executionId`, with `type`:
+
+```json
+{ "executionId": "...", "type": "progress", "chunk": "Reading…" }
+{ "executionId": "...", "type": "pending" }
+{ "executionId": "...", "type": "completed", "data": { ... } }
+{ "executionId": "...", "type": "error", "message": "..." }
+```
+
+Constraints: `next` long-polls for about 25 seconds with a 35-second per-RPC cap; the same `executionId` must not be started twice or read concurrently; a progress chunk is ≤ 64 Ki characters; the host's overall cap is 30 minutes, and after an exception or cancellation it waits at most 2 seconds before sending `cancel`; a finished execution id is retained in-process for 31 minutes to reject duplicate starts. Plugin disable, update, execution error, timeout or cancellation never falls back to the local tool.
+
+With the SDK, wrap the handler in `toolDelegate`: an async generator that `yield`s progress text, `return`s the final JSON and throws on failure; cancellable network requests or subprocesses should observe `signal`.
+
+```ts
+import { definePlugin, toolDelegate } from '@jieapi/plugin-sdk';
+
+definePlugin({ handlers: {
+  'hooks.route': (p) => p.toolName === 'readFile' ? { delegate: { handler: 'tools.remote' } } : {},
+  'tools.remote': toolDelegate(async function* ({ arguments: args, signal }) {
+    yield 'Reading remote file';
+    const response = await fetch(String(args.path), { signal });
+    if (!response.ok) throw new Error(`Read failed: ${response.status}`);
+    return { content: await response.text() };
+  })
+} });
+```
+
+---
+
+## Session source protocol
+
+The host calls the handler names declared in `sessionSources[].handlers` via `ui.invoke`, with a 60-second timeout (20 seconds for `refresh`).
+
+### Host → plugin
+
+| Handler | `args` | Plugin should return |
+| --- | --- | --- |
+| `listSessions` | `sourceId`, `offset: 0`, `limit: 200` | `{ sessions: [{ sessionId, title, status?, running?, updatedAt?, hostName?, workspaceTitle?, group?, capabilities?, providerId?, model?, executionMode? }], errors?: [{ message }] }` |
+| `readSession` | `sourceId`, `sessionId`, `cursor?`, `maxMessages` (1–100) | `{ sessionId, title?, status?, hasMore?, messages: [{ id, role?, createdAt?, status?, blocks: [...] }] }` |
+| `sendMessage` | `sourceId`, `sessionId`, `message` (≤ 32000), `operationId` (idempotency key) | any JSON, meaning accepted |
+| `interruptSession` | `sourceId`, `sessionId` | any JSON |
+| `createSession` | plugin-defined | any JSON |
+| `refresh` | `sourceId` | return immediately, then push asynchronously with `host.sessionSource.setSessions` |
+| `sessionSource.follow` | `sessionId` | called when live-following starts; push deltas afterwards with `pushEvent` |
+| `sessionSource.unfollow` | `sessionId` | called when leaving the session |
+
+`sessionSource.follow` / `unfollow` are not declared in the manifest; the host calls process handlers by these literal names. If unimplemented they are silently skipped and the host falls back to polling.
+
+Message blocks `blocks[].type`: `text` (`text`), `reasoning` (`text`), `tool` (`name`, `callId`, `status`, `input`, `output`), `attachment` (`kind`, `name`, `mimeType`, `path`), `notice` (`text`); unknown types are treated as `text`.
+
+### Plugin → host (`host.sessionSource.*`)
+
+| Method | Params |
+| --- | --- |
+| `setSessions` | `sourceId`, `sessions` (≤ 1000, fields as above) |
+| `setLoading` | `sourceId`, `loading` |
+| `setError` | `sourceId`, `error` (string or object, ≤ 1000) |
+| `setThinking` | `sourceId`, `sessionId`, `visible`, `text?` (≤ 200) |
+| `setMessages` | `sourceId`, `sessionId`, `page: { messages: [...], hasMore? }`, `revision?` |
+| `pushEvent` | `sourceId`, `sessionId`, `type`: `message` \| `turn-end` \| `tool-start` \| `tool-output` \| `tool-end` (`tool-*` require `callId`) |
+
+---
+
+## Packaging, install, sideloading and dependencies
+
+### Packaging
+
+```bash
+cd demo-kit
+zip -r ../demo-kit-1.0.0.zip .          # note the trailing .
+python3 -c "import shutil; shutil.make_archive('../demo-kit-1.0.0', 'zip', '.')"
+```
+
+`plugin.json` must sit directly at the archive root; if opening the zip shows `demo-kit/plugin.json`, you nested one level too deep. Exclude `node_modules`, `.git`, `.venv`, build caches and local test data.
+
+### Install
+
+"Settings → Plugins → + (top right)" imports a `.zip`: extract and validate → install preview (lists every contribution and authorization) → confirm → written to `plugins/<id>/`. A new version with the same `id` replaces the old one; disabling only turns capabilities off and keeps data; uninstalling removes the plugin directory and `plugins/data/<id>/` (i.e. `data://`).
+
+### Developer sideloading
+
+1. "Settings → Plugins → settings icon (top right)" → enable "Developer sideloading";
+2. Put the project directory in the container at `~/.aiverse/plugin-dev/<project>/` (host side: `filesDir/aiverse/plugin-dev/`); each directory must contain `plugin.json`;
+3. Back on the plugins page, open the "Developing" tab and tap "Install" or "Reload"; saving files reloads automatically, pull to refresh rescans.
+
+Sideloading skips `.git`, `node_modules`, `.venv`, `__pycache__`, `.idea` and only accepts regular files; the package limit is 2000 files / 64 MiB, but installation is still subject to the install limits above. Sideloaded plugins do not participate in online updates. In remote SSH mode the directory lives on the remote server.
+
+### Preparing dependencies
+
+When `runtime.dependencies` is declared, "Prepare dependencies" appears in the plugin detail. The host runs a fixed command (never plugin-supplied) inside the local container, in the plugin install directory:
+
+| tool | Command |
+| --- | --- |
+| `npm` | `npm ci` if `package-lock.json` exists, otherwise `npm install --no-audit --no-fund` |
+| `pip` | `python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check -r <file>` |
+
+When the dependency file changes (by digest) it must be prepared again; if the container lacks node / npm or python3 / venv the UI points to the terminal's environment setup. `node_modules` and `.venv` stay inside the plugin directory so the process can use them directly.
+
+---
+
+## Store, index and updates
+
+### Index sources
+
+Store index URLs can be added in plugin settings (multiple allowed); the default is `https://raw.githubusercontent.com/yhdmgf/aiverserules/main/index.json`. The index is fetched directly without a mirror; `index.json` ≤ 2 MiB, `schema_version` must be 1, ≤ 5000 entries, `id` unique and valid.
+
+| Entry field | Constraint |
+| --- | --- |
+| `id` | valid plugin ID |
+| `name` / `description` | localized text, ≤ 120 / 2000 |
+| `author` | regex `^[\p{L}][\p{L}\p{N}_-]{0,31}$`, Chinese allowed; **must equal the first segment of `id`** |
+| `repository` | `https` with host `github.com` |
+| `version` | valid semver, no `v` prefix |
+| `min_app_version` | valid semver; when higher than the current app version the store marks the entry "Incompatible" and refuses to install |
+| `logo` / `homepage` | must be `https` |
+| `icon` | optional, built-in icon name |
+| `license` | optional |
+| `tags` | ≤ 4, no duplicates, from `provider` / `tool` / `skill` / `agent` / `mcp` / `ui` / `integration` / `other` |
+| `package_url` | optional, direct package URL |
+
+The "official" mark is decided by whether `author` is on the official allowlist, not by a tag.
+
+### Download and install
+
+If the entry has `package_url` it is downloaded directly; otherwise the host looks in the plugin's GitHub repository **`packages/` directory on the `main` branch** via the Contents API for `{id}_{version}.zip` (when the entry has no `version`, the highest `{id}_*.zip`), with no fallback to GitHub Releases. Package downloads go through the mirror `https://gh.aivapp.cn/`; archives are ≤ 16 MiB. Before installing, the manifest `publisher` must equal the entry `author`, and the manifest `repository` must match the entry; otherwise the install is refused.
+
+### Uploading to the store
+
+The upload button on the in-app store page: pick a `.zip` → on first upload, fill in the "author name" (required, then reused) → anonymous `multipart/form-data` POST (`file` + `uploader`) to `https://api.aivapp.cn/upload` for review. The rest happens on the store server: manual review → written to the repository `packages/{id}_{version}.zip` and `index.json` on the `main` branch. The first segment of `id` in the file name must be the author name and must not start with `aiverse`.
+
+### Updates
+
+On app start the host silently checks all installed plugins (per source; a failing source is skipped). When upgrades are found, a "N plugin updates available" banner appears at the bottom of the chat; the "Installed" tab offers "Update all", which serially downloads → previews → validates → installs each, and a single failure does not block the rest. Online updates rely on the `version` changing, so always bump it. After the store index changes, pull to refresh.
+
+---
+
+## Build toolchain and SDK
+
+### In-repo tooling
+
+```bash
+cd plugins
+npm install
+node build.mjs                      # build all samples: runtime → dist/main.js, src/pages/*.vue → pages/*.html
+node build.mjs --plugin capability-demo
+node build.mjs --watch
+npm run typecheck:plugins
+npm run check:host-methods          # host host.* ↔ SDK HostMethodMap
+npm run check:page-bridge           # page bridge branches ↔ page SDK types
+npm run check:manifests             # sample manifests ↔ schema
+```
+
+`plugins/template/` is a minimal TypeScript template (one echo tool + one config page); `plugins/schema/plugin.schema.json` is for editor validation of `plugin.json`.
+
+### SDK `@jieapi/plugin-sdk`
+
+```ts
+import { definePlugin, hostCall, emit, log, permissions, sessionSource, toolDelegate } from '@jieapi/plugin-sdk';
+
+definePlugin({
+  handlers: {
+    'tools.echo': async (args) => ({ message: String(args.text) }),
+    'hooks.runFinished': async (payload) => { log(`run ${payload.status}`); },
+    'actions.sync': async () => { const r = await hostCall('host.fs.read', { path: 'data://notes.md' }); return { message: 'ok' }; }
+  }
+});
+```
+
+| Export | Purpose |
+| --- | --- |
+| `definePlugin({ handlers })` | starts the stdin loop and routes `tool.invoke` / `hook.invoke` / `ui.invoke` by `params.handler`; once per process |
+| `hostCall(method, params)` | calls a host method; params and return type inferred from `HostMethodMap` |
+| `emit(name, payload)` | pushes an event to the same plugin's open pages (`plugin.event`) |
+| `log(message)` | writes to stderr, forwarded to the app log |
+| `permissions.request(options)` / `cancel(requestId)` | native permission card |
+| `sessionSource.setMessages(options)` / `pushEvent(options)` | session source pushes |
+| `toolDelegate(generator)` | wraps a delegated-execution handler |
+
+The SDK covers the process side only; page-side types come from `@jieapi/plugin-sdk/page` and `@jieapi/plugin-sdk/page/vue`.
+
+---
+
+## Sample plugins
+
+| Directory | Contributions | Demonstrates |
+| --- | --- | --- |
+| `community.demo-kit` | skills, agents, hooks, tools, workspaceTools | minimal declarative kit + project snapshot page |
+| `capability-demo` | tools, uiEntries, shizuku, configPage | tool schemas, settings page, Shizuku |
+| `ui-gallery` | uiEntries, configPage | host UI component library usage |
+| `dev-tools` | workspaceTools | project tools drawer: build APK, clear cache |
+| `memory-manager` | uiEntries | memory panel inside Settings |
+| `chat-bridge` | uiEntries, hooks | page ↔ process events |
+| `background-approval` | overlay, hooks | overlay + permission review |
+| `backup-helper` | backup, hooks, uiEntries | backup events and `backup.data` |
+| `provider-demo` | providers, hooks, tools, configPage | resident process running a local OpenAI-compatible service |
+| `external-api` | tools, configPage | tool calling an external API |
+| `ssh-manager` | hooks, uiEntries, tools | connects servers on `app.started` and exposes tools |
+| `team-chat` | modelAccess, uiEntries | group chat using the user's providers |
+
+---
+
+## Troubleshooting
+
+| Symptom | Common cause |
+| --- | --- |
+| No `plugin.json` at the archive root | the zip has an extra nested directory |
+| `UNSUPPORTED_FIELD` / `UNSUPPORTED_CONTRIBUTION` | a key in the manifest does not exist; the host never ignores unknown fields |
+| `FIELD_MISSING: runtime` | tools / hooks / sessionSources present, or a uiEntry has a handler, but no `runtime` |
+| `FIELD_INVALID: contributes` | `contributes` written but all 16 items empty |
+| `FIELD_INVALID: *.mode` | hook `mode` does not match the event's mode |
+| `FIELD_MISSING: contributes.backup` | `backup.*` events or the `backup.data` slot declared without `backup` |
+| `FIELD_MISSING: contributes.hooks` | `backup.data` declared without a `backup.export.before` hook |
+| `FIELD_INVALID: uiEntries[i]` | `page` / `handler` not exactly one; `settings.*` with a handler; an action slot with `page`; `backup.data` with page / handler / confirm |
+| `FIELD_INVALID: uiEntries[i].slot` | more than 2 entries in one slot (1 for `backup.data`) |
+| `API_INCOMPATIBLE` | the `pluginApi` range does not include `1.0.0` |
+| `FILE_MISSING` | a referenced file does not exist or is outside the package; check case |
+| `CONTENT_INVALID` | empty skill / agent body; agent declares `provider` / `model`; schema root is not `type: object`; MCP file has no server; file over its type limit |
+| `PLUGIN_RUNTIME_UNAVAILABLE` | container not installed / initialized; initialize it from "Terminal" first |
+| `METHOD_UNKNOWN` | a nonexistent `host.*` was called; reconcile with `npm run check:host-methods` |
+| `MODEL_ACCESS_NOT_DECLARED` / `SHIZUKU_NOT_DECLARED` / `SSH_NOT_DECLARED` / `OVERLAY_NOT_DECLARED` | the corresponding authorization declaration is missing |
+| `SHIZUKU_NOT_READY` / `SHIZUKU_NOT_AUTHORIZED` / `SSH_NOT_AUTHORIZED` / `OVERLAY_DENIED` / `OVERLAY_SYSTEM_PERMISSION_MISSING` | not granted in the plugin detail, or a system precondition is missing (Shizuku not running, no overlay permission) |
+| `TOO_LARGE` / `PATH_DENIED` / `PATH_INVALID` | file over the read/write limit, attempt to modify a root, illegal path segment |
+| `TOOL_NOT_ALLOWED` | `plugin__` tool or session-bound tool invoked via `tools.execute` |
+| `REPOSITORY_MISMATCH` / publisher check failed | store entry and packaged manifest disagree on `repository` / `author` |
+
+Logs: process start, call failures, hook timeouts and circuit breaks, overlay failures all land in the app log — search the plugin ID or `Plugin` under "Settings → Logs". Handlers can return `logs` to write entries explicitly. After editing `plugin.json`, reload or re-import; the host does not watch installed plugins' manifests.
