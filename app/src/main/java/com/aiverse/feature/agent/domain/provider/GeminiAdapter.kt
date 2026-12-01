@@ -209,8 +209,8 @@ class GeminiAdapter @Inject constructor(
         reasoningEffort: String?
     ): Flow<AIStreamChunk> = channelFlow {
         withRequestPermit(
-            onQueued = { emit(AIStreamChunk.RequestQueued(it)) },
-            onAdmitted = { emit(AIStreamChunk.RequestStarted) }
+            onQueued = { send(AIStreamChunk.RequestQueued(it)) },
+            onAdmitted = { send(AIStreamChunk.RequestStarted) }
         ) {
             emitAll(completeStreamRequest(systemPrompt, messages, tools, reasoningEffort))
         }

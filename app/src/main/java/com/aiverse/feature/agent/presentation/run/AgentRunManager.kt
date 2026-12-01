@@ -217,8 +217,6 @@ class AgentRunManager @Inject constructor(
     private val _requestQueueStates = MutableStateFlow<Map<String, RequestQueueState>>(emptyMap())
     val requestQueueStates: StateFlow<Map<String, RequestQueueState>> = _requestQueueStates.asStateFlow()
 
-    private val _requestQueueStates = MutableStateFlow<Map<String, RequestQueueState>>(emptyMap())
-    val requestQueueStates: StateFlow<Map<String, RequestQueueState>> = _requestQueueStates.asStateFlow()
 
     private val _keySwitchStates = MutableStateFlow<Map<String, KeySwitchState?>>(emptyMap())
     val keySwitchStates: StateFlow<Map<String, KeySwitchState?>> = _keySwitchStates.asStateFlow()
