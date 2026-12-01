@@ -357,21 +357,6 @@ class PluginLoginActivity : ComponentActivity() {
                             )
                             view.layout(0, 0, w, h)
                             view.loadUrl(loginUrl)
-                            // 宿主侧白屏诊断：回读 WebView 真实宽高、屏幕位置、可见性与父容器尺寸，
-                            // 对照网页内部视口，判断是否视图被压成 0 / 被遮挡 / 内容排到视口外。
-                            view.postDelayed({
-                                runCatching {
-                                    val loc = IntArray(2)
-                                    view.getLocationOnScreen(loc)
-                                    val parent = view.parent as? ViewGroup
-                                    FileLogger.i(
-                                        "PluginLoginWebView",
-                                        "host-view-diag w=${view.width} h=${view.height} " +
-                                            "loc=${loc[0]},${loc[1]} vis=${view.visibility} " +
-                                            "shown=${view.isShown} parent=${parent?.width}x${parent?.height}"
-                                    )
-                                }
-                            }, 1500L)
                             view
                         },
                         modifier = Modifier.fillMaxSize()

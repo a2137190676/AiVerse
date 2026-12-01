@@ -46,55 +46,6 @@ object PluginWebViewFactory {
 
     const val PAGE_BASE_URL = "https://appassets.androidplatform.net/plugin/"
 
-    /** 白屏诊断回读：就绪状态、节点/可见元素数、视口与滚动尺寸、首元素矩形配色、固定遮挡层详情、WebGL。 */
-    private val RENDER_DIAGNOSTIC_JS = """
-        (function(){
-          try{
-            var b=document.body, de=document.documentElement;
-            var all=b?b.querySelectorAll('*'):[];
-            var vis=0, first=null;
-            for(var i=0;i<all.length;i++){var r=all[i].getBoundingClientRect();if(r.width>0&&r.height>0){vis++;if(!first)first=all[i];}}
-            var fr=first?first.getBoundingClientRect():null;
-            var cs=first?getComputedStyle(first):null;
-            var fixed=0, fixedOpaque=0, fixedDetails=[];
-            for(var j=0;j<all.length;j++){
-              var el=all[j], s=getComputedStyle(el);
-              if(s.position==='fixed'){
-                fixed++;
-                var bg=s.backgroundColor;
-                var r=el.getBoundingClientRect();
-                var opaque=bg&&bg!=='rgba(0, 0, 0, 0)'&&bg!=='transparent';
-                if(opaque)fixedOpaque++;
-                fixedDetails.push({tag:el.tagName.toLowerCase(),bg:bg,op:s.opacity,z:s.zIndex,w:Math.round(r.width),h:Math.round(r.height),t:Math.round(r.top),l:Math.round(r.left),kids:el.childElementCount,txt:(el.innerText||'').trim().slice(0,20)});
-              }
-            }
-            var bodyKids=[];
-            if(b){for(var k=0;k<b.children.length;k++){var c=b.children[k], cr=c.getBoundingClientRect();bodyKids.push({tag:c.tagName.toLowerCase(),w:Math.round(cr.width),h:Math.round(cr.height),t:Math.round(cr.top),l:Math.round(cr.left)});}}
-            var gl=false;try{var c=document.createElement('canvas');gl=!!(c.getContext('webgl')||c.getContext('experimental-webgl'));}catch(e){}
-            var info={
-              ready:document.readyState,
-              kids:b?b.childElementCount:-1,
-              textLen:b?(b.innerText||'').trim().length:-1,
-              visible:vis,
-              vw:window.innerWidth, vh:window.innerHeight,
-              scrollW:de.scrollWidth, scrollH:de.scrollHeight,
-              bodyBg:getComputedStyle(b).backgroundColor,
-              bodyDir:getComputedStyle(b).direction,
-              firstTag:first?first.tagName.toLowerCase():null,
-              firstRect:fr?{t:Math.round(fr.top),l:Math.round(fr.left),w:Math.round(fr.width),h:Math.round(fr.height)}:null,
-              firstColor:cs?cs.color:null,
-              firstBg:cs?cs.backgroundColor:null,
-              fixedLayer:fixed, fixedOpaque:fixedOpaque, fixedLayers:fixedDetails,
-              bodyKids:bodyKids,
-              webgl:gl
-            };
-            return JSON.stringify(info);
-          }catch(e){return 'diag-error:'+e;}
-        })()
-    """.trimIndent()
-
-    private const val RENDER_DIAGNOSTIC_DELAY_MS = 1500L
-
     fun pageUrl(page: PluginPage): String {
         val version = page.pluginVersion.takeIf { it.isNotBlank() }?.let { "?v=$it" }.orEmpty()
         return PAGE_BASE_URL + page.pageFile + version
@@ -143,16 +94,11 @@ object PluginWebViewFactory {
     }
 
     /**
-     * 应用内登录页 WebView（`webview.login`）：与 [`create()`] 完全独立。
+     * 应用内登录页 WebView（`webview.login`）。
      *
-     * 与插件页的关键差异：不经过 [WebViewAssetLoader] 虚拟域、不加 CSP、不阻断外链——
-     * 这里要加载远程 https 登录页并跟随 OAuth 跳转。
-     *
-     * 配置刻意与内置浏览器 WebView（`BrowserManager.configureWebView`）对齐：使用默认
-     * profile / 默认 CookieManager，不再绑定独立多 profile。独立 profile 在部分机型上
-     * 会出现目录 / 存储初始化竞争，页面主文档与品牌图能出来、SPA 正文却挂载不上而白屏；
-     * 浏览器走默认 profile 同页可正常打开即为对照。本次登录写入的 Cookie 在离开时由
-     * 承载页按目标域名清理，不清整盘默认 jar。
+     * 走传统极简配置：默认手机 UA、不开多窗口、不绑定独立 profile；加载远程登录页并跟随
+     * 普通导航。登录完成由承载页右上角「保存」按钮触发，读取目标域 Cookie 后回传。
+     * 与内置浏览器同源：默认 CookieManager，登录写入的 Cookie 离开时按目标域清理。
      */
     @SuppressLint("SetJavaScriptEnabled")
     fun createLoginWebView(
@@ -165,30 +111,19 @@ object PluginWebViewFactory {
         return WebView(context).apply {
             val cookieManager = CookieManager.getInstance()
             cookieManager.setAcceptCookie(true)
-            // 部分登录页的静态资源与风控 SDK 走第三方域，默认拦截会让纯 CSR 页面只剩空壳。
             cookieManager.setAcceptThirdPartyCookies(this, true)
             onCookieManagerResolved(cookieManager)
 
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
-            // 与浏览器对齐：允许 file:// 本地资源访问；不开独立 DB 存储（浏览器基线未开）。
             settings.allowFileAccess = true
-            settings.allowContentAccess = false
             settings.useWideViewPort = true
             settings.loadWithOverviewMode = true
-            settings.setSupportZoom(true)
-            settings.builtInZoomControls = true
+            settings.builtInZoomControls = false
             settings.displayZoomControls = false
-            // 与浏览器工具 WebView 对齐：放行 https 登录页里的 http 子资源，避免混合内容被默认拦截致白屏。
-            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-            // 登录流程常经 window.open / target=_blank 弹授权页；默认关闭多窗口且拦截 JS 自动开窗，
-            // 新窗口会没有载体，当前页停住表现为白屏。这里允许开窗并由当前登录 WebView 承接目标页。
-            runCatching { settings.setSupportMultipleWindows(true) }
-            settings.javaScriptCanOpenWindowsAutomatically = true
             settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
             setBackgroundColor(android.graphics.Color.WHITE)
-            // 与浏览器工具 WebView 对齐：显式硬件加速层，避免软件层在页面导航/长截图后渲染停滞。
-            setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
+
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView, newProgress: Int) {
                     onLoadingChanged(newProgress < 100)
@@ -201,36 +136,8 @@ object PluginWebViewFactory {
                     )
                     return true
                 }
-
-                override fun onCreateWindow(
-                    view: WebView,
-                    isDialog: Boolean,
-                    isUserGesture: Boolean,
-                    resultMsg: android.os.Message
-                ): Boolean {
-                    val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
-                    // 单 WebView 复用：被打开的目标页在当前登录 WebView 内加载，避免新窗口无载体而空白；
-                    // 系统随后会把该窗口请求的目标 URL 推送给这个 WebView。
-                    transport.webView = view
-                    resultMsg.sendToTarget()
-                    FileLogger.i(
-                        "PluginLoginWebView",
-                        "onCreateWindow isDialog=$isDialog userGesture=$isUserGesture"
-                    )
-                    return true
-                }
-
-                override fun onCloseWindow(view: WebView) {
-                    FileLogger.i("PluginLoginWebView", "onCloseWindow")
-                }
             }
             webViewClient = object : WebViewClient() {
-                // 放行导航：登录页要能跳转、能走 OAuth，不阻断外链。
-                override fun shouldOverrideUrlLoading(
-                    view: WebView,
-                    request: WebResourceRequest
-                ): Boolean = false
-
                 override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                     FileLogger.i("PluginLoginWebView", "onPageStarted url=$url")
                 }
@@ -238,19 +145,9 @@ object PluginWebViewFactory {
                 override fun onPageFinished(view: WebView, url: String?) {
                     onLoadingChanged(false)
                     onNavigation(url ?: view.url)
-                    // 白屏诊断：页面完成后延迟回读渲染状态，区分 DOM 未挂载 / 视口为 0 / WebGL 不可用；
-                    // 只读页面结构与尺寸，不读取 Cookie、表单值等隐私内容。
-                    view.postDelayed({
-                        runCatching {
-                            view.evaluateJavascript(RENDER_DIAGNOSTIC_JS) { result ->
-                                FileLogger.i("PluginLoginWebView", "render-diag url=${view.url} result=$result")
-                            }
-                        }
-                    }, RENDER_DIAGNOSTIC_DELAY_MS)
                 }
 
                 override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
-                    // SPA 登录常靠 history.pushState 换地址，onPageFinished 不触发，这里补判。
                     onNavigation(url ?: view.url)
                 }
 
@@ -259,7 +156,6 @@ object PluginWebViewFactory {
                     request: WebResourceRequest,
                     error: WebResourceError
                 ) {
-                    // 主帧失败走既有报错回调；子资源错误此前零观测，这里一并落日志便于真机定位白屏/闪退根因。
                     FileLogger.w(
                         "PluginLoginWebView",
                         "onReceivedError mainFrame=${request.isForMainFrame} code=${error.errorCode} " +
@@ -275,21 +171,12 @@ object PluginWebViewFactory {
                 ) {
                     FileLogger.w(
                         "PluginLoginWebView",
-                        "onReceivedHttpError status=${errorResponse.statusCode} " +
-                            "reason=${errorResponse.reasonPhrase} url=${request.url}"
+                        "onReceivedHttpError status=${errorResponse.statusCode} url=${request.url}"
                     )
                 }
 
-                override fun onReceivedSslError(
-                    view: WebView,
-                    handler: SslErrorHandler,
-                    error: SslError
-                ) {
-                    // 不贸然 proceed：证书问题保持取消，仅记录错误码与域名，避免降级成信任无效证书。
-                    FileLogger.w(
-                        "PluginLoginWebView",
-                        "onReceivedSslError error=${error.primaryError} url=${error.url}"
-                    )
+                override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+                    FileLogger.w("PluginLoginWebView", "onReceivedSslError url=${error.url}")
                     handler.cancel()
                 }
             }
