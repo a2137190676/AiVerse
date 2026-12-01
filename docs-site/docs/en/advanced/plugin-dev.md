@@ -715,6 +715,53 @@ See [Session source protocol](#session-source-protocol).
 | `host.tip` | `text`, `title?`, `action?: { label, handler }` | in-chat tip banner; bounded queue, one per plugin; the button invokes `handler` via `tool.invoke` |
 | `host.http.request` | `url`, `method` (default GET), `headers?`, `body?`, `timeout` (seconds) | host-proxied HTTP; no redirects, no host credentials injected; response body capped at 1 MiB; a body without Content-Type is sent as `application/json`; returns `{ status, headers, body, truncated }` |
 
+### In-app login `host.webview.login`
+
+Opens the target site's login page inside the app and hands the site's cookies back to the plugin once the user has signed in, without leaving for the system browser. Use it when a plugin integrates a third-party service that needs an account (cloud drives, forums, model sites, etc.).
+
+**Flow**
+
+1. The plugin calls `host.webview.login`; the host first shows a confirmation dialog naming the plugin and the domain. The login page loads only after the user allows it.
+2. The login page opens in-app, sharing the built-in browser's cookie store and theme, so there is no blank frame.
+3. After signing in, the user taps "Save" in the top-right corner; the host reads the cookies for the current URL (including HttpOnly) and filters them again by the target domain.
+4. The host returns `{ url, finalUrl, cookies }`, where `cookies` is a `{ name: value }` object. Cookies live only in memory: never written to disk or logs.
+5. After returning, only the cookies written by this login page and target domain are cleared; other sites logged in through the built-in browser are untouched.
+
+System back or the close button → `CANCELLED`; exceeding `timeoutMs` → `TIMEOUT`; only one login request per plugin at a time, otherwise `REQUEST_EXISTS`.
+
+**Parameters**
+
+| Param | Required | Description |
+| --- | --- | --- |
+| `loginUrl` | yes (or legacy `url`) | Login page URL, must be http / https, and its host must equal `targetDomain` or be a subdomain of it |
+| `targetDomain` | no | Domain used to decide login completion; only cookies of this domain and its subdomains are returned. Defaults to the first host in `cookieUrls`, then to the host of `loginUrl`. Legacy alias `cookieUrls` (array) |
+| `cookieName` | no | Return only the cookie with this name; if it is requested but not found, the call fails so that "not logged in" is never treated as success |
+| `timeoutMs` | no | Timeout in milliseconds, default 300000 (5 min), clamped to 10000 – 600000 |
+
+**Return**
+
+| Field | Description |
+| --- | --- |
+| `url` | Final URL of the login page when "Save" was tapped |
+| `finalUrl` | Same as `url`, kept for plugins that read this field name |
+| `cookies` | `{ name: value }`, only cookies of the target domain and its subdomains |
+
+**Example**
+
+```js
+const r = await host.call('host.webview.login', {
+  loginUrl: 'https://example.com/login',
+  targetDomain: 'example.com',
+  cookieName: 'session',
+  timeoutMs: 180000
+});
+// r.cookies.session is the credential; pass it as a Cookie header in later host.http.request calls
+```
+
+::: tip Difference from `host.ui.openUrl`
+`host.ui.openUrl` only opens a URL in the system browser and cannot read any cookies. Use this method when you need an in-app login and the resulting credential.
+:::
+
 ### Secret store `host.secrets.*` (4)
 
 Encrypted per-plugin key/value store, isolated by plugin ID.
