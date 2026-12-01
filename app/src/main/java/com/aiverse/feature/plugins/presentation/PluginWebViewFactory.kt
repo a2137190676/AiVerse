@@ -46,14 +46,38 @@ object PluginWebViewFactory {
 
     const val PAGE_BASE_URL = "https://appassets.androidplatform.net/plugin/"
 
-    /** 白屏诊断回读：就绪状态、正文节点数、可见元素数、视口宽高、WebGL 是否可用。 */
+    /** 白屏诊断回读：就绪状态、节点/可见元素数、视口与滚动尺寸、首个可见元素矩形与配色、遮挡层、WebGL。 */
     private val RENDER_DIAGNOSTIC_JS = """
-        (function(){try{var b=document.body;var kids=b?b.childElementCount:-1;
-        var txt=b?(b.innerText||'').trim().length:-1;var vis=0;
-        if(b){var all=b.querySelectorAll('*');for(var i=0;i<all.length;i++){var r=all[i].getBoundingClientRect();if(r.width>0&&r.height>0)vis++;}}
-        var gl=false;try{var c=document.createElement('canvas');gl=!!(c.getContext('webgl')||c.getContext('experimental-webgl'));}catch(e){}
-        return JSON.stringify({ready:document.readyState,kids:kids,textLen:txt,visible:vis,vw:window.innerWidth,vh:window.innerHeight,webgl:gl});}
-        catch(e){return 'diag-error:'+e;}})()
+        (function(){
+          try{
+            var b=document.body, de=document.documentElement;
+            var all=b?b.querySelectorAll('*'):[];
+            var vis=0, first=null;
+            for(var i=0;i<all.length;i++){var r=all[i].getBoundingClientRect();if(r.width>0&&r.height>0){vis++;if(!first)first=all[i];}}
+            var fr=first?first.getBoundingClientRect():null;
+            var cs=first?getComputedStyle(first):null;
+            var fixed=0, fixedOpaque=0;
+            for(var j=0;j<all.length;j++){var s=getComputedStyle(all[j]);if(s.position==='fixed'){fixed++;var bg=s.backgroundColor;if(bg&&bg!=='rgba(0, 0, 0, 0)'&&bg!=='transparent')fixedOpaque++;}}
+            var gl=false;try{var c=document.createElement('canvas');gl=!!(c.getContext('webgl')||c.getContext('experimental-webgl'));}catch(e){}
+            var info={
+              ready:document.readyState,
+              kids:b?b.childElementCount:-1,
+              textLen:b?(b.innerText||'').trim().length:-1,
+              visible:vis,
+              vw:window.innerWidth, vh:window.innerHeight,
+              scrollW:de.scrollWidth, scrollH:de.scrollHeight,
+              bodyBg:getComputedStyle(b).backgroundColor,
+              bodyDir:getComputedStyle(b).direction,
+              firstTag:first?first.tagName.toLowerCase():null,
+              firstRect:fr?{t:Math.round(fr.top),l:Math.round(fr.left),w:Math.round(fr.width),h:Math.round(fr.height)}:null,
+              firstColor:cs?cs.color:null,
+              firstBg:cs?cs.backgroundColor:null,
+              fixedLayer:fixed, fixedOpaque:fixedOpaque,
+              webgl:gl
+            };
+            return JSON.stringify(info);
+          }catch(e){return 'diag-error:'+e;}
+        })()
     """.trimIndent()
 
     private const val RENDER_DIAGNOSTIC_DELAY_MS = 1500L
