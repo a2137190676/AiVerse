@@ -112,7 +112,11 @@ Switch to the "Models" tab of the edit page.
 
 **Fetch models**: tap "Fetch Models" to sync the available list from the server (auto-removal of models no longer offered can be turned off in [Preferences](https://www.aivapp.cn/en/guide/general)). Results are grouped by brand, collapsible and searchable. Each model shows capability tags: `Image` for image support, `Tools` for tool calls, `↑` followed by context length, `↓` followed by max output.
 
-**Manual add**: relay model lists are sometimes incomplete — tap + and type the model name. In the edit dialog you can also customize:
+**Manual add**: relay model lists are sometimes incomplete — tap + and type the model name.
+
+**Auto-filled from the model name** (**since 1.0.6**): after you type the full model name, the dialog waits a moment and fills in the capability toggles, window sizes and prices from the built-in capability table, so you don't have to fill everything by hand. Once you edit any field, changing the model name no longer overwrites it, so your own values are kept. The ↺ button at the right of the title bar resets the whole form to the name-based defaults at any time; an existing model starts out treated as customized and is never auto-rewritten.
+
+You can also customize the model in the edit dialog:
 
 - **Context window**: total capacity for input plus output; affects when automatic context compression kicks in.
 - **Input window**: the maximum input the model accepts, configured independently of the context window.
