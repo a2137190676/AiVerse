@@ -10,7 +10,7 @@ Code and identifiers are in English. "Host" means the AiVerse app itself; "proce
 
 1. [Overview: the numbers](#overview-the-numbers)
 2. [Package layout and install limits](#package-layout-and-install-limits)
-3. [plugin.json fields](#pluginjson-fields)
+3. [plugin.json fields](#plugin-json-fields)
 4. [Contribution types](#contribution-types)
 5. [The nine array contributions](#the-nine-array-contributions)
 6. [The five authorization declarations](#the-five-authorization-declarations)
