@@ -1,10 +1,9 @@
 package com.aiverse.feature.plugins.presentation
 
 import android.annotation.SuppressLint
-import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebView
@@ -40,13 +39,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.webkit.Profile
-import androidx.webkit.ProfileStore
-import androidx.webkit.WebViewFeature
 import compose.icons.feathericons.X
 import com.aiverse.R
 import com.aiverse.core.theme.AIEditorTheme
-import com.aiverse.core.theme.LocalUIDensityTokens
 import com.aiverse.core.theme.Spacing
 import com.aiverse.core.util.FileLogger
 import com.aiverse.core.ui.AdaptiveModalBottomSheet
@@ -62,15 +57,13 @@ import kotlinx.serialization.json.put
 /**
  * 插件应用内登录的承载页（`webview.login`）。
  *
- * 流程：用户在确认弹窗允许 → 加载目标站点登录页（独立 [Profile] 的专属 cookie jar）→
- * 宿主每次导航后判完成条件（当前 URL host 命中 `targetDomain`，可选要求 `cookieName` 出现）
- * → 读取该 URL 的 Cookie（含 HttpOnly，[CookieManager] 不受 HttpOnly 限制）、按 declared
- * domain 二次过滤 → 回传 `{url, cookies}` 给挂起的 [PluginWebBridge.webviewLogin]。
+ * 流程：用户在确认弹窗允许 → 加载目标站点登录页（与内置浏览器同走默认 profile）→
+ * 用户在登录页完成后点右上角「保存」→ 读取该 URL 的 Cookie（含 HttpOnly，[CookieManager]
+ * 不受 HttpOnly 限制）、按目标域二次过滤 → 回传 `{url, cookies}` 给挂起的 [PluginWebBridge.webviewLogin]。
  *
  * 安全边界：
  * - Cookie 仅内存传递：不落盘、不写日志；[FileLogger] 只记 pluginId / 错误码，绝不记 Cookie 值。
- * - resolve/reject 后立即清空 profile Cookie 并删除该 profile，拆掉隔离 jar，用后即清。
- * - 旧设备 `ProfileStore` 不可用时回退默认 `CookieManager`（见 [LoginProfile] 的爆炸半径注释）。
+ * - resolve/reject 后只按登录页与目标域名清理本次写入的 Cookie，不清整盘默认 jar。
  *
  * 与 [PluginImportActivity] 同构：`@AndroidEntryPoint` + `ComponentActivity` + `AIEditorTheme`。
  * 宿主无关、返回栈干净：系统返回键 / 关闭按钮 → CANCELLED。
@@ -89,10 +82,7 @@ class PluginLoginActivity : ComponentActivity() {
     private val cookieName by lazy { intent?.getStringExtra(EXTRA_COOKIE_NAME)?.takeIf { it.isNotEmpty() } }
     private val requestId by lazy { intent?.getStringExtra(EXTRA_REQUEST_ID).orEmpty() }
 
-    /** 登录页专用 cookie jar；null 表示旧设备走默认 CookieManager。 */
-    private var loginProfile: LoginProfile? = null
-
-    /** 当前登录 WebView 实际使用的 CookieManager，必须和 WebView 所绑定的 profile 一致。 */
+    /** 当前登录 WebView 实际使用的 CookieManager。 */
     private var loginCookieManager: CookieManager? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -130,21 +120,18 @@ class PluginLoginActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    /** 用户允许后创建登录 WebView 并加载登录页（主线程）。 */
+    /** 用户允许后创建登录 WebView（主线程）；页面在 WebView 挂到视图树后由 [LoginScreen] 加载。 */
     @SuppressLint("SetJavaScriptEnabled")
     private fun startLogin() {
         if (finished) return
         requestStage = LoginStage.Web
-        val profile = LoginProfile.create()
-        loginProfile = profile
         loginWebView = PluginWebViewFactory.createLoginWebView(
             context = this,
-            profile = profile?.platformProfile,
             onCookieManagerResolved = { loginCookieManager = it },
             onNavigation = { /* 完成判定改由右上角保存按钮手动触发，导航不再自动回传 */ },
             onMainFrameError = { reject("INTERNAL", "sign-in page failed to load") },
             onLoadingChanged = { loading = it }
-        ).also { it.loadUrl(loginUrl) }
+        )
     }
 
     /**
@@ -221,11 +208,10 @@ class PluginLoginActivity : ComponentActivity() {
     }
 
     /**
-     * 拆掉登录 WebView 并清空本次登录的隔离 cookie jar。
+     * 拆掉登录 WebView 并清理本次登录写入的 Cookie。
      *
-     * `ProfileStore` 不可用（旧 WebView / 旧设备）时会回退默认 `CookieManager`；这条降级路径
-     * 不能 `removeAllCookies(null)`，否则会连带清掉浏览器/其它 WebView 的登录态。只有 WebView
-     * 确实绑定了独立 profile 时，才清空并删除该 profile。
+     * 登录 WebView 与浏览器同走默认 `CookieManager`，不能 `removeAllCookies(null)`，否则会连带
+     * 清掉浏览器 / 其它 WebView 的登录态；这里只按登录页与目标域名清理本次写入的 Cookie。
      */
     private fun cleanupWebView() {
         loginWebView?.let { view ->
@@ -233,23 +219,8 @@ class PluginLoginActivity : ComponentActivity() {
             runCatching { view.destroy() }
         }
         loginWebView = null
-        val profile = loginProfile
-        if (profile != null) {
-            // 只有 WebView 确实绑上了独立 profile，才清这个隔离 jar；回退默认 jar 时不能 removeAllCookies，
-            // 否则会把浏览器/其它 WebView 的登录态一起清掉。
-            val profileCookieManager = runCatching { profile.cookieManager }.getOrNull()
-            if (profileCookieManager != null && loginCookieManager === profileCookieManager) {
-                runCatching { profileCookieManager.removeAllCookies(null) }
-                runCatching { profileCookieManager.flush() }
-            } else {
-                loginCookieManager?.let(::clearCookiesForLogin)
-            }
-            profile.release()
-        } else {
-            loginCookieManager?.let(::clearCookiesForLogin)
-        }
+        loginCookieManager?.let(::clearCookiesForLogin)
         loginCookieManager = null
-        loginProfile = null
     }
 
     /** 降级到默认 jar 时，只清登录页与目标域名的 Cookie，不动整个全局 jar。 */
@@ -375,6 +346,17 @@ class PluginLoginActivity : ComponentActivity() {
                             // Compose AndroidView 嵌入时显式允许触摸聚焦，避免点击登录输入框不弹输入法。
                             view.isFocusable = true
                             view.isFocusableInTouchMode = true
+                            // 对齐内置浏览器离屏路径：先给一次兜底尺寸再加载，避免 WebView 挂到
+                            // 视图树前宽度为 0 导致首帧布局异常。
+                            val density = resources.displayMetrics.density
+                            val w = (360 * density).toInt().coerceAtLeast(1)
+                            val h = (640 * density).toInt().coerceAtLeast(1)
+                            view.measure(
+                                View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                                View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)
+                            )
+                            view.layout(0, 0, w, h)
+                            view.loadUrl(loginUrl)
                             view
                         },
                         modifier = Modifier.fillMaxSize()
@@ -434,35 +416,5 @@ class PluginLoginActivity : ComponentActivity() {
             }
             runCatching { activity.finish() }
         }
-    }
-}
-
-/**
- * 登录页专用 cookie jar。`ProfileStore` 提供完全独立于默认 profile（插件页 WebView 所用）的
- * 专属 CookieManager，可读到 HttpOnly Cookie；不可用时回退 null，由调用方走默认 jar
- * （见 [PluginLoginActivity.cleanupWebView] 的降级清理说明）。
- */
-internal class LoginProfile private constructor(private val profile: Profile) {
-    val platformProfile: Profile get() = profile
-    val cookieManager: CookieManager get() = profile.cookieManager
-
-    /** 删除该 profile，拆掉隔离 jar。 */
-    fun release() {
-        runCatching { ProfileStore.getInstance().deleteProfile(PROFILE_NAME) }
-    }
-
-    companion object {
-        private const val PROFILE_NAME = "plugin-login"
-
-        /** 取或建独立 profile；WebView/Profile 能力缺失时返回 null（走默认 jar 降级）。 */
-        fun create(): LoginProfile? = runCatching {
-            // ProfileStore.getOrCreateProfile 需 API 28+ 且当前 WebView 支持 MULTI_PROFILE；
-            // 只判 SDK 会把「旧 WebView 跑在新系统」误当成可用，后续 setProfile 失败、jar 对不上。
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
-            if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return null
-            val store = ProfileStore.getInstance()
-            val profile = store.getOrCreateProfile(PROFILE_NAME)
-            LoginProfile(profile)
-        }.getOrNull()
     }
 }

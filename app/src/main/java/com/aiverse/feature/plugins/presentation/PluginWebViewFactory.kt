@@ -15,9 +15,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.webkit.Profile
 import androidx.webkit.WebViewAssetLoader
-import androidx.webkit.WebViewCompat
 import com.aiverse.R
 import com.aiverse.core.util.FileLogger
 import com.aiverse.feature.plugins.domain.newmodel.PluginPage
@@ -101,31 +99,22 @@ object PluginWebViewFactory {
      * 与插件页的关键差异：不经过 [WebViewAssetLoader] 虚拟域、不加 CSP、不阻断外链——
      * 这里要加载远程 https 登录页并跟随 OAuth 跳转。
      *
-     * 注意：仅在构造后拿 `Profile.cookieManager` 读 Cookie 是不够的；WebView 本身默认仍跑在
-     * 默认 profile 上，页面请求与脚本写入的 Cookie 会落在默认 jar，和登录侧读的 profile 对不上。
-     * 这里必须先 [WebViewCompat.setProfile] 把 WebView 绑到独立 profile，再对同一个 CookieManager
-     * 打开第三方 Cookie，纯 CSR 登录页的 CDN 子资源与风控脚本才有会话可用。
+     * 配置刻意与内置浏览器 WebView（`BrowserManager.configureWebView`）对齐：使用默认
+     * profile / 默认 CookieManager，不再绑定独立多 profile。独立 profile 在部分机型上
+     * 会出现目录 / 存储初始化竞争，页面主文档与品牌图能出来、SPA 正文却挂载不上而白屏；
+     * 浏览器走默认 profile 同页可正常打开即为对照。本次登录写入的 Cookie 在离开时由
+     * 承载页按目标域名清理，不清整盘默认 jar。
      */
     @SuppressLint("SetJavaScriptEnabled")
     fun createLoginWebView(
         context: Context,
-        profile: Profile?,
         onCookieManagerResolved: (CookieManager) -> Unit,
         onNavigation: (String?) -> Unit,
         onMainFrameError: () -> Unit,
         onLoadingChanged: (Boolean) -> Unit
     ): WebView {
         return WebView(context).apply {
-            val boundProfile = profile?.let { target ->
-                runCatching { WebViewCompat.setProfile(this, target.name) }
-                    .onFailure { FileLogger.w("PluginWebViewFactory", "登录 WebView 绑定独立 profile 失败: ${it.message}") }
-                    .isSuccess
-            } == true
-            val cookieManager = if (boundProfile && profile != null) {
-                profile.cookieManager
-            } else {
-                CookieManager.getInstance()
-            }
+            val cookieManager = CookieManager.getInstance()
             cookieManager.setAcceptCookie(true)
             // 部分登录页的静态资源与风控 SDK 走第三方域，默认拦截会让纯 CSR 页面只剩空壳。
             cookieManager.setAcceptThirdPartyCookies(this, true)
@@ -133,8 +122,8 @@ object PluginWebViewFactory {
 
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
-            settings.databaseEnabled = true
-            settings.allowFileAccess = false
+            // 与浏览器对齐：允许 file:// 本地资源访问；不开独立 DB 存储（浏览器基线未开）。
+            settings.allowFileAccess = true
             settings.allowContentAccess = false
             settings.useWideViewPort = true
             settings.loadWithOverviewMode = true
