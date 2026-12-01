@@ -175,6 +175,18 @@ jobs:
                 --stacktrace
             }
 
+      # 单测失败时保留 XML/HTML 报告，便于在不本地构建的情况下下载定位完整异常栈。
+      - name: Upload unit test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-reports
+          path: |
+            app/build/test-results/testUniversalDebugUnitTest/
+            app/build/reports/tests/testUniversalDebugUnitTest/
+          if-no-files-found: ignore
+          retention-days: 7
+
   # 汇总门禁：等 build 与 unit-test 都结束后判定。两者并行、互不阻断；
   # 仅当两个 job 都成功（或被跳过）时放行，任一失败或被取消则拦截合入。
   gate:
