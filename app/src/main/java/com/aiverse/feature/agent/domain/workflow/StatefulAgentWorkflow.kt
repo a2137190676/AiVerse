@@ -27,11 +27,9 @@ import com.aiverse.feature.agent.domain.permission.PermissionChoice
 import com.aiverse.feature.agent.domain.permission.PermissionScope
 import com.aiverse.feature.agent.domain.permission.ToolPermissionPolicyEngine
 import com.aiverse.feature.agent.domain.prompt.SystemPromptProvider
-import com.aiverse.feature.agent.domain.model.id
 import com.aiverse.feature.agent.domain.provider.AIProvider
 import com.aiverse.feature.agent.domain.provider.AIResponse
 import com.aiverse.feature.agent.domain.provider.AIStreamChunk
-import com.aiverse.feature.agent.domain.provider.ThinkingSignatureInvalidException
 import com.aiverse.feature.agent.domain.provider.ThinkingSignatureInvalidException
 import com.aiverse.feature.agent.domain.tool.AgentTool
 import com.aiverse.feature.agent.domain.tool.StreamingAgentTool
@@ -1302,34 +1300,6 @@ class StatefulAgentWorkflow @Inject constructor(
         val text = error.message.orEmpty().lowercase()
         return listOf("context_length_exceeded", "context_window_exceeded", "maximum context length",
             "prompt is too long", "input token limit").any { it in text }
-    }
-
-    /**
-     * 清掉 [fromMessageId] 及其后所有 assistant 消息的 thinking 快照。
-     * 定位失败时清理全部（官方允许的变体）；thinking 文本本身保留，只去掉回传用的签名与快照。
-     */
-    private fun stripThinkingSnapshots(
-        messages: List<AgentMessage>,
-        fromMessageId: String?
-    ): Pair<List<AgentMessage>, List<String>> {
-        val start = fromMessageId
-            ?.let { id -> messages.indexOfFirst { it.id == id } }
-            ?.takeIf { it >= 0 }
-            ?: 0
-        val changedIds = mutableListOf<String>()
-        val stripped = messages.mapIndexed { index, message ->
-            if (
-                index >= start &&
-                message is AgentMessage.AssistantMessage &&
-                (message.signature.isNotEmpty() || message.thinkingBlocksJson.isNotEmpty())
-            ) {
-                changedIds.add(message.id)
-                message.copy(signature = "", thinkingBlocksJson = "")
-            } else {
-                message
-            }
-        }
-        return stripped to changedIds
     }
 
     private suspend fun runToolSync(tool: AgentTool?, toolCall: ToolCall, context: AgentContext): ToolRunResult {

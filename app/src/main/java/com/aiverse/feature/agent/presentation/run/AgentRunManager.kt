@@ -100,6 +100,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -808,7 +809,7 @@ class AgentRunManager @Inject constructor(
                         id = running.messageId,
                         toolCallId = running.messageId.removePrefix("tool_"),
                         toolName = running.toolName.ifBlank { null },
-                        toolArgs = running.toolArgs.ifBlank { toolArgsByMsgId[running.messageId] },
+                        toolArgs = running.toolArgs.ifBlank { toolArgsByMsgId[running.messageId] ?: "" },
                         isError = true
                     )
                     toolArgsByMsgId.remove(running.messageId)
