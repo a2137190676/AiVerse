@@ -13,6 +13,7 @@ import com.aiverse.feature.plugins.data.index.PluginIndexPlugin
 import com.aiverse.feature.plugins.data.index.PluginIndexSource
 import com.aiverse.feature.plugins.data.index.PluginOfficialRepositories
 import com.aiverse.feature.plugins.data.index.PluginIndexSourceRepository
+import com.aiverse.feature.plugins.data.PluginSectionPrefsRepository
 import com.aiverse.feature.plugins.domain.PluginError
 import com.aiverse.feature.plugins.domain.PluginErrorCode
 import com.aiverse.feature.plugins.domain.PluginInstallOrigin
@@ -100,7 +101,11 @@ data class PluginStoreUiState(
     /** 一键更新全部：剩余未处理数（含正在处理的那一个）。 */
     val updatingRemaining: Int = 0,
     /** 一键更新全部：本轮最终失败的插件数，批量结束后由界面提示。 */
-    val updateAllFailures: Int = 0
+    val updateAllFailures: Int = 0,
+    /** 内置能力分组展开状态（持久化，默认展开）。 */
+    val builtinExpanded: Boolean = true,
+    /** 自定义插件分组展开状态（持久化，默认展开）。 */
+    val customExpanded: Boolean = true
 )
 
 /**
@@ -115,7 +120,8 @@ class PluginStoreViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val client: PluginIndexClient,
     private val sourceRepository: PluginIndexSourceRepository,
-    private val manager: PluginManager
+    private val manager: PluginManager,
+    private val sectionPrefs: PluginSectionPrefsRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(PluginStoreUiState())
@@ -162,6 +168,16 @@ class PluginStoreViewModel @Inject constructor(
                 }
             }
         }
+        viewModelScope.launch {
+            sectionPrefs.builtinExpanded.collect { expanded ->
+                _state.update { it.copy(builtinExpanded = expanded) }
+            }
+        }
+        viewModelScope.launch {
+            sectionPrefs.customExpanded.collect { expanded ->
+                _state.update { it.copy(customExpanded = expanded) }
+            }
+        }
     }
 
     /**
@@ -169,6 +185,20 @@ class PluginStoreViewModel @Inject constructor(
      * 为空会导致「全部更新」按钮不出现（要用户下拉刷新一次才冒出来）。
      * 它不是用户触发的刷新，所以不强制走网络，命中缓存就够。
      */
+    /** 切换内置能力分组展开状态，先更新界面再落盘。 */
+    fun toggleBuiltinExpanded() {
+        val next = !_state.value.builtinExpanded
+        _state.update { it.copy(builtinExpanded = next) }
+        viewModelScope.launch { sectionPrefs.setBuiltinExpanded(next) }
+    }
+
+    /** 切换自定义插件分组展开状态，先更新界面再落盘。 */
+    fun toggleCustomExpanded() {
+        val next = !_state.value.customExpanded
+        _state.update { it.copy(customExpanded = next) }
+        viewModelScope.launch { sectionPrefs.setCustomExpanded(next) }
+    }
+
     fun loadIfEmpty() {
         if (_state.value.items.isEmpty() && !_state.value.loading) loadAll(force = false)
     }

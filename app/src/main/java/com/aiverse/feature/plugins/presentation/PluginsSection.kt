@@ -300,7 +300,11 @@ internal fun PluginsSection(
                         onToggleBuiltin = onToggleBuiltin,
                         onUninstall = onUninstall,
                         selection = selection,
-                        filteredPlugins = filteredPlugins
+                        filteredPlugins = filteredPlugins,
+                        builtinExpanded = storeState.builtinExpanded,
+                        customExpanded = storeState.customExpanded,
+                        onToggleBuiltinExpanded = storeViewModel::toggleBuiltinExpanded,
+                        onToggleCustomExpanded = storeViewModel::toggleCustomExpanded
                     )
                     pageCount == 3 && page == 1 -> DevPluginsPage(
                         projects = devProjects,
@@ -420,12 +424,13 @@ private fun InstalledPluginsPage(
     onToggleEnabled: (InstalledPlugin, Boolean) -> Unit,
     onToggleBuiltin: (BuiltinCapability, Boolean) -> Unit,
     onUninstall: (InstalledPlugin) -> Unit,
-    selection: ListSelectionState
+    selection: ListSelectionState,
+    builtinExpanded: Boolean,
+    customExpanded: Boolean,
+    onToggleBuiltinExpanded: () -> Unit,
+    onToggleCustomExpanded: () -> Unit
 ) {
     val t = LocalUIDensityTokens.current
-    // 内置/自定义两组展开状态：默认都展开，收起后不丢（rememberSaveable）。
-    var builtinExpanded by rememberSaveable { mutableStateOf(true) }
-    var customExpanded by rememberSaveable { mutableStateOf(true) }
     var pendingUninstall by remember { mutableStateOf<InstalledPlugin?>(null) }
     // 内置组 = 记忆「内置能力」伪插件（仅设置开关，非真实插件）；真实插件（含商店/本地安装，
     // 无论官方索引源与否）都算自定义——商店安装的官方插件是用户主动安装，不应算内置。
@@ -538,7 +543,7 @@ private fun InstalledPluginsPage(
                     CollapsibleGroupHeader(
                         text = stringResource(R.string.plugins_group_builtin),
                         expanded = builtinExpanded,
-                        onToggle = { builtinExpanded = !builtinExpanded }
+                        onToggle = onToggleBuiltinExpanded
                     )
                 }
                 if (builtinExpanded) {
@@ -557,7 +562,7 @@ private fun InstalledPluginsPage(
                     CollapsibleGroupHeader(
                         text = stringResource(R.string.plugins_group_custom),
                         expanded = customExpanded,
-                        onToggle = { customExpanded = !customExpanded }
+                        onToggle = onToggleCustomExpanded
                     )
                 }
                 if (customExpanded) {
