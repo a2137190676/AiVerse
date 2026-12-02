@@ -233,7 +233,7 @@ internal fun formatFirstToken(millis: Long): String = if (millis < 1000) {
     String.format(java.util.Locale.US, "%.1fs", millis / 1000.0)
 }
 
-/** 平均生成速度：10 tok/s 以下保留一位小数，其余取整；不做上限截断。 */
+/** 平均生成速度：10 t/s 以下保留一位小数，其余取整；不做上限截断。 */
 internal fun formatTokensPerSecond(value: Double): String =
     if (value < 10) String.format(java.util.Locale.US, "%.1f", value) else value.roundToInt().toString()
 
