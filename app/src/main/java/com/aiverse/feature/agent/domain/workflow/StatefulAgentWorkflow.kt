@@ -31,6 +31,7 @@ import com.aiverse.feature.agent.domain.prompt.SystemPromptProvider
 import com.aiverse.feature.agent.domain.provider.AIProvider
 import com.aiverse.feature.agent.domain.provider.AIResponse
 import com.aiverse.feature.agent.domain.provider.AIStreamChunk
+import com.aiverse.feature.agent.domain.provider.ProviderRequestConcurrencyLimiter
 import com.aiverse.feature.agent.domain.provider.ThinkingSignatureInvalidException
 import com.aiverse.feature.agent.domain.tool.AgentTool
 import com.aiverse.feature.agent.domain.tool.StreamingAgentTool
@@ -128,6 +129,7 @@ class StatefulAgentWorkflow @Inject constructor(
     private val checkpointManager: CheckpointManager,
     private val llmCallRecordDao: LlmCallRecordDao,
     private val keyRotator: ProviderKeyRotator,
+    private val requestConcurrencyLimiter: ProviderRequestConcurrencyLimiter,
     private val agentNotificationCenter: AgentNotificationCenter,
     private val eventInjector: AgentEventInjector,
     private val fileAccess: FileAccessProvider,
@@ -343,6 +345,8 @@ class StatefulAgentWorkflow @Inject constructor(
         provider.useFullUrl = config.useFullUrl
         provider.useResponseApi = config.useResponseApi
         provider.providerId = config.id
+        provider.requestConcurrencyLimiter = requestConcurrencyLimiter
+        provider.maxConcurrentRequests = config.maxConcurrentRequests
         provider.logSessionId = sessionId
         provider.customHeaders = config.customHeaders
         val metadata = modelMetadataService.resolve(config.id, config.type, config.effectiveModel)
@@ -1179,6 +1183,7 @@ class StatefulAgentWorkflow @Inject constructor(
 
         var finalResponse: AIResponse? = null
         var ttfbElapsed: Long? = null
+        private var requestStartElapsed = callStartElapsed
         var retryAttempts = 0
 
         // 只记脏标记、推送时才物化字符串：中间态不再每次增量都整串复制一份（长文本流式的内存抖动根因），
@@ -1190,6 +1195,11 @@ class StatefulAgentWorkflow @Inject constructor(
 
         suspend fun onChunk(chunk: AIStreamChunk) {
             when (chunk) {
+                is AIStreamChunk.RequestQueued -> emit(AgentEvent.RequestQueued(chunk.requestsAhead))
+                AIStreamChunk.RequestStarted -> {
+                    requestStartElapsed = SystemClock.elapsedRealtime()
+                    emit(AgentEvent.RequestStarted)
+                }
                 is AIStreamChunk.TextDelta -> {
                     markTtfb()
                     text.append(chunk.text)
@@ -1241,7 +1251,7 @@ class StatefulAgentWorkflow @Inject constructor(
         }
 
         private fun markTtfb() {
-            if (ttfbElapsed == null) ttfbElapsed = SystemClock.elapsedRealtime() - callStartElapsed
+            if (ttfbElapsed == null) ttfbElapsed = SystemClock.elapsedRealtime() - requestStartElapsed
         }
 
         /** 重试/换 Key 后重放：丢弃已推送内容，避免新旧文本拼接。 */
@@ -1509,6 +1519,7 @@ class StatefulAgentWorkflow @Inject constructor(
                 reasoningEffort = ReasoningEffort.NONE.apiValue
             ).collect { chunk ->
                 when (chunk) {
+                    is AIStreamChunk.RequestQueued, AIStreamChunk.RequestStarted -> Unit
                     is AIStreamChunk.TextDelta -> {
                         streamed.append(chunk.text)
                         onDelta(chunk.text)

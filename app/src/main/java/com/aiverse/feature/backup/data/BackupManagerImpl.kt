@@ -71,6 +71,7 @@ import com.aiverse.feature.settings.data.repository.WelcomeEntriesRepository
 import com.aiverse.feature.settings.data.repository.VisionModelSettingsRepository
 import com.aiverse.feature.settings.data.repository.OptimizeInputModelSettingsRepository
 import com.aiverse.feature.settings.domain.model.WelcomeEntry
+import com.aiverse.feature.settings.domain.model.DEFAULT_PROVIDER_MAX_CONCURRENT_REQUESTS
 import com.aiverse.feature.settings.domain.model.WelcomeIconKind
 import com.aiverse.feature.workspace.data.local.dao.RemoteConnectionDao
 import com.aiverse.feature.workspace.data.local.entity.RemoteConnectionEntity
@@ -1384,7 +1385,8 @@ class BackupManagerImpl @Inject constructor(
         keyFailoverThreshold = keyFailoverThreshold,
         keyCooldownMinutes = keyCooldownMinutes,
         scriptParams = KeystoreCipher.decryptString(scriptParams),
-        keySwitchStatusCodes = keySwitchStatusCodes
+        keySwitchStatusCodes = keySwitchStatusCodes,
+        maxConcurrentRequests = maxConcurrentRequests
     )
 
     private fun ProviderDto.toEntity() = AIProviderEntity(
@@ -1411,7 +1413,9 @@ class BackupManagerImpl @Inject constructor(
         keyFailoverThreshold = keyFailoverThreshold ?: 2,
         keyCooldownMinutes = keyCooldownMinutes ?: 5,
         scriptParams = KeystoreCipher.encryptString(scriptParams ?: ""),
-        keySwitchStatusCodes = keySwitchStatusCodes ?: ""
+        keySwitchStatusCodes = keySwitchStatusCodes ?: "",
+        maxConcurrentRequests = (maxConcurrentRequests ?: DEFAULT_PROVIDER_MAX_CONCURRENT_REQUESTS)
+            .coerceAtLeast(0)
     )
 
     private fun RemoteConnectionEntity.toDto() = RemoteConnectionDto(

@@ -76,6 +76,7 @@ import com.aiverse.feature.agent.domain.subagent.SubAgentEventBus
 import com.aiverse.feature.agent.domain.prompt.SystemPromptProvider
 import com.aiverse.feature.agent.domain.workflow.AgentWorkflow
 import com.aiverse.feature.agent.domain.tool.ToolPermissionManager
+import com.aiverse.feature.agent.domain.provider.ProviderRequestConcurrencyLimiter
 import com.aiverse.feature.agent.domain.permission.ToolPermissionPolicyEngine
 import com.aiverse.feature.agent.domain.tool.ToolRegistry
 import com.aiverse.feature.agent.domain.tool.ToolOutputStore
@@ -541,6 +542,7 @@ object AgentModule {
         checkpointManager: CheckpointManager,
         llmCallRecordDao: LlmCallRecordDao,
         keyRotator: ProviderKeyRotator,
+        requestConcurrencyLimiter: ProviderRequestConcurrencyLimiter,
         agentNotificationCenter: AgentNotificationCenter,
         eventInjector: AgentEventInjector,
         fileAccess: FileAccessProvider,
@@ -570,6 +572,7 @@ object AgentModule {
             checkpointManager,
             llmCallRecordDao,
             keyRotator,
+            requestConcurrencyLimiter,
             agentNotificationCenter,
             eventInjector,
             fileAccess,

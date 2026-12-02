@@ -89,6 +89,8 @@ Keep them off by default. Enable only when you've confirmed the official direct 
 
 ## Other Options
 
+- **Maximum concurrent requests** (**since 1.0.6**): the cap on AI requests running at the same time for this vendor; the default `0` means no limit. With a positive number, excess requests wait in FIFO order and go out as slots free up. Chat, fetching and testing models, image generation and plugin-initiated requests all count toward the cap. While queued, the chat page shows "Queued; approximately N request(s) ahead"; time-to-first-token starts when a slot is actually acquired, not while waiting in the queue.
+
 ::: v-pre
 - **Custom request headers**: append custom headers to all requests of this vendor, fully overriding same-named defaults (e.g. setting `User-Agent` replaces the default UA). Values support `{{SESSION_ID}}` (current session id) and `{{API_KEY}}` (the key actually used this time) placeholders, substituted before sending. Only needed when a relay gateway validates specific headers.
 - **Custom dashboard script**: show a balance or usage card above the input box for this vendor (see [Custom Dashboard Cards](https://www.aivapp.cn/en/advanced/dashboard-cards)). Scripts live in `~/.aiverse/scripts/`, support Python, Bash and Node, and can be tested with "Run Test" in the edit page.

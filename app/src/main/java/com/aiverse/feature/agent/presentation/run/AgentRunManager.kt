@@ -55,6 +55,7 @@ import com.aiverse.feature.agent.presentation.MessageRole
 import com.aiverse.feature.agent.presentation.WorkflowStatus
 import com.aiverse.feature.agent.presentation.hasVisibleContent
 import com.aiverse.feature.agent.presentation.QueuedRequest
+import com.aiverse.feature.agent.presentation.RequestQueueState
 import com.aiverse.feature.agent.presentation.RetryState
 import com.aiverse.feature.agent.presentation.RunningToolOutput
 import com.aiverse.feature.agent.presentation.StreamingAssistantMessage
@@ -211,6 +212,10 @@ class AgentRunManager @Inject constructor(
 
     private val _retryStates = MutableStateFlow<Map<String, RetryState?>>(emptyMap())
     val retryStates: StateFlow<Map<String, RetryState?>> = _retryStates.asStateFlow()
+
+    private val _requestQueueStates = MutableStateFlow<Map<String, RequestQueueState>>(emptyMap())
+    val requestQueueStates: StateFlow<Map<String, RequestQueueState>> = _requestQueueStates.asStateFlow()
+
 
     private val _keySwitchStates = MutableStateFlow<Map<String, KeySwitchState?>>(emptyMap())
     val keySwitchStates: StateFlow<Map<String, KeySwitchState?>> = _keySwitchStates.asStateFlow()
@@ -469,6 +474,10 @@ class AgentRunManager @Inject constructor(
 
     private fun setRetryState(sessionId: String, state: RetryState?) {
         _retryStates.update { if (state == null) it - sessionId else it + (sessionId to state) }
+    }
+
+    private fun setRequestQueueState(sessionId: String, state: RequestQueueState?) {
+        _requestQueueStates.update { if (state == null) it - sessionId else it + (sessionId to state) }
     }
 
     private fun setKeySwitchState(sessionId: String, state: KeySwitchState?) {
@@ -1313,7 +1322,10 @@ class AgentRunManager @Inject constructor(
                 tools = tools
             ).collect { event ->
                 when (event) {
+                    is AgentEvent.RequestQueued -> setRequestQueueState(sessionId, RequestQueueState(event.requestsAhead))
+                    AgentEvent.RequestStarted -> setRequestQueueState(sessionId, null)
                     is AgentEvent.AssistantDelta -> {
+                        setRequestQueueState(sessionId, null)
                         startPendingTitle()
                         startAssistantMessage(event.messageId)
                         if (event.accumulated.hasVisibleContent()) {
@@ -1327,6 +1339,7 @@ class AgentRunManager @Inject constructor(
                         }
                     }
                     is AgentEvent.ReasoningDelta -> {
+                        setRequestQueueState(sessionId, null)
                         startPendingTitle()
                         startAssistantMessage(event.messageId)
                         setRetryState(sessionId, null)
@@ -1503,6 +1516,7 @@ class AgentRunManager @Inject constructor(
                         event.persisted?.complete(Unit)
                     }
                     is AgentEvent.Failed -> {
+                        setRequestQueueState(sessionId, null)
                         failed = true
                         setCompacting(sessionId, false)
                         // Issue #237：能关联到触发失败的用户消息（userMsgId 已落库）时，把错误气泡挂到
@@ -1529,6 +1543,7 @@ class AgentRunManager @Inject constructor(
                         }
                     }
                     AgentEvent.Completed -> {
+                        setRequestQueueState(sessionId, null)
                         setRetryState(sessionId, null)
                         setKeySwitchState(sessionId, null)
                         setCompacting(sessionId, false)
@@ -1608,6 +1623,7 @@ class AgentRunManager @Inject constructor(
             setPreparingTool(sessionId, null)
             setCompacting(sessionId, false)
             setRetryState(sessionId, null)
+            setRequestQueueState(sessionId, null)
             setKeySwitchState(sessionId, null)
 
             val finishState = _agentStates.value[sessionId]

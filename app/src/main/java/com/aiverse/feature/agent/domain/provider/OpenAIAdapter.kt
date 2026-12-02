@@ -2,6 +2,7 @@ package com.aiverse.feature.agent.domain.provider
 
 import com.aiverse.core.util.AILogger
 import com.aiverse.feature.agent.data.remote.openai.OpenAIApi
+import com.aiverse.feature.settings.domain.model.DEFAULT_PROVIDER_MAX_CONCURRENT_REQUESTS
 import com.aiverse.feature.settings.domain.model.ProviderType
 import com.aiverse.feature.settings.domain.model.defaultProviderApiPath
 import java.io.IOException
@@ -48,6 +49,8 @@ class OpenAIAdapter @Inject constructor(
     override var useResponseApi = false
     override var model = "gpt-4-turbo"
     override var providerId = ""
+    override var requestConcurrencyLimiter: ProviderRequestConcurrencyLimiter? = null
+    override var maxConcurrentRequests: Int = DEFAULT_PROVIDER_MAX_CONCURRENT_REQUESTS
     override var logSessionId: String? = null
     override var firstByteTimeoutMs: Long = FIRST_BYTE_TIMEOUT_MS
     override var streamIdleTimeoutMs: Long = 0L
@@ -91,6 +94,15 @@ class OpenAIAdapter @Inject constructor(
     }
 
     override suspend fun complete(
+        systemPrompt: String,
+        messages: List<AgentMessage>,
+        tools: List<AgentTool>,
+        reasoningEffort: String?
+    ): AIResponse = withRequestPermit {
+        completeRequest(systemPrompt, messages, tools, reasoningEffort)
+    }
+
+    private suspend fun completeRequest(
         systemPrompt: String,
         messages: List<AgentMessage>,
         tools: List<AgentTool>,
@@ -309,6 +321,20 @@ class OpenAIAdapter @Inject constructor(
     // 取消信号可能落在挂起的 emit 上；flow{} 里恢复后再次 emit（如 Retrying/KeySwitched）会触发
     // kotlinx.coroutines 的 Flow 异常透明性违规（IllegalStateException），channel 的 send 不受该检查约束。
     override fun completeStream(
+        systemPrompt: String,
+        messages: List<AgentMessage>,
+        tools: List<AgentTool>,
+        reasoningEffort: String?
+    ): Flow<AIStreamChunk> = channelFlow {
+        withRequestPermit(
+            onQueued = { send(AIStreamChunk.RequestQueued(it)) },
+            onAdmitted = { send(AIStreamChunk.RequestStarted) }
+        ) {
+            completeStreamRequest(systemPrompt, messages, tools, reasoningEffort).collect { send(it) }
+        }
+    }
+
+    private fun completeStreamRequest(
         systemPrompt: String,
         messages: List<AgentMessage>,
         tools: List<AgentTool>,
