@@ -93,6 +93,7 @@ import compose.icons.feathericons.Database
 import compose.icons.feathericons.MoreHorizontal
 import compose.icons.feathericons.RotateCcw
 import compose.icons.feathericons.Square
+import compose.icons.feathericons.Zap
 import compose.icons.feathericons.Volume2
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
