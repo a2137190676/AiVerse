@@ -562,7 +562,7 @@ class BackupManagerImpl @Inject constructor(
     }
 
     /** 第二遍：只把被供应商配置引用的脚本写入 tar，未引用的脚本不打包。 */
-    private fun writeProviderScriptEntries(tar: TarArchiveOutputStream) {
+    private suspend fun writeProviderScriptEntries(tar: TarArchiveOutputStream) {
         val scriptsRoot = providerScriptsDir.canonicalFile
         aiProviderDao.getAllProvidersOnce()
             .mapNotNull { resolveReferencedProviderScript(it.dashboardScriptPath) }
