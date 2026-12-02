@@ -102,6 +102,8 @@ data class RestoreStats(
     val roles: Int = 0,
     val customPrompts: Int = 0,
     val mediaFiles: Int = 0,
+    /** 随供应商配置一起恢复的自定义面板脚本数。 */
+    val providerScripts: Int = 0,
     val gitCredentials: Int = 0,
     /** 恢复的本地设置文件数（DataStore / SharedPreferences / 插件注册表），重启后生效。 */
     val settingsFiles: Int = 0,
@@ -129,6 +131,7 @@ data class RestoreStats(
         roles = roles + other.roles,
         customPrompts = customPrompts + other.customPrompts,
         mediaFiles = mediaFiles + other.mediaFiles,
+        providerScripts = providerScripts + other.providerScripts,
         gitCredentials = gitCredentials + other.gitCredentials,
         settingsFiles = settingsFiles + other.settingsFiles,
         skippedItems = skippedItems + other.skippedItems,

@@ -183,7 +183,6 @@ import com.aiverse.feature.settings.domain.model.BalanceConfig
 import com.aiverse.feature.settings.domain.model.ModelMetadata
 import com.aiverse.feature.settings.domain.model.ProviderType
 import com.aiverse.feature.settings.domain.model.modelMetadataKey
-import com.aiverse.core.theme.FileTreeDisplayPrefs
 import com.aiverse.feature.settings.data.repository.AppearanceSettingsRepository
 import com.aiverse.feature.settings.data.repository.BalanceSettingsRepository
 import com.aiverse.feature.settings.data.remote.BalanceFetcher
@@ -287,6 +286,7 @@ class AIAgentViewModel @Inject constructor(
     private val agentRunManager: AgentRunManager,
     private val inputBarSettingsRepository: InputBarSettingsRepository,
     private val balanceSettingsRepository: BalanceSettingsRepository,
+    private val appearanceSettingsRepository: AppearanceSettingsRepository,
     private val balanceFetcher: BalanceFetcher,
     val ttsController: TtsController,
     val installedAppRepository: InstalledAppRepository,
@@ -3562,7 +3562,12 @@ class AIAgentViewModel @Inject constructor(
         fileMentionJob?.cancel()
         _fileMentionState.value = FileMentionState.Loading
         fileMentionJob = viewModelScope.launch {
-            val result = fileMentionRepository.loadFiles(_currentWorkspace.value)
+            // @ 文件清单与侧栏文件树共用「显示隐藏文件」偏好，避免关掉后仍能选到点文件。
+            val showHidden = appearanceSettingsRepository.fileTreeDisplayPrefsFlow.first().showHiddenFiles
+            val result = fileMentionRepository.loadFiles(
+                _currentWorkspace.value,
+                showHiddenFiles = showHidden
+            )
             _fileMentionState.value = when (result) {
                 is FileMentionRepository.LoadResult.Success -> FileMentionState.Ready(result.files)
                 FileMentionRepository.LoadResult.Unavailable -> FileMentionState.Unavailable
