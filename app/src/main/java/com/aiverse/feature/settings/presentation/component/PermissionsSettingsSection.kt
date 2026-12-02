@@ -35,6 +35,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aiverse.core.ui.expandEnter
+import com.aiverse.core.ui.expandExit
 import com.aiverse.R
 import com.aiverse.core.theme.Spacing
 import com.aiverse.core.ui.AppSwitch
@@ -124,7 +126,7 @@ internal fun PermissionsSection(
             expanded = projectExpanded,
             onToggle = { projectExpanded = !projectExpanded }
         )
-        AnimatedVisibility(visible = projectExpanded) {
+        AnimatedVisibility(visible = projectExpanded, enter = expandEnter(), exit = expandExit()) {
             SettingsGroup {
                 if (projectRules.isEmpty()) {
                     RuleEmptyHint(stringResource(R.string.perm_no_project_rules))
@@ -146,7 +148,7 @@ internal fun PermissionsSection(
             expanded = globalExpanded,
             onToggle = { globalExpanded = !globalExpanded }
         )
-        AnimatedVisibility(visible = globalExpanded) {
+        AnimatedVisibility(visible = globalExpanded, enter = expandEnter(), exit = expandExit()) {
             SettingsGroup {
                 if (globalRules.isEmpty()) {
                     RuleEmptyHint(stringResource(R.string.perm_no_global_rules))

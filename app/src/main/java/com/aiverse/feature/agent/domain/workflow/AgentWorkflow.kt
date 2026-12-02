@@ -68,6 +68,22 @@ sealed class AgentEvent {
     /** 请求已取得供应商并发名额，仅用于 UI 清除排队提示，不落库。 */
     object RequestStarted : AgentEvent()
 
+    /**
+     * 单次模型调用结束后的速度采样，仅用于 UI 在回复旁展示首字耗时与均速，不落库。
+     *
+     * [ttfbMs]：请求发出到首段**可见正文**的时间（思考内容不计入首字，避免推理模型把首字拉长）；
+     * [generationMs]：首段正文到本次调用结束的时间；
+     * [outputTokens]：本次调用的输出 token 数，均速 = outputTokens / (generationMs/1000)。
+     *
+     * 一轮可能包含多次调用（工具循环），由 UI 合并成该轮的总速度。
+     */
+    data class ModelCallTiming(
+        val messageId: String,
+        val ttfbMs: Long,
+        val generationMs: Long,
+        val outputTokens: Int
+    ) : AgentEvent()
+
     /** 网络请求正在重试（首字节前失败触发自动重试）。仅用于 UI 实时展示，不落库。[error] 为触发重试的错误摘要。 */
     data class Retrying(val attempt: Int, val maxRetries: Int, val error: RetryErrorInfo) : AgentEvent()
 

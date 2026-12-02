@@ -108,6 +108,8 @@ import com.aiverse.feature.settings.domain.model.WelcomeEntryAction
 import com.aiverse.feature.settings.domain.model.WelcomeIconKind
 import com.aiverse.feature.settings.presentation.component.ModelLogoIcon
 import com.aiverse.feature.settings.presentation.component.welcomeEntryVectorIcon
+import com.aiverse.core.ui.expandEnter
+import com.aiverse.core.ui.expandExit
 import com.aiverse.core.ui.AppTextField
 import com.aiverse.core.ui.PressableSurface
 import com.aiverse.core.ui.RoleAvatar
@@ -624,8 +626,8 @@ private fun HeaderContextUsageButton(
                 // 展开时自顶部向下生长，收起时向上收缩回圆环，两个方向一致。
                 AnimatedVisibility(
                     visibleState = bubbleExpanded,
-                    enter = fadeIn(tween(200)) + expandVertically(tween(200), expandFrom = Alignment.Top),
-                    exit = fadeOut(tween(200)) + shrinkVertically(tween(200), shrinkTowards = Alignment.Top)
+                    enter = expandEnter(from = Alignment.Top),
+                    exit = expandExit(towards = Alignment.Top)
                 ) {
                     ComicUsageBubble(
                         detail = effectiveDetail,

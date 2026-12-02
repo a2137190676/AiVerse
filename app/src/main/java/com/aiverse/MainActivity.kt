@@ -733,6 +733,19 @@ fun AppNavigation(
     // 那样大屏远程模式下文件树只能靠手动刷新按钮。改取「侧栏可见」：窄窗看抽屉开没开，
     // 大屏看是否停在聊天页（侧栏只在聊天页展开）。
     val sidebarVisible = if (permanentDrawer) currentRoute == "chat" else drawerState.isOpen
+
+    // 侧栏切页的统一时序：移动端先让抽屉收回去，再启动页面横移，两段动画不再抢同一帧；
+    // 大屏侧栏常驻，直接切页。见 issue #413。
+    fun closeDrawerThenNavigate(route: String) {
+        if (permanentDrawer) {
+            navController.navigate(route)
+            return
+        }
+        scope.launch {
+            drawerState.close()
+            navController.navigate(route)
+        }
+    }
     LaunchedEffect(sidebarVisible) {
         if (sidebarVisible) agentViewModel.refreshBrowse()
     }
@@ -1067,14 +1080,10 @@ fun AppNavigation(
                 if (!permanentDrawer) scope.launch { drawerState.close() }
             },
             onOpenFavorites = {
-                if (!permanentDrawer) {
-                    scope.launch { drawerState.snapTo(DrawerValue.Closed) }
-                }
-                navController.navigate("favorites")
+                closeDrawerThenNavigate("favorites")
             },
             onNavigateToSettings = {
-                navController.navigate("settings")
-                if (!permanentDrawer) scope.launch { drawerState.snapTo(DrawerValue.Closed) }
+                closeDrawerThenNavigate("settings")
             },
             searchQuery = chatSearchQuery,
             searchState = chatSearchState,
@@ -1600,8 +1609,7 @@ fun AppNavigation(
                         onboardingCoordinator.nextStep()
                     }
                     OnboardingStep.ENTER_SETTINGS -> {
-                        navController.navigate("settings")
-                        scope.launch { drawerState.snapTo(DrawerValue.Closed) }
+                        closeDrawerThenNavigate("settings")
                         onboardingCoordinator.nextStep()
                     }
                     OnboardingStep.CONFIG_PROVIDER -> {
@@ -1659,8 +1667,7 @@ fun AppNavigation(
                         onboardingCoordinator.nextStep()
                     }
                     OnboardingStep.ENTER_SETTINGS -> {
-                        navController.navigate("settings")
-                        scope.launch { drawerState.snapTo(DrawerValue.Closed) }
+                        closeDrawerThenNavigate("settings")
                         onboardingCoordinator.nextStep()
                     }
                     OnboardingStep.CONFIG_PROVIDER -> {

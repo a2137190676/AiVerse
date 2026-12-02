@@ -102,6 +102,8 @@ import com.aiverse.core.theme.glassBorderOr
 import com.aiverse.core.theme.chatPanelGlassOr
 import com.aiverse.core.theme.LocalChatInputStyle
 import com.aiverse.core.theme.chatPanelSurface
+import com.aiverse.core.ui.expandEnter
+import com.aiverse.core.ui.expandExit
 import com.aiverse.core.ui.rememberImeBottomInset
 import com.aiverse.core.ui.PressableSurface
 import com.aiverse.feature.onboarding.domain.OnboardingStep
@@ -1550,8 +1552,8 @@ internal fun ToolPermissionPanel(
 
             AnimatedVisibility(
                 visible = effectiveExpanded,
-                enter = fadeIn(tween(180)) + expandVertically(tween(220)),
-                exit = fadeOut(tween(140)) + shrinkVertically(tween(180))
+                enter = expandEnter(),
+                exit = expandExit()
             ) {
                 Column {
                     Spacer(Modifier.height(Spacing.sm))
@@ -1721,8 +1723,8 @@ internal fun ErrorBubble(
             }
             AnimatedVisibility(
                 visible = expanded,
-                enter = fadeIn(tween(180)) + expandVertically(tween(220)),
-                exit = fadeOut(tween(140)) + shrinkVertically(tween(180))
+                enter = expandEnter(),
+                exit = expandExit()
             ) {
                 Column {
                     Spacer(Modifier.height(Spacing.sm))
@@ -1801,8 +1803,8 @@ internal fun PlanApprovalPanel(
 
             AnimatedVisibility(
                 visible = effectiveExpanded,
-                enter = fadeIn(tween(180)) + expandVertically(tween(220)),
-                exit = fadeOut(tween(140)) + shrinkVertically(tween(180))
+                enter = expandEnter(),
+                exit = expandExit()
             ) {
                 Column {
                     // 多会话并行时标注这份计划属于哪个会话，避免用户批错对象

@@ -81,6 +81,7 @@ import com.aiverse.core.ui.ExpandableChevronIcon
 import com.aiverse.feature.agent.presentation.AgentUIMessage
 import com.aiverse.feature.agent.presentation.hasVisibleContent
 import com.aiverse.feature.agent.presentation.MessageRole
+import com.aiverse.feature.agent.presentation.run.ModelCallTimingEvent
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.Check
 import compose.icons.feathericons.ChevronDown
@@ -191,6 +192,50 @@ internal fun computeTurnUsage(
     )
 }
 
+/**
+ * 每轮任务的速度采样：首字取该轮**最早**一次模型调用的首段正文耗时；
+ * 均速 = 该轮所有调用输出 token 总和 / 生成时间总和（生成时间从首段正文算起，不含等待与思考）。
+ *
+ * 返回「轮末消息 id → [TurnSpeed]」；没有任何采样（如历史消息、纯工具轮）时不出现在 map 里。
+ */
+internal fun computeTurnSpeeds(
+    messages: List<AgentUIMessage>,
+    lastTurnFinished: Boolean,
+    timings: Map<String, ModelCallTimingEvent>
+): Map<String, TurnSpeed> = splitTurns(messages, lastTurnFinished)
+    .mapNotNull { turn ->
+        val samples = turn.assistantMessages.mapNotNull { timings[it.id] }
+        if (samples.isEmpty()) return@mapNotNull null
+        val generationMs = samples.sumOf { it.generationMs }
+        val outputTokens = samples.sumOf { it.outputTokens }
+        turn.endMessage.id to TurnSpeed(
+            ttfbMs = samples.minOf { it.ttfbMs },
+            tokensPerSecond = if (generationMs > 0 && outputTokens > 0) {
+                outputTokens * 1000.0 / generationMs
+            } else {
+                null
+            }
+        )
+    }
+    .toMap()
+
+/** 一轮任务的速度展示数据；任一项无有效值时该字段为 null。 */
+internal data class TurnSpeed(
+    val ttfbMs: Long?,
+    val tokensPerSecond: Double?
+)
+
+/** 首字耗时：不足 1s 用整数毫秒（更精确），1s 起保留一位小数。 */
+internal fun formatFirstToken(millis: Long): String = if (millis < 1000) {
+    "${millis}ms"
+} else {
+    String.format(java.util.Locale.US, "%.1fs", millis / 1000.0)
+}
+
+/** 平均生成速度：10 tok/s 以下保留一位小数，其余取整；不做上限截断。 */
+internal fun formatTokensPerSecond(value: Double): String =
+    if (value < 10) String.format(java.util.Locale.US, "%.1f", value) else value.roundToInt().toString()
+
 /** 任务耗时格式化：不足 1 分钟显示 `12s`，不足 1 小时显示 `2:05`，更长显示 `1:02:05`。 */
 internal fun formatTaskDuration(millis: Long): String {
     val totalSeconds = ((millis + 500) / 1000).coerceAtLeast(1)
@@ -244,6 +289,8 @@ internal fun AgentMessageItem(
     taskDurationMs: Long? = null,
     /** 本轮任务的 token 合计（1 轮 n 步求和）：仅轮末助手消息非空，见 [computeTurnUsage]。 */
     turnUsage: TurnUsage? = null,
+    /** 本轮任务的首字耗时与平均速度：仅轮末助手消息非空，见 [computeTurnSpeeds]。 */
+    turnSpeed: TurnSpeed? = null,
     /** 新消息入场动画延迟（ms）：null 表示历史消息直接显示；非 null 时首次组合延迟后淡入展开。 */
     entryDelayMs: Long? = null,
     /** 长消息分块渲染：非 null 时正文 MarkdownContent 只渲染该片段。
@@ -521,7 +568,20 @@ internal fun AgentMessageItem(
                     formatCacheHitRate(it.inputTokens, it.cachedInputTokens)
                 }
                 val durationText = taskDurationMs?.let { formatTaskDuration(it) }
-                val hasMeta = isUser || tokenStats != null || cacheHitRate != null || durationText != null
+                val turnSpeedText = turnSpeed?.let { speed ->
+                    val firstToken = speed.ttfbMs?.let { formatFirstToken(it) }
+                    val perSecond = speed.tokensPerSecond?.let { formatTokensPerSecond(it) }
+                    when {
+                        firstToken != null && perSecond != null ->
+                            stringResource(R.string.chat_turn_speed_meta, firstToken, perSecond)
+                        firstToken != null ->
+                            stringResource(R.string.chat_turn_first_token, firstToken)
+                        perSecond != null ->
+                            stringResource(R.string.chat_turn_speed, perSecond)
+                        else -> null
+                    }
+                }
+                val hasMeta = isUser || tokenStats != null || cacheHitRate != null || durationText != null || turnSpeedText != null
                 // 图片 / 视频消息即使不是最新一条助手回复，也要保留「更多」入口：
                 // 保存 / 分享 / 插入聊天已收进更多菜单（#304），历史图片不能因此失去操作入口。
                 val hasImageAttachments = message.attachments.any { it.isImage }
@@ -610,6 +670,18 @@ internal fun AgentMessageItem(
                             )
                             Spacer(Modifier.width(t.scale(2)))
                             ChatMetaText(text = durationText)
+                            emitted = true
+                        }
+                        if (turnSpeedText != null) {
+                            if (emitted) Spacer(Modifier.width(t.sm))
+                            Icon(
+                                FeatherIcons.Zap,
+                                contentDescription = turnSpeedText,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(Modifier.width(t.scale(2)))
+                            ChatMetaText(text = turnSpeedText)
                             emitted = true
                         }
                         // 助手消息的复制按钮排在「更多选项」左边（统计信息之后）

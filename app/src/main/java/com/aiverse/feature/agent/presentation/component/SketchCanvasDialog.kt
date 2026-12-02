@@ -60,6 +60,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
+import com.aiverse.core.ui.ViewerDialog
 import com.aiverse.R
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.Check
@@ -129,7 +130,7 @@ internal fun SketchCanvasDialog(
     val density = LocalDensity.current
     val currentWidthDp = if (tool == SketchTool.ERASER) eraserWidthDp else penWidthDp
 
-    Dialog(
+    ViewerDialog(
         onDismissRequest = { if (hasInk) showDiscard = true else onDismiss() },
         properties = DialogProperties(
             usePlatformDefaultWidth = false,

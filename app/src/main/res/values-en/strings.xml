@@ -1558,6 +1558,9 @@
     <string name="chat_copy">Copy</string>
     <string name="chat_task_duration">Total time %1$s</string>
     <string name="chat_cache_hit_rate">Cache hit rate %1$s</string>
+    <string name="chat_turn_first_token">First token %1$s</string>
+    <string name="chat_turn_speed">%1$s tok/s</string>
+    <string name="chat_turn_speed_meta">First token %1$s · %2$s tok/s</string>
     <string name="chat_status_generating">Generating</string>
     <string name="chat_status_thinking">Thinking</string>
     <string name="chat_status_request_queued">Queued; approximately %1$d request(s) ahead</string>

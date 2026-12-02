@@ -70,6 +70,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.aiverse.core.ui.expandEnter
+import com.aiverse.core.ui.expandExit
 import com.aiverse.R
 import com.aiverse.core.theme.Brand
 import com.aiverse.core.theme.ChatBubbleRole
@@ -820,8 +822,8 @@ internal fun ReasoningBubble(
         }
         AnimatedVisibility(
             visible = expanded,
-            enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
-            exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+            enter = expandEnter(from = Alignment.Top),
+            exit = expandExit(towards = Alignment.Top),
         ) {
             Column {
                 Spacer(Modifier.height(Spacing.sm))

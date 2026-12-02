@@ -109,6 +109,14 @@ import javax.inject.Singleton
 /** 一轮思考耗时：UI 内存态，由聊天页收到后写入自己的 map。 */
 data class ReasoningDurationEvent(val messageId: String, val durationMs: Long)
 
+/** 单次模型调用的速度采样，仅内存态：用于在回复底部展示首字耗时与平均生成速度。 */
+data class ModelCallTimingEvent(
+    val messageId: String,
+    val ttfbMs: Long,
+    val generationMs: Long,
+    val outputTokens: Int
+)
+
 /**
  * 进程级 AI 执行器：承载 agent 运行态与执行协程，不随 Activity 重建销毁。
  *
@@ -198,6 +206,9 @@ class AgentRunManager @Inject constructor(
 
     private val _reasoningDurationEvents = MutableSharedFlow<ReasoningDurationEvent>(extraBufferCapacity = 32)
     val reasoningDurationEvents: SharedFlow<ReasoningDurationEvent> = _reasoningDurationEvents.asSharedFlow()
+
+    private val _modelCallTimingEvents = MutableSharedFlow<ModelCallTimingEvent>(extraBufferCapacity = 64)
+    val modelCallTimingEvents: SharedFlow<ModelCallTimingEvent> = _modelCallTimingEvents.asSharedFlow()
 
     private val streamingAssistantStore = StreamingAssistantStore()
     val streamingAssistants: StateFlow<Map<String, StreamingAssistantMessage>> = streamingAssistantStore.messages
@@ -1323,6 +1334,9 @@ class AgentRunManager @Inject constructor(
             ).collect { event ->
                 when (event) {
                     is AgentEvent.RequestQueued -> setRequestQueueState(sessionId, RequestQueueState(event.requestsAhead))
+                    is AgentEvent.ModelCallTiming -> _modelCallTimingEvents.tryEmit(
+                        ModelCallTimingEvent(event.messageId, event.ttfbMs, event.generationMs, event.outputTokens)
+                    )
                     AgentEvent.RequestStarted -> setRequestQueueState(sessionId, null)
                     is AgentEvent.AssistantDelta -> {
                         setRequestQueueState(sessionId, null)

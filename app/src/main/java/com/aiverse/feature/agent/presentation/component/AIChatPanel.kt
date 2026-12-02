@@ -119,6 +119,8 @@ import com.aiverse.core.theme.LocalUIDensityTokens
 import com.aiverse.core.theme.Spacing
 import com.aiverse.core.theme.semanticColors
 import com.aiverse.core.tts.LocalTtsController
+import com.aiverse.core.ui.expandEnter
+import com.aiverse.core.ui.expandExit
 import com.aiverse.core.ui.ImageViewerHost
 import com.aiverse.core.ui.appImageLoader
 import com.aiverse.core.ui.LocalImageViewer
@@ -1196,6 +1198,11 @@ fun AIChatPanel(
         computeTurnUsage(messages, lastTurnFinished = !isBusy)
     }
     val reasoningDurations = viewModel.reasoningDurations
+    // 速度采样只在内存里，按消息 id 记录；历史消息缺数据时不显示，不做假数据。
+    val modelCallTimings = viewModel.modelCallTimings
+    val turnSpeeds = remember(messages, isBusy, modelCallTimings.size) {
+        computeTurnSpeeds(messages, lastTurnFinished = !isBusy, timings = modelCallTimings)
+    }
     // 方案 A：每轮正常收尾的最终回复（包括历史所有轮次的回复）均挂操作行（复制/更多），
     // 彻底解决依赖内存集合导致重启 App 后历史消息丢失操作按钮的 Bug。
     // 仅在最新一轮正在生成（isBusy == true）时暂不挂出，避免生成中途按钮乱跳。
@@ -2067,6 +2074,7 @@ fun AIChatPanel(
                     reasoningDurationMs = reasoningDurations[message.id],
                     taskDurationMs = taskDurations[message.id],
                     turnUsage = turnUsages[message.id],
+                    turnSpeed = turnSpeeds[message.id],
                     entryDelayMs = messageEntryDelays[message.id]
                 )
                 // Issue #55/#237：失败错误落在对应消息下方（仅分块末块渲染一次），随消息流滚动；
@@ -2255,8 +2263,8 @@ fun AIChatPanel(
                             val lastErrorText = rememberLastNonNull(unattachedErrorText)
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = unattachedErrorText != null,
-                                enter = fadeIn(tween(220)) + expandVertically(tween(220)),
-                                exit = fadeOut(tween(160)) + shrinkVertically(tween(180))
+                                enter = expandEnter(),
+                                exit = expandExit()
                             ) {
                                 lastErrorText?.let { text ->
                                     ErrorBubble(
@@ -2280,8 +2288,8 @@ fun AIChatPanel(
                             val permissionForPanel = rememberLastNonNull(pendingPermission)
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = pendingPermission != null,
-                                enter = fadeIn(tween(220)) + expandVertically(tween(220)),
-                                exit = fadeOut(tween(160)) + shrinkVertically(tween(180))
+                                enter = expandEnter(),
+                                exit = expandExit()
                             ) {
                                 permissionForPanel?.let { request ->
                                     ToolPermissionPanel(
@@ -2304,8 +2312,8 @@ fun AIChatPanel(
                             )
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = pendingQuestion != null,
-                                enter = fadeIn(tween(220)) + expandVertically(tween(220)),
-                                exit = fadeOut(tween(160)) + shrinkVertically(tween(180))
+                                enter = expandEnter(),
+                                exit = expandExit()
                             ) {
                                 questionForPanel?.let { question ->
                                     AskUserQuestionPanel(
@@ -2347,8 +2355,8 @@ fun AIChatPanel(
                             val planForPanel = rememberLastNonNull(planApproval)
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = planApproval != null,
-                                enter = fadeIn(tween(220)) + expandVertically(tween(220)),
-                                exit = fadeOut(tween(160)) + shrinkVertically(tween(180))
+                                enter = expandEnter(),
+                                exit = expandExit()
                             ) {
                                 planForPanel?.let { state ->
                                     PlanApprovalPanel(

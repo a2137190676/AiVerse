@@ -50,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -64,6 +65,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aiverse.core.ui.Motion
+import com.aiverse.core.ui.motionTween
 import com.aiverse.R
 import com.aiverse.core.theme.LocalUIDensityTokens
 import com.aiverse.core.theme.Radius
@@ -552,7 +555,15 @@ private fun InstalledPluginsPage(
                         key = { _, plugin -> plugin.id },
                         contentType = { _, _ -> "plugin-row" }
                     ) { index, plugin ->
-                        LazyGroupItem(index = index, lastIndex = builtinPlugins.lastIndex) {
+                        LazyGroupItem(
+                            index = index,
+                            lastIndex = builtinPlugins.lastIndex,
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = motionTween<Float>(Motion.Base),
+                                fadeOutSpec = motionTween<Float>(Motion.Fast),
+                                placementSpec = motionTween<IntOffset>(Motion.Base)
+                            )
+                        ) {
                             pluginRow(plugin)
                         }
                     }
@@ -571,7 +582,15 @@ private fun InstalledPluginsPage(
                         key = { _, plugin -> plugin.id },
                         contentType = { _, _ -> "plugin-row" }
                     ) { index, plugin ->
-                        LazyGroupItem(index = index, lastIndex = customPlugins.lastIndex) {
+                        LazyGroupItem(
+                            index = index,
+                            lastIndex = customPlugins.lastIndex,
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = motionTween<Float>(Motion.Base),
+                                fadeOutSpec = motionTween<Float>(Motion.Fast),
+                                placementSpec = motionTween<IntOffset>(Motion.Base)
+                            )
+                        ) {
                             pluginRow(plugin)
                         }
                     }

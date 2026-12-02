@@ -519,6 +519,9 @@ class AIAgentViewModel @Inject constructor(
     /** 思考过程耗时（毫秒）：key = 助手消息 id。记录流式思考的实际耗时，供落库后的卡片展示一位小数秒数。 */
     val reasoningDurations = mutableStateMapOf<String, Long>()
 
+    /** 单次模型调用的速度采样：key = 助手消息 id。只在内存里，历史消息没有这份数据时 UI 自动隐藏。 */
+    val modelCallTimings = mutableStateMapOf<String, com.aiverse.feature.agent.presentation.run.ModelCallTimingEvent>()
+
     fun loadMoreMessages() {
 
         val sid = _currentSessionId.value ?: return
@@ -2826,6 +2829,11 @@ class AIAgentViewModel @Inject constructor(
         viewModelScope.launch {
             agentRunManager.reasoningDurationEvents.collect { event ->
                 reasoningDurations[event.messageId] = event.durationMs
+            }
+        }
+        viewModelScope.launch {
+            agentRunManager.modelCallTimingEvents.collect { event ->
+                modelCallTimings[event.messageId] = event
             }
         }
 
