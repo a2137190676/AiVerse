@@ -105,6 +105,10 @@ interface AgentMessageDao {
     @Query("UPDATE agent_messages SET content = :content WHERE id = :id")
     suspend fun updateMessageContent(id: String, content: String)
 
+    /** 模型调用结束后补写速度采样；消息已落库再更新，避免为一次调用改插入时序。 */
+    @Query("UPDATE agent_messages SET ttfbMillis = :ttfbMillis, generationMillis = :generationMillis WHERE id = :id")
+    suspend fun updateSpeedTiming(id: String, ttfbMillis: Int?, generationMillis: Int?)
+
     /** 清掉指定消息的 thinking 快照：签名校验失败后降级恢复，避免下一轮继续原样回传。 */
     @Query("UPDATE agent_messages SET signature = NULL, thinkingBlocksJson = NULL WHERE id IN (:ids)")
     suspend fun clearThinkingSnapshots(ids: List<String>)

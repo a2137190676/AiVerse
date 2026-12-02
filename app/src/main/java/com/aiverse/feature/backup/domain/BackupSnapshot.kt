@@ -390,7 +390,11 @@ data class AgentMessageDto(
     /** Anthropic thinking / redacted_thinking 内容块的原样快照（JSON 数组文本）。 */
     val thinkingBlocksJson: String? = null,
     val isContextExcluded: Boolean = false,
-    val compactedBySummaryId: String? = null
+    val compactedBySummaryId: String? = null,
+    /** 模型调用首个内容块耗时；null 表示旧备份没有该采样。 */
+    val ttfbMillis: Int? = null,
+    /** 首内容块到调用结束的生成时长；用于恢复后展示历史均速。 */
+    val generationMillis: Int? = null
 )
 
 @Serializable

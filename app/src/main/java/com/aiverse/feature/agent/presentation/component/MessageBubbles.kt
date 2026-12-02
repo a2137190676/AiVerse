@@ -194,10 +194,11 @@ internal fun computeTurnUsage(
 }
 
 /**
- * 每轮任务的速度采样：首字取该轮**最早**一次模型调用的首段正文耗时；
- * 均速 = 该轮所有调用输出 token 总和 / 生成时间总和（生成时间从首段正文算起，不含等待与思考）。
+ * 每轮任务的速度采样：首字取该轮**最早**一次模型调用的首内容块耗时；
+ * 均速 = 该轮所有调用输出 token 总和 / 生成时间总和（生成时间从首个内容块算起，含思考阶段）。
  *
- * 返回「轮末消息 id → [TurnSpeed]」；没有任何采样（如历史消息、纯工具轮）时不出现在 map 里。
+ * 优先用当前运行的内存事件；历史消息没有事件时回退到随消息持久化的采样字段。
+ * 返回「轮末消息 id → [TurnSpeed]」；没有可靠采样时不出现在 map 里。
  */
 internal fun computeTurnSpeeds(
     messages: List<AgentUIMessage>,
@@ -205,20 +206,31 @@ internal fun computeTurnSpeeds(
     timings: Map<String, ModelCallTimingEvent>
 ): Map<String, TurnSpeed> = splitTurns(messages, lastTurnFinished)
     .mapNotNull { turn ->
-        val samples = turn.assistantMessages.mapNotNull { timings[it.id] }
+        val samples = turn.assistantMessages.mapNotNull { message ->
+            timings[message.id] ?: message.persistedSpeedSample()
+        }
         if (samples.isEmpty()) return@mapNotNull null
         val generationMs = samples.sumOf { it.generationMs }
         val outputTokens = samples.sumOf { it.outputTokens }
+        val reliable = generationMs >= MIN_SPEED_SAMPLE_MS && outputTokens >= MIN_SPEED_SAMPLE_TOKENS
         turn.endMessage.id to TurnSpeed(
             ttfbMs = samples.minOf { it.ttfbMs },
-            tokensPerSecond = if (generationMs > 0 && outputTokens > 0) {
-                outputTokens * 1000.0 / generationMs
-            } else {
-                null
-            }
+            // 窗口过短或 token 太少时采样噪声大，宁可只展示首字耗时，也不显示离谱的均速。
+            tokensPerSecond = if (reliable) outputTokens * 1000.0 / generationMs else null
         )
     }
     .toMap()
+
+private const val MIN_SPEED_SAMPLE_MS = 500L
+private const val MIN_SPEED_SAMPLE_TOKENS = 5
+
+/** 历史消息上的采样字段转成与内存事件同构的样本。 */
+private fun AgentUIMessage.persistedSpeedSample(): ModelCallTimingEvent? {
+    val ttfb = ttfbMillis ?: return null
+    val generation = generationMillis ?: return null
+    if (generation <= 0 || outputTokens <= 0) return null
+    return ModelCallTimingEvent(id, ttfb.toLong(), generation.toLong(), outputTokens)
+}
 
 /** 一轮任务的速度展示数据；任一项无有效值时该字段为 null。 */
 internal data class TurnSpeed(

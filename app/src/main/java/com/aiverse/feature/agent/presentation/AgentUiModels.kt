@@ -220,7 +220,11 @@ data class AgentUIMessage(
     val inputTokens: Int = 0,
     val outputTokens: Int = 0,
     // 仅 ASSISTANT 消息：本次调用输入中命中服务端缓存的 token 数，气泡下方据此算缓存命中率。
-    val cachedInputTokens: Int = 0
+    val cachedInputTokens: Int = 0,
+    /** 本消息对应模型调用的首内容块耗时；null 表示无可靠采样（历史旧数据或纯工具轮）。 */
+    val ttfbMillis: Int? = null,
+    /** 首内容块到调用结束的生成时长；与 [outputTokens] 一起算均速，null 表示无采样。 */
+    val generationMillis: Int? = null
 )
 
 @Immutable

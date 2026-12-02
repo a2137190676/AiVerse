@@ -815,17 +815,21 @@ class StatefulAgentWorkflow @Inject constructor(
                                 stopReason = usage?.stopReason,
                                 errorCode = callError
                             )
-                            // 速度采样只走内存事件：历史轮次没有这份数据时 UI 自动隐藏，不必加数据库列。
-                            val textTtfb = stream.textTtfbElapsed
-                            if (textTtfb != null) {
-                                val generationMs = (durationMillis.toLong() - textTtfb).coerceAtLeast(0L)
+                            // 速度采样同时走内存事件与消息字段：当前回合即时展示，历史消息重启后仍可读。
+                            // 分母必须从首个内容块（含思考）算起：usage.outputTokens 含思考 token，
+                            // 若从首段正文起算，思考阶段生成的 token 会被塞进极短的正文窗口，均速虚高。
+                            // 纯工具调用轮没有正文/思考，不产生速度采样，避免把工具轮也算成生成。
+                            val hasContent = stream.text.isNotEmpty() || stream.reasoning.isNotEmpty()
+                            val ttfb = stream.ttfbElapsed
+                            if (hasContent && ttfb != null) {
+                                val generationMs = (durationMillis.toLong() - ttfb).coerceAtLeast(0L)
                                 val outputTokens = usage?.outputTokens ?: 0
                                 if (generationMs > 0 && outputTokens > 0) {
                                     runCatching {
                                         send(
                                             AgentEvent.ModelCallTiming(
                                                 messageId = responseMessageId,
-                                                ttfbMs = textTtfb,
+                                                ttfbMs = ttfb,
                                                 generationMs = generationMs,
                                                 outputTokens = outputTokens
                                             )
@@ -1200,10 +1204,8 @@ class StatefulAgentWorkflow @Inject constructor(
         val reasoning = StringBuilder()
 
         var finalResponse: AIResponse? = null
+        /** 请求发出到首个内容块的时间（思考与正文都算），速度采样的统一起点。 */
         var ttfbElapsed: Long? = null
-
-        /** 请求发出到首段可见正文的时间；思考增量不计入，供「首字」展示。 */
-        var textTtfbElapsed: Long? = null
         private var requestStartElapsed = callStartElapsed
         var retryAttempts = 0
 
@@ -1223,7 +1225,6 @@ class StatefulAgentWorkflow @Inject constructor(
                 }
                 is AIStreamChunk.TextDelta -> {
                     markTtfb()
-                    if (textTtfbElapsed == null) textTtfbElapsed = SystemClock.elapsedRealtime() - requestStartElapsed
                     text.append(chunk.text)
                     textDirty = true
                     val now = SystemClock.elapsedRealtime()
@@ -1284,6 +1285,8 @@ class StatefulAgentWorkflow @Inject constructor(
             reasoningDirty = false
             lastTextSentAt = 0L
             lastReasoningSentAt = 0L
+            // 重试后要重新计首内容块，别把上一段失败流的时间带进来。
+            ttfbElapsed = null
         }
 
         private suspend fun flushText() {

@@ -109,7 +109,7 @@ import javax.inject.Singleton
 /** 一轮思考耗时：UI 内存态，由聊天页收到后写入自己的 map。 */
 data class ReasoningDurationEvent(val messageId: String, val durationMs: Long)
 
-/** 单次模型调用的速度采样，仅内存态：用于在回复底部展示首字耗时与平均生成速度。 */
+/** 单次模型调用的速度采样：在回复底部展示首内容块耗时与平均生成速度，并随消息落库。 */
 data class ModelCallTimingEvent(
     val messageId: String,
     val ttfbMs: Long,
