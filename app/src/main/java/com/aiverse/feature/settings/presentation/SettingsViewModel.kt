@@ -1504,6 +1504,31 @@ class SettingsViewModel @Inject constructor(
             }
 
             launch {
+                // 运行模式自愈：激活 profile 与 execution_mode 是两份持久化数据，历史中断可能留下
+                // 「内置本地容器被选中、运行模式仍是 REMOTE_SSH」。以 active id + rootfsSource 为真源，
+                // 发现不一致就立即回写，顶栏的「SSH: 未连接 / ↑↓」随 holder 一起消失。
+                combine(
+                    containerSettingsRepository.activeProfileIdFlow,
+                    containerSettingsRepository.customProfilesFlow
+                ) { id, profiles ->
+                    val profile = profiles.firstOrNull { it.id == id }
+                        ?: ContainerProfile.BUILTIN_ALPINE.takeIf { id == ContainerProfile.BUILTIN_ID }
+                        ?: profiles.firstOrNull()
+                        ?: ContainerProfile.BUILTIN_ALPINE
+                    if (profile.rootfsSource is RootfsSource.RemoteSsh) {
+                        ExecutionMode.REMOTE_SSH
+                    } else {
+                        ExecutionMode.LOCAL_PROOT
+                    }
+                }.collectLatest { mode ->
+                    if (executionModeHolder.currentMode() != mode) {
+                        executionModeRepository.setExecutionMode(mode)
+                        executionModeHolder.setMode(mode)
+                    }
+                }
+            }
+
+            launch {
                 mcpConfigRepository.effectiveEntriesFlow.collectLatest {
                     _mcpEntries.value = it
                 }

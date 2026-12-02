@@ -21,6 +21,9 @@ import com.aiverse.core.util.FileLogger
 import com.aiverse.core.util.TombstoneParser
 import net.schmizz.sshj.common.SecurityUtils
 import com.aiverse.feature.agent.domain.container.ContainerInstaller
+import com.aiverse.feature.agent.domain.container.ContainerProfile
+import com.aiverse.feature.agent.domain.container.RootfsSource
+import com.aiverse.feature.settings.data.repository.ExecutionMode
 import com.aiverse.feature.agent.domain.mcp.McpManager
 import com.aiverse.feature.settings.data.repository.GeneralSettingsRepository
 import com.aiverse.feature.settings.data.repository.KeepaliveSettingsRepository
@@ -419,7 +422,18 @@ class AIEditorApp : Application(), Configuration.Provider {
             // 激活 profile 与 execution_mode 分两个 DataStore 保存。切换容器时若进程被杀/写入中断，
             // 会留下「设置页高亮本地容器、运行模式仍是 REMOTE_SSH」的状态，顶栏因此一直显示
             // 「SSH 未连接 / ↑0 ↓0」。以激活 profile 为唯一真源做一次幂等校正。
-            val profileMode = containerSettingsRepository.activeProfileFlow.first().mode
+            // 不能用 activeProfileFlow.first().mode：它对「active id 是内置项但列表尚未写入内置项」
+            // 会回退到列表第一个自定义 profile；也不能信 profile.mode 这个持久化字段本身。
+            // 这里按 active id 精确解析，并以 rootfsSource 判断真实模式：只有 RemoteSsh 才是远程。
+            val activeId = containerSettingsRepository.activeProfileIdFlow.first()
+            val profiles = containerSettingsRepository.customProfilesFlow.first()
+            val profile = profiles.firstOrNull { it.id == activeId }
+                ?: ContainerProfile.BUILTIN_ALPINE.takeIf { activeId == ContainerProfile.BUILTIN_ID }
+                ?: profiles.firstOrNull()
+                ?: ContainerProfile.BUILTIN_ALPINE
+            val profileMode = if (
+                profile.rootfsSource is RootfsSource.RemoteSsh
+            ) ExecutionMode.REMOTE_SSH else ExecutionMode.LOCAL_PROOT
             if (executionModeRepository.executionModeFlow.first() != profileMode) {
                 executionModeRepository.setExecutionMode(profileMode)
             }

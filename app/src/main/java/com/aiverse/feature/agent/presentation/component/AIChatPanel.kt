@@ -142,6 +142,8 @@ import com.aiverse.core.ui.rememberViewerDecodeSpec
 import com.aiverse.feature.agent.domain.permission.ToolPermissionPolicyEngine
 import com.aiverse.feature.agent.domain.tool.question.QuestionResolution
 import com.aiverse.feature.agent.domain.tool.question.UserQuestionAnswer
+import com.aiverse.feature.agent.domain.container.ContainerProfile
+import com.aiverse.feature.agent.domain.container.RootfsSource
 import com.aiverse.feature.agent.presentation.AgentUIMessage
 import com.aiverse.feature.agent.presentation.AgentUIState
 import com.aiverse.feature.agent.presentation.AIAgentViewModel
@@ -1939,9 +1941,15 @@ fun AIChatPanel(
             }
     }
 
-    val executionMode = settingsViewModel?.executionMode?.collectAsStateWithLifecycle()?.value
     val connectionState = settingsViewModel?.connectionState?.collectAsStateWithLifecycle()?.value
-    val isRemote = executionMode == com.aiverse.feature.settings.data.repository.ExecutionMode.REMOTE_SSH
+    // 顶栏「SSH: 未连接 / ↑↓」只看当前激活 profile 的真实类型，不再看可能过期的 execution_mode。
+    // 内置 Alpine 等本地 rootfs 永远不显示这一行；只有 RemoteSsh 才渲染。
+    val activeProfileId = settingsViewModel?.activeProfileId?.collectAsStateWithLifecycle()?.value
+    val allProfiles = settingsViewModel?.profiles?.collectAsStateWithLifecycle()?.value.orEmpty()
+    val activeProfile = allProfiles.firstOrNull { it.id == activeProfileId }
+        ?: ContainerProfile.BUILTIN_ALPINE.takeIf { activeProfileId == ContainerProfile.BUILTIN_ID }
+        ?: allProfiles.firstOrNull()
+    val isRemote = activeProfile?.rootfsSource is RootfsSource.RemoteSsh
 
     val markdownImageTransformer = remember(viewModel.fileAccess) {
         MarkdownImageTransformer(viewModel.fileAccess)
