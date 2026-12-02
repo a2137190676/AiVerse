@@ -1558,6 +1558,9 @@
     <string name="chat_copy">复制</string>
     <string name="chat_task_duration">本轮总耗时 %1$s</string>
     <string name="chat_cache_hit_rate">缓存命中率 %1$s</string>
+    <string name="chat_turn_first_token">首字 %1$s</string>
+    <string name="chat_turn_speed">%1$s t/s</string>
+    <string name="chat_turn_speed_meta">首字 %1$s · %2$s t/s</string>
     <string name="chat_status_generating">正在生成</string>
     <string name="chat_status_thinking">正在思考</string>
     <string name="chat_status_request_queued">请求排队中，前方约有 %1$d 个请求</string>

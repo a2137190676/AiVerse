@@ -152,7 +152,7 @@ fun MediaPlayerHost(
             ?: MediaLoad.Failed
     }
 
-    Dialog(
+    ViewerDialog(
         onDismissRequest = state::dismiss,
         properties = DialogProperties(
             // 不设则 dialog window 是 WRAP_CONTENT，内容铺不满屏

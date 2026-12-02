@@ -48,6 +48,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aiverse.core.ui.Motion
+import com.aiverse.core.ui.motionTween
+import com.aiverse.core.ui.expandEnter
+import com.aiverse.core.ui.expandExit
 import com.aiverse.core.theme.Radius
 import com.aiverse.core.theme.Spacing
 import com.aiverse.core.theme.chatPanelGlassOr
@@ -211,7 +215,7 @@ fun ProviderDashboardBar(
                         AnimatedVisibility(
                             visible = !effectiveExpanded,
                             modifier = Modifier.weight(1f),
-                            enter = fadeIn(tween(180)),
+                            enter = fadeIn(motionTween(Motion.Base)),
                             exit = fadeOut(tween(120))
                         ) {
                             AdaptiveCardView(
@@ -243,8 +247,8 @@ fun ProviderDashboardBar(
                     // ── 展开状态内容（平滑自上而下展开、自下而上收起） ──
                     AnimatedVisibility(
                         visible = effectiveExpanded,
-                        enter = fadeIn(tween(180)) + expandVertically(tween(220)),
-                        exit = fadeOut(tween(140)) + shrinkVertically(tween(180))
+                        enter = expandEnter(),
+                        exit = expandExit()
                     ) {
                         Column(
                             modifier = Modifier

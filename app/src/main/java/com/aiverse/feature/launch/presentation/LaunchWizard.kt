@@ -89,6 +89,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.aiverse.core.ui.Motion
+import com.aiverse.core.ui.motionTween
 import com.aiverse.R
 import com.aiverse.app.util.TextCipher
 import com.aiverse.core.theme.AppThemePreset
@@ -219,13 +221,15 @@ fun LaunchWizard(
                     // 按翻页方向决定动画：前进时新页从右侧推入、旧页往左退；后退时反过来。
                     // 两页都用整屏宽度位移，方向一眼能看出来，不会再“分不清往左还是往右”。
                     val forward = targetState.ordinal > initialState.ordinal
-                    val slide = tween<IntOffset>(durationMillis = 300, easing = FastOutSlowInEasing)
+                    val slide = motionTween<IntOffset>(Motion.Slow)
+                    val fadeInSpec = motionTween<Float>(Motion.Medium)
+                    val fadeOutSpec = motionTween<Float>(Motion.Base)
                     if (forward) {
-                        (slideInHorizontally(slide) { it } + fadeIn(tween(220)))
-                            .togetherWith(slideOutHorizontally(slide) { -it } + fadeOut(tween(180)))
+                        (slideInHorizontally(slide) { it } + fadeIn(fadeInSpec))
+                            .togetherWith(slideOutHorizontally(slide) { -it } + fadeOut(fadeOutSpec))
                     } else {
-                        (slideInHorizontally(slide) { -it } + fadeIn(tween(220)))
-                            .togetherWith(slideOutHorizontally(slide) { it } + fadeOut(tween(180)))
+                        (slideInHorizontally(slide) { -it } + fadeIn(fadeInSpec))
+                            .togetherWith(slideOutHorizontally(slide) { it } + fadeOut(fadeOutSpec))
                     }
                 },
                 modifier = Modifier

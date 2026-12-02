@@ -815,6 +815,24 @@ class StatefulAgentWorkflow @Inject constructor(
                                 stopReason = usage?.stopReason,
                                 errorCode = callError
                             )
+                            // 速度采样只走内存事件：历史轮次没有这份数据时 UI 自动隐藏，不必加数据库列。
+                            val textTtfb = stream.textTtfbElapsed
+                            if (textTtfb != null) {
+                                val generationMs = (durationMillis.toLong() - textTtfb).coerceAtLeast(0L)
+                                val outputTokens = usage?.outputTokens ?: 0
+                                if (generationMs > 0 && outputTokens > 0) {
+                                    runCatching {
+                                        send(
+                                            AgentEvent.ModelCallTiming(
+                                                messageId = responseMessageId,
+                                                ttfbMs = textTtfb,
+                                                generationMs = generationMs,
+                                                outputTokens = outputTokens
+                                            )
+                                        )
+                                    }
+                                }
+                            }
                             runCatching {
                                 // 与适配器同源算一次「实际会发什么」：落库后能在统计页分辨
                                 // 「选了但没生效」「被降级」这些静默问题。
@@ -1183,6 +1201,9 @@ class StatefulAgentWorkflow @Inject constructor(
 
         var finalResponse: AIResponse? = null
         var ttfbElapsed: Long? = null
+
+        /** 请求发出到首段可见正文的时间；思考增量不计入，供「首字」展示。 */
+        var textTtfbElapsed: Long? = null
         private var requestStartElapsed = callStartElapsed
         var retryAttempts = 0
 
@@ -1202,6 +1223,7 @@ class StatefulAgentWorkflow @Inject constructor(
                 }
                 is AIStreamChunk.TextDelta -> {
                     markTtfb()
+                    if (textTtfbElapsed == null) textTtfbElapsed = SystemClock.elapsedRealtime() - requestStartElapsed
                     text.append(chunk.text)
                     textDirty = true
                     val now = SystemClock.elapsedRealtime()

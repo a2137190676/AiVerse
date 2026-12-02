@@ -35,6 +35,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import com.aiverse.core.ui.expandEnter
+import com.aiverse.core.ui.expandExit
 import com.aiverse.core.ui.AdaptiveModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -163,8 +165,8 @@ internal fun QueuedRequestPanel(
             }
             AnimatedVisibility(
                 visible = isExpanded,
-                enter = fadeIn(tween(180)) + expandVertically(tween(220)),
-                exit = fadeOut(tween(140)) + shrinkVertically(tween(180))
+                enter = expandEnter(),
+                exit = expandExit()
             ) {
                 LazyColumn(
                     modifier = Modifier.heightIn(max = 160.dp),

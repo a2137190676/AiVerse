@@ -128,6 +128,16 @@ The background image file is saved in the app's private directory, is **not expo
 
 It covers light/dark mode, color scheme, Material You color extraction, colored icons, both sides' bubble styles, the four-level font size, interface density, code display, and both sides' bubble transparency; it **does not include the custom background image** (the background image goes through backup separately).
 
+## Transition Motion
+
+**Since 1.0.6**, page switches, sidebar opening, group expand/collapse and the full-screen image/video/PDF viewers share one set of durations and easings instead of each screen hard-coding its own numbers:
+
+-   **Page switches**: the page slides 260ms while the new page fades in over 200ms (60ms delay), and the old page fades out within 90ms; the easing starts fast and settles slowly, so the push direction is clear.
+-   **Sidebar**: on phones, tapping Settings/Favorites in the sidebar first lets the drawer close, then starts the page transition, so the two animations no longer fight over the same frame; the tablet sidebar is permanent and switches directly.
+-   **Expand/collapse**: the same kind of fold (input-bar expansion, top usage popup, permission groups, etc.) consistently uses 220ms height growth + 200ms fade-in when opening, and 200ms shrink + 140ms fade-out when closing, with the arrow rotation and content in sync; session/plugin groups fade and shift their rows in instead of hard-cutting.
+-   **Full-screen viewers**: images, sketches, videos and PDFs open with a slight scale-up and fade-in, and close with a fade-out and slight scale-down; the dialog **only really closes after the exit animation finishes**, so pressing back no longer makes it vanish abruptly.
+
+When the system "Remove animations" accessibility setting is on, these transitions shorten or skip automatically.
 ## Language
 
 You can follow the system language or directly specify one of the supported languages.

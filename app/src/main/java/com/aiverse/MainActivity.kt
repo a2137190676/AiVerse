@@ -733,6 +733,22 @@ fun AppNavigation(
     // 那样大屏远程模式下文件树只能靠手动刷新按钮。改取「侧栏可见」：窄窗看抽屉开没开，
     // 大屏看是否停在聊天页（侧栏只在聊天页展开）。
     val sidebarVisible = if (permanentDrawer) currentRoute == "chat" else drawerState.isOpen
+
+    // 侧栏动作的统一时序：移动端先把抽屉完整收回去，再执行切页/切会话等重活；
+    // 否则内容重建会占住主线程，抽屉会在半途卡一下再继续。大屏侧栏常驻，直接执行。
+    // 见 issue #413。
+    fun closeDrawerThen(action: () -> Unit) {
+        if (permanentDrawer) {
+            action()
+            return
+        }
+        scope.launch {
+            drawerState.close()
+            action()
+        }
+    }
+
+    fun closeDrawerThenNavigate(route: String) = closeDrawerThen { navController.navigate(route) }
     LaunchedEffect(sidebarVisible) {
         if (sidebarVisible) agentViewModel.refreshBrowse()
     }
@@ -908,8 +924,7 @@ fun AppNavigation(
             pluginSessionGroups = pluginSessionGroups,
             currentPluginSessionId = activePluginSession?.id,
             onSelectPluginSession = { session ->
-                agentViewModel.openPluginSession(session)
-                if (!permanentDrawer) scope.launch { drawerState.close() }
+                closeDrawerThen { agentViewModel.openPluginSession(session) }
             },
             agentStates = agentStates,
             awaitingPermissionSessionIds = awaitingPermissionSessionIds,
@@ -1042,11 +1057,15 @@ fun AppNavigation(
             onPasteOverwrite = { agentViewModel.pasteBrowseEntryOverwrite() },
             onCancelPasteOverwrite = { agentViewModel.clearPasteConflict() },
             onSelect = {
-                agentViewModel.selectSession(it.id)
-                if (!permanentDrawer) scope.launch { drawerState.close() }
-                // 从设置/其它页选会话时跳回聊天页，否则会留在原页（如设置页）
-                if (currentRoute != "chat") {
-                    navController.navigate("chat") { popUpTo("chat") { inclusive = false } }
+                val targetSessionId = it.id
+                // 先收完抽屉再切会话：会话切换会重建整页消息，和收起动画抢主线程时
+                // 抽屉会关到一半卡住、再突然补完（issue #413 回归）。
+                closeDrawerThen {
+                    agentViewModel.selectSession(targetSessionId)
+                    // 从设置/其它页选会话时跳回聊天页，否则会留在原页（如设置页）
+                    if (currentRoute != "chat") {
+                        navController.navigate("chat") { popUpTo("chat") { inclusive = false } }
+                    }
                 }
             },
             onDelete = { agentViewModel.deleteSession(it.id) },
@@ -1067,26 +1086,20 @@ fun AppNavigation(
                 if (!permanentDrawer) scope.launch { drawerState.close() }
             },
             onOpenFavorites = {
-                if (!permanentDrawer) {
-                    scope.launch { drawerState.snapTo(DrawerValue.Closed) }
-                }
-                navController.navigate("favorites")
+                closeDrawerThenNavigate("favorites")
             },
             onNavigateToSettings = {
-                navController.navigate("settings")
-                if (!permanentDrawer) scope.launch { drawerState.snapTo(DrawerValue.Closed) }
+                closeDrawerThenNavigate("settings")
             },
             searchQuery = chatSearchQuery,
             searchState = chatSearchState,
             onSearchQueryChange = { agentViewModel.updateChatSearchQuery(it) },
             onClearSearch = { agentViewModel.clearChatSearch() },
             onNewChat = {
-                agentViewModel.newSession()
-                if (!permanentDrawer) scope.launch { drawerState.close() }
+                closeDrawerThen { agentViewModel.newSession() }
             },
             onOpenSearchHit = { hit ->
-                agentViewModel.openChatSearchHit(hit)
-                if (!permanentDrawer) scope.launch { drawerState.close() }
+                closeDrawerThen { agentViewModel.openChatSearchHit(hit) }
             }
         )
         }
@@ -1600,8 +1613,7 @@ fun AppNavigation(
                         onboardingCoordinator.nextStep()
                     }
                     OnboardingStep.ENTER_SETTINGS -> {
-                        navController.navigate("settings")
-                        scope.launch { drawerState.snapTo(DrawerValue.Closed) }
+                        closeDrawerThenNavigate("settings")
                         onboardingCoordinator.nextStep()
                     }
                     OnboardingStep.CONFIG_PROVIDER -> {
@@ -1659,8 +1671,7 @@ fun AppNavigation(
                         onboardingCoordinator.nextStep()
                     }
                     OnboardingStep.ENTER_SETTINGS -> {
-                        navController.navigate("settings")
-                        scope.launch { drawerState.snapTo(DrawerValue.Closed) }
+                        closeDrawerThenNavigate("settings")
                         onboardingCoordinator.nextStep()
                     }
                     OnboardingStep.CONFIG_PROVIDER -> {

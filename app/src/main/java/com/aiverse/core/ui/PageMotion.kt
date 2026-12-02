@@ -2,7 +2,6 @@ package com.aiverse.core.ui
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -22,10 +21,10 @@ import androidx.compose.ui.unit.IntOffset
  *
  * 淡出比淡入快且淡入延后一点，两页几乎不同时可见，避免重叠期两层内容混色发糊。
  */
-const val PAGE_MOTION_MS = 260
+const val PAGE_MOTION_MS = Motion.Page
 
-private const val PAGE_FADE_IN_MS = 200
-private const val PAGE_FADE_IN_DELAY_MS = 60
+private const val PAGE_FADE_IN_MS = Motion.Base
+private const val PAGE_FADE_IN_DELAY_MS = Motion.PageFadeInDelay
 private const val PAGE_FADE_OUT_MS = 90
 
 /** 横移幅度占容器宽度的比例。整屏位移在大屏上像「甩」页，取四分之一足够表达方向。 */
@@ -33,7 +32,7 @@ private const val PAGE_SLIDE_FRACTION = 0.25f
 
 private val PageSlideSpec = tween<IntOffset>(
     durationMillis = PAGE_MOTION_MS,
-    easing = FastOutSlowInEasing
+    easing = Motion.Standard
 )
 
 /**

@@ -119,6 +119,8 @@ import com.aiverse.core.theme.LocalUIDensityTokens
 import com.aiverse.core.theme.Spacing
 import com.aiverse.core.theme.semanticColors
 import com.aiverse.core.tts.LocalTtsController
+import com.aiverse.core.ui.expandEnter
+import com.aiverse.core.ui.expandExit
 import com.aiverse.core.ui.ImageViewerHost
 import com.aiverse.core.ui.appImageLoader
 import com.aiverse.core.ui.LocalImageViewer
@@ -140,6 +142,8 @@ import com.aiverse.core.ui.rememberViewerDecodeSpec
 import com.aiverse.feature.agent.domain.permission.ToolPermissionPolicyEngine
 import com.aiverse.feature.agent.domain.tool.question.QuestionResolution
 import com.aiverse.feature.agent.domain.tool.question.UserQuestionAnswer
+import com.aiverse.feature.agent.domain.container.ContainerProfile
+import com.aiverse.feature.agent.domain.container.RootfsSource
 import com.aiverse.feature.agent.presentation.AgentUIMessage
 import com.aiverse.feature.agent.presentation.AgentUIState
 import com.aiverse.feature.agent.presentation.AIAgentViewModel
@@ -1199,6 +1203,11 @@ fun AIChatPanel(
         computeTurnUsage(messages, lastTurnFinished = !isBusy)
     }
     val reasoningDurations = viewModel.reasoningDurations
+    // 速度采样只在内存里，按消息 id 记录；历史消息缺数据时不显示，不做假数据。
+    val modelCallTimings = viewModel.modelCallTimings
+    val turnSpeeds = remember(messages, isBusy, modelCallTimings.size) {
+        computeTurnSpeeds(messages, lastTurnFinished = !isBusy, timings = modelCallTimings)
+    }
     // 方案 A：每轮正常收尾的最终回复（包括历史所有轮次的回复）均挂操作行（复制/更多），
     // 彻底解决依赖内存集合导致重启 App 后历史消息丢失操作按钮的 Bug。
     // 仅在最新一轮正在生成（isBusy == true）时暂不挂出，避免生成中途按钮乱跳。
@@ -1935,9 +1944,20 @@ fun AIChatPanel(
             }
     }
 
-    val executionMode = settingsViewModel?.executionMode?.collectAsStateWithLifecycle()?.value
     val connectionState = settingsViewModel?.connectionState?.collectAsStateWithLifecycle()?.value
-    val isRemote = executionMode == com.aiverse.feature.settings.data.repository.ExecutionMode.REMOTE_SSH
+    // 顶栏「SSH: 未连接 / ↑↓」只看当前激活 profile 的真实类型，不再看可能过期的 execution_mode。
+    // 内置 Alpine 等本地 rootfs 永远不显示这一行；只有 RemoteSsh 才渲染。
+    val activeProfileId = settingsViewModel?.activeProfileId?.collectAsStateWithLifecycle()?.value
+    val allProfiles = settingsViewModel?.profiles?.collectAsStateWithLifecycle()?.value.orEmpty()
+    // 激活 id 在列表中找不到时按本地内置容器处理，绝不回退到列表第一项：列表首项可能是用户
+    // 建的自定义远程 profile，回退过去会让本地模式凭空渲染远程顶栏（#414 回归）。
+    val activeProfile = allProfiles.firstOrNull { it.id == activeProfileId }
+        ?: ContainerProfile.BUILTIN_ALPINE
+    val isRemote = activeProfile.rootfsSource is RootfsSource.RemoteSsh
+    // 顶栏「SSH + TokenStats」只在远程 profile 且连接真正建立后显示。远程未连接时由消息区的
+    // RemoteConnectingPlaceholder 承担提示，避免空会话/本地模式顶部常驻一条「SSH: 未连接」。
+    val showRemoteStatus = isRemote &&
+        connectionState == com.aiverse.feature.agent.domain.container.ConnectionState.CONNECTED
 
     val markdownImageTransformer = remember(viewModel.fileAccess) {
         MarkdownImageTransformer(viewModel.fileAccess)
@@ -2070,6 +2090,7 @@ fun AIChatPanel(
                     reasoningDurationMs = reasoningDurations[message.id],
                     taskDurationMs = taskDurations[message.id],
                     turnUsage = turnUsages[message.id],
+                    turnSpeed = turnSpeeds[message.id],
                     entryDelayMs = messageEntryDelays[message.id]
                 )
                 // Issue #55/#237：失败错误落在对应消息下方（仅分块末块渲染一次），随消息流滚动；
@@ -2258,8 +2279,8 @@ fun AIChatPanel(
                             val lastErrorText = rememberLastNonNull(unattachedErrorText)
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = unattachedErrorText != null,
-                                enter = fadeIn(tween(220)) + expandVertically(tween(220)),
-                                exit = fadeOut(tween(160)) + shrinkVertically(tween(180))
+                                enter = expandEnter(),
+                                exit = expandExit()
                             ) {
                                 lastErrorText?.let { text ->
                                     ErrorBubble(
@@ -2283,8 +2304,8 @@ fun AIChatPanel(
                             val permissionForPanel = rememberLastNonNull(pendingPermission)
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = pendingPermission != null,
-                                enter = fadeIn(tween(220)) + expandVertically(tween(220)),
-                                exit = fadeOut(tween(160)) + shrinkVertically(tween(180))
+                                enter = expandEnter(),
+                                exit = expandExit()
                             ) {
                                 permissionForPanel?.let { request ->
                                     ToolPermissionPanel(
@@ -2307,8 +2328,8 @@ fun AIChatPanel(
                             )
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = pendingQuestion != null,
-                                enter = fadeIn(tween(220)) + expandVertically(tween(220)),
-                                exit = fadeOut(tween(160)) + shrinkVertically(tween(180))
+                                enter = expandEnter(),
+                                exit = expandExit()
                             ) {
                                 questionForPanel?.let { question ->
                                     AskUserQuestionPanel(
@@ -2350,8 +2371,8 @@ fun AIChatPanel(
                             val planForPanel = rememberLastNonNull(planApproval)
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = planApproval != null,
-                                enter = fadeIn(tween(220)) + expandVertically(tween(220)),
-                                exit = fadeOut(tween(160)) + shrinkVertically(tween(180))
+                                enter = expandEnter(),
+                                exit = expandExit()
                             ) {
                                 planForPanel?.let { state ->
                                     PlanApprovalPanel(
@@ -2489,7 +2510,7 @@ fun AIChatPanel(
                 onNavigateToBrowser = onNavigateToBrowser,
                 currentMode = currentMode,
                 onToggleMode = { viewModel.setSessionMode(it) },
-                connectionState = connectionState?.takeIf { isRemote },
+                connectionState = connectionState?.takeIf { showRemoteStatus },
                 showMenuButton = showMenuButton,
                 terminalActive = terminalActive,
                 gitActive = gitActive,

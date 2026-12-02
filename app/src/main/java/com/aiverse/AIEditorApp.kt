@@ -21,6 +21,9 @@ import com.aiverse.core.util.FileLogger
 import com.aiverse.core.util.TombstoneParser
 import net.schmizz.sshj.common.SecurityUtils
 import com.aiverse.feature.agent.domain.container.ContainerInstaller
+import com.aiverse.feature.agent.domain.container.ContainerProfile
+import com.aiverse.feature.agent.domain.container.RootfsSource
+import com.aiverse.feature.settings.data.repository.ExecutionMode
 import com.aiverse.feature.agent.domain.mcp.McpManager
 import com.aiverse.feature.settings.data.repository.GeneralSettingsRepository
 import com.aiverse.feature.settings.data.repository.KeepaliveSettingsRepository
@@ -205,6 +208,10 @@ class AIEditorApp : Application(), Configuration.Provider {
     /** 执行模式仓库（本地 PRoot / 远程 SSH）。 */
     @Inject
     lateinit var executionModeRepository: com.aiverse.feature.settings.data.repository.ExecutionModeRepository
+
+    /** 容器 profile 仓库：启动时用当前激活 profile 校正执行模式，修复两份持久化状态不同步。 */
+    @Inject
+    lateinit var containerSettingsRepository: com.aiverse.feature.settings.data.repository.ContainerSettingsRepository
 
     /** 内置能力开关内存缓存：启动预热首帧值，供设置页同步读取，避免入口首帧闪烁。 */
     @Inject
@@ -412,8 +419,28 @@ class AIEditorApp : Application(), Configuration.Provider {
         // 首次命令/文件操作一定在 UI 启动之后，那时 holder 早已就绪。
         // SSH 连接放后台，失败不阻塞 UI（连接失败时首次命令会触发 ensureInstalled 重试）。
         appScope.launch {
-            val mode = executionModeRepository.executionModeFlow.first()
-            executionModeHolder.setMode(mode)
+            // 激活 profile 与 execution_mode 分两个 DataStore 保存。切换容器时若进程被杀/写入中断，
+            // 会留下「设置页高亮本地容器、运行模式仍是 REMOTE_SSH」的状态，顶栏因此一直显示
+            // 「SSH 未连接 / ↑0 ↓0」。以激活 profile 为唯一真源做一次幂等校正。
+            // 不能用 activeProfileFlow.first().mode：它对「active id 是内置项但列表尚未写入内置项」
+            // 会回退到列表第一个自定义 profile；也不能信 profile.mode 这个持久化字段本身。
+            // 这里按 active id 精确解析，并以 rootfsSource 判断真实模式：只有 RemoteSsh 才是远程。
+            // 激活 id 找不到对应 profile 时按本地内置容器处理，绝不回退列表首项，避免误切远程；
+            // 同时把悬空 active id 修回内置，防止设置页出现「没有选中项」。
+            val activeId = containerSettingsRepository.activeProfileIdFlow.first()
+            val profiles = containerSettingsRepository.customProfilesFlow.first()
+            val stored = profiles.firstOrNull { it.id == activeId }
+            if (stored == null && activeId != ContainerProfile.BUILTIN_ID) {
+                containerSettingsRepository.setActiveProfile(ContainerProfile.BUILTIN_ID)
+            }
+            val profile = stored ?: ContainerProfile.BUILTIN_ALPINE
+            val profileMode = if (
+                profile.rootfsSource is RootfsSource.RemoteSsh
+            ) ExecutionMode.REMOTE_SSH else ExecutionMode.LOCAL_PROOT
+            if (executionModeRepository.executionModeFlow.first() != profileMode) {
+                executionModeRepository.setExecutionMode(profileMode)
+            }
+            executionModeHolder.setMode(profileMode)
         }
         // 启动预热三个内置能力开关首帧值到内存缓存；设置页 ViewModel 构造时同步读取，
         // 避免进入设置页才冷读 DataStore、首帧先 null 再纠正导致入口一闪而过。

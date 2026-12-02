@@ -65,6 +65,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
+import com.aiverse.core.ui.expandEnter
+import com.aiverse.core.ui.expandExit
+import com.aiverse.core.ui.Motion
+import com.aiverse.core.ui.motionTween
 import com.aiverse.core.ui.AdaptiveModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -104,6 +108,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.aiverse.core.theme.FileNameDisplay
 import com.aiverse.core.theme.LocalUIDensityTokens
@@ -925,7 +930,13 @@ private fun SessionListContent(
                 key = { _, pluginSession -> "plugin-session-${pluginSession.id}" },
                 contentType = { _, _ -> "plugin-session" }
             ) { index, pluginSession ->
-                Column {
+                Column(
+                    modifier = Modifier.animateItem(
+                        fadeInSpec = motionTween<Float>(Motion.Base),
+                        fadeOutSpec = motionTween<Float>(Motion.Fast),
+                        placementSpec = motionTween<IntOffset>(Motion.Base)
+                    )
+                ) {
                     if (index > 0) SettingsDivider()
                     ChatSessionRow(
                         session = pluginSession.asChatSession(),
@@ -985,7 +996,13 @@ private fun SessionListContent(
                 key = { _, session -> session.id },
                 contentType = { _, _ -> "session" }
             ) { index, session ->
-                Column {
+                Column(
+                    modifier = Modifier.animateItem(
+                        fadeInSpec = motionTween<Float>(Motion.Base),
+                        fadeOutSpec = motionTween<Float>(Motion.Fast),
+                        placementSpec = motionTween<IntOffset>(Motion.Base)
+                    )
+                ) {
                     if (index > 0) {
                         if (group.groupKey == "pinned") Spacer(Modifier.height(Spacing.sm)) else SettingsDivider()
                     }
@@ -1043,8 +1060,8 @@ private fun SessionListContent(
                     )
                     AnimatedVisibility(
                         visible = expanded,
-                        enter = expandVertically(expandFrom = androidx.compose.ui.Alignment.Top) + fadeIn(),
-                        exit = shrinkVertically(shrinkTowards = androidx.compose.ui.Alignment.Top) + fadeOut()
+                        enter = expandEnter(from = Alignment.Top),
+                        exit = expandExit(towards = Alignment.Top)
                     ) {
                         Column {
                             subSessions.forEach { sub ->

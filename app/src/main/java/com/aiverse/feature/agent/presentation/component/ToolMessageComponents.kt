@@ -67,6 +67,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.aiverse.core.ui.expandEnter
+import com.aiverse.core.ui.expandExit
 import com.aiverse.core.theme.Brand
 import com.aiverse.core.theme.Radius
 import com.aiverse.core.theme.Spacing
@@ -325,8 +327,8 @@ internal fun ToolMessageBody(
             // 折叠态只保留标题行。「还在跑」由标题行行尾的涟漪场景文案表达，不在这里重复一遍。
             AnimatedVisibility(
                 visible = effectiveExpanded,
-                enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
-                exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+                enter = expandEnter(from = Alignment.Top),
+                exit = expandExit(towards = Alignment.Top),
             ) {
                 val preparedArgs by key(message.id, message.toolArgs, running) {
                     produceState<String?>(initialValue = null) {
@@ -356,8 +358,8 @@ internal fun ToolMessageBody(
         } else {
             AnimatedVisibility(
                 visible = effectiveExpanded,
-                enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
-                exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+                enter = expandEnter(from = Alignment.Top),
+                exit = expandExit(towards = Alignment.Top),
             ) {
                 // 详情任务跟随 AnimatedVisibility 的内容生命周期，收起时保留至退出动画结束。
                 val details by key(

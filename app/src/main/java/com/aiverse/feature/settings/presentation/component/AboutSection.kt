@@ -339,7 +339,8 @@ private fun AboutHeaderCard(appName: String) {
                     if (isDark) R.drawable.app_launcher_glyph_white else R.drawable.app_launcher_glyph
                 ),
                 contentDescription = null,
-                modifier = Modifier.size(56.dp)
+                // 与 MT 管理器关于页的图标观感对齐：56 → 80dp，视觉主体约放大 1.4 倍。
+                modifier = Modifier.size(80.dp)
             )
             Spacer(Modifier.width(Spacing.lg))
             Column(
