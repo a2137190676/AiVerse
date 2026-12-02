@@ -88,10 +88,17 @@ class McpManager @Inject constructor(
                 reload()
             }
         }
-        // 「MCP 工具按需加载（实验）」开关变化：自动重载，使裁剪/全量注册立即生效（drop(1) 跳过启动首帧）。
+        // 「MCP 工具按需加载」开关变化：自动重载，使裁剪/全量注册立即生效（drop(1) 跳过启动首帧）。
         scope.launch {
             generalSettingsRepository.mcpLazyToolsFlow.drop(1).collect {
                 FileLogger.i(TAG, "MCP 工具按需加载开关变化，自动重载")
+                reload()
+            }
+        }
+        // MCP 请求超时变化：已连接 transport 在构造时捕获超时值，需要重建连接才能生效。
+        scope.launch {
+            generalSettingsRepository.mcpRequestTimeoutSecFlow.drop(1).collect {
+                FileLogger.i(TAG, "MCP 请求超时变化，自动重载")
                 reload()
             }
         }
@@ -152,6 +159,8 @@ class McpManager @Inject constructor(
             if (!cfg.isStdio && cfg.auth != null) {
                 oauthManager.prepare(cfg)
             }
+            val timeoutSec = generalSettingsRepository.mcpRequestTimeoutSecSnapshot()
+            val timeoutMs = timeoutSec * 1000L
             val transport = if (cfg.isStdio) {
                 // stdio server 跑在「运行时容器」上：本地模式用当前容器，远程 SSH 模式用默认容器。
                 // 容器未就绪不自动初始化，直接失败并引导去终端页完成初始化。
@@ -166,14 +175,17 @@ class McpManager @Inject constructor(
                     programArgs = cfg.args,
                     projectPath = workspaceRepository.currentPath(),
                     extraEnv = cfg.env,
-                    runtimeProfile = runtimeProfile
+                    runtimeProfile = runtimeProfile,
+                    // stdio 首次启动可能要 npx 拉包，至少保留 120 秒；0 仍表示不限制。
+                    requestTimeoutMs = if (timeoutMs <= 0) 0L else maxOf(timeoutMs, 120_000L)
                 )
             } else {
                 StreamableHttpTransport(
                     endpoint = cfg.url.orEmpty(),
                     client = okHttpClient,
                     extraHeaders = cfg.headers,
-                    authorizationProvider = { oauthManager.cachedToken(cfg.name) }
+                    authorizationProvider = { oauthManager.cachedToken(cfg.name) },
+                    timeoutMs = timeoutMs
                 )
             }
             val client = McpClient(serverName = cfg.name, transport = transport)
@@ -181,7 +193,7 @@ class McpManager @Inject constructor(
 
             val tools = client.tools.map { McpTool(client, it) }
             val enabledTools = tools.filter { it.remoteName !in cfg.disabledTools }
-            // 「MCP 工具按需加载（实验）」开启时，只保留连接（activeClients）供 mcp_search / mcp_call
+            // 「MCP 工具按需加载」开启时，只保留连接（activeClients）供 mcp_search / mcp_call
             // 反查，不再把 MCP 工具逐个注册进 registry——模型侧只看到两个元工具入口，省上下文。
             // 判据用 `tool is McpTool`（不用 EXTERNAL_TOOL，避免误裁 PluginToolAdapter）。
             // 关闭开关时走原有路径，行为与逐字等价。

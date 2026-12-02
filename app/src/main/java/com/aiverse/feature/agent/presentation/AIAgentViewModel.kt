@@ -2839,6 +2839,13 @@ class AIAgentViewModel @Inject constructor(
         viewModelScope.launch {
             agentRunManager.modelCallTimingEvents.collect { event ->
                 modelCallTimings[event.messageId] = event
+                runCatching {
+                    messagePersistenceUseCase.updateSpeedTiming(
+                        messageId = event.messageId,
+                        ttfbMs = event.ttfbMs,
+                        generationMs = event.generationMs
+                    )
+                }
             }
         }
 

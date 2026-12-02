@@ -40,7 +40,9 @@ class StdioTransport(
     private val projectPath: String?,
     private val extraEnv: Map<String, String> = emptyMap(),
     private val runtimeProfile: ContainerProfile = ContainerProfile.BUILTIN_ALPINE,
-    private val json: Json = DEFAULT_JSON
+    private val json: Json = DEFAULT_JSON,
+    /** 单次请求等待响应的上限（毫秒）；0 表示不限制。 */
+    private val requestTimeoutMs: Long = REQUEST_TIMEOUT_MS
 ) : McpTransport {
 
     private companion object {
@@ -87,10 +89,14 @@ class StdioTransport(
             throw McpException(message = "[$serverName] 写入 stdin 失败: ${e.message}", cause = e)
         }
 
-        val response = withTimeoutOrNull(REQUEST_TIMEOUT_MS) { deferred.await() }
+        val response = if (requestTimeoutMs <= 0) {
+            deferred.await()
+        } else {
+            withTimeoutOrNull(requestTimeoutMs) { deferred.await() }
+        }
         if (response == null) {
             pending.remove(id)
-            throw McpException(message = "[$serverName] 请求 $method 超时（${REQUEST_TIMEOUT_MS}ms）")
+            throw McpException(message = "[$serverName] 请求 $method 超时（${requestTimeoutMs}ms）")
         }
         response.error?.let {
             throw McpException(rpcCode = it.code, message = "$method 返回错误 [${it.code}] ${it.message}")

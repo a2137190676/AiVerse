@@ -18,7 +18,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import javax.inject.Inject
 
 /**
- * MCP 工具按需加载（实验）开启时的元工具：按名调用已连接 MCP server 上的工具。
+ * MCP 工具按需加载开启时的元工具：按名调用已连接 MCP server 上的工具。
  *
  * `name` 必须是 [McpSearchTool] 返回的完整命名空间名（`mcp__server__tool`），
  * `arguments` 按该工具 `inputSchema` 传入的对象。内部通过 [McpManager] 反查

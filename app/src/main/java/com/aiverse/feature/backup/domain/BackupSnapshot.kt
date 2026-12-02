@@ -51,8 +51,10 @@ data class BackupSnapshot(
     val compactionThresholdPercent: Int = 90,
     val sendFileMaxSizeMb: Int = 100,
     val deleteExternalWorkspaceSessions: Boolean = false,
-    /** 「MCP 工具按需加载（实验）」开关；旧备份无此字段时回退 false（关闭）。 */
+    /** 「MCP 工具按需加载」开关；旧备份无此字段时回退 false（关闭）。 */
     val mcpLazyTools: Boolean = false,
+    /** MCP 请求超时（秒）；旧备份无此字段时回退 60。 */
+    val mcpRequestTimeoutSec: Int = 60,
     val logLevel: String? = null,
     val visionProviderId: String = "",
     val visionModel: String = "",
@@ -127,8 +129,10 @@ data class BackupMetadata(
     val compactionThresholdPercent: Int = 90,
     val sendFileMaxSizeMb: Int = 100,
     val deleteExternalWorkspaceSessions: Boolean = false,
-    /** 「MCP 工具按需加载（实验）」开关；旧备份无此字段时回退 false（关闭）。 */
+    /** 「MCP 工具按需加载」开关；旧备份无此字段时回退 false（关闭）。 */
     val mcpLazyTools: Boolean = false,
+    /** MCP 请求超时（秒）；旧备份无此字段时回退 60。 */
+    val mcpRequestTimeoutSec: Int = 60,
     val logLevel: String? = null,
     val visionProviderId: String = "",
     val visionModel: String = "",
@@ -256,6 +260,7 @@ fun BackupSnapshot.toMetadata() = BackupMetadata(
     sendFileMaxSizeMb = sendFileMaxSizeMb,
     deleteExternalWorkspaceSessions = deleteExternalWorkspaceSessions,
     mcpLazyTools = mcpLazyTools,
+    mcpRequestTimeoutSec = mcpRequestTimeoutSec,
     logLevel = logLevel,
     visionProviderId = visionProviderId,
     visionModel = visionModel,
@@ -382,10 +387,20 @@ data class AgentMessageDto(
     val isCompacted: Boolean = false,
     val isContextSummary: Boolean = false,
     val isCompactionMarker: Boolean = false,
+    /** 本轮输入 token 数；旧备份为 0。 */
+    val inputTokens: Int = 0,
+    /** 本轮输出 token 数；历史速度采样依赖它恢复均速。 */
+    val outputTokens: Int = 0,
+    /** 本轮输入中命中服务端缓存的 token 数。 */
+    val cachedInputTokens: Int = 0,
     /** Anthropic thinking / redacted_thinking 内容块的原样快照（JSON 数组文本）。 */
     val thinkingBlocksJson: String? = null,
     val isContextExcluded: Boolean = false,
-    val compactedBySummaryId: String? = null
+    val compactedBySummaryId: String? = null,
+    /** 模型调用首个内容块耗时；null 表示旧备份没有该采样。 */
+    val ttfbMillis: Int? = null,
+    /** 首内容块到调用结束的生成时长；用于恢复后展示历史均速。 */
+    val generationMillis: Int? = null
 )
 
 @Serializable

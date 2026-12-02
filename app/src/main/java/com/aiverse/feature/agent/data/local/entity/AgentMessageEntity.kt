@@ -56,7 +56,11 @@ data class AgentMessageEntity(
     val cachedInputTokens: Int = 0,
     @ColumnInfo(defaultValue = "0")
     val isContextExcluded: Boolean = false,
-    val compactedBySummaryId: String? = null
+    val compactedBySummaryId: String? = null,
+    /** 本消息对应模型调用的首内容块耗时；null 表示没有可靠采样（历史数据或纯工具轮）。 */
+    val ttfbMillis: Int? = null,
+    /** 首内容块到调用结束的生成时长；与 [outputTokens] 一起算均速，null 表示无采样。 */
+    val generationMillis: Int? = null
 ) {
     fun toUIMessage(): AgentUIMessage {
         val roleEnum = MessageRole.valueOf(role)
@@ -82,7 +86,9 @@ data class AgentMessageEntity(
             resultCard = resultCard,
             inputTokens = inputTokens,
             outputTokens = outputTokens,
-            cachedInputTokens = cachedInputTokens
+            cachedInputTokens = cachedInputTokens,
+            ttfbMillis = ttfbMillis,
+            generationMillis = generationMillis
         )
     }
 

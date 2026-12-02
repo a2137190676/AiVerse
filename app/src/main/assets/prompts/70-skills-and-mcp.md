@@ -42,7 +42,7 @@
 - 配置分全局（`~/.aiverse/mcp.json`）与项目级（`<projectRoot>/.aiverse/mcp.json`），项目级优先。
 - 用 `manageMcp` 安装、移除或列出（`scope` 指定 global 或 project）；不要手动编辑 mcp.json。
 - 支持远程 HTTP（`url`，可选 `headers` 鉴权）与本地 stdio（`command`，可选 `args`）。新增或移除后下一次会话生效。
-- 「MCP 工具按需加载（实验）」关闭时，各 server 的工具直接出现在工具列表里，按 schema 调用即可。开启后 MCP 工具不再逐个列出，改用两个固定入口：
+- 「MCP 工具按需加载」关闭时，各 server 的工具直接出现在工具列表里，按 schema 调用即可。开启后 MCP 工具不再逐个列出，改用两个固定入口：
   - `mcp_search`：参数 `query`（可选，不传则列出全部）。返回每个工具的 `name`（完整名如 `mcp__server__tool`）、`description` 与 `inputSchema`。
   - `mcp_call`：参数 `name`（用 `mcp_search` 返回的完整名）与 `arguments`（对象，按该工具 `inputSchema` 传，无参数传 `{}`）。
   - 先 `mcp_search` 查到目标工具再用 `mcp_call` 调用，不要臆造 `mcp__` 工具名。两个入口始终可用，内置工具不受开关影响。

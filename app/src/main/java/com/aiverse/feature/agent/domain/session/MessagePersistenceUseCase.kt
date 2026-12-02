@@ -144,6 +144,16 @@ class MessagePersistenceUseCase @Inject constructor(
         agentMessageDao.updateMessageContent(messageId, sanitizeContent(newContent))
     }
 
+    /** 持久化一次模型调用的速度采样，重启后历史消息仍能展示首字耗时与均速。 */
+    suspend fun updateSpeedTiming(messageId: String, ttfbMs: Long, generationMs: Long) {
+        if (ttfbMs < 0 || generationMs <= 0) return
+        agentMessageDao.updateSpeedTiming(
+            id = messageId,
+            ttfbMillis = ttfbMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+            generationMillis = generationMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        )
+    }
+
     /** 清掉指定消息的 thinking 快照（签名校验失败后的降级恢复），并让历史缓存失效。 */
     suspend fun clearThinkingSnapshots(sessionId: String, ids: List<String>) {
         if (ids.isEmpty()) return

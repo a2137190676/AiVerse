@@ -54,7 +54,7 @@
 
 ## MCP 工具（mcp_search / mcp_call）
 - 连接了 MCP 服务器时，其工具默认直接出现在工具列表里（`mcp__服务名__工具名`），按 schema 调用即可。
-- 「偏好设置 → 工具 → MCP 工具按需加载（实验）」开启后，MCP 工具不再逐个列出，改用两个入口：
+- 「偏好设置 → 工具 → MCP 工具按需加载」开启后，MCP 工具不再逐个列出，改用两个入口：
   - `mcp_search`：参数 `query`（可选，不传则列出全部）。返回每个工具的 `name`（完整名，如 `mcp__server__tool`）、`description` 与 `inputSchema`。
   - `mcp_call`：参数 `name`（用 `mcp_search` 返回的完整名）与 `arguments`（对象，按该工具 `inputSchema` 传；无参数传 `{}`）。
 - 用法：先 `mcp_search` 按关键字找到目标工具，再用 `mcp_call` 调用；不要臆造 `mcp__` 工具名。这两个入口始终可用，内置工具不受开关影响。

@@ -791,6 +791,10 @@ class SettingsViewModel @Inject constructor(
     private val _mcpLazyTools = MutableStateFlow(false)
     val mcpLazyTools: StateFlow<Boolean> = _mcpLazyTools.asStateFlow()
 
+    private val _mcpRequestTimeoutSec =
+        MutableStateFlow(GeneralSettingsRepository.DEFAULT_MCP_REQUEST_TIMEOUT_SEC)
+    val mcpRequestTimeoutSec: StateFlow<Int> = _mcpRequestTimeoutSec.asStateFlow()
+
     private val _themeMode = MutableStateFlow(AppThemeMode.AUTO)
     val themeMode: StateFlow<AppThemeMode> = _themeMode.asStateFlow()
 
@@ -1335,6 +1339,12 @@ class SettingsViewModel @Inject constructor(
             launch {
                 generalSettingsRepository.mcpLazyToolsFlow.collectLatest {
                     _mcpLazyTools.value = it
+                }
+            }
+
+            launch {
+                generalSettingsRepository.mcpRequestTimeoutSecFlow.collectLatest {
+                    _mcpRequestTimeoutSec.value = it
                 }
             }
 
@@ -3112,7 +3122,14 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    /** MCP 工具按需加载（实验）：开启后 MCP 工具不再逐个注册，改用 mcp_search / mcp_call 两个入口。 */
+    /** MCP 请求超时（秒，0 表示不限制，范围 0..3600）。 */
+    fun setMcpRequestTimeoutSec(sec: Int) {
+        viewModelScope.launch {
+            generalSettingsRepository.setMcpRequestTimeoutSec(sec)
+        }
+    }
+
+    /** MCP 工具按需加载：开启后 MCP 工具不再逐个注册，改用 mcp_search / mcp_call 两个入口。 */
     fun setMcpLazyTools(enabled: Boolean) {
         viewModelScope.launch {
             generalSettingsRepository.setMcpLazyTools(enabled)

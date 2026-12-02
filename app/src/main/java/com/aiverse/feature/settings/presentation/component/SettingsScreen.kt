@@ -334,6 +334,7 @@ fun SettingsScreen(
     val goalMaxTokens by viewModel.goalMaxTokens.collectAsStateWithLifecycle()
     val deleteExternalWorkspaceSessions by viewModel.deleteExternalWorkspaceSessions.collectAsStateWithLifecycle()
     val mcpLazyTools by viewModel.mcpLazyTools.collectAsStateWithLifecycle()
+    val mcpRequestTimeoutSec by viewModel.mcpRequestTimeoutSec.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val welcomeEntries by viewModel.welcomeEntries.collectAsStateWithLifecycle()
     val themePresetId by viewModel.themePresetId.collectAsStateWithLifecycle()
@@ -1548,7 +1549,9 @@ fun SettingsScreen(
                     deleteExternalWorkspaceSessions = deleteExternalWorkspaceSessions,
                     onToggleDeleteExternalWorkspaceSessions = { viewModel.setDeleteExternalWorkspaceSessions(it) },
                     mcpLazyTools = mcpLazyTools,
-                    onToggleMcpLazyTools = { viewModel.setMcpLazyTools(it) }
+                    onToggleMcpLazyTools = { viewModel.setMcpLazyTools(it) },
+                    mcpRequestTimeoutSec = mcpRequestTimeoutSec,
+                    onSetMcpRequestTimeoutSec = { viewModel.setMcpRequestTimeoutSec(it) }
                 )
                 SettingsSection.Appearance -> AppearanceSettingsSection(
                     themeMode = themeMode,
