@@ -16,6 +16,7 @@ import com.aiverse.feature.agent.domain.model.AgentImage
 import com.aiverse.feature.agent.domain.model.AgentMessage
 import com.aiverse.feature.agent.domain.model.ReasoningEffort
 import com.aiverse.feature.agent.domain.model.AgentMode
+import com.aiverse.feature.agent.domain.model.id
 import com.aiverse.feature.agent.domain.notification.AgentEventInjector
 import com.aiverse.feature.agent.domain.notification.AgentNotificationCenter
 import com.aiverse.feature.agent.domain.notification.AgentNotificationKind
@@ -30,6 +31,8 @@ import com.aiverse.feature.agent.domain.prompt.SystemPromptProvider
 import com.aiverse.feature.agent.domain.provider.AIProvider
 import com.aiverse.feature.agent.domain.provider.AIResponse
 import com.aiverse.feature.agent.domain.provider.AIStreamChunk
+import com.aiverse.feature.agent.domain.provider.ProviderRequestConcurrencyLimiter
+import com.aiverse.feature.agent.domain.provider.ThinkingSignatureInvalidException
 import com.aiverse.feature.agent.domain.tool.AgentTool
 import com.aiverse.feature.agent.domain.tool.StreamingAgentTool
 import com.aiverse.feature.agent.domain.tool.ToolCall
@@ -126,6 +129,7 @@ class StatefulAgentWorkflow @Inject constructor(
     private val checkpointManager: CheckpointManager,
     private val llmCallRecordDao: LlmCallRecordDao,
     private val keyRotator: ProviderKeyRotator,
+    private val requestConcurrencyLimiter: ProviderRequestConcurrencyLimiter,
     private val agentNotificationCenter: AgentNotificationCenter,
     private val eventInjector: AgentEventInjector,
     private val fileAccess: FileAccessProvider,
@@ -341,6 +345,8 @@ class StatefulAgentWorkflow @Inject constructor(
         provider.useFullUrl = config.useFullUrl
         provider.useResponseApi = config.useResponseApi
         provider.providerId = config.id
+        provider.requestConcurrencyLimiter = requestConcurrencyLimiter
+        provider.maxConcurrentRequests = config.maxConcurrentRequests
         provider.logSessionId = sessionId
         provider.customHeaders = config.customHeaders
         val metadata = modelMetadataService.resolve(config.id, config.type, config.effectiveModel)
@@ -747,6 +753,19 @@ class StatefulAgentWorkflow @Inject constructor(
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
+                            // 签名校验失败：按官方恢复步骤清掉报错位置及其后的 thinking 快照、落库，再重发一次。
+                            if (e is ThinkingSignatureInvalidException && stream.text.isEmpty() && stream.reasoning.isEmpty()) {
+                                val (stripped, changedIds) = stripThinkingSnapshots(state.messages, e.fromMessageId)
+                                if (changedIds.isNotEmpty()) {
+                                    state = state.copy(messages = stripped)
+                                    currentContext.sessionId?.let { sid ->
+                                        runCatching { messagePersistenceUseCase.clearThinkingSnapshots(sid, changedIds) }
+                                    }
+                                    actionQueue.addLast(AgentAction.InitRequest(stripped))
+                                    callError = e.message
+                                    continue
+                                }
+                            }
                             if (!overflowRecoveryAttempted && stream.text.isEmpty() && stream.reasoning.isEmpty() && isContextOverflow(e)) {
                                 overflowRecoveryAttempted = true
                                 val recovery = contextCompactor.compactIfNeeded(state.messages, compactionProvider,
@@ -1164,6 +1183,7 @@ class StatefulAgentWorkflow @Inject constructor(
 
         var finalResponse: AIResponse? = null
         var ttfbElapsed: Long? = null
+        private var requestStartElapsed = callStartElapsed
         var retryAttempts = 0
 
         // 只记脏标记、推送时才物化字符串：中间态不再每次增量都整串复制一份（长文本流式的内存抖动根因），
@@ -1175,6 +1195,11 @@ class StatefulAgentWorkflow @Inject constructor(
 
         suspend fun onChunk(chunk: AIStreamChunk) {
             when (chunk) {
+                is AIStreamChunk.RequestQueued -> emit(AgentEvent.RequestQueued(chunk.requestsAhead))
+                AIStreamChunk.RequestStarted -> {
+                    requestStartElapsed = SystemClock.elapsedRealtime()
+                    emit(AgentEvent.RequestStarted)
+                }
                 is AIStreamChunk.TextDelta -> {
                     markTtfb()
                     text.append(chunk.text)
@@ -1226,7 +1251,7 @@ class StatefulAgentWorkflow @Inject constructor(
         }
 
         private fun markTtfb() {
-            if (ttfbElapsed == null) ttfbElapsed = SystemClock.elapsedRealtime() - callStartElapsed
+            if (ttfbElapsed == null) ttfbElapsed = SystemClock.elapsedRealtime() - requestStartElapsed
         }
 
         /** 重试/换 Key 后重放：丢弃已推送内容，避免新旧文本拼接。 */
@@ -1250,6 +1275,35 @@ class StatefulAgentWorkflow @Inject constructor(
             reasoningDirty = false
             emit(AgentEvent.ReasoningDelta(materialize(reasoning), responseMessageId))
         }
+    }
+
+    /**
+     * 清掉 [fromMessageId] 及其后所有 assistant 消息的 thinking 快照。
+     * 定位失败时清理全部（官方允许的变体）；thinking 文本本身保留，只去掉回传用的签名与快照。
+     * 来源：上游 AiCode 515dafd1。
+     */
+    private fun stripThinkingSnapshots(
+        messages: List<AgentMessage>,
+        fromMessageId: String?
+    ): Pair<List<AgentMessage>, List<String>> {
+        val start = fromMessageId
+            ?.let { id -> messages.indexOfFirst { it.id == id } }
+            ?.takeIf { it >= 0 }
+            ?: 0
+        val changedIds = mutableListOf<String>()
+        val stripped = messages.mapIndexed { index, message ->
+            if (
+                index >= start &&
+                message is AgentMessage.AssistantMessage &&
+                (message.signature.isNotEmpty() || message.thinkingBlocksJson.isNotEmpty())
+            ) {
+                changedIds.add(message.id)
+                message.copy(signature = "", thinkingBlocksJson = "")
+            } else {
+                message
+            }
+        }
+        return stripped to changedIds
     }
 
     private fun isContextOverflow(error: Throwable): Boolean {
@@ -1465,6 +1519,7 @@ class StatefulAgentWorkflow @Inject constructor(
                 reasoningEffort = ReasoningEffort.NONE.apiValue
             ).collect { chunk ->
                 when (chunk) {
+                    is AIStreamChunk.RequestQueued, AIStreamChunk.RequestStarted -> Unit
                     is AIStreamChunk.TextDelta -> {
                         streamed.append(chunk.text)
                         onDelta(chunk.text)

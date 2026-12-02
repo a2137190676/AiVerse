@@ -1,6 +1,5 @@
 package com.aiverse.feature.plugins.runtime
 
-import com.aiverse.feature.agent.domain.container.BoundedOutput
 import com.aiverse.feature.agent.domain.shizuku.ShizukuManager
 import com.aiverse.feature.agent.domain.shizuku.ShizukuState
 import com.aiverse.feature.plugins.data.PluginShizukuPermissionRepository
@@ -48,9 +47,9 @@ class PluginShizukuRunner @Inject constructor(
         }
         val timeoutMs = timeoutSeconds.coerceIn(1L, MAX_TIMEOUT_SECONDS) * 1000L
         return try {
-            val result = shizukuManager.runCommand(trimmed, timeoutMs)
-            val bounded = BoundedOutput().apply { append(result.output) }
-            PluginShizukuResult(bounded.build(), result.exitCode, bounded.truncated)
+            // 插件路径不走 AI 工具链的紧凑限幅，只受 Binder 事务上限约束（移植上游 dd29cbec）。
+            val result = shizukuManager.runCommand(trimmed, timeoutMs, maxOutputChars = PLUGIN_MAX_OUTPUT_CHARS)
+            PluginShizukuResult(result.output, result.exitCode, truncated = false)
         } catch (e: PluginShizukuException) {
             throw e
         } catch (e: CancellationException) {
@@ -62,6 +61,9 @@ class PluginShizukuRunner @Inject constructor(
 
     private companion object {
         const val MAX_COMMAND_CHARS = 4_096
+        /** 插件输出上限（字符）：Binder 事务 1MB，按 UTF-16 留出余量。 */
+        private const val PLUGIN_MAX_OUTPUT_CHARS = 400_000
+
         const val MAX_TIMEOUT_SECONDS = 1_800L
     }
 }

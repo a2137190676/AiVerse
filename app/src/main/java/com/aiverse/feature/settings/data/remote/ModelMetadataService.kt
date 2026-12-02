@@ -54,6 +54,12 @@ class ModelMetadataService @Inject constructor(
             mergeCustom(providerId, modelId, auto)
         }
 
+    /** 仅按目录/内置规则识别（不含自定义覆盖），供「手动添加模型」自动填充与重置为默认元数据。 */
+    suspend fun resolveAuto(type: ProviderType, modelId: String): ModelMetadata =
+        withContext(Dispatchers.IO) {
+            findMetadata(loadCatalog(), type, modelId) ?: default(type, modelId)
+        }
+
     /**
      * 批量解析模型元数据。优先级：自定义 > 接口自带（[fetched]，键为模型 id）> 内置目录 > 默认兜底。
      * [fetched] 是模型列表接口响应里自带的元数据，在目录匹配之后、自定义合并之前叠加，

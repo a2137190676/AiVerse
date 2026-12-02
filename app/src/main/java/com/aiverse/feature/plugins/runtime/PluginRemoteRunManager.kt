@@ -108,6 +108,7 @@ class PluginRemoteRunManager @Inject constructor(
                     val messages = prompt?.let { listOf(AgentMessage.UserMessage(content = it)) }.orEmpty()
                     provider.completeStream("", messages, emptyList()).collect { chunk ->
                         when (chunk) {
+                            is AIStreamChunk.RequestQueued, AIStreamChunk.RequestStarted -> Unit
                             is AIStreamChunk.TextDelta -> {
                                 if (chunk.messageId != null) settle(session.id, chunk.messageId)
                                 if (chunk.text.isNotEmpty()) append(session.id, chunk.text, reasoning = false)

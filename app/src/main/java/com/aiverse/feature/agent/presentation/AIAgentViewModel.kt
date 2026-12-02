@@ -1598,6 +1598,12 @@ class AIAgentViewModel @Inject constructor(
         if (id == null) null else remote[id]?.retry ?: states[id]
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    val requestQueueState: StateFlow<RequestQueueState?> = combine(
+        _currentSessionId, agentRunManager.requestQueueStates
+    ) { id, states ->
+        if (id == null) null else states[id]
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     val keySwitchState: StateFlow<KeySwitchState?> = combine(_currentSessionId, agentRunManager.keySwitchStates) { id, states ->
         if (id == null) null else states[id]
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -2924,7 +2930,7 @@ class AIAgentViewModel @Inject constructor(
      */
     private fun runResolvedCommand(resolved: ResolvedCommand, input: String, sessionId: String) {
         viewModelScope.launch {
-            agentRunManager.markCommandStarted(sessionId)
+            if (!agentRunManager.markCommandStarted(sessionId)) return@launch
             try {
                 messagePersistenceUseCase.persist(sessionId, MessageRole.USER, input)
                 sessionUseCase.touch(sessionId, messagePersistenceUseCase.nextTimestamp())

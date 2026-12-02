@@ -89,6 +89,8 @@ Keep them off by default. Enable only when you've confirmed the official direct 
 
 ## Other Options
 
+- **Maximum concurrent requests** (**since 1.0.6**): the cap on AI requests running at the same time for this vendor; the default `0` means no limit. With a positive number, excess requests wait in FIFO order and go out as slots free up. Chat, fetching and testing models, image generation and plugin-initiated requests all count toward the cap. While queued, the chat page shows "Queued; approximately N request(s) ahead"; time-to-first-token starts when a slot is actually acquired, not while waiting in the queue.
+
 ::: v-pre
 - **Custom request headers**: append custom headers to all requests of this vendor, fully overriding same-named defaults (e.g. setting `User-Agent` replaces the default UA). Values support `{{SESSION_ID}}` (current session id) and `{{API_KEY}}` (the key actually used this time) placeholders, substituted before sending. Only needed when a relay gateway validates specific headers.
 - **Custom dashboard script**: show a balance or usage card above the input box for this vendor (see [Custom Dashboard Cards](https://www.aivapp.cn/en/advanced/dashboard-cards)). Scripts live in `~/.aiverse/scripts/`, support Python, Bash and Node, and can be tested with "Run Test" in the edit page.
@@ -112,7 +114,11 @@ Switch to the "Models" tab of the edit page.
 
 **Fetch models**: tap "Fetch Models" to sync the available list from the server (auto-removal of models no longer offered can be turned off in [Preferences](https://www.aivapp.cn/en/guide/general)). Results are grouped by brand, collapsible and searchable. Each model shows capability tags: `Image` for image support, `Tools` for tool calls, `↑` followed by context length, `↓` followed by max output.
 
-**Manual add**: relay model lists are sometimes incomplete — tap + and type the model name. In the edit dialog you can also customize:
+**Manual add**: relay model lists are sometimes incomplete — tap + and type the model name.
+
+**Auto-filled from the model name** (**since 1.0.6**): after you type the full model name, the dialog waits a moment and fills in the capability toggles, window sizes and prices from the built-in capability table, so you don't have to fill everything by hand. Once you edit any field, changing the model name no longer overwrites it, so your own values are kept. The ↺ button at the right of the title bar resets the whole form to the name-based defaults at any time; an existing model starts out treated as customized and is never auto-rewritten.
+
+You can also customize the model in the edit dialog:
 
 - **Context window**: total capacity for input plus output; affects when automatic context compression kicks in.
 - **Input window**: the maximum input the model accepts, configured independently of the context window.

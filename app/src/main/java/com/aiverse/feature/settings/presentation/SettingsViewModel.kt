@@ -31,6 +31,7 @@ import com.aiverse.feature.agent.domain.container.ContainerProfile
 import com.aiverse.feature.agent.domain.container.RemoteSshConnection
 import com.aiverse.feature.agent.domain.container.RootfsSource
 import com.aiverse.feature.agent.domain.container.displayLabel
+import com.aiverse.feature.agent.domain.provider.ProviderRequestConcurrencyLimiter
 import com.aiverse.feature.agent.domain.mcp.McpConfigRepository
 import com.aiverse.feature.agent.domain.mcp.McpManager
 import com.aiverse.feature.agent.domain.mcp.McpScope
@@ -439,6 +440,7 @@ class SettingsViewModel @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val repository: AIProviderRepository,
     private val modelApiService: ModelApiService,
+    private val requestConcurrencyLimiter: ProviderRequestConcurrencyLimiter,
     private val modelMetadataService: ModelMetadataService,
     private val logSettingsRepository: LogSettingsRepository,
     private val themeSettingsRepository: ThemeSettingsRepository,
@@ -3961,8 +3963,9 @@ class SettingsViewModel @Inject constructor(
     fun fetchModels(provider: AIProviderConfig) {
         viewModelScope.launch {
             _fetchState.value = FetchState.Loading
-            modelApiService.fetchModels(provider.baseUrl, provider.firstUsableApiKey, provider.type, provider.useFullUrl, provider.customHeaders)
-                .onSuccess { result ->
+            requestConcurrencyLimiter.withPermit(provider.id, provider.maxConcurrentRequests) {
+                modelApiService.fetchModels(provider.baseUrl, provider.firstUsableApiKey, provider.type, provider.useFullUrl, provider.customHeaders)
+            }.onSuccess { result ->
                     // 先把接口自带的元数据写入 fetched 中间层（键 渠道:模型），再 resolve；
                     // resolve 内部会以「目录 < 接口 < 自定义」叠加，避免目录/默认盖掉接口声明的上下文与能力。
                     _fetchedMetadata.update { current ->
@@ -3980,6 +3983,9 @@ class SettingsViewModel @Inject constructor(
                 }
         }
     }
+
+    suspend fun resolveAutoModelMetadata(type: ProviderType, modelId: String): ModelMetadata =
+        modelMetadataService.resolveAuto(type, modelId)
 
     fun resolveModelMetadata(providerId: String, type: ProviderType, modelIds: List<String>) {
         val normalizedIds = modelIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
@@ -4037,7 +4043,9 @@ class SettingsViewModel @Inject constructor(
     fun testModel(provider: AIProviderConfig, model: String) {
         viewModelScope.launch {
             _testing.update { it + model }
-            val result = modelApiService.testModel(provider.baseUrl, provider.firstUsableApiKey, provider.type, provider.useFullUrl, provider.useResponseApi, model, provider.customHeaders)
+            val result = requestConcurrencyLimiter.withPermit(provider.id, provider.maxConcurrentRequests) {
+                modelApiService.testModel(provider.baseUrl, provider.firstUsableApiKey, provider.type, provider.useFullUrl, provider.useResponseApi, model, provider.customHeaders)
+            }
             _testResults.update { it + (model to result) }
             _testing.update { it - model }
         }
@@ -4049,7 +4057,9 @@ class SettingsViewModel @Inject constructor(
      * 测试中的行集合与结果由弹层自己按 provider+模型持有。
      */
     suspend fun runModelTest(provider: AIProviderConfig, model: String): ModelTestResult =
-        modelApiService.testModel(provider.baseUrl, provider.firstUsableApiKey, provider.type, provider.useFullUrl, provider.useResponseApi, model, provider.customHeaders)
+        requestConcurrencyLimiter.withPermit(provider.id, provider.maxConcurrentRequests) {
+            modelApiService.testModel(provider.baseUrl, provider.firstUsableApiKey, provider.type, provider.useFullUrl, provider.useResponseApi, model, provider.customHeaders)
+        }
 
     fun clearTestResults() {
         _testResults.value = emptyMap()
