@@ -749,6 +749,14 @@ fun AppNavigation(
     }
 
     fun closeDrawerThenNavigate(route: String) = closeDrawerThen { navController.navigate(route) }
+
+    // 普通侧栏菜单（收藏/设置）与浏览器一致：导航和收抽屉并行，避免先等抽屉完全收好
+    // 再切页的两段式节奏；切会话这类会重建内容的操作仍走 closeDrawerThen。
+    // 见 issue #426。
+    fun navigateFromDrawer(route: String) {
+        navController.navigate(route)
+        if (!permanentDrawer) scope.launch { drawerState.close() }
+    }
     LaunchedEffect(sidebarVisible) {
         if (sidebarVisible) agentViewModel.refreshBrowse()
     }
@@ -1082,14 +1090,17 @@ fun AppNavigation(
                 sessionsExportLauncher.launch("AiVerse-sessions-${System.currentTimeMillis()}.zip")
             },
             onNavigateToBrowser = {
-                openWorkbench(WorkbenchPaneKind.BROWSER)
-                if (!permanentDrawer) scope.launch { drawerState.close() }
+                if (expanded) {
+                    openWorkbench(WorkbenchPaneKind.BROWSER)
+                } else {
+                    navigateFromDrawer("browser")
+                }
             },
             onOpenFavorites = {
-                closeDrawerThenNavigate("favorites")
+                navigateFromDrawer("favorites")
             },
             onNavigateToSettings = {
-                closeDrawerThenNavigate("settings")
+                navigateFromDrawer("settings")
             },
             searchQuery = chatSearchQuery,
             searchState = chatSearchState,
