@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aiverse.core.ui.ExpandableChevronIcon
 import com.aiverse.R
 import com.aiverse.core.theme.Brand
 import com.aiverse.core.theme.LocalUIDensityTokens
