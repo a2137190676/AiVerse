@@ -949,7 +949,7 @@ export default defineConfig({
   lastUpdated: true,
   sitemap: { hostname: 'https://www.aivapp.cn' },
   head: [
-    ['link', { rel: 'icon', href: '/logo.png', type: 'image/png' }],
+    ['link', { rel: 'icon', href: '/favicon.ico', type: 'image/x-icon' }],
     ['link', { rel: 'stylesheet', href: '/custom.css?v=9' }],
     ['script', { src: '/site-enhance2.js' }]
   ],

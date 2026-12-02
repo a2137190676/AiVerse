@@ -13,7 +13,8 @@ hero:
   text: AI Coding Tool & Mobile Workstation on Your Phone
   tagline: No computer needed — write, debug and commit entirely from your phone. A built-in Linux container and terminal let the AI Agent read/write files, run shell commands and execute builds on its own, with Git, MCP, remote SSH and a full model ecosystem.
   image:
-    src: /logo.png
+    light: /logo-light.png
+    dark: /logo-dark.png
     alt: AiVerse
   actions:
     - theme: brand
