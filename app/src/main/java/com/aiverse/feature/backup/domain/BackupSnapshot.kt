@@ -51,8 +51,10 @@ data class BackupSnapshot(
     val compactionThresholdPercent: Int = 90,
     val sendFileMaxSizeMb: Int = 100,
     val deleteExternalWorkspaceSessions: Boolean = false,
-    /** 「MCP 工具按需加载（实验）」开关；旧备份无此字段时回退 false（关闭）。 */
+    /** 「MCP 工具按需加载」开关；旧备份无此字段时回退 false（关闭）。 */
     val mcpLazyTools: Boolean = false,
+    /** MCP 请求超时（秒）；旧备份无此字段时回退 60。 */
+    val mcpRequestTimeoutSec: Int = 60,
     val logLevel: String? = null,
     val visionProviderId: String = "",
     val visionModel: String = "",
@@ -127,8 +129,10 @@ data class BackupMetadata(
     val compactionThresholdPercent: Int = 90,
     val sendFileMaxSizeMb: Int = 100,
     val deleteExternalWorkspaceSessions: Boolean = false,
-    /** 「MCP 工具按需加载（实验）」开关；旧备份无此字段时回退 false（关闭）。 */
+    /** 「MCP 工具按需加载」开关；旧备份无此字段时回退 false（关闭）。 */
     val mcpLazyTools: Boolean = false,
+    /** MCP 请求超时（秒）；旧备份无此字段时回退 60。 */
+    val mcpRequestTimeoutSec: Int = 60,
     val logLevel: String? = null,
     val visionProviderId: String = "",
     val visionModel: String = "",
@@ -256,6 +260,7 @@ fun BackupSnapshot.toMetadata() = BackupMetadata(
     sendFileMaxSizeMb = sendFileMaxSizeMb,
     deleteExternalWorkspaceSessions = deleteExternalWorkspaceSessions,
     mcpLazyTools = mcpLazyTools,
+    mcpRequestTimeoutSec = mcpRequestTimeoutSec,
     logLevel = logLevel,
     visionProviderId = visionProviderId,
     visionModel = visionModel,

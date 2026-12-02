@@ -70,6 +70,8 @@ internal fun GeneralSettingsSection(
     onSetMaxSubagentRunning: (Int) -> Unit,
     deleteExternalWorkspaceSessions: Boolean,
     onToggleDeleteExternalWorkspaceSessions: (Boolean) -> Unit,
+    mcpRequestTimeoutSec: Int,
+    onSetMcpRequestTimeoutSec: (Int) -> Unit,
     mcpLazyTools: Boolean,
     onToggleMcpLazyTools: (Boolean) -> Unit
 ) {
@@ -82,6 +84,7 @@ internal fun GeneralSettingsSection(
     var editingGoalMaxTurns by remember { mutableStateOf(false) }
     var editingGoalMaxTokens by remember { mutableStateOf(false) }
     var editingMaxSubagentRunning by remember { mutableStateOf(false) }
+    var editingMcpRequestTimeout by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -224,6 +227,20 @@ internal fun GeneralSettingsSection(
         SettingsGroup {
             SettingsRow(
                 icon = null,
+                title = stringResource(R.string.settings_mcp_request_timeout),
+                subtitle = stringResource(R.string.settings_mcp_request_timeout_desc),
+                onClick = { editingMcpRequestTimeout = true },
+                trailing = {
+                    Text(
+                        text = timeoutLabel(mcpRequestTimeoutSec),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.semanticColors.subtleText
+                    )
+                }
+            )
+            SettingsDivider()
+            SettingsRow(
+                icon = null,
                 title = stringResource(R.string.settings_mcp_lazy_tools),
                 subtitle = stringResource(R.string.settings_mcp_lazy_tools_desc),
                 trailing = {
@@ -345,6 +362,20 @@ internal fun GeneralSettingsSection(
                 editingMaxNetworkRetries = false
             },
             onDismiss = { editingMaxNetworkRetries = false }
+        )
+    }
+
+    if (editingMcpRequestTimeout) {
+        NumberInputDialog(
+            title = stringResource(R.string.settings_mcp_request_timeout),
+            initialValue = mcpRequestTimeoutSec,
+            hint = stringResource(R.string.settings_mcp_request_timeout_input_hint),
+            maxValue = 3600,
+            onConfirm = {
+                onSetMcpRequestTimeoutSec(it)
+                editingMcpRequestTimeout = false
+            },
+            onDismiss = { editingMcpRequestTimeout = false }
         )
     }
 

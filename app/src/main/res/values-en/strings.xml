@@ -261,7 +261,10 @@
     <string name="settings_percent_value">%1$d%%</string>
     <string name="settings_compaction_threshold_input_hint">Integer percentage between 1 and 100</string>
     <string name="settings_general_tools">Tools</string>
-    <string name="settings_mcp_lazy_tools">MCP lazy tool loading (experimental)</string>
+    <string name="settings_mcp_request_timeout">MCP request timeout</string>
+    <string name="settings_mcp_request_timeout_desc">Timeout for MCP network requests and connections; stdio uses at least 120s</string>
+    <string name="settings_mcp_request_timeout_input_hint">Seconds; 0 means unlimited, max 3600</string>
+    <string name="settings_mcp_lazy_tools">MCP lazy tool loading</string>
     <string name="settings_mcp_lazy_tools_desc">Expose only search/call entries when tools are many; built-in tools unaffected. Off by default.</string>
     <string name="settings_sendfile_max_size">sendFile max file size</string>
     <string name="settings_sendfile_max_size_desc">Per-file size cap; exceeding it fails the whole batch</string>

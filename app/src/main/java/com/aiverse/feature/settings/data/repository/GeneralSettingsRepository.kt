@@ -56,7 +56,10 @@ class GeneralSettingsRepository @Inject constructor(
         val GOAL_MAX_TURNS_KEY = intPreferencesKey("goal_max_turns")
         val GOAL_MAX_TOKENS_KEY = intPreferencesKey("goal_max_tokens")
         val DELETE_EXTERNAL_WORKSPACE_SESSIONS_KEY = booleanPreferencesKey("delete_external_workspace_sessions")
-        /** 「MCP 工具按需加载（实验）」：开启后 MCP 工具不逐个注册，只提供 mcp_search / mcp_call 两个入口。 */
+        /** MCP 请求超时（秒）：0 表示不限制，范围 0..3600。 */
+        val MCP_REQUEST_TIMEOUT_SEC_KEY = intPreferencesKey("mcp_request_timeout_sec")
+
+        /** 「MCP 工具按需加载」：开启后 MCP 工具不逐个注册，只提供 mcp_search / mcp_call 两个入口。 */
         val MCP_LAZY_TOOLS_KEY = booleanPreferencesKey("mcp_lazy_tools")
         /** 「提示词」页使用说明公告已展示内容的哈希；无值或与当前内容哈希不一致时重新弹出。 */
         val PROMPTS_ANNOUNCEMENT_SHOWN_HASH_KEY = stringPreferencesKey("prompts_announcement_shown_hash")
@@ -68,6 +71,12 @@ class GeneralSettingsRepository @Inject constructor(
 
         /** 上一次计入启动天数的本地日期（ISO yyyy-MM-dd），用于去重。 */
         val LAST_LAUNCH_DAY_KEY = stringPreferencesKey("last_launch_day")
+
+        /** MCP 请求超时默认 60 秒。 */
+        const val DEFAULT_MCP_REQUEST_TIMEOUT_SEC = 60
+
+        /** MCP 请求超时上限（秒）。 */
+        const val MAX_MCP_REQUEST_TIMEOUT_SEC = 3600
 
         /** 首字超时默认 5 分钟，与原硬编码值一致。 */
         const val DEFAULT_FIRST_BYTE_TIMEOUT_SEC = 300
@@ -289,7 +298,25 @@ class GeneralSettingsRepository @Inject constructor(
     /** 移除外部工作区前读取一次该偏好。 */
     suspend fun deleteExternalWorkspaceSessions(): Boolean = deleteExternalWorkspaceSessionsFlow.first()
 
-    /** 「MCP 工具按需加载（实验）」；默认关闭（关闭时行为与逐个注册完全一致）。 */
+    /** MCP 请求超时（秒）；0 表示不限制，默认 60，范围 0..3600。 */
+    val mcpRequestTimeoutSecFlow: Flow<Int> = context.generalDataStore.data.map {
+        (it[MCP_REQUEST_TIMEOUT_SEC_KEY] ?: DEFAULT_MCP_REQUEST_TIMEOUT_SEC)
+            .coerceIn(0, MAX_MCP_REQUEST_TIMEOUT_SEC)
+    }
+
+    suspend fun setMcpRequestTimeoutSec(sec: Int) {
+        context.generalDataStore.edit {
+            it[MCP_REQUEST_TIMEOUT_SEC_KEY] = sec.coerceIn(0, MAX_MCP_REQUEST_TIMEOUT_SEC)
+        }
+    }
+
+    /** 连接 MCP server 前读取一次请求超时（秒）。 */
+    suspend fun mcpRequestTimeoutSecSnapshot(): Int = mcpRequestTimeoutSecFlow.first()
+
+    /** 从备份还原 MCP 请求超时。 */
+    suspend fun restoreMcpRequestTimeoutSec(sec: Int) = setMcpRequestTimeoutSec(sec)
+
+    /** 「MCP 工具按需加载」；默认关闭（关闭时行为与逐个注册完全一致）。 */
     val mcpLazyToolsFlow: Flow<Boolean> =
         context.generalDataStore.data.map { it[MCP_LAZY_TOOLS_KEY] ?: false }
 

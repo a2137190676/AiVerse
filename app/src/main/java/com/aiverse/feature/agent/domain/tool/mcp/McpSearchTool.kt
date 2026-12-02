@@ -17,7 +17,7 @@ import kotlinx.serialization.json.putJsonArray
 import javax.inject.Inject
 
 /**
- * MCP 工具按需加载（实验）开启时的元工具：搜索已连接 MCP server 提供的工具。
+ * MCP 工具按需加载开启时的元工具：搜索已连接 MCP server 提供的工具。
  *
  * 开启按需加载后，MCP 工具不再逐个注册进 [com.aiverse.feature.agent.domain.tool.ToolRegistry]，
  * 模型侧只看到 [McpSearchTool] / [McpCallTool] 两个入口。先用本工具按关键字找到目标工具

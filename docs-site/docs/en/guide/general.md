@@ -69,11 +69,15 @@ The number of exponential-backoff retries after a network request fails (not cou
 
 ## Tools
 
+**MCP request timeout** (60 seconds by default, accepts an integer from 0 to 3600)
+
+Controls MCP network requests and the connection phase. HTTP initialize, tools/list, tools/call, and notifications are all bounded by this limit; on timeout the call fails and the underlying connection is released instead of hanging in "running" forever. stdio keeps at least 120 seconds because the first launch may need to download dependencies; values below 120 are treated as 120. Entering 0 means unlimited; changes reconnect automatically.
+
 **sendFile per-file limit** (100MB by default, accepts an integer greater than 0)
 
 The maximum size allowed for a single file when the AI sends a file to the chat area with `sendFile`. Files over the limit are not sent, and the AI receives the reason for the failure. Increasing the limit allows larger files, but a single file is first copied into the app's private directory before being shown, so very large files may consume considerable storage.
 
-**MCP on-demand tool loading** (experimental, disabled by default)
+**MCP on-demand tool loading** (disabled by default)
 
 Changes how MCP tools are offered to the model when a server exposes many of them. When enabled, only two entries are given to the model — one to **search** the available tools and one to **call** one by name — instead of listing every tool up front, which keeps them out of the context window until they're actually needed. Built-in tools are unaffected. With few tools there's little benefit, so leave it off unless a server's tool list is large enough to crowd the context.
 

@@ -12,6 +12,8 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.InterruptedIOException
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -29,7 +31,9 @@ class StreamableHttpTransport(
     private val client: OkHttpClient,
     private val extraHeaders: Map<String, String> = emptyMap(),
     private val authorizationProvider: (() -> String?)? = null,
-    private val json: Json = DEFAULT_JSON
+    private val json: Json = DEFAULT_JSON,
+    /** 单次 HTTP 请求总超时（毫秒）；0 表示不限制。 */
+    private val timeoutMs: Long = 0L
 ) : McpTransport {
 
     private companion object {
@@ -45,6 +49,14 @@ class StreamableHttpTransport(
 
     private val idCounter = AtomicLong(0)
 
+    /** 当前传输专用的 client：只覆写 callTimeout，其余连接池/超时沿用全局配置。 */
+    private val callClient: OkHttpClient =
+        if (timeoutMs > 0) {
+            client.newBuilder().callTimeout(timeoutMs, TimeUnit.MILLISECONDS).build()
+        } else {
+            client
+        }
+
     @Volatile
     private var sessionId: String? = null
 
@@ -56,27 +68,31 @@ class StreamableHttpTransport(
             FileLogger.d(TAG, "→ [$method] id=$id")
 
             val httpReq = buildRequest(bodyJson)
-            client.newCall(httpReq).execute().use { resp ->
-                // 会话 id 在首个响应（initialize）里下发，记下供后续请求复用。
-                resp.header("Mcp-Session-Id")?.let { if (it.isNotBlank()) sessionId = it }
+            try {
+                callClient.newCall(httpReq).execute().use { resp ->
+                    // 会话 id 在首个响应（initialize）里下发，记下供后续请求复用。
+                    resp.header("Mcp-Session-Id")?.let { if (it.isNotBlank()) sessionId = it }
 
-                if (resp.code == 401) {
-                    throw McpAuthRequiredException(WwwAuthenticateParser.parse(resp.header("WWW-Authenticate")))
-                }
-                if (!resp.isSuccessful) {
-                    throw McpException(message = "HTTP ${resp.code} 调用 $method 失败: ${resp.message}")
-                }
+                    if (resp.code == 401) {
+                        throw McpAuthRequiredException(WwwAuthenticateParser.parse(resp.header("WWW-Authenticate")))
+                    }
+                    if (!resp.isSuccessful) {
+                        throw McpException(message = "HTTP ${resp.code} 调用 $method 失败: ${resp.message}")
+                    }
 
-                val contentType = resp.header("Content-Type").orEmpty()
-                val rawJson = if (contentType.contains("text/event-stream", ignoreCase = true)) {
-                    extractSseJson(resp.body?.charStream()?.buffered())
-                        ?: throw McpException(message = "SSE 响应中未找到 $method 的数据")
-                } else {
-                    resp.body?.string()
-                        ?: throw McpException(message = "$method 响应体为空")
-                }
+                    val contentType = resp.header("Content-Type").orEmpty()
+                    val rawJson = if (contentType.contains("text/event-stream", ignoreCase = true)) {
+                        extractSseJson(resp.body?.charStream()?.buffered())
+                            ?: throw McpException(message = "SSE 响应中未找到 $method 的数据")
+                    } else {
+                        resp.body?.string()
+                            ?: throw McpException(message = "$method 响应体为空")
+                    }
 
-                parseAndValidate(rawJson, id, method)
+                    parseAndValidate(rawJson, id, method)
+                }
+            } catch (e: InterruptedIOException) {
+                throw McpException(message = "[$method] MCP 请求超时（${timeoutMs}ms）", cause = e)
             }
         }
 
@@ -84,11 +100,15 @@ class StreamableHttpTransport(
         val payload = JsonRpcNotification(method = method, params = params)
         val bodyJson = json.encodeToString(JsonRpcNotification.serializer(), payload)
         FileLogger.d(TAG, "→ notify [$method]")
-        client.newCall(buildRequest(bodyJson)).execute().use { resp ->
-            // 通知按 spec 服务端通常返回 202 且无 body；非 2xx 仅记日志，不阻断流程。
-            if (!resp.isSuccessful) {
-                FileLogger.w(TAG, "通知 $method 返回 HTTP ${resp.code}")
+        try {
+            callClient.newCall(buildRequest(bodyJson)).execute().use { resp ->
+                // 通知按 spec 服务端通常返回 202 且无 body；非 2xx 仅记日志，不阻断流程。
+                if (!resp.isSuccessful) {
+                    FileLogger.w(TAG, "通知 $method 返回 HTTP ${resp.code}")
+                }
             }
+        } catch (e: InterruptedIOException) {
+            throw McpException(message = "[$method] MCP 通知超时（${timeoutMs}ms）", cause = e)
         }
     }
 

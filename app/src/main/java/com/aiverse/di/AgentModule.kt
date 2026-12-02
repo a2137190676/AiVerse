@@ -485,7 +485,7 @@ object AgentModule {
             register("manageSkill", manageSkillTool)
             register("askUserQuestion", askUserQuestionTool)
             register("manageMcp", manageMcpTool)
-            // MCP 元工具：按需加载（实验）开启时作为唯一的 MCP 入口；始终注册，顺序固定。
+            // MCP 元工具：按需加载开启时作为唯一的 MCP 入口；始终注册，顺序固定。
             register("mcp_search", mcpSearchTool)
             register("mcp_call", mcpCallTool)
             register("websearch", webSearchTool)

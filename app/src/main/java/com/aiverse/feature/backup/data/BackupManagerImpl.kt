@@ -453,6 +453,7 @@ class BackupManagerImpl @Inject constructor(
         sendFileMaxSizeMb = if (options.appSettings) generalSettingsRepository.sendFileMaxSizeMbSnapshot() else 100,
         deleteExternalWorkspaceSessions = if (options.appSettings) generalSettingsRepository.deleteExternalWorkspaceSessionsSnapshot() else false,
         mcpLazyTools = if (options.appSettings) generalSettingsRepository.mcpLazyToolsSnapshot() else false,
+        mcpRequestTimeoutSec = if (options.appSettings) generalSettingsRepository.mcpRequestTimeoutSecSnapshot() else 60,
         logLevel = if (options.appSettings) logSettingsRepository.snapshot() else null,
         visionProviderId = if (options.appSettings) visionModelSettingsRepository.getVisionProviderId() else "",
         visionModel = if (options.appSettings) visionModelSettingsRepository.getVisionModel() else "",
@@ -1120,6 +1121,7 @@ class BackupManagerImpl @Inject constructor(
             generalSettingsRepository.restoreSendFileMaxSizeMb(meta.sendFileMaxSizeMb)
             generalSettingsRepository.restoreDeleteExternalWorkspaceSessions(meta.deleteExternalWorkspaceSessions)
             generalSettingsRepository.restoreMcpLazyTools(meta.mcpLazyTools)
+            generalSettingsRepository.restoreMcpRequestTimeoutSec(meta.mcpRequestTimeoutSec)
             logSettingsRepository.restore(meta.logLevel)
             if (meta.visionProviderId.isNotBlank() || meta.visionModel.isNotBlank()) {
                 visionModelSettingsRepository.setVisionModel(meta.visionProviderId, meta.visionModel)

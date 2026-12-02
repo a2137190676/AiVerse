@@ -70,6 +70,10 @@ Some remote services require OAuth authorization (returning 401 on connect and s
 
 stdio servers need to run inside a container: in local mode they run on the current container, and in remote SSH mode they run on the "default container". After switching containers, all stdio servers disconnect automatically and reconnect with the new container; HTTP servers are unaffected.
 
+## Request Timeout
+
+**MCP request timeout** under Settings → Preferences → Tools defaults to 60 seconds, accepts 0–3600, and 0 means unlimited. It bounds HTTP initialize, tools/list, tools/call, notifications, and the connection phase; on timeout the call fails and releases the underlying connection instead of leaving the round stuck in "running". stdio keeps at least 120 seconds because the first launch may download dependencies; 0 still means unlimited. Connected servers reconnect automatically after the setting changes.
+
 ## Tool Management
 
 After connecting successfully, the "Tools" tab on the edit page lists all the tools this server provides, one card per tool, showing its description and parameter names.
@@ -82,9 +86,9 @@ After connecting successfully, the "Tools" tab on the edit page lists all the to
 
 The log button in the top-right corner of the edit page jumps to the "Logs" page and filters by this server name automatically, which is useful for troubleshooting connection failures.
 
-## On-Demand Tool Loading (Experimental)
+## On-Demand Tool Loading
 
-"Settings → Preferences → Tools → **On-demand MCP tool loading (experimental)**" is off by default. When off, behavior is exactly the same as before: every MCP tool appears directly in the AI's tool list.
+"Settings → Preferences → Tools → **On-demand MCP tool loading**" is off by default. When off, behavior is exactly the same as before: every MCP tool appears directly in the AI's tool list.
 
 With many servers and many tools, dozens or even hundreds of tool definitions eat a lot of context. After turning this switch on, MCP tools are no longer listed individually; only two built-in entry points are kept (always available, not counted toward the tool number):
 

@@ -261,7 +261,10 @@
     <string name="settings_percent_value">%1$d%%</string>
     <string name="settings_compaction_threshold_input_hint">填 1-100 的整数百分比</string>
     <string name="settings_general_tools">工具</string>
-    <string name="settings_mcp_lazy_tools">MCP 工具按需加载（实验）</string>
+    <string name="settings_mcp_request_timeout">MCP 请求超时</string>
+    <string name="settings_mcp_request_timeout_desc">MCP 出网请求与连接超时；stdio 最低 120 秒</string>
+    <string name="settings_mcp_request_timeout_input_hint">单位秒，0 表示不限制，最大 3600</string>
+    <string name="settings_mcp_lazy_tools">MCP 工具按需加载</string>
     <string name="settings_mcp_lazy_tools_desc">工具较多时只提供搜索/调用两个入口，减少上下文；内置工具不受影响。默认关闭。</string>
     <string name="settings_sendfile_max_size">sendFile 单文件上限</string>
     <string name="settings_sendfile_max_size_desc">单个文件大小上限，超过则整批发送失败</string>
