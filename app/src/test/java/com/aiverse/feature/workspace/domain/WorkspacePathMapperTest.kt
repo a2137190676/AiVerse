@@ -54,9 +54,11 @@ class WorkspacePathMapperTest {
         // expandHome 保持真实展开语义，让 toHostFile 里的 ~ 前缀与生产行为一致
         every { pathHomeResolver.expandHome(any()) } answers {
             val p = firstArg<String>()
+            // 不能在 mock answer 里再调同一个 mock：MockK 的 stdObjectAnswer 只允许
+            // equals/hashCode/toString，嵌套调用会抛 MockKException（CI 回归）。
             when {
-                p == "~" -> pathHomeResolver.home()
-                p.startsWith("~/") -> pathHomeResolver.home().trimEnd('/') + p.removePrefix("~")
+                p == "~" -> home
+                p.startsWith("~/") -> home.trimEnd('/') + p.removePrefix("~")
                 else -> p
             }
         }
