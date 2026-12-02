@@ -1511,9 +1511,9 @@ class SettingsViewModel @Inject constructor(
                     containerSettingsRepository.activeProfileIdFlow,
                     containerSettingsRepository.customProfilesFlow
                 ) { id, profiles ->
+                    // 激活 id 找不到对应 profile 时按本地内置容器处理；不要回退列表首项，
+                    // 否则列表首项若是远程 profile 会把本地模式误切成 REMOTE_SSH。
                     val profile = profiles.firstOrNull { it.id == id }
-                        ?: ContainerProfile.BUILTIN_ALPINE.takeIf { id == ContainerProfile.BUILTIN_ID }
-                        ?: profiles.firstOrNull()
                         ?: ContainerProfile.BUILTIN_ALPINE
                     if (profile.rootfsSource is RootfsSource.RemoteSsh) {
                         ExecutionMode.REMOTE_SSH

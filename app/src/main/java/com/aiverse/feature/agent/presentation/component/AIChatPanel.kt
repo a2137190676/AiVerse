@@ -1946,10 +1946,15 @@ fun AIChatPanel(
     // 内置 Alpine 等本地 rootfs 永远不显示这一行；只有 RemoteSsh 才渲染。
     val activeProfileId = settingsViewModel?.activeProfileId?.collectAsStateWithLifecycle()?.value
     val allProfiles = settingsViewModel?.profiles?.collectAsStateWithLifecycle()?.value.orEmpty()
+    // 激活 id 在列表中找不到时按本地内置容器处理，绝不回退到列表第一项：列表首项可能是用户
+    // 建的自定义远程 profile，回退过去会让本地模式凭空渲染远程顶栏（#414 回归）。
     val activeProfile = allProfiles.firstOrNull { it.id == activeProfileId }
-        ?: ContainerProfile.BUILTIN_ALPINE.takeIf { activeProfileId == ContainerProfile.BUILTIN_ID }
-        ?: allProfiles.firstOrNull()
-    val isRemote = activeProfile?.rootfsSource is RootfsSource.RemoteSsh
+        ?: ContainerProfile.BUILTIN_ALPINE
+    val isRemote = activeProfile.rootfsSource is RootfsSource.RemoteSsh
+    // 顶栏「SSH + TokenStats」只在远程 profile 且连接真正建立后显示。远程未连接时由消息区的
+    // RemoteConnectingPlaceholder 承担提示，避免空会话/本地模式顶部常驻一条「SSH: 未连接」。
+    val showRemoteStatus = isRemote &&
+        connectionState == com.aiverse.feature.agent.domain.container.ConnectionState.CONNECTED
 
     val markdownImageTransformer = remember(viewModel.fileAccess) {
         MarkdownImageTransformer(viewModel.fileAccess)
@@ -2502,7 +2507,7 @@ fun AIChatPanel(
                 onNavigateToBrowser = onNavigateToBrowser,
                 currentMode = currentMode,
                 onToggleMode = { viewModel.setSessionMode(it) },
-                connectionState = connectionState?.takeIf { isRemote },
+                connectionState = connectionState?.takeIf { showRemoteStatus },
                 showMenuButton = showMenuButton,
                 terminalActive = terminalActive,
                 gitActive = gitActive,
