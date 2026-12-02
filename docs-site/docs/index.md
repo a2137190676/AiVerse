@@ -13,7 +13,7 @@ hero:
   text: 手机上的 AI 编程工具与移动工作站
   tagline: 无需电脑，在手机上即可完成从写代码、调试到提交的完整开发流程。内置 Linux 容器与终端，AI Agent 可自主读写文件、执行 Shell 命令与运行构建，还支持 Git、MCP、远程 SSH 与完整模型生态。
   image:
-    light: /logo.png
+    light: /logo-light.png
     dark: /logo-dark.png
     alt: AiVerse
   actions:

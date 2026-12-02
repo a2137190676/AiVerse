@@ -74,6 +74,8 @@ logo_light = on_square(512, 0.86)
 logo_dark = recolor(logo_light, DARK_NAVY, DARK_INK)
 save(logo_light, ROOT / "docs-site/docs/public/logo.png")
 save(logo_light, ROOT / "docs-site/docs/public/logo.webp")
+save(logo_light, ROOT / "docs-site/docs/public/logo-light.png")
+save(logo_light, ROOT / "docs-site/docs/public/logo-light.webp")
 save(logo_dark, ROOT / "docs-site/docs/public/logo-dark.png")
 save(logo_dark, ROOT / "docs-site/docs/public/logo-dark.webp")
 
