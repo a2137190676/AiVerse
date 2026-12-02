@@ -1469,12 +1469,15 @@ private fun FileBrowserTab(
         }
     }
     // 搜索过滤后的可见节点：SSH 根递归搜索用异步结果，其余只按名称过滤当前可见节点。
-    val visibleNodes = if (remoteSearchActive) {
-        remoteSearchHits
-    } else {
-        browseNodes.filter { node ->
-            searchQuery.isBlank() || node.displayName.contains(searchQuery, ignoreCase = true)
-        }
+    // 「显示隐藏文件」同时作用于目录树与 SSH 搜索结果；路径中任一段以点开头即视为隐藏，
+    // 这样已展开的隐藏目录里的子项也不会漏出来。
+    fun isHiddenNode(node: FileTreeNode): Boolean = node.path
+        .split('/')
+        .any { it.length > 1 && it.startsWith(".") }
+    val searchNodes = if (remoteSearchActive) remoteSearchHits else browseNodes
+    val visibleNodes = searchNodes.filter { node ->
+        (fileTreePrefs.showHiddenFiles || !isHiddenNode(node)) &&
+            (searchQuery.isBlank() || node.displayName.contains(searchQuery, ignoreCase = true))
     }
     // 多选「全选/取消全选」：对当前可见的所有文件（非目录）切换选择
     fun toggleSelectAll() {

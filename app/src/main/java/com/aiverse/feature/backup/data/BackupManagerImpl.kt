@@ -341,6 +341,9 @@ class BackupManagerImpl @Inject constructor(
                 TarArchiveOutputStream(gz).use { tar ->
                     tar.setLongFileMode(TarArchiveOutputStream.LONGFILE_GNU)
                     writeMetadataEntry(tar, buildMetadata(options))
+                    if (options.providers) {
+                        writeProviderScriptEntries(tar)
+                    }
                     if (options.workspaceFiles) {
                         writeWorkspaceEntries(tar)
                     }
@@ -525,6 +528,60 @@ class BackupManagerImpl @Inject constructor(
         } finally {
             tmp.delete()
         }
+    }
+
+    // ── 供应商自定义面板脚本备份 ──────────────────────────────
+
+    /** 本地 `~/.aiverse/scripts` 目录；本地容器内由 proot 绑定到宿主机 filesDir/aiverse/scripts。 */
+    private val providerScriptsDir: File
+        get() = File(containerInstaller.aiverseDir, "scripts")
+
+    /**
+     * 把供应商配置里的 dashboardScriptPath 解析成 `~/.aiverse/scripts` 下的真实文件。
+     * 解析规则与 `ProviderDashboardRunner` 保持一致：支持纯文件名、`scripts/`、`.aiverse/scripts/`、
+     * `~/...` 和绝对路径；绝对路径必须落在 `.aiverse/scripts` 下。工作区等外部路径不重复打包，
+     * 交给工作区文件备份处理。
+     */
+    private fun resolveReferencedProviderScript(rawPath: String): File? {
+        val raw = rawPath.trim()
+        if (raw.isBlank()) return null
+        val relative = when {
+            raw.startsWith("~/.aiverse/scripts/") -> raw.removePrefix("~/.aiverse/scripts/")
+            raw.startsWith(".aiverse/scripts/") -> raw.removePrefix(".aiverse/scripts/")
+            raw.startsWith("scripts/") -> raw.removePrefix("scripts/")
+            raw.startsWith("/") -> raw.substringAfter("/.aiverse/scripts/", "")
+            else -> raw
+        }
+        if (relative.isBlank()) return null
+        val scriptsRoot = providerScriptsDir.canonicalFile
+        val script = File(scriptsRoot, relative).canonicalFile
+        // 防路径穿越：解析后必须仍在 ~/.aiverse/scripts 内，且必须是真实存在的文件。
+        if (!script.path.startsWith(scriptsRoot.path + File.separator)) return null
+        if (!script.isFile || script.length() == 0L) return null
+        return script
+    }
+
+    /** 第二遍：只把被供应商配置引用的脚本写入 tar，未引用的脚本不打包。 */
+    private fun writeProviderScriptEntries(tar: TarArchiveOutputStream) {
+        val scriptsRoot = providerScriptsDir.canonicalFile
+        aiProviderDao.getAllProvidersOnce()
+            .mapNotNull { resolveReferencedProviderScript(it.dashboardScriptPath) }
+            .distinctBy { it.canonicalPath }
+            .forEach { file ->
+                val rel = file.relativeTo(scriptsRoot).invariantSeparatorsPath
+                writeTarFileEntry(tar, "$PROVIDER_SCRIPT_PREFIX$rel", file)
+            }
+    }
+
+    private fun restoreProviderScriptEntry(tar: TarArchiveInputStream, name: String): Boolean {
+        val relative = name.removePrefix(PROVIDER_SCRIPT_PREFIX)
+        if (relative.isBlank()) return false
+        val scriptsRoot = providerScriptsDir.canonicalFile
+        val target = File(scriptsRoot, relative).canonicalFile
+        if (!target.path.startsWith(scriptsRoot.path + File.separator)) return false
+        target.parentFile?.mkdirs()
+        FileOutputStream(target).use { out -> tar.copyTo(out) }
+        return true
     }
 
     // ── 工作区文件备份 ──────────────────────────────────────────
@@ -860,6 +917,8 @@ class BackupManagerImpl @Inject constructor(
                         if (restoreCustomPromptEntry(tar, entry.name)) stats += RestoreStats(customPrompts = 1)
                     } else if (entry.name.startsWith(MEDIA_PREFIX)) {
                         if (restoreMediaEntry(tar, entry.name)) stats += RestoreStats(mediaFiles = 1)
+                    } else if (entry.name.startsWith(PROVIDER_SCRIPT_PREFIX)) {
+                        if (restoreProviderScriptEntry(tar, entry.name)) stats += RestoreStats(providerScripts = 1)
                     } else if (entry.name.startsWith(SETTINGS_PREFIX)) {
                         if (restoreSettingsEntry(tar, entry.name)) {
                             stats += RestoreStats(settingsFiles = 1)
@@ -1523,6 +1582,8 @@ class BackupManagerImpl @Inject constructor(
         const val PLUGIN_PREFIX = "plugins/"
         const val CUSTOM_PROMPT_PREFIX = "customPrompts/"
         const val MEDIA_PREFIX = "media/"
+        /** 供应商自定义面板引用的本地脚本，按 `~/.aiverse/scripts` 下的相对路径入包。 */
+        const val PROVIDER_SCRIPT_PREFIX = "providerScripts/"
         const val FILE_GIT_CREDENTIALS = "credentials/git-credentials"
         /** 本地设置文件：DataStore / SharedPreferences / 插件注册表 / 插件数据，整体入包。 */
         const val SETTINGS_PREFIX = "settings/"
