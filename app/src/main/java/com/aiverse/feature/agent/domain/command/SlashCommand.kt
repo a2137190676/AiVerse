@@ -106,6 +106,12 @@ interface SlashCommandContext {
     /** /export —— 把当前会话全量消息导出为 Markdown 文件落到工作区导出目录。 */
     fun exportCurrentSession()
 
+    /**
+     * /result —— 插入任务结果卡片。[rawArgs] 为空时汇总最近一轮，`all` 时汇总整个会话；
+     * 其他参数提示用法。
+     */
+    fun showTaskResult(rawArgs: String)
+
     /** /git 子命令：把仓库协作操作指令转交 agent 回合执行。[instruction] 为组装好的指令正文。 */
     fun runGitAction(instruction: String)
 }

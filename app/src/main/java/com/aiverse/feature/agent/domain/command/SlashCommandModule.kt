@@ -54,6 +54,10 @@ abstract class SlashCommandModule {
 
     @Binds
     @IntoSet
+    abstract fun bindResultCommandHandler(handler: ResultCommandHandler): ActionCommandHandler
+
+    @Binds
+    @IntoSet
     abstract fun bindTerminalHandler(handler: TerminalHandler): ActionCommandHandler
 
     @Binds

@@ -112,6 +112,7 @@ Conversation and goals:
 -   `/schedule`: create, list, enable, disable, or delete scheduled tasks; see [Scheduled Tasks](#scheduled-tasks-schedule).
 -   `/new`: start a new blank session.
 -   `/export`: export the current session as a Markdown file.
+-   `/result`: insert a task result card summarizing the latest round's file changes (new / modified, with an expandable list) and failed tool calls; `/result all` shows the whole session's cumulative result, deduplicated by path. The card is only inserted when this command is used, shows a lightweight notice when there are no file changes, and displays "Unverified" rather than inferring success when no tool call failed.
 
 Help:
 

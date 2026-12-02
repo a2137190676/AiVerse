@@ -4,6 +4,8 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.aiverse.feature.agent.domain.command.TASK_RESULT_CARD_PREFIX
+import com.aiverse.feature.agent.domain.command.decodeTaskResultCard
 import com.aiverse.feature.agent.presentation.AgentAttachment
 import com.aiverse.feature.agent.presentation.BACKGROUND_NOTIFICATION_PREFIX
 import com.aiverse.feature.agent.presentation.COMPACTION_FAILURE_TOOL_NAME
@@ -58,10 +60,14 @@ data class AgentMessageEntity(
 ) {
     fun toUIMessage(): AgentUIMessage {
         val roleEnum = MessageRole.valueOf(role)
+        val isEncodedResultCard = roleEnum == MessageRole.ASSISTANT &&
+            content.startsWith(TASK_RESULT_CARD_PREFIX)
+        val resultCard = if (roleEnum == MessageRole.ASSISTANT) decodeTaskResultCard(content) else null
         return AgentUIMessage(
             id = id,
             role = roleEnum,
-            content = content,
+            // 结果卡片正文是内部编码，不当作普通文本暴露；原文仍完整保存在数据库中。
+            content = if (isEncodedResultCard) "" else content,
             timestamp = timestamp,
             toolName = toolName,
             toolArgs = toolArgs,
@@ -73,6 +79,7 @@ data class AgentMessageEntity(
             isCompactionFailure = roleEnum == MessageRole.TOOL && toolName == COMPACTION_FAILURE_TOOL_NAME,
             isBackgroundNotification = roleEnum == MessageRole.USER &&
                 content.startsWith(BACKGROUND_NOTIFICATION_PREFIX),
+            resultCard = resultCard,
             inputTokens = inputTokens,
             outputTokens = outputTokens,
             cachedInputTokens = cachedInputTokens

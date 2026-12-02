@@ -263,6 +263,12 @@ internal fun AgentMessageItem(
      *  待整轮结束才显示，避免中间步骤消息被误判为已完成而提前挂出喇叭。 */
     turnBusy: Boolean = false,
 ) {
+    val resultCard = message.resultCard
+    if (resultCard != null) {
+        TaskResultCard(resultCard, message.id)
+        return
+    }
+
     if (message.isCompactionMarker) {
         // 压缩内部锚点不再渲染分隔线：摘要卡片已提供压缩反馈，避免与卡片重复。
         return
