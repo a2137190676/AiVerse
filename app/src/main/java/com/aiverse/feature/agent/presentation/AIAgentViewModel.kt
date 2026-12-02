@@ -53,6 +53,7 @@ import com.aiverse.feature.settings.data.repository.TtsToggleRepository
 import com.aiverse.feature.settings.data.remote.ModelMetadataService
 import com.aiverse.feature.agent.domain.model.AgentMessage
 import com.aiverse.feature.agent.domain.model.ChatSession
+import com.aiverse.feature.agent.domain.model.CONTEXT_COMPACTION_MARKER
 import com.aiverse.feature.agent.domain.model.ReasoningEffort
 import com.aiverse.feature.agent.domain.provider.preferredOnLevel
 import com.aiverse.feature.agent.domain.provider.reasoningCapabilityOf
@@ -96,6 +97,10 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import com.aiverse.feature.backup.domain.BackupManager
 import com.aiverse.feature.agent.domain.command.SlashCommand
+import com.aiverse.feature.agent.domain.command.ResultRecord
+import com.aiverse.feature.agent.domain.command.TaskResultScope
+import com.aiverse.feature.agent.domain.command.collectTaskResults
+import com.aiverse.feature.agent.domain.command.encodeTaskResultCard
 import com.aiverse.feature.agent.domain.command.SlashCommandRegistry
 import com.aiverse.feature.agent.domain.command.SlashCommandRegistry.ResolvedCommand
 import com.aiverse.feature.agent.domain.command.SlashNavTarget
@@ -3637,6 +3642,79 @@ class AIAgentViewModel @Inject constructor(
             }
             sessionUseCase.touch(sid, messagePersistenceUseCase.nextTimestamp())
             messagePersistenceUseCase.persist(sid, MessageRole.ASSISTANT, table.trimEnd(), isContextExcluded = true)
+        }
+    }
+
+    /** /result —— 汇总最近一轮或整个会话的文件改动与失败工具调用，并插入结果卡片。 */
+    override fun showTaskResult(rawArgs: String) {
+        val sid = _currentSessionId.value ?: return
+        val scope = TaskResultScope.fromArgument(rawArgs)
+        viewModelScope.launch {
+            if (scope == null) {
+                messagePersistenceUseCase.persist(
+                    sid,
+                    MessageRole.ASSISTANT,
+                    context.getString(R.string.chat_task_result_usage),
+                    isContextExcluded = true
+                )
+                return@launch
+            }
+            val busy = agentRunManager.isSessionRunning(sid) ||
+                agentState.value is AgentUIState.Loading ||
+                agentState.value is AgentUIState.Streaming
+            if (busy) {
+                messagePersistenceUseCase.persist(
+                    sid,
+                    MessageRole.ASSISTANT,
+                    context.getString(R.string.chat_task_result_busy),
+                    isContextExcluded = true
+                )
+                return@launch
+            }
+            val records = runCatching {
+                agentMessageDao.getMessagesBySessionOnce(sid).map { message ->
+                    ResultRecord(
+                        role = message.role,
+                        content = message.content,
+                        toolName = message.toolName,
+                        isError = message.isError,
+                        isSyntheticUser = if (message.role == MessageRole.USER.name) {
+                            message.isCompactionMarker ||
+                                message.isContextSummary ||
+                                message.content == CONTEXT_COMPACTION_MARKER ||
+                                message.content.startsWith(BACKGROUND_NOTIFICATION_PREFIX)
+                        } else {
+                            false
+                        },
+                        isCompactionFailure = message.role == MessageRole.TOOL.name &&
+                            message.toolName == COMPACTION_FAILURE_TOOL_NAME
+                    )
+                }
+            }.getOrElse { error ->
+                messagePersistenceUseCase.persist(
+                    sid,
+                    MessageRole.ASSISTANT,
+                    context.getString(
+                        R.string.chat_task_result_read_failed,
+                        error.message ?: context.getString(R.string.common_error_unknown)
+                    ),
+                    isContextExcluded = true
+                )
+                return@launch
+            }
+            val summary = collectTaskResults(records, scope)
+            val body = if (summary.hasTask) {
+                encodeTaskResultCard(summary)
+            } else {
+                context.getString(R.string.chat_task_result_no_task)
+            }
+            sessionUseCase.touch(sid, messagePersistenceUseCase.nextTimestamp())
+            messagePersistenceUseCase.persist(
+                sid,
+                MessageRole.ASSISTANT,
+                body,
+                isContextExcluded = true
+            )
         }
     }
 

@@ -383,6 +383,7 @@ private fun toolGroupKey(first: AgentUIMessage): String = "toolgroup:${first.id}
 private fun AgentUIMessage.rendersActionRow(): Boolean =
     role == MessageRole.ASSISTANT &&
         !isCompactionMarker && !isContextSummary && !isCompactionFailure && !isBackgroundNotification &&
+        resultCard == null &&
         (content.hasVisibleContent() || attachments.isNotEmpty())
 
 /**
@@ -395,6 +396,7 @@ private fun messageRenderItems(message: AgentUIMessage): List<ChatRenderItem> {
         !message.isContextSummary &&
         !message.isCompactionFailure &&
         !message.isBackgroundNotification &&
+        message.resultCard == null &&
         message.content.length > CHUNK_SPLIT_THRESHOLD_CHARS
     if (!canSplit) {
         return listOf(
@@ -599,19 +601,20 @@ private fun splitChatTurns(messages: List<AgentUIMessage>): Pair<List<AgentUIMes
 /**
  * 该消息在整轮折叠里是否「常显」——不参与过程折叠，无论轮展开与否都显示。
  *
- * 仅限带附件的工具（sendFile / generateImage 产出的文件行）：文件就是结果本身，折进
- * 「N 次工具调用」或整轮折叠等于把产出物藏起来。后台通知与压缩卡片是过程性提示，
- * 随过程一起折叠（见 [isSystemCardInTurn]）。
+ * 仅限带附件的工具（sendFile / generateImage 产出的文件行）与任务结果卡片：文件行就是结果本身，
+ * 结果卡片是用户主动命令插入的内容，折进「N 次工具调用」或整轮折叠都等于把产出物藏起来。
+ * 后台通知与压缩卡片是过程性提示，随过程一起折叠（见 [isSystemCardInTurn]）。
  */
 private fun AgentUIMessage.isPersistentInTurn(): Boolean =
-    role == MessageRole.TOOL && attachments.isNotEmpty()
+    resultCard != null || (role == MessageRole.TOOL && attachments.isNotEmpty())
 
 /**
- * 系统注入的卡片型消息（后台通知条 / 压缩标记·摘要·失败）：折进轮过程，且不得被选为
+ * 系统卡片或命令卡片（后台通知条 / 压缩标记·摘要·失败 / 任务结果）：不得被选为
  * 轮「结果」或轮末耗时锚点——压缩摘要是 ASSISTANT 角色，不排除会顶掉真正的回复正文。
  */
 private fun AgentUIMessage.isSystemCardInTurn(): Boolean =
-    isCompactionMarker || isContextSummary || isCompactionFailure || isBackgroundNotification
+    isCompactionMarker || isContextSummary || isCompactionFailure || isBackgroundNotification ||
+        resultCard != null
 
 /** 能否作为一轮的「结果」：最后一条有可见正文的普通助手消息（系统卡片不算，见 [isSystemCardInTurn]）。 */
 private fun AgentUIMessage.isResultCandidate(): Boolean =

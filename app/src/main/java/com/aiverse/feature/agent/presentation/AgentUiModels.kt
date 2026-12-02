@@ -1,6 +1,7 @@
 package com.aiverse.feature.agent.presentation
 
 import androidx.compose.runtime.Immutable
+import com.aiverse.feature.agent.domain.command.TaskResultSummary
 import com.aiverse.feature.agent.domain.model.AgentImage
 import com.aiverse.feature.agent.domain.model.GoalStatus
 import com.aiverse.feature.agent.domain.provider.RetryErrorInfo
@@ -214,6 +215,8 @@ data class AgentUIMessage(
     val isCompactionFailure: Boolean = false,
     // 后台任务完成通知：参与模型上下文但不显示为普通用户气泡，渲染为轻量提示条。
     val isBackgroundNotification: Boolean = false,
+    // /result 命令插入的任务结果卡片；由持久化内容里的固定标记解析，渲染为专用卡片。
+    val resultCard: TaskResultSummary? = null,
     val inputTokens: Int = 0,
     val outputTokens: Int = 0,
     // 仅 ASSISTANT 消息：本次调用输入中命中服务端缓存的 token 数，气泡下方据此算缓存命中率。
