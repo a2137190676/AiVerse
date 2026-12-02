@@ -1,0 +1,49 @@
+name: WAF 豁免探测
+
+# 临时探测工作流：在境外 GitHub runner 上访问上传接口，
+# 判断「/apkup/upload」白名单免挑战规则是否生效。
+#
+# 判定标准：
+#   - 上传接口返回 401 JSON（密钥无效）= 穿过 WAF 到达后端，豁免生效
+#   - 返回 418 + HTML 含 /_waf/*.sjs = 仍被人机挑战，豁免未生效
+#
+# 手动触发：Actions → WAF 豁免探测 → Run workflow。跑完看各步骤的 RESULT 行。
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 探测上传接口与对照组
+        run: |
+          set +e
+
+          probe() {
+            idx="$1"; name="$2"; url="$3"; method="$4"
+            echo "=================================================="
+            echo "[$name] $method $url"
+            curl -sS -D "/tmp/h$idx" -o "/tmp/b$idx" -X "$method" "$url" \
+              -H "X-Apk-Key: probe" --max-time 30
+            echo "--- 响应头 ---"
+            head -20 "/tmp/h$idx"
+            echo "--- 响应体（前 300 字节）---"
+            head -c 300 "/tmp/b$idx"; echo
+            if grep -q "/_waf/" "/tmp/b$idx"; then
+              echo ">>> RESULT: CHALLENGED（418 挑战页仍在，豁免未生效）"
+            else
+              echo ">>> RESULT: BYPASS_OK（未被挑战，已到达后端）"
+            fi
+            echo
+          }
+
+          # 目标接口：白名单应放行，期望 401 JSON（密钥无效），而不是 418 挑战页
+          probe 1 "上传接口(应豁免)" "https://api.aivapp.cn/apkup/upload" "POST"
+          # 对照组：普通网页，境外 IP 按原规则可能仍触发挑战
+          probe 2 "对照组-官网首页" "https://www.aivapp.cn/" "GET"
+          # 对照组：签名接口，用于对照后端是否可达
+          probe 3 "对照组-签名接口" "https://api.aivapp.cn/api/sign?file=probe.apk" "GET"
