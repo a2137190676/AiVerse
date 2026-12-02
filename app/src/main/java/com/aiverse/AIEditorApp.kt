@@ -425,11 +425,15 @@ class AIEditorApp : Application(), Configuration.Provider {
             // 不能用 activeProfileFlow.first().mode：它对「active id 是内置项但列表尚未写入内置项」
             // 会回退到列表第一个自定义 profile；也不能信 profile.mode 这个持久化字段本身。
             // 这里按 active id 精确解析，并以 rootfsSource 判断真实模式：只有 RemoteSsh 才是远程。
-            // 激活 id 找不到对应 profile 时按本地内置容器处理，绝不回退列表首项，避免误切远程。
+            // 激活 id 找不到对应 profile 时按本地内置容器处理，绝不回退列表首项，避免误切远程；
+            // 同时把悬空 active id 修回内置，防止设置页出现「没有选中项」。
             val activeId = containerSettingsRepository.activeProfileIdFlow.first()
             val profiles = containerSettingsRepository.customProfilesFlow.first()
-            val profile = profiles.firstOrNull { it.id == activeId }
-                ?: ContainerProfile.BUILTIN_ALPINE
+            val stored = profiles.firstOrNull { it.id == activeId }
+            if (stored == null && activeId != ContainerProfile.BUILTIN_ID) {
+                containerSettingsRepository.setActiveProfile(ContainerProfile.BUILTIN_ID)
+            }
+            val profile = stored ?: ContainerProfile.BUILTIN_ALPINE
             val profileMode = if (
                 profile.rootfsSource is RootfsSource.RemoteSsh
             ) ExecutionMode.REMOTE_SSH else ExecutionMode.LOCAL_PROOT
