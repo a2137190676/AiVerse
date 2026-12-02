@@ -387,6 +387,12 @@ data class AgentMessageDto(
     val isCompacted: Boolean = false,
     val isContextSummary: Boolean = false,
     val isCompactionMarker: Boolean = false,
+    /** 本轮输入 token 数；旧备份为 0。 */
+    val inputTokens: Int = 0,
+    /** 本轮输出 token 数；历史速度采样依赖它恢复均速。 */
+    val outputTokens: Int = 0,
+    /** 本轮输入中命中服务端缓存的 token 数。 */
+    val cachedInputTokens: Int = 0,
     /** Anthropic thinking / redacted_thinking 内容块的原样快照（JSON 数组文本）。 */
     val thinkingBlocksJson: String? = null,
     val isContextExcluded: Boolean = false,
