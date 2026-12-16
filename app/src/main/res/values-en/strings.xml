@@ -496,6 +496,8 @@
     <string name="plugins_runtime_hint_uninitialized">The container is installed, but its base environment is not ready. Open the terminal to finish initialization, or install the Node.js / Python runtimes your plugins need.</string>
     <string name="plugins_runtime_hint_not_installed">The container is not installed. Open the terminal to install and initialize it first.</string>
     <string name="plugins_runtime_hint_checking">Checking the plugin runtime environment…</string>
+    <string name="plugins_update_notify_title">Plugin update alerts</string>
+    <string name="plugins_update_notify_desc">Check installed plugins for updates on launch</string>
     <string name="plugins_store_sources_label">Third-party sources</string>
     <string name="plugins_source_count">%1$d sources, tap to manage</string>
     <string name="plugins_source_manage_title">Third-party sources</string>

@@ -1,6 +1,7 @@
 package com.aiverse.feature.plugins.domain
 
 import javax.inject.Inject
+import com.aiverse.feature.plugins.data.PluginStoreSettingsRepository
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -10,7 +11,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -25,7 +28,8 @@ import kotlinx.coroutines.launch
 @Singleton
 class PluginUpdateNotifier @Inject constructor(
     private val checker: PluginUpdateChecker,
-    private val manager: PluginManager
+    private val manager: PluginManager,
+    private val storeSettingsRepository: PluginStoreSettingsRepository
 ) {
 
     private val _pending = MutableStateFlow<List<PendingPluginUpdate>>(emptyList())
@@ -37,6 +41,17 @@ class PluginUpdateNotifier @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     init {
+        // 插件更新提醒开关：关闭立即清空待升级列表；重新打开后重新检查一次。
+        // 首个 emission 由启动检查负责，这里跳过避免重复请求。
+        scope.launch {
+            storeSettingsRepository.updateNotifyEnabled.distinctUntilChanged().drop(1).collect { enabled ->
+                if (!enabled) {
+                    _pending.value = emptyList()
+                } else {
+                    refresh()
+                }
+            }
+        }
         // 首个 emission 是启动时已有的状态，由外部启动检查负责，这里跳过。
         // 之后每次变化延迟 1s 再算：批量更新会连续发很多次，合并成一次即可。
         scope.launch {
@@ -53,6 +68,10 @@ class PluginUpdateNotifier @Inject constructor(
      */
     suspend fun refresh() {
         try {
+            if (!storeSettingsRepository.updateNotifyEnabled.first()) {
+                _pending.value = emptyList()
+                return
+            }
             _pending.value = checker.check()
         } catch (_: Exception) {
             // 静默：检查失败不打扰使用者，保持当前值。
