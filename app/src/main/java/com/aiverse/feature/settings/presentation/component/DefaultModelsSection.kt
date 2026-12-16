@@ -157,7 +157,7 @@ internal fun DefaultModelsSection(
     }
 
     val imageGenValue = if (imageGenProviderId.isBlank() || imageGenModel.isBlank()) {
-        stringResource(R.string.settings_image_gen_unconfigured)
+        stringResource(R.string.settings_vision_follow_chat)
     } else {
         imageGenModel
     }
