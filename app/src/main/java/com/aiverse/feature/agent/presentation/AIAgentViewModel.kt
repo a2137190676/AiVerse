@@ -240,6 +240,13 @@ private data class PluginStreaming(
 )
 
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
+/** [AIAgentViewModel.userQuestionDrafts] 的单个问题草稿，按 question.id 存放在 ViewModel。 */
+data class UserQuestionDraft(
+    val selected: Map<Int, List<String>> = emptyMap(),
+    val customTexts: Map<Int, String> = emptyMap(),
+    val expanded: Boolean = true
+)
+
 @HiltViewModel
 class AIAgentViewModel @Inject constructor(
     private val agentWorkflow: AgentWorkflow,
@@ -541,6 +548,30 @@ class AIAgentViewModel @Inject constructor(
      * 会话间互不影响（key 取消息 id，全局唯一），不落盘。
      */
     val toolExpansionOverrides = mutableStateMapOf<String, Boolean>()
+
+    /**
+     * askUserQuestion 面板的草稿状态：key = 问题 id。
+     *
+     * 放在 ViewModel 而不是面板内部：面板是 LazyColumn 末尾的一个 item，向上滚动回看历史时会被
+     * 回收，`remember` 里的已选选项、「其他」文本和折叠态会归零。这里按进程内存保留，直到问题被
+     * 确认 / 补充 / 忽略。
+     */
+    val userQuestionDrafts = mutableStateMapOf<String, UserQuestionDraft>()
+
+    fun setUserQuestionSelection(questionId: String, index: Int, selected: List<String>) {
+        val current = userQuestionDrafts[questionId] ?: UserQuestionDraft()
+        userQuestionDrafts[questionId] = current.copy(selected = current.selected + (index to selected))
+    }
+
+    fun setUserQuestionCustomText(questionId: String, index: Int, text: String) {
+        val current = userQuestionDrafts[questionId] ?: UserQuestionDraft()
+        userQuestionDrafts[questionId] = current.copy(customTexts = current.customTexts + (index to text))
+    }
+
+    fun setUserQuestionExpanded(questionId: String, expanded: Boolean) {
+        val current = userQuestionDrafts[questionId] ?: UserQuestionDraft()
+        userQuestionDrafts[questionId] = current.copy(expanded = expanded)
+    }
 
     /** 记录一次手动展开/收起（取值由调用方按当前可见态取反后传入）。 */
     fun setToolExpanded(key: String, expanded: Boolean) {

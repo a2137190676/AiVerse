@@ -37,12 +37,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -88,26 +82,18 @@ private const val OTHER_SENTINEL = "\u0000__other__"
 @Composable
 fun AskUserQuestionPanel(
     question: PendingUserQuestion,
+    selectedMap: Map<Int, List<String>>,
+    customTexts: Map<Int, String>,
+    expanded: Boolean,
+    onSelectionChanged: (Int, List<String>) -> Unit,
+    onCustomTextChanged: (Int, String) -> Unit,
+    onExpandedChange: (Boolean) -> Unit,
     onConfirm: (UserQuestionAnswer) -> Unit,
     onSkip: () -> Unit,
     onIgnore: () -> Unit,
     sessionTitle: String = "",
     forceCollapse: Boolean = false
 ) {
-    // 每个问题的已选 label 集合
-    val selectedMap = remember(question.id) {
-        mutableStateMapOf<Int, MutableList<String>>().apply {
-            question.questions.forEachIndexed { idx, _ -> this[idx] = mutableStateListOf() }
-        }
-    }
-    // 每个问题的「其他」自由文本
-    val customTexts = remember(question.id) {
-        mutableStateMapOf<Int, String>().apply {
-            question.questions.forEachIndexed { idx, _ -> this[idx] = "" }
-        }
-    }
-    // 面板折叠状态：默认展开；多问题时长面板可收起，避免挡住 AI 输出
-    var expanded by remember(question.id) { mutableStateOf(true) }
     // 余额面板展开时同帧收起本面板，避免叠加顶开输入框
     val effectiveExpanded = expanded && !forceCollapse
 
@@ -129,7 +115,7 @@ fun AskUserQuestionPanel(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(LocalUIDensityTokens.current.buttonCorner))
-                    .clickable { expanded = !expanded },
+                    .clickable { onExpandedChange(!expanded) },
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
@@ -184,10 +170,8 @@ fun AskUserQuestionPanel(
                             item = q,
                             selected = selectedMap[idx] ?: mutableListOf(),
                             customText = customTexts[idx] ?: "",
-                            onSelectionChanged = { newSelection ->
-                                selectedMap[idx] = newSelection.toMutableList() as MutableList<String>
-                            },
-                            onCustomTextChanged = { customTexts[idx] = it }
+                            onSelectionChanged = { newSelection -> onSelectionChanged(idx, newSelection) },
+                            onCustomTextChanged = { text -> onCustomTextChanged(idx, text) }
                         )
                     }
 
