@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — External Session Source Protocol: The host calls the handler names declared in sessionSources[].handlers via ui.invoke, with a 60-second ti…"
+---
+
 # External Session Source Protocol
 
 ## Session source protocol

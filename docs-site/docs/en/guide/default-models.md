@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Default Models: In \"Settings → Default Models\", besides the default model used for new sessions, you can also assign a model individually t…"
+---
+
 # Default Models
 
 In "Settings → Default Models", besides the default model used for new sessions, you can also assign a model individually to several specific purposes.

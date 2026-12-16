@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Checkpoints and Undo: Before the AI performs a file modification, AiVerse automatically saves a snapshot of the file before the change and…"
+---
+
 # Checkpoints and Undo
 
 Before the AI performs a file modification, AiVerse automatically saves a snapshot of the file before the change and creates a checkpoint. If the generated result doesn't meet your expectations or introduces unexpected problems, you can roll back to a specific point at any time with one tap. This mechanism runs fully automatically and needs no manual intervention.

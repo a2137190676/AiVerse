@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Page Styles, Components and Events: Plugin pages can use the host theme, the Vue component library and file subscriptions, so the interface…"
+---
+
 # Page Styles, Components and Events
 
 Plugin pages can use the host theme, the Vue component library and file subscriptions, so the interface matches the app and refreshes when data changes.

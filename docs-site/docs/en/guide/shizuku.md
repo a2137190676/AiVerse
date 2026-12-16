@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Shizuku Tools: Shizuku lets an ordinary app execute system commands. After AiVerse integrates it, the AI gains a tool named Shizuku through…"
+---
+
 # Shizuku Tools
 
 Shizuku lets an ordinary app execute system commands. After AiVerse integrates it, the AI gains a tool named `Shizuku` through which it can run commands such as `pm`, `am`, and `cmd` on the phone's system, making up for the local container (PRoot) not having system privileges.

@@ -1,3 +1,7 @@
+---
+description: "AiVerse 文档「快速开始」：本篇使用独立模板创建一个 TypeScript + Vue 插件，完成构建、侧载和首次验证。源码与构建细节见 TypeScript + Vue 开发与构建。"
+---
+
 # 快速开始
 
 本篇使用独立模板创建一个 **TypeScript + Vue** 插件，完成构建、侧载和首次验证。源码与构建细节见 [TypeScript + Vue 开发与构建](/advanced/plugin/source-build)。

@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Building Flutter Apps in the Container: After you set up the JDK, Android SDK and Flutter SDK inside AiVerse's Linux container (PRoot), you…"
+---
+
 # Building Flutter Apps in the Container
 
 After you set up the JDK, Android SDK and Flutter SDK inside AiVerse's Linux container (PRoot), you can build the Android APK of a Flutter app straight from source. This guide uses Debian 12 (bookworm) aarch64 as the example, and the debug APK build has been verified inside a PRoot container.

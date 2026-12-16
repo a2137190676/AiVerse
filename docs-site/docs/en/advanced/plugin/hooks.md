@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Lifecycle Hooks: Common payload fields for all hooks: runId, sessionId, mode, scope, agentName (may be null). Only the four plugin. events…"
+---
+
 # Lifecycle Hooks
 
 ## hooks: 18 events

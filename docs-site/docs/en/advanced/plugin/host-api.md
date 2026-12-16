@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Process-side host.* API: reference for the 101 host methods available to plugin processes, covering files, terminal, sessions, network, notifications and error codes."
+---
+
 # Process-side host.* API
 
 ## Process-side host.* methods (101)

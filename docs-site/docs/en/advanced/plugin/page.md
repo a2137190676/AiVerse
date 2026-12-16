@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Page Bridge & Slot Entries: Plugin pages (slot page, workspaceTools.pageFile, configPage, overlay page) are loaded by the host WebView; ass…"
+---
+
 # Page Bridge & Slot Entries
 
 ## Page bridge (91 branches)

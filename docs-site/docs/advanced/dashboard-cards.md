@@ -1,3 +1,7 @@
+---
+description: "AiVerse 文档「自定义面板 (DIY Dashboard) 与 Adaptive Cards 设计规范指南」：本文档定义了 AiVerse 在聊天输入框上方「自定义面板 (DIY Dashboard)」中支持的 Adaptive C…"
+---
+
 # 自定义面板 (DIY Dashboard) 与 Adaptive Cards 设计规范指南
 
 本文档定义了 AiVerse 在聊天输入框上方「自定义面板 (DIY Dashboard)」中支持的 **Adaptive Cards 声明式微模板规范**。

@@ -1,3 +1,7 @@
+---
+description: "AiVerse 文档「在容器中构建 Flutter release APK」：《在容器中编译 Flutter 应用》完成了 debug 包的构建链路。本文在同一套 Debian 12 (bookworm) aarch64 PRoot 容器…"
+---
+
 # 在容器中构建 Flutter release APK
 
 《在容器中编译 Flutter 应用》完成了 debug 包的构建链路。本文在同一套 Debian 12 (bookworm) aarch64 PRoot 容器里补齐 **release 包**：用 qemu 用户态转译运行 Flutter 只为 x64 提供的 AOT 编译器，即可在本地产出 release APK，已在容器内实测通过。

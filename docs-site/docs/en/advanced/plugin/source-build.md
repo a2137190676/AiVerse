@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — TypeScript + Vue Development and Build: The recommended setup is TypeScript for plugin logic and Vue 3 single-file components for pages: th…"
+---
+
 # TypeScript + Vue Development and Build
 
 The recommended setup is **TypeScript for plugin logic and Vue 3 single-file components for pages**: the runtime is bundled by esbuild, pages are compiled by Vite, and the host loads the resulting JavaScript and HTML. For first-time setup and sideload see [Quick Start](/en/advanced/plugin/quick-start); this page covers source layout and build conventions.

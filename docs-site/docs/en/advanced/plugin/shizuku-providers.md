@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Shizuku and Plugin Providers: Shizuku runs Android system commands and needs a plugin-level grant of its own; plugin providers connect upst…"
+---
+
 # Shizuku and Plugin Providers
 
 Shizuku runs Android system commands and needs a plugin-level grant of its own; plugin providers connect upstream model services and are registered into model settings by the plugin at runtime. The two are independent and used as needed.

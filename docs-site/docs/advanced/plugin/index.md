@@ -1,3 +1,7 @@
+---
+description: "AiVerse 文档「插件开发」：本文按 AiVerse 当前源码（feature/plugins/）整理，描述的是 plugin.json 清单 + JSON-RPC 进程协议 + 页面桥 这一套插件系统。所有数字、字段名、上限与行为均…"
+---
+
 # 插件开发
 
 本文按 AiVerse 当前源码（`feature/plugins/`）整理，描述的是 **`plugin.json` 清单 + JSON-RPC 进程协议 + 页面桥** 这一套插件系统。所有数字、字段名、上限与行为均来自宿主实现，不是约定俗成的写法；宿主对清单做白名单校验，写错一个字段名就会拒绝安装，所以请逐项对照。

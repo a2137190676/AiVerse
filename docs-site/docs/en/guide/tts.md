@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Text-to-Speech: Text-to-speech (TTS) reads the AI's replies aloud, which is handy for listening while you do something else. The entry poin…"
+---
+
 # Text-to-Speech
 
 Text-to-speech (TTS) reads the AI's replies aloud, which is handy for listening while you do something else. The entry point is "Settings → Read Aloud", and you can also tap the read-aloud button directly on a message bubble.

@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Custom Panel (DIY Dashboard) & Adaptive Cards Design Spec: This document defines the Adaptive Cards declarative micro-template spec that Ai…"
+---
+
 # Custom Panel (DIY Dashboard) & Adaptive Cards Design Spec
 
 This document defines the **Adaptive Cards declarative micro-template spec** that AiVerse supports in the "Custom Panel (DIY Dashboard)" above the chat input box.

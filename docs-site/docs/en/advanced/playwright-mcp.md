@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Installing Playwright Browser Automation: After installing Chromium inside the container and registering the Playwright MCP server, the AI…"
+---
+
 # Installing Playwright Browser Automation
 
 After installing Chromium inside the container and registering the Playwright MCP server, the AI can open web pages, click elements, fill forms, and capture page content and screenshots.
