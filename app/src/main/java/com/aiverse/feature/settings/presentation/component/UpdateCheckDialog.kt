@@ -2,6 +2,7 @@ package com.aiverse.feature.settings.presentation.component
 
 import android.content.Intent
 import android.net.Uri
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -181,10 +182,16 @@ private fun ChangelogText(changelog: String) {
     )
 }
 
-/** 用隐式 Intent 打开浏览器，捕获异常避免崩溃。 */
+/** 优先用 Chrome Custom Tabs 打开外部网页，不支持时回退到系统默认浏览器。 */
 internal fun openUrl(context: android.content.Context, url: String) {
+    val uri = Uri.parse(url)
     runCatching {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        CustomTabsIntent.Builder()
+            .setShowTitle(true)
+            .build()
+            .launchUrl(context, uri)
+    }.onFailure {
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
     }
 }
 
