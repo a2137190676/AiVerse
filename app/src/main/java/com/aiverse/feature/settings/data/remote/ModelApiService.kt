@@ -239,7 +239,7 @@ class ModelApiService @Inject constructor(
                     row["slug"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
                 }.distinct()
                 val debug = fetched.toDebug(
-                    latency = latency,
+                    latencyMs = latency,
                     successMessage = context.getString(R.string.provider_fetch_success, models.size, latency)
                 )
                 if (models.isEmpty()) {
@@ -288,7 +288,7 @@ class ModelApiService @Inject constructor(
                 val distinct = models.distinct()
                 val primary = if (cli.obj != null) cli else api
                 val debug = primary.toDebug(
-                    latency = latency,
+                    latencyMs = latency,
                     successMessage = context.getString(R.string.provider_fetch_success, distinct.size, latency)
                 )
                 if (distinct.isEmpty()) {

@@ -299,11 +299,9 @@ class SubscriptionAuthManager @Inject constructor(
         val html = "<html><body style='font-family:sans-serif;padding:32px'><h2>AiVerse</h2><p>$message</p></body></html>"
         val bytes = html.toByteArray(Charsets.UTF_8)
         val out = socket.getOutputStream()
-        out.write(
-            "HTTP/1.1 $code $status\r\nContent-Type: text/html; charset=utf-8\r\n" +
-                "Cache-Control: no-store\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"
-                    .toByteArray(Charsets.US_ASCII)
-        )
+        val header = "HTTP/1.1 $code $status\r\nContent-Type: text/html; charset=utf-8\r\n" +
+            "Cache-Control: no-store\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"
+        out.write(header.toByteArray(Charsets.US_ASCII))
         out.write(bytes)
         out.flush()
     }
