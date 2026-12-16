@@ -433,11 +433,11 @@ private fun AgreementPage(isBeta: Boolean) {
         }
         append(stringResource(R.string.agreement_notice_prefix))
         withLink(LinkAnnotation.Clickable("terms", linkStyle) {
-            runCatching { uriHandler.openUri(termsUrl) }
+            openUrl(context, termsUrl)
         }) { append(stringResource(R.string.agreement_terms_link)) }
         append(stringResource(R.string.agreement_notice_conjunction))
         withLink(LinkAnnotation.Clickable("privacy", linkStyle) {
-            runCatching { uriHandler.openUri(privacyUrl) }
+            openUrl(context, privacyUrl)
         }) { append(stringResource(R.string.agreement_privacy_link)) }
         append(stringResource(R.string.agreement_notice_suffix))
         append("\n\n")
