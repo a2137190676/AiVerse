@@ -1,5 +1,7 @@
 package com.aiverse.feature.settings.presentation.component
 
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
