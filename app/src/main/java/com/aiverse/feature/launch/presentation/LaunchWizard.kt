@@ -93,6 +93,7 @@ import com.aiverse.core.ui.Motion
 import com.aiverse.core.ui.motionTween
 import com.aiverse.R
 import com.aiverse.feature.settings.presentation.component.openUrl
+import com.aiverse.feature.settings.presentation.component.openUrlInSystemBrowser
 import com.aiverse.app.util.TextCipher
 import com.aiverse.core.theme.AppThemePreset
 import com.aiverse.core.theme.ChatBubbleStyle
@@ -456,7 +457,7 @@ private fun AgreementPage(isBeta: Boolean) {
         append("：")
         withLink(LinkAnnotation.Clickable("qq_group", linkStyle) {
             // QQ 群链接需要唤起 QQ，直接交给系统浏览器，不走 Custom Tabs。
-            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(QQ_GROUP_URL))) }
+            openUrlInSystemBrowser(context, QQ_GROUP_URL)
         }) { append(QQ_GROUP_ID) }
     }
 

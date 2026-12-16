@@ -182,6 +182,11 @@ private fun ChangelogText(changelog: String) {
     )
 }
 
+/** 直接用系统默认浏览器打开（不走 Custom Tabs），用于需要唤起其他 App 的链接。 */
+internal fun openUrlInSystemBrowser(context: android.content.Context, url: String) {
+    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+}
+
 /** 优先用 Chrome Custom Tabs 打开外部网页，不支持时回退到系统默认浏览器。 */
 internal fun openUrl(context: android.content.Context, url: String) {
     val uri = Uri.parse(url)
