@@ -1,3 +1,7 @@
+---
+description: "AiVerse 文档「在容器中编译 Android 应用」：在 AiVerse 的 Linux 容器里配置好 JDK 与 Android SDK，即可直接从源码编译 Android 应用。本文以 Debian 12 (bookworm)…"
+---
+
 # 在容器中编译 Android 应用
 
 在 AiVerse 的 Linux 容器里配置好 JDK 与 Android SDK，即可直接从源码编译 Android 应用。本文以 Debian 12 (bookworm) aarch64 为例，Ubuntu、Arch 等发行版同样适用。

@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Plugin Development: This document is derived from the current AiVerse source (feature/plugins/) and describes the plugin.json manifest + JS…"
+---
+
 # Plugin Development
 
 This document is derived from the current AiVerse source (`feature/plugins/`) and describes the **`plugin.json` manifest + JSON-RPC process protocol + page bridge** plugin system. Every number, field name, limit and behaviour below comes from the host implementation. The host validates the manifest against a whitelist: one misspelled field rejects the whole package, so check each item carefully.

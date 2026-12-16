@@ -1,3 +1,7 @@
+---
+description: "AiVerse 文档「外部会话源协议」：宿主以 ui.invoke 调用 sessionSources[].handlers 里声明的 handler 名，单次超时 60 秒（refresh 20 秒）。"
+---
+
 # 外部会话源协议
 
 ## 会话源协议

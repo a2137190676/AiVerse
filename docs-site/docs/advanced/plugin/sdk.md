@@ -1,3 +1,7 @@
+---
+description: "AiVerse 文档「工具链、SDK 与示例插件」：plugins/template/ 是最小 TypeScript 模板（一个 echo 工具 + 一个配置页），plugins/schema/plugin.schema.json 供编辑…"
+---
+
 # 工具链、SDK 与示例插件
 
 ## 构建工具链与 SDK

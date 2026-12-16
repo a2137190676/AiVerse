@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Backup and Restore: At the top of the page, check the scope to export: AI providers, connections & sync (including Git credentials), chat h…"
+---
+
 # Backup and Restore
 
 "Settings → Backup and Restore" lets you export the app configuration, chat history, credentials, and workspace files into an encrypted archive, and also restore from a backup.

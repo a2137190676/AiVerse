@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Sketch Canvas: The \"+\" drawer in the chat input area now includes a sketch canvas (since 1.0.6). It lets you draw a sketch right on the pho…"
+---
+
 # Sketch Canvas
 
 The "+" drawer in the chat input area now includes a **sketch canvas** (**since 1.0.6**). It lets you draw a sketch right on the phone and send it to the AI as an image attachment — for example a UI layout, a flow chart, highlights on a screenshot, or a handwritten idea.

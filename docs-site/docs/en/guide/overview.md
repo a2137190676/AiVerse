@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Feature Overview: This page is a quick index of the user manual, mapping the main UI workflows and settings entries to their documentation."
+---
+
 # Feature Overview
 
 This page is a quick index of the user manual, mapping the main UI workflows and settings entries to their documentation.

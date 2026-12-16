@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Session Management: Go to Settings → Data & Diagnostics → Session Management. The list you see covers every workspace known to the app, not…"
+---
+
 # Session Management
 
 "Settings → Data & Diagnostics → Session Management" lists every chat session across all your workspaces in one place, grouped by the workspace each session belongs to. From here you can search, filter, move, pin, rename, export, and delete sessions without opening each workspace first.

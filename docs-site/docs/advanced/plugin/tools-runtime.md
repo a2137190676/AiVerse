@@ -1,3 +1,7 @@
+---
+description: "AiVerse 文档「AI 工具与插件运行时」：AI 工具使模型能够调用插件自身代码，同一运行时还可响应 Hook 和页面调用。推荐用 TypeScript + SDK 注册 handler，源码写法见运行时与 SDK；本篇说明工具行为…"
+---
+
 # AI 工具与插件运行时
 
 AI 工具使模型能够调用插件自身代码，同一运行时还可响应 Hook 和页面调用。推荐用 TypeScript + SDK 注册 handler，源码写法见[运行时与 SDK](/advanced/plugin/source-build#运行时与-sdk)；本篇说明工具行为、宿主接口与底层协议。

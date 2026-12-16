@@ -1,3 +1,7 @@
+---
+description: "AiVerse 文档「Shizuku 工具」：Shizuku 让普通应用可以执行系统命令。AiVerse 接入后，AI 获得一个名为 Shizuku 的工具，可通过它在手机系统上运行 pm、am、cmd 等命令，弥补本地容器（PRoot）…"
+---
+
 # Shizuku 工具
 
 Shizuku 让普通应用可以执行系统命令。AiVerse 接入后，AI 获得一个名为 `Shizuku` 的工具，可通过它在手机系统上运行 `pm`、`am`、`cmd` 等命令，弥补本地容器（PRoot）拿不到系统权限的短板。

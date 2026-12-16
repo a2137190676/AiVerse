@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Git Version Management: Open the Git page in a project workspace to manage code versions visually. There are five tabs at the bottom: Statu…"
+---
+
 # Git Version Management
 
 Open the Git page in a project workspace to manage code versions visually. There are five tabs at the bottom: Status, Branches, Commits, Issues, and PR. If the current directory is not a Git repository, you can initialize it as an empty repository in one tap (default branch `main`), or enter a remote address to clone an existing repository directly (**since 1.0.0**).

@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Scheduled Tasks: Scheduled tasks let you hand a single instruction to the AI and have it run at a chosen time — for example every morning a…"
+---
+
 # Scheduled Tasks
 
 Scheduled tasks let you hand a single instruction to the AI and have it run at a chosen time — for example every morning at 8:00 to summarize unread messages, or 30 minutes from now to check a build result. Tasks run inside a bound session, so the output lands in that conversation.

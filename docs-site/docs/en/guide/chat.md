@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Chat Interface Tour: This page explains what each button and area of the main interface does."
+---
+
 # Chat Interface Tour
 
 This page explains what each button and area of the main interface does.

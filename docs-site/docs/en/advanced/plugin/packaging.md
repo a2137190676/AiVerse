@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Packaging, Import and Troubleshooting: Runtime and page plugins can be verified with developer sideload first, then delivered as a .zip con…"
+---
+
 # Packaging, Import and Troubleshooting
 
 Runtime and page plugins can be verified with [developer sideload](/en/advanced/plugin/quick-start#3-developer-sideload) first, then delivered as a `.zip` containing the manifest and runtime files. Build conventions are in [TypeScript + Vue Development and Build](/en/advanced/plugin/source-build). Pure-resource theme packages are verified by ZIP import directly.

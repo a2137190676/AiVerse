@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — About and Updates: The card at the top shows the app icon, app name, and a one-line description; the \"Version\" row below it shows the curre…"
+---
+
 # About and Updates
 
 "Settings → About" shows app information and is also the entry point for checking updates.

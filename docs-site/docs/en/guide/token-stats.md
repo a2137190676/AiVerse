@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Token Stats and Costs: Data is recorded from when this feature went live; earlier historical calls have no details. The page refreshes in r…"
+---
+
 # Token Stats and Costs
 
 "Settings → Token Stats" records the consumption of every AI call, letting you view token usage, costs, and cache hit rates.
