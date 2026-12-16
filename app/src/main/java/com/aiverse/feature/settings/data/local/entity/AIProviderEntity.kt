@@ -66,5 +66,12 @@ data class AIProviderEntity(
     val proxyUsername: String = "",
     val proxyPassword: String = "",
     /** 自定义面板 (DIY) 脚本参数（JSON 编码的 Map<String, String>，空为 ""）。 */
-    val scriptParams: String = ""
+    val scriptParams: String = "",
+    /** 账号订阅型提供商 OAuth 凭据（密文，仅对应类型使用）。 */
+    val subscriptionAccessToken: String = "",
+    val subscriptionRefreshToken: String = "",
+    val subscriptionExpiresAt: Long = 0L,
+    val subscriptionAccountId: String = "",
+    val subscriptionEmail: String = "",
+    val subscriptionPlan: String = ""
 )

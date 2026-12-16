@@ -59,7 +59,15 @@ data class AIProviderConfig(
      * 执行面板脚本时注入为额外环境变量 `AIVERSE_KEY_<KEY>`，
      * 值支持引用提供商配置占位符，如 `{{PROVIDER_API_KEY}}`、`{{BASE_URL}}`。
      */
-    val scriptParams: Map<String, String> = emptyMap()
+    val scriptParams: Map<String, String> = emptyMap(),
+    /** 账号订阅型提供商（ChatGPT 订阅 / Grok 订阅）的 OAuth 凭据，仅对应类型使用。 */
+    val subscriptionAccessToken: String = "",
+    val subscriptionRefreshToken: String = "",
+    /** access token 过期时间戳（毫秒）；0 表示未知。 */
+    val subscriptionExpiresAt: Long = 0L,
+    val subscriptionAccountId: String = "",
+    val subscriptionEmail: String = "",
+    val subscriptionPlan: String = ""
 ) {
     /** 实际生效的模型：优先 selectedModel，其次 defaultModel。 */
     val effectiveModel: String
@@ -76,8 +84,9 @@ data class AIProviderConfig(
             listOf(ProviderKey(apiKey)).filter { it.value.isNotBlank() }
         }
 
-    /** 是否已配置至少一个可用 Key。 */
-    val hasUsableApiKey: Boolean get() = effectiveApiKeys.isNotEmpty()
+    /** 是否已配置至少一个可用 Key（账号订阅型则看是否已登录拿到 access token）。 */
+    val hasUsableApiKey: Boolean
+        get() = if (type.isSubscription) subscriptionAccessToken.isNotBlank() else effectiveApiKeys.isNotEmpty()
 
     /** 实际生效的切换状态码：留空回退默认集合。 */
     val effectiveKeySwitchStatusCodes: Set<Int>
@@ -96,6 +105,10 @@ data class AIProviderConfig(
             }
             return candidates.firstOrNull()?.value ?: ""
         }
+
+    /** 账号订阅型提供商的当前 access token；普通 API Key 型返回空串。 */
+    val subscriptionTokenOrEmpty: String
+        get() = if (type.isSubscription) subscriptionAccessToken else ""
 }
 
 /**
@@ -157,11 +170,32 @@ fun AIProviderConfig.sanitized(): AIProviderConfig = copy(
     scriptParams = scriptParams
         .mapKeys { (k, _) -> k.trim() }
         .mapValues { (_, v) -> v.stripLineBreaks() }
-        .filterKeys { it.isNotEmpty() }
+        .filterKeys { it.isNotEmpty() },
+    subscriptionAccessToken = subscriptionAccessToken.stripAllWhitespace(),
+    subscriptionRefreshToken = subscriptionRefreshToken.stripAllWhitespace(),
+    subscriptionAccountId = subscriptionAccountId.stripLineBreaks(),
+    subscriptionEmail = subscriptionEmail.stripLineBreaks(),
+    subscriptionPlan = subscriptionPlan.stripLineBreaks()
 )
 
 enum class ProviderType {
-    OPENAI, ANTHROPIC, GEMINI
+    OPENAI, ANTHROPIC, GEMINI,
+    /** ChatGPT 订阅（Codex 后端 OAuth 授权码流程）。 */
+    CHATGPT_SUBSCRIPTION,
+    /** Grok 订阅（Grok CLI 设备码 OAuth 流程）。 */
+    GROK_SUBSCRIPTION;
+
+    /** 是否为需要 OAuth 登录的账号订阅型提供商。 */
+    val isSubscription: Boolean
+        get() = this == CHATGPT_SUBSCRIPTION || this == GROK_SUBSCRIPTION
+
+    /** 账号订阅型提供商在「+ 添加供应商」中的默认名称。 */
+    val subscriptionDefaultName: String
+        get() = when (this) {
+            CHATGPT_SUBSCRIPTION -> "ChatGPT 订阅"
+            GROK_SUBSCRIPTION -> "Grok 订阅"
+            else -> ""
+        }
 }
 
 /** 默认触发多 Key 自动切换的 HTTP 状态码：鉴权（401）、计费/额度（402）、权限（403）、限流（429）。 */
@@ -178,5 +212,13 @@ enum class KeyRotationStrategy {
 fun defaultProviderApiPath(type: ProviderType): String = when (type) {
     ProviderType.ANTHROPIC -> "v1/messages"
     ProviderType.GEMINI -> "v1beta"
+    ProviderType.CHATGPT_SUBSCRIPTION -> "backend-api/codex/responses"
+    ProviderType.GROK_SUBSCRIPTION -> "v1/responses"
     else -> "v1/chat/completions"
+}
+
+fun defaultSubscriptionBaseUrl(type: ProviderType): String = when (type) {
+    ProviderType.CHATGPT_SUBSCRIPTION -> "https://chatgpt.com/backend-api/codex/responses"
+    ProviderType.GROK_SUBSCRIPTION -> "https://api.x.ai/v1/responses"
+    else -> ""
 }

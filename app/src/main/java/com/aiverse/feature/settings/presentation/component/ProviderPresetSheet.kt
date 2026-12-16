@@ -38,6 +38,7 @@ import com.aiverse.R
 import com.aiverse.core.theme.Spacing
 import com.aiverse.feature.settings.data.local.ProviderPreset
 import com.aiverse.feature.settings.data.local.ProviderPresetLibrary
+import com.aiverse.feature.settings.domain.model.ProviderType
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.ExternalLink
 
@@ -50,6 +51,7 @@ import compose.icons.feathericons.ExternalLink
 internal fun ProviderPresetSheet(
     onDismiss: () -> Unit,
     onSelectCustom: () -> Unit,
+    onSelectSubscription: (ProviderType) -> Unit,
     onSelectOfficial: (ProviderPreset) -> Unit
 ) {
     val t = LocalUIDensityTokens.current
@@ -119,6 +121,82 @@ internal fun ProviderPresetSheet(
                                     textColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                     backgroundColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
                                 )
+                            }
+                        }
+                    }
+                }
+
+                // 账号订阅型提供商：ChatGPT 订阅 / Grok 订阅，放在自定义之后、普通 API Key 预设之前。
+                item(key = "__sub_chatgpt__") {
+                    Surface(
+                        onClick = { onSelectSubscription(ProviderType.CHATGPT_SUBSCRIPTION) },
+                        shape = RoundedCornerShape(t.rMdLarge),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = t.md, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ModelLogoIcon(modelName = "openai", size = 28.dp)
+                            Spacer(Modifier.width(t.md))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.provider_subscription_chatgpt),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(t.xs)) {
+                                    McpPill(
+                                        text = stringResource(R.string.provider_subscription_badge),
+                                        textColor = MaterialTheme.colorScheme.primary,
+                                        backgroundColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                                    )
+                                    Text(
+                                        text = "Codex",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                item(key = "__sub_grok__") {
+                    Surface(
+                        onClick = { onSelectSubscription(ProviderType.GROK_SUBSCRIPTION) },
+                        shape = RoundedCornerShape(t.rMdLarge),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = t.md, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ModelLogoIcon(modelName = "grok", size = 28.dp)
+                            Spacer(Modifier.width(t.md))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.provider_subscription_grok),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(t.xs)) {
+                                    McpPill(
+                                        text = stringResource(R.string.provider_subscription_badge),
+                                        textColor = MaterialTheme.colorScheme.primary,
+                                        backgroundColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                                    )
+                                    Text(
+                                        text = "Grok CLI",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }

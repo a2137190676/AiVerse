@@ -70,6 +70,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
+import com.aiverse.feature.settings.data.auth.SubscriptionAuthManager
+import com.aiverse.feature.agent.domain.provider.applySubscriptionConfig
 
 /**
  * 插件模型句柄：把「供应商 + 模型 + 默认提示词/参数」封装成宿主托管的句柄，
@@ -103,6 +105,7 @@ class PluginModelService internal constructor(
     private val geminiApi: GeminiApi,
     private val generalSettingsRepository: GeneralSettingsRepository,
     private val keyRotator: ProviderKeyRotator,
+    private val subscriptionAuthManager: SubscriptionAuthManager,
     private val scope: CoroutineScope
 ) {
     @Inject
@@ -120,7 +123,8 @@ class PluginModelService internal constructor(
         anthropicApi: AnthropicApi,
         geminiApi: GeminiApi,
         generalSettingsRepository: GeneralSettingsRepository,
-        keyRotator: ProviderKeyRotator
+        keyRotator: ProviderKeyRotator,
+        subscriptionAuthManager: SubscriptionAuthManager
     ) : this(
         pluginManager = pluginManager,
         providerRepository = providerRepository,
@@ -136,6 +140,7 @@ class PluginModelService internal constructor(
         geminiApi = geminiApi,
         generalSettingsRepository = generalSettingsRepository,
         keyRotator = keyRotator,
+        subscriptionAuthManager = subscriptionAuthManager,
         scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     )
 
@@ -1165,6 +1170,7 @@ class PluginModelService internal constructor(
      * 但不占用聊天页的 provider 单例。[sessionId] 传句柄作用域 id，用于会话级 Key 粘性。
      */
     private suspend fun buildProvider(config: AIProviderConfig, model: String, sessionId: String): AIProvider {
+        val config = if (config.type.isSubscription) subscriptionAuthManager.ensureFresh(config) else config
         val provider: AIProvider = when (config.type) {
             ProviderType.ANTHROPIC -> AnthropicAdapter(anthropicApi).also {
                 it.cacheBreakpointsEnabled = config.anthropicCacheBreakpoints
@@ -1176,8 +1182,12 @@ class PluginModelService internal constructor(
         }
         // 多 Key 模式下由轮换器决定本次用哪个 Key（句柄内粘住，Key 不可用时切下一个并重发）。
         val activeKeys = config.effectiveApiKeys
-        provider.apiKey = keyRotator.activeKey(config, sessionId)
-            ?: throw IllegalStateException("provider has no usable key: ${config.id}")
+        provider.apiKey = if (config.type.isSubscription) {
+            config.subscriptionAccessToken
+        } else {
+            keyRotator.activeKey(config, sessionId)
+                ?: throw IllegalStateException("provider has no usable key: ${config.id}")
+        }
         val keySwitcher: (suspend (Throwable, String, Set<String>) -> KeySwitchOutcome?)? =
             if (activeKeys.size > 1) {
                 { error, failedKey, triedKeys ->
@@ -1216,6 +1226,9 @@ class PluginModelService internal constructor(
         provider.firstByteTimeoutMs = generalSettingsRepository.firstByteTimeoutMs()
         provider.streamIdleTimeoutMs = generalSettingsRepository.streamIdleTimeoutMs()
         provider.maxNetworkRetries = generalSettingsRepository.maxNetworkRetries()
+        if (config.type.isSubscription) {
+            (provider as OpenAIAdapter).applySubscriptionConfig(config, subscriptionAuthManager)
+        }
         return provider
     }
 

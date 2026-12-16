@@ -3877,4 +3877,21 @@ AI 将自主循环推进（工具自动放行、PLAN 停用），直到达成、
     <string name="scheduler_week_fri">周五</string>
     <string name="scheduler_week_sat">周六</string>
     <string name="scheduler_week_sun">周日</string>
+    <string name="provider_subscription_chatgpt">ChatGPT 订阅</string>
+    <string name="provider_subscription_grok">Grok 订阅</string>
+    <string name="provider_subscription_badge">订阅</string>
+    <string name="provider_subscription_account">订阅账号</string>
+    <string name="provider_subscription_not_logged_in">未登录</string>
+    <string name="provider_subscription_logged_in">已登录</string>
+    <string name="provider_subscription_login_chatgpt">登录 ChatGPT 订阅</string>
+    <string name="provider_subscription_login_grok">登录 Grok 订阅</string>
+    <string name="provider_subscription_logout">退出登录</string>
+    <string name="provider_subscription_cancel_login">取消登录</string>
+    <string name="provider_subscription_login_waiting">请在浏览器中完成登录，完成后返回此页</string>
+    <string name="provider_subscription_login_success">登录成功，正在保存…</string>
+    <string name="provider_subscription_desc_chatgpt">通过 ChatGPT 账号授权使用 Codex 后端，需要有效的 ChatGPT 订阅账号。</string>
+    <string name="provider_subscription_desc_grok">通过 Grok 设备码授权使用 Grok 模型，免费账号也提供少量试用额度。</string>
+    <string name="provider_subscription_logged_in_as">已登录：%1$s</string>
+    <string name="provider_subscription_plan">套餐：%1$s</string>
+    <string name="provider_subscription_logout_confirm">退出后需要重新登录才能使用该订阅，确认退出？</string>
 </resources>

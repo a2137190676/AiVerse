@@ -156,6 +156,11 @@ import okhttp3.Request
 import java.io.ByteArrayInputStream
 import java.io.File
 import javax.inject.Inject
+import com.aiverse.feature.settings.data.auth.SubscriptionAuthManager
+import com.aiverse.feature.settings.data.auth.SubscriptionLoginState
+import com.aiverse.feature.settings.data.auth.SubscriptionLoginStatus
+import com.aiverse.feature.settings.domain.model.defaultSubscriptionBaseUrl
+import kotlinx.coroutines.CancellationException
 
 sealed class FetchState {
     object Idle : FetchState()
@@ -495,7 +500,8 @@ class SettingsViewModel @Inject constructor(
     private val welcomeEntriesRepository: WelcomeEntriesRepository,
     private val balanceSettingsRepository: BalanceSettingsRepository,
     private val balanceFetcher: BalanceFetcher,
-    private val okHttpClient: OkHttpClient
+    private val okHttpClient: OkHttpClient,
+    private val subscriptionAuthManager: SubscriptionAuthManager
 ) : ViewModel() {
     private companion object {
         /** 主题包 JSON 编解码：忽略未知字段，便于向前兼容。 */
@@ -946,6 +952,68 @@ class SettingsViewModel @Inject constructor(
 
     private val _fetchState = MutableStateFlow<FetchState>(FetchState.Idle)
     val fetchState: StateFlow<FetchState> = _fetchState.asStateFlow()
+
+    /** ChatGPT 订阅 / Grok 订阅 OAuth 登录进度与结果。 */
+    private val _subscriptionLoginState = MutableStateFlow(SubscriptionLoginState())
+    val subscriptionLoginState: StateFlow<SubscriptionLoginState> = _subscriptionLoginState.asStateFlow()
+    private var subscriptionLoginJob: kotlinx.coroutines.Job? = null
+
+    fun loginSubscription(type: ProviderType) {
+        subscriptionLoginJob?.cancel()
+        _subscriptionLoginState.value = SubscriptionLoginState(
+            providerType = type,
+            status = SubscriptionLoginStatus.WAITING,
+            message = "正在准备登录…"
+        )
+        subscriptionLoginJob = viewModelScope.launch {
+            try {
+                subscriptionAuthManager.login(type) { state ->
+                    _subscriptionLoginState.value = state
+                }
+            } catch (e: CancellationException) {
+                _subscriptionLoginState.value = SubscriptionLoginState(
+                    providerType = type,
+                    status = SubscriptionLoginStatus.CANCELLED,
+                    message = "已取消登录"
+                )
+                throw e
+            } catch (e: Exception) {
+                _subscriptionLoginState.value = SubscriptionLoginState(
+                    providerType = type,
+                    status = SubscriptionLoginStatus.ERROR,
+                    message = e.message ?: "登录失败"
+                )
+            }
+        }
+    }
+
+    fun cancelSubscriptionLogin() {
+        subscriptionLoginJob?.cancel()
+        subscriptionLoginJob = null
+        _subscriptionLoginState.value = SubscriptionLoginState(
+            providerType = _subscriptionLoginState.value.providerType,
+            status = SubscriptionLoginStatus.CANCELLED,
+            message = "已取消登录"
+        )
+    }
+
+    fun resetSubscriptionLoginState() {
+        _subscriptionLoginState.value = SubscriptionLoginState()
+    }
+
+    private suspend fun prepareProviderForRequest(provider: AIProviderConfig): AIProviderConfig =
+        if (provider.type.isSubscription) subscriptionAuthManager.ensureFresh(provider) else provider
+
+    private fun effectiveBaseUrl(provider: AIProviderConfig): String =
+        if (provider.type.isSubscription) {
+            provider.baseUrl.ifBlank { defaultSubscriptionBaseUrl(provider.type) }
+        } else provider.baseUrl
+
+    private fun effectiveRequestKey(provider: AIProviderConfig): String =
+        if (provider.type.isSubscription) provider.subscriptionAccessToken else provider.firstUsableApiKey
+
+    private fun effectiveHeaders(provider: AIProviderConfig): Map<String, String> =
+        if (provider.type.isSubscription) subscriptionAuthManager.subscriptionHeaders(provider) else provider.customHeaders
 
     private val _syncAllState = MutableStateFlow<SyncAllState>(SyncAllState())
     val syncAllState: StateFlow<SyncAllState> = _syncAllState.asStateFlow()
@@ -4121,8 +4189,22 @@ class SettingsViewModel @Inject constructor(
     fun fetchModels(provider: AIProviderConfig) {
         viewModelScope.launch {
             _fetchState.value = FetchState.Loading
-            requestConcurrencyLimiter.withPermit(provider.id, provider.maxConcurrentRequests) {
-                modelApiService.fetchModels(provider.baseUrl, provider.firstUsableApiKey, provider.type, provider.useFullUrl, provider.customHeaders)
+            val effective = try {
+                prepareProviderForRequest(provider)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _fetchState.value = FetchState.Error(e.message ?: context.getString(R.string.settings_models_fetch_failed))
+                return@launch
+            }
+            requestConcurrencyLimiter.withPermit(effective.id, effective.maxConcurrentRequests) {
+                modelApiService.fetchModels(
+                    effectiveBaseUrl(effective),
+                    effectiveRequestKey(effective),
+                    effective.type,
+                    effective.useFullUrl,
+                    effectiveHeaders(effective)
+                )
             }.onSuccess { result ->
                     // 先把接口自带的元数据写入 fetched 中间层（键 渠道:模型），再 resolve；
                     // resolve 内部会以「目录 < 接口 < 自定义」叠加，避免目录/默认盖掉接口声明的上下文与能力。
@@ -4201,8 +4283,25 @@ class SettingsViewModel @Inject constructor(
     fun testModel(provider: AIProviderConfig, model: String) {
         viewModelScope.launch {
             _testing.update { it + model }
-            val result = requestConcurrencyLimiter.withPermit(provider.id, provider.maxConcurrentRequests) {
-                modelApiService.testModel(provider.baseUrl, provider.firstUsableApiKey, provider.type, provider.useFullUrl, provider.useResponseApi, model, provider.customHeaders)
+            val effective = try {
+                prepareProviderForRequest(provider)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _testResults.update { it + (model to ModelTestResult(success = false, latencyMs = 0, message = e.message ?: "请求失败")) }
+                _testing.update { it - model }
+                return@launch
+            }
+            val result = requestConcurrencyLimiter.withPermit(effective.id, effective.maxConcurrentRequests) {
+                modelApiService.testModel(
+                    effectiveBaseUrl(effective),
+                    effectiveRequestKey(effective),
+                    effective.type,
+                    effective.useFullUrl,
+                    effective.useResponseApi,
+                    model,
+                    effectiveHeaders(effective)
+                )
             }
             _testResults.update { it + (model to result) }
             _testing.update { it - model }
@@ -4214,10 +4313,24 @@ class SettingsViewModel @Inject constructor(
      * 不落 ViewModel 状态——弹层跨多个 provider，同名模型会撞 key，
      * 测试中的行集合与结果由弹层自己按 provider+模型持有。
      */
-    suspend fun runModelTest(provider: AIProviderConfig, model: String): ModelTestResult =
-        requestConcurrencyLimiter.withPermit(provider.id, provider.maxConcurrentRequests) {
-            modelApiService.testModel(provider.baseUrl, provider.firstUsableApiKey, provider.type, provider.useFullUrl, provider.useResponseApi, model, provider.customHeaders)
+    suspend fun runModelTest(provider: AIProviderConfig, model: String): ModelTestResult {
+        val effective = try {
+            prepareProviderForRequest(provider)
+        } catch (e: Exception) {
+            return ModelTestResult(success = false, latencyMs = 0, message = e.message ?: "请求失败")
         }
+        return requestConcurrencyLimiter.withPermit(effective.id, effective.maxConcurrentRequests) {
+            modelApiService.testModel(
+                effectiveBaseUrl(effective),
+                effectiveRequestKey(effective),
+                effective.type,
+                effective.useFullUrl,
+                effective.useResponseApi,
+                model,
+                effectiveHeaders(effective)
+            )
+        }
+    }
 
     fun clearTestResults() {
         _testResults.value = emptyMap()

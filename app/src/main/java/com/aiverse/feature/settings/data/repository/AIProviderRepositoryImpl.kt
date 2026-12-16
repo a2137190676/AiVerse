@@ -173,7 +173,13 @@ class AIProviderRepositoryImpl @Inject constructor(
             proxyUsername = proxyUsername,
             proxyPassword = KeystoreCipher.decryptString(proxyPassword),
             customHeaders = decodeMap(KeystoreCipher.decryptString(customHeaders)),
-            scriptParams = decodeMap(KeystoreCipher.decryptString(scriptParams))
+            scriptParams = decodeMap(KeystoreCipher.decryptString(scriptParams)),
+            subscriptionAccessToken = KeystoreCipher.decryptString(subscriptionAccessToken),
+            subscriptionRefreshToken = KeystoreCipher.decryptString(subscriptionRefreshToken),
+            subscriptionExpiresAt = subscriptionExpiresAt,
+            subscriptionAccountId = subscriptionAccountId,
+            subscriptionEmail = subscriptionEmail,
+            subscriptionPlan = subscriptionPlan
         ).sanitized()
     }
 
@@ -211,7 +217,13 @@ class AIProviderRepositoryImpl @Inject constructor(
             proxyUsername = proxyUsername,
             proxyPassword = KeystoreCipher.encryptString(proxyPassword),
             customHeaders = KeystoreCipher.encryptString(encodeMap(customHeaders)),
-            scriptParams = KeystoreCipher.encryptString(encodeMap(scriptParams))
+            scriptParams = KeystoreCipher.encryptString(encodeMap(scriptParams)),
+            subscriptionAccessToken = KeystoreCipher.encryptString(subscriptionAccessToken),
+            subscriptionRefreshToken = KeystoreCipher.encryptString(subscriptionRefreshToken),
+            subscriptionExpiresAt = subscriptionExpiresAt,
+            subscriptionAccountId = subscriptionAccountId,
+            subscriptionEmail = subscriptionEmail,
+            subscriptionPlan = subscriptionPlan
         )
     }
 }

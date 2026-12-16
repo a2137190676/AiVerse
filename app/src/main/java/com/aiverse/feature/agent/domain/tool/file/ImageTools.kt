@@ -55,6 +55,8 @@ import java.io.File
 import java.net.URLConnection
 import java.util.UUID
 import javax.inject.Inject
+import com.aiverse.feature.settings.data.auth.SubscriptionAuthManager
+import com.aiverse.feature.agent.domain.provider.applySubscriptionConfig
 
 /**
  * 配了识图专用模型就走独立识图会话、用该专用模型分析；只有「跟随当前聊天模型」
@@ -78,7 +80,8 @@ class ViewImageTool @Inject constructor(
     private val geminiApi: GeminiApi,
     private val requestConcurrencyLimiter: ProviderRequestConcurrencyLimiter,
     @param:ApplicationContext private val appContext: Context,
-    private val keyRotator: ProviderKeyRotator
+    private val keyRotator: ProviderKeyRotator,
+    private val subscriptionAuthManager: SubscriptionAuthManager
 ) : AbstractContextualTool() {
     override val name = "viewImage"
     override val description = "查看当前执行环境中的图片。设置识图专用模型时走独立识图会话；跟随当前聊天模型且其支持视觉时直接附加图片，否则也走独立识图会话。返回分析内容与 vision_id，仅在收到 vision_id 后使用 id 继续追问。"
@@ -386,6 +389,7 @@ class ViewImageTool @Inject constructor(
     }
 
     private suspend fun createStandaloneProvider(config: AIProviderConfig, sessionId: String?): AIProvider {
+        val config = if (config.type.isSubscription) subscriptionAuthManager.ensureFresh(config) else config
         val provider: AIProvider = when (config.type) {
             ProviderType.ANTHROPIC -> AnthropicAdapter(anthropicApi).also {
                 it.cacheBreakpointsEnabled = config.anthropicCacheBreakpoints
@@ -397,8 +401,12 @@ class ViewImageTool @Inject constructor(
         }
         // 多 Key 模式下由轮换器决定本次用哪个 Key（会话内粘住，Key 不可用时切下一个并重发）。
         val activeKeys = config.effectiveApiKeys
-        provider.apiKey = keyRotator.activeKey(config, sessionId)
-            ?: throw IllegalStateException(appContext.getString(R.string.vision_keys_cooling_down, config.name))
+        provider.apiKey = if (config.type.isSubscription) {
+            config.subscriptionAccessToken
+        } else {
+            keyRotator.activeKey(config, sessionId)
+                ?: throw IllegalStateException(appContext.getString(R.string.vision_keys_cooling_down, config.name))
+        }
         // 只有真正的多 Key 才需要自动切换：单 Key 冷却后没有可切换目标，只会把用户锁死一段时间。
         val keySwitcher: (suspend (Throwable, String, Set<String>) -> KeySwitchOutcome?)? =
             if (activeKeys.size > 1) {
@@ -442,6 +450,9 @@ class ViewImageTool @Inject constructor(
         provider.firstByteTimeoutMs = generalSettingsRepository.firstByteTimeoutMs()
         provider.streamIdleTimeoutMs = generalSettingsRepository.streamIdleTimeoutMs()
         provider.maxNetworkRetries = generalSettingsRepository.maxNetworkRetries()
+        if (config.type.isSubscription) {
+            (provider as OpenAIAdapter).applySubscriptionConfig(config, subscriptionAuthManager)
+        }
         return provider
     }
 

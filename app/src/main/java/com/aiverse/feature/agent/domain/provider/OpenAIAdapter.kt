@@ -87,6 +87,20 @@ class OpenAIAdapter @Inject constructor(
     /** 自定义请求头：占位符替换后写出，完全覆盖同名默认头。 */
     override var customHeaders: Map<String, String> = emptyMap()
 
+    // ── 账号订阅型渠道（ChatGPT / Grok）的协议兼容开关 ──
+    /** Codex 仅接受流式；非流式 complete() 时改为消费 SSE 并聚合成最终结果。 */
+    var forceStreamComplete: Boolean = false
+    /** 强制 system prompt 使用 developer role（Codex 要求）。 */
+    var forceDeveloperRole: Boolean = false
+    /** 始终索取 reasoning.encrypted_content，供无状态多轮连续推理（Codex / Grok）。 */
+    var forceEncryptedReasoningContent: Boolean = false
+    /** 是否发送 reasoning.summary；Grok 不接受该字段，关闭。 */
+    var reasoningSummaryEnabled: Boolean = true
+    /** 是否在 Responses 请求里发送 prompt_cache_key；账号订阅渠道关闭。 */
+    var promptCacheKeyEnabled: Boolean = true
+    /** 每次请求前执行（用于订阅 token 过期时刷新并更新 apiKey/customHeaders）。 */
+    var prepareRequest: (suspend () -> Unit)? = null
+
     // OpenAI 系不发输出上限参数（用服务端默认），仅为接口完整性保留。
     override var maxOutputTokens: Int? = null
 
@@ -120,6 +134,7 @@ class OpenAIAdapter @Inject constructor(
         tools: List<AgentTool>,
         reasoningEffort: String?
     ): AIResponse = withRequestPermit {
+        prepareRequest?.invoke()
         completeRequest(systemPrompt, messages, tools, reasoningEffort)
     }
 
@@ -129,7 +144,16 @@ class OpenAIAdapter @Inject constructor(
         tools: List<AgentTool>,
         reasoningEffort: String?
     ): AIResponse {
-        if (useResponseApi) return completeViaResponses(systemPrompt, messages, tools, reasoningEffort)
+        if (useResponseApi) {
+            if (forceStreamComplete) {
+                var final: AIResponse? = null
+                completeStreamRequest(systemPrompt, messages, tools, reasoningEffort, null).collect { chunk ->
+                    if (chunk is AIStreamChunk.Final) final = chunk.response
+                }
+                return final ?: throw IOException("Responses 流式响应未返回最终结果")
+            }
+            return completeViaResponses(systemPrompt, messages, tools, reasoningEffort)
+        }
 
         val openAIMessages = buildList {
             if (systemPrompt.isNotBlank()) {
@@ -203,6 +227,7 @@ class OpenAIAdapter @Inject constructor(
      * 前缀，继续走 system，不受影响。
      */
     private fun systemRoleForModel(): String = when {
+        forceDeveloperRole -> "developer"
         model.startsWith("o", ignoreCase = true) -> "developer"
         model.startsWith("gpt-5", ignoreCase = true) -> "developer"
         else -> "system"
@@ -260,8 +285,14 @@ class OpenAIAdapter @Inject constructor(
                 } else {
                     // OpenAI 官方/通用 Responses 规范：显式开启思考总结（summary: "auto"），
                     // 并索取 encrypted_content 密文，供无状态多轮对话连续推理。
-                    request["reasoning"] = mapOf("effort" to wire.value, "summary" to "auto")
-                    request["include"] = listOf("reasoning.encrypted_content")
+                    request["reasoning"] = if (reasoningSummaryEnabled) {
+                        mapOf("effort" to wire.value, "summary" to "auto")
+                    } else {
+                        mapOf("effort" to wire.value)
+                    }
+                    if (reasoningSummaryEnabled || forceEncryptedReasoningContent) {
+                        request["include"] = listOf("reasoning.encrypted_content")
+                    }
                 }
             }
             // OpenAI 官方关闭思考的唯一可靠写法（chat/completions 上 none 常被降成 low）。
@@ -279,9 +310,12 @@ class OpenAIAdapter @Inject constructor(
             // 预算型与「不发」在这条端点上没有对应字段，交给服务端默认。
             is ReasoningWire.Budget, ReasoningWire.Omit -> Unit
         }
+        if (forceEncryptedReasoningContent && request["include"] == null) {
+            request["include"] = listOf("reasoning.encrypted_content")
+        }
         // OpenAI 官方 Responses 原生支持 prompt_cache_key（同会话路由到同一缓存 shard）；
         // 自动管理缓存的服务（如 DeepSeek）会静默忽略该字段，不会报错。
-        logSessionId?.let { request["prompt_cache_key"] = it }
+        if (promptCacheKeyEnabled) logSessionId?.let { request["prompt_cache_key"] = it }
         return request
     }
 
@@ -348,6 +382,7 @@ class OpenAIAdapter @Inject constructor(
         reasoningEffort: String?,
         httpContext: AgentHttpRequestContext?
     ): Flow<AIStreamChunk> = channelFlow {
+        prepareRequest?.invoke()
         withRequestPermit(
             onQueued = { send(AIStreamChunk.RequestQueued(it)) },
             onAdmitted = { send(AIStreamChunk.RequestStarted) }
