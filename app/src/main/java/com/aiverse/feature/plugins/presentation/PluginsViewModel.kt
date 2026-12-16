@@ -415,6 +415,16 @@ class PluginsViewModel @Inject constructor(
     private val _sourceError = MutableStateFlow<PluginSourceError?>(null)
     val sourceError: StateFlow<PluginSourceError?> = _sourceError.asStateFlow()
 
+    /** 插件更新提醒开关（默认开启）；关闭后启动不检查、也不显示待更新提示条。 */
+    val updateNotifyEnabled: StateFlow<Boolean> = storeSettingsRepository.updateNotifyEnabled
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    fun setUpdateNotifyEnabled(enabled: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            storeSettingsRepository.setUpdateNotifyEnabled(enabled)
+        }
+    }
+
     /** 插件设置里的镜像加速地址；只作用于 GitHub 托管的索引与插件包。 */
     private val _downloadMirror = MutableStateFlow("")
     val downloadMirror: StateFlow<String> = _downloadMirror.asStateFlow()

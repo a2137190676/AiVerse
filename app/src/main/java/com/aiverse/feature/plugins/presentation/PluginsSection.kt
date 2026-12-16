@@ -122,6 +122,7 @@ import com.aiverse.feature.settings.presentation.component.SettingsRow
 import com.aiverse.feature.settings.presentation.component.openUrl
 import com.aiverse.feature.settings.presentation.component.settingsPageBackground
 import compose.icons.FeatherIcons
+import compose.icons.feathericons.Bell
 import compose.icons.feathericons.Activity
 import compose.icons.feathericons.Book
 import compose.icons.feathericons.BookOpen
@@ -1868,6 +1869,8 @@ internal fun PluginSettingsSheet(
     sources: List<PluginIndexSource>,
     sourceError: PluginSourceError?,
     downloadMirror: String,
+    updateNotifyEnabled: Boolean,
+    onSetUpdateNotifyEnabled: (Boolean) -> Unit,
     onAddSource: (String) -> Unit,
     onRemoveSource: (String) -> Unit,
     onSetSourceEnabled: (String, Boolean) -> Unit,
@@ -1900,6 +1903,8 @@ internal fun PluginSettingsSheet(
                 sources = sources,
                 sourceError = sourceError,
                 downloadMirror = downloadMirror,
+                updateNotifyEnabled = updateNotifyEnabled,
+                onSetUpdateNotifyEnabled = onSetUpdateNotifyEnabled,
                 onAddSource = onAddSource,
                 onRemoveSource = onRemoveSource,
                 onSetSourceEnabled = onSetSourceEnabled,
@@ -1927,6 +1932,8 @@ private fun PluginIndexSettingsSection(
     sources: List<PluginIndexSource>,
     sourceError: PluginSourceError?,
     downloadMirror: String,
+    updateNotifyEnabled: Boolean,
+    onSetUpdateNotifyEnabled: (Boolean) -> Unit,
     onAddSource: (String) -> Unit,
     onRemoveSource: (String) -> Unit,
     onSetSourceEnabled: (String, Boolean) -> Unit,
@@ -1935,6 +1942,18 @@ private fun PluginIndexSettingsSection(
 ) {
     var showSources by rememberSaveable { mutableStateOf(false) }
     SettingsGroup {
+        SettingsRow(
+            icon = FeatherIcons.Bell,
+            title = stringResource(R.string.plugins_update_notify_title),
+            subtitle = stringResource(R.string.plugins_update_notify_desc),
+            trailing = {
+                AppSwitch(
+                    checked = updateNotifyEnabled,
+                    onCheckedChange = onSetUpdateNotifyEnabled
+                )
+            }
+        )
+        SettingsDivider()
         SettingsRow(
             icon = FeatherIcons.Globe,
             title = stringResource(R.string.plugins_store_sources_label),
