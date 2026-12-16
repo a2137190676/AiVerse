@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 73,
-    "identityHash": "84cf0f8b6eb461b9a30b63429a8abd0f",
+    "identityHash": "0f0af7c1f1fdbd57d5227cf41f5155ce",
     "entities": [
       {
         "tableName": "agent_messages",
@@ -1477,7 +1477,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '84cf0f8b6eb461b9a30b63429a8abd0f')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '0f0af7c1f1fdbd57d5227cf41f5155ce')"
     ]
   }
 }
