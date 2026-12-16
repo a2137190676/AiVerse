@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — MCP Servers: MCP (Model Context Protocol) lets the AI connect to external tools — querying databases, searching the web, controlling a brow…"
+---
+
 # MCP Servers
 
 MCP (Model Context Protocol) lets the AI connect to external tools — querying databases, searching the web, controlling a browser, and the like. Once connected, these tools appear automatically in the AI's tool list and are invoked just like built-in tools.

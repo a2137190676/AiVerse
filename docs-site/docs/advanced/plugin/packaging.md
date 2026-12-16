@@ -1,3 +1,7 @@
+---
+description: "AiVerse 文档「打包、导入与排错」：运行时和页面插件可以先用开发者侧载验证，交付时将清单和运行文件打成 .zip。源码的构建约定见 TypeScript + Vue 开发与构建。纯资源主题包直接使用 ZIP 导入验证。"
+---
+
 # 打包、导入与排错
 
 运行时和页面插件可以先用[开发者侧载](/advanced/plugin/quick-start#_3-开发者侧载)验证，交付时将清单和运行文件打成 `.zip`。源码的构建约定见 [TypeScript + Vue 开发与构建](/advanced/plugin/source-build)。纯资源主题包直接使用 ZIP 导入验证。

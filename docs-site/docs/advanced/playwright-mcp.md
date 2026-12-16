@@ -1,3 +1,7 @@
+---
+description: "AiVerse 文档「安装 Playwright 浏览器自动化」：在容器内安装 Chromium 并注册 Playwright MCP 服务器后，AI 即可打开网页、点击元素、填写表单、抓取页面内容与截图。"
+---
+
 # 安装 Playwright 浏览器自动化
 
 在容器内安装 Chromium 并注册 Playwright MCP 服务器后，AI 即可打开网页、点击元素、填写表单、抓取页面内容与截图。

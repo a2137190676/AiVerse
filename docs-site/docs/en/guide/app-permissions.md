@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — App Permissions: The switches for background keep-alive, screen always-on, agent completion notifications, realtime notifications, and auth…"
+---
+
 # App Permissions
 
 "Settings → App Permissions" centrally manages the system-level permissions the app needs. Permission status refreshes automatically when the page resumes (including when you return from the system settings page); every row can be tapped to open the matching system page to review or revoke the permission, even if it is already granted.

@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Runtime Process Protocol & Delegated Execution: Host and process talk over single-line JSON-RPC 2.0 on stdin / stdout, one message per line:"
+---
+
 # Runtime Process Protocol & Delegated Execution
 
 ## runtime: the process protocol

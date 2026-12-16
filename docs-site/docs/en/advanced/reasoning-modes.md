@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Model Thinking Mode Reference: Thinking Effort & \"Turn Off Thinking\": The same \"thinking effort\" button behaves very differently across mod…"
+---
+
 # Model Thinking Mode Reference: Thinking Effort & "Turn Off Thinking"
 
 The same "thinking effort" button behaves very differently across models: some can go all the way from "no thinking at all" to "maximum effort", some only have two or three levels, some can't be turned off at all, and some stop recognizing the parameter entirely once you switch to a relay station.

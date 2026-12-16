@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Contributions & Authorization Declarations: reference for the nine array contribution types in plugin manifests, including fields, validation rules and authorization declarations."
+---
+
 # Contributions & Authorization Declarations
 
 ## The nine array contributions

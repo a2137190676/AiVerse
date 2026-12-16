@@ -1,3 +1,7 @@
+---
+description: "AiVerse 文档「用 adb 无线调试其他设备」：在 AiVerse 的 Linux 容器里安装好 adb，即可通过无线调试（Android 11 及以上）连接另一台 Android 手机，或连接 AiVerse 所在的这台手机本身—…"
+---
+
 # 用 adb 无线调试其他设备
 
 在 AiVerse 的 Linux 容器里安装好 adb，即可通过无线调试（Android 11 及以上）连接另一台 Android 手机，或连接 AiVerse 所在的这台手机本身——全程不需要电脑。

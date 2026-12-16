@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Network Proxy: The network proxy is available from 1.0.0."
+---
+
 # Network Proxy
 
 Version note

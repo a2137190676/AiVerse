@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Quick Start: This page walks through creating a TypeScript + Vue plugin from the standalone template, then building, sideloading and verify…"
+---
+
 # Quick Start
 
 This page walks through creating a **TypeScript + Vue** plugin from the standalone template, then building, sideloading and verifying it for the first time. Source layout and build details are in [TypeScript + Vue Development and Build](/en/advanced/plugin/source-build).

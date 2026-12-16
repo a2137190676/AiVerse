@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Storage: The top of the page shows the app's total usage, a composition bar, and the device's remaining space. The full width of the compos…"
+---
+
 # Storage
 
 "Settings → Storage" shows, by category, how much space AiVerse occupies on this device and provides an entry for clearing temporary data.

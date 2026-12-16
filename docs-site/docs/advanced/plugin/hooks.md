@@ -1,3 +1,7 @@
+---
+description: "AiVerse 文档「生命周期 Hooks」：Hooks 使插件可在 AI 运行的固定节点接收通知，或在工具执行前后、provider 请求发出前、聊天显示投影前、权限确认前介入。Hooks 与 AI 工具共用同一运行时和 handler…"
+---
+
 # 生命周期 Hooks
 
 Hooks 使插件可在 AI 运行的固定节点接收通知，或在工具执行前后、provider 请求发出前、聊天显示投影前、权限确认前介入。Hooks 与 AI 工具共用同一运行时和 handler 表，声明写法见[清单参考](/advanced/plugin/manifest#hooks)，TypeScript 注册方式见[运行时与 SDK](/advanced/plugin/source-build#运行时与-sdk)。

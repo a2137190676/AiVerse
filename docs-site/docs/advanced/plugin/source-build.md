@@ -1,3 +1,7 @@
+---
+description: "AiVerse 文档「TypeScript + Vue 开发与构建」：推荐用 TypeScript 编写插件逻辑，Vue 3 单文件组件编写页面：运行时由 esbuild 打包，页面由 Vite 编译；宿主加载 JavaScript 和…"
+---
+
 # TypeScript + Vue 开发与构建
 
 推荐用 **TypeScript 编写插件逻辑，Vue 3 单文件组件编写页面**：运行时由 esbuild 打包，页面由 Vite 编译；宿主加载 JavaScript 和 HTML 产物。首次创建和侧载项目见[快速开始](/advanced/plugin/quick-start)，本篇说明源码组织与构建约定。

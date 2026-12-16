@@ -1,5 +1,6 @@
 ---
 title: 用户协议
+description: "AiVerse 文档「AiVerse 用户协议」：最后更新：2026 年 10 月 23 日"
 ---
 
 # AiVerse 用户协议

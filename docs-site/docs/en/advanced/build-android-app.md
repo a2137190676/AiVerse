@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Building Android Apps in the Container: Set up the JDK and Android SDK inside AiVerse's Linux container and you can build Android apps stra…"
+---
+
 # Building Android Apps in the Container
 
 Set up the JDK and Android SDK inside AiVerse's Linux container and you can build Android apps straight from source. This guide uses Debian 12 (bookworm) aarch64 as the example; Ubuntu, Arch and other distributions work the same way.

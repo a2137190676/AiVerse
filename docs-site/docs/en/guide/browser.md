@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Built-in Browser: The app has a built-in WebView browser that supports AI-automated web page operations. The AI can operate the browser in…"
+---
+
 # Built-in Browser
 
 The app has a built-in WebView browser that supports AI-automated web page operations. The AI can operate the browser in the background, and screenshots can also be taken in the background (without opening the panel first).

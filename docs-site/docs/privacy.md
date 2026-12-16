@@ -1,5 +1,6 @@
 ---
 title: 隐私政策
+description: "AiVerse 文档「AiVerse 隐私政策」：最后更新：2026 年 10 月 23 日"
 ---
 
 # AiVerse 隐私政策

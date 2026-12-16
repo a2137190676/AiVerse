@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Common Error Messages: When an AI request fails or the network fluctuates, the chat page first shows a bubble reading \"Retrying N/6\", with…"
+---
+
 # Common Error Messages
 
 When an AI request fails or the network fluctuates, the chat page first shows a bubble reading "Retrying N/6", with the reason for this retry noted on the bubble's first line; when the retries are exhausted and it still fails, the error is shown as a red bubble. This article explains what these messages mean by category and how to troubleshoot them.

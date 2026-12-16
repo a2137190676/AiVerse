@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Manifest Fields & Contribution Types: complete plugin.json reference covering metadata, runtime, permissions and all supported contribution declarations."
+---
+
 # Manifest Fields & Contribution Types
 
 ## plugin.json fields

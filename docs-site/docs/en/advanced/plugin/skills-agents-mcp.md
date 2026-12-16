@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Skills, Subagents and MCP: All three capabilities are pure declarations: the manifest references files inside the package, no runtime is ne…"
+---
+
 # Skills, Subagents and MCP
 
 All three capabilities are pure declarations: the manifest references files inside the package, no `runtime` is needed, and no plugin process starts in the container. They are ideal for packaging existing workflows, review roles or external tools.

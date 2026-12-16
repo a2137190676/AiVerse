@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Remote SSH Mode: Once you select a \"Remote SSH\" container, AiVerse enters remote workspace mode: the AI's file read/write, command executio…"
+---
+
 # Remote SSH Mode
 
 Once you select a "Remote SSH" container, AiVerse enters remote workspace mode: the AI's **file read/write, command execution, and terminal all happen on the remote server**, `~/workspace` is mapped to a specified directory on the server, and the phone serves only as the operating interface.

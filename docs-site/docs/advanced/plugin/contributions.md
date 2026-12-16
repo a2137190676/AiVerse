@@ -1,3 +1,7 @@
+---
+description: "AiVerse 文档「贡献与授权声明」：介绍插件清单中 tools、skills、providers、pages 等九类数组型贡献的字段、校验规则与授权声明写法。"
+---
+
 # 贡献与授权声明
 
 ## 九个数组型贡献

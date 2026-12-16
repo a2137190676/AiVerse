@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Plugin Installation and Usage: Applies to AiVerse 1.0.0 and above. This page covers how to install, manage and use plugins; to write your o…"
+---
+
 # Plugin Installation and Usage
 
 > Applies to AiVerse 1.0.0 and above. This page covers how to install, manage and use plugins; to write your own, see the [Plugin Development Guide](../advanced/plugin/).
