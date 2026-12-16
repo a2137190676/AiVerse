@@ -100,6 +100,12 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -262,6 +268,7 @@ fun ProviderEditorScreen(
         )
     }
     val subscriptionLoginState by viewModel.subscriptionLoginState.collectAsStateWithLifecycle()
+    var showLogoutConfirm by remember { mutableStateOf(false) }
     val providerId = remember { initialProvider?.id ?: System.currentTimeMillis().toString() }
     val models = remember {
         mutableStateListOf<String>().apply {
@@ -625,22 +632,7 @@ fun ProviderEditorScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (subscriptionCreds.isLoggedIn) {
-                                    Button(
-                                        onClick = {
-                                            subscriptionCreds = SubscriptionCredentials()
-                                            val cfg = currentConfig().copy(
-                                                subscriptionAccessToken = "",
-                                                subscriptionRefreshToken = "",
-                                                subscriptionExpiresAt = 0L,
-                                                subscriptionAccountId = "",
-                                                subscriptionEmail = "",
-                                                subscriptionPlan = ""
-                                            ).sanitized()
-                                            onSave(cfg)
-                                            lastSubmittedConfig = cfg
-                                            viewModel.resetSubscriptionLoginState()
-                                        }
-                                    ) {
+                                    Button(onClick = { showLogoutConfirm = true }) {
                                         Text(stringResource(R.string.provider_subscription_logout))
                                     }
                                 } else {
@@ -670,6 +662,69 @@ fun ProviderEditorScreen(
                                     }
                                 }
                             }
+                            SettingsDivider()
+                            val testNoticeLinkStyles = TextLinkStyles(
+                                style = SpanStyle(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    textDecoration = TextDecoration.Underline
+                                )
+                            )
+                            val testNotice = buildAnnotatedString {
+                                append(stringResource(R.string.provider_subscription_test_notice_prefix))
+                                withLink(
+                                    LinkAnnotation.Clickable("subscription_issue", testNoticeLinkStyles) {
+                                        openUrlInSystemBrowser(context, SUBSCRIPTION_FEEDBACK_URL)
+                                    }
+                                ) {
+                                    append(stringResource(R.string.provider_subscription_test_notice_issue))
+                                }
+                                append(stringResource(R.string.provider_subscription_test_notice_middle))
+                                withLink(
+                                    LinkAnnotation.Clickable("subscription_qq_group", testNoticeLinkStyles) {
+                                        openUrlInSystemBrowser(context, SUBSCRIPTION_QQ_GROUP_URL)
+                                    }
+                                ) {
+                                    append(stringResource(R.string.provider_subscription_test_notice_qq))
+                                }
+                                append(stringResource(R.string.provider_subscription_test_notice_suffix))
+                            }
+                            Text(
+                                text = testNotice,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = t.lg, end = t.lg, bottom = t.md)
+                            )
+                        }
+                        if (showLogoutConfirm) {
+                            AlertDialog(
+                                onDismissRequest = { showLogoutConfirm = false },
+                                title = { Text(stringResource(R.string.provider_subscription_logout)) },
+                                text = { Text(stringResource(R.string.provider_subscription_logout_confirm)) },
+                                confirmButton = {
+                                    TextButton(onClick = {
+                                        showLogoutConfirm = false
+                                        subscriptionCreds = SubscriptionCredentials()
+                                        val cfg = currentConfig().copy(
+                                            subscriptionAccessToken = "",
+                                            subscriptionRefreshToken = "",
+                                            subscriptionExpiresAt = 0L,
+                                            subscriptionAccountId = "",
+                                            subscriptionEmail = "",
+                                            subscriptionPlan = ""
+                                        ).sanitized()
+                                        onSave(cfg)
+                                        lastSubmittedConfig = cfg
+                                        viewModel.resetSubscriptionLoginState()
+                                    }) {
+                                        Text(stringResource(R.string.provider_subscription_logout))
+                                    }
+                                },
+                                dismissButton = {
+                                    TextButton(onClick = { showLogoutConfirm = false }) {
+                                        Text(stringResource(R.string.common_cancel))
+                                    }
+                                }
+                            )
                         }
                     }
 
@@ -3747,3 +3802,6 @@ private fun ProviderScriptParamsSheet(
         }
     }
 }
+
+private const val SUBSCRIPTION_FEEDBACK_URL = "https://github.com/yhdmgf/AiVerse/issues/new"
+private const val SUBSCRIPTION_QQ_GROUP_URL = "https://qm.qq.com/q/468hF5S7Ek"

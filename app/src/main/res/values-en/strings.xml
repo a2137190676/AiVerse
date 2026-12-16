@@ -3896,4 +3896,9 @@ Use `/goal pause`, `/goal resume`, or `/goal clear` anytime.</string>
     <string name="provider_subscription_logged_in_as">Signed in as: %1$s</string>
     <string name="provider_subscription_plan">Plan: %1$s</string>
     <string name="provider_subscription_logout_confirm">You will need to sign in again to use this subscription. Sign out?</string>
+    <string name="provider_subscription_test_notice_prefix">This feature is in testing. If you encounter a bug, please report it via</string>
+    <string name="provider_subscription_test_notice_issue">\u0020ISSUE\u0020</string>
+    <string name="provider_subscription_test_notice_middle">or ask in the</string>
+    <string name="provider_subscription_test_notice_qq">\u0020QQ group\u0020</string>
+    <string name="provider_subscription_test_notice_suffix">.</string>
 </resources>
