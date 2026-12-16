@@ -92,6 +92,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.aiverse.core.ui.Motion
 import com.aiverse.core.ui.motionTween
 import com.aiverse.R
+import com.aiverse.feature.settings.presentation.component.openUrl
 import com.aiverse.app.util.TextCipher
 import com.aiverse.core.theme.AppThemePreset
 import com.aiverse.core.theme.ChatBubbleStyle
@@ -130,6 +131,9 @@ enum class LaunchWizardPage { AGREEMENT, PERMISSIONS, APPEARANCE, BETA_HANDOFF, 
  * @param themePresetId 当前配色主题 id（null = 应用默认主题）。
  * @param bubbleStyle 当前聊天气泡样式（改动即时生效并持久化）。
  */
+private const val QQ_GROUP_ID = "1139652342"
+private const val QQ_GROUP_URL = "https://qm.qq.com/q/468hF5S7Ek"
+
 @Composable
 fun LaunchWizard(
     isBeta: Boolean,
@@ -405,6 +409,7 @@ private fun PageHeader(title: String, subtitle: String) {
 @Composable
 private fun AgreementPage(isBeta: Boolean) {
     val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
     val linkStyle = TextLinkStyles(
         style = SpanStyle(
             color = MaterialTheme.colorScheme.primary,
@@ -414,6 +419,7 @@ private fun AgreementPage(isBeta: Boolean) {
     val termsUrl = stringResource(R.string.agreement_terms_url)
     val privacyUrl = stringResource(R.string.agreement_privacy_url)
     val downloadUrl = stringResource(R.string.agreement_test_download_url)
+    val qqGroupLabel = stringResource(R.string.about_qq_group)
 
     val agreementText = buildAnnotatedString {
         if (isBeta) {
@@ -437,14 +443,21 @@ private fun AgreementPage(isBeta: Boolean) {
         append(TextCipher.labelOfficial)
         append("：")
         withLink(LinkAnnotation.Clickable("official", linkStyle) {
-            runCatching { uriHandler.openUri(TextCipher.officialUrl) }
+            openUrl(context, TextCipher.officialUrl)
         }) { append(TextCipher.officialUrl) }
         append("\n")
         append(TextCipher.labelRepo)
         append("：")
         withLink(LinkAnnotation.Clickable("repo", linkStyle) {
-            runCatching { uriHandler.openUri(TextCipher.repoUrl) }
+            openUrl(context, TextCipher.repoUrl)
         }) { append(TextCipher.repoUrl) }
+        append("\n")
+        append(qqGroupLabel)
+        append("：")
+        withLink(LinkAnnotation.Clickable("qq_group", linkStyle) {
+            // QQ 群链接需要唤起 QQ，直接交给系统浏览器，不走 Custom Tabs。
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(QQ_GROUP_URL))) }
+        }) { append(QQ_GROUP_ID) }
     }
 
     Column(
@@ -1408,9 +1421,7 @@ private fun StarPage() {
 
         Spacer(modifier = Modifier.height(16.dp))
         OutlinedButton(
-            onClick = {
-                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(TextCipher.repoUrl))) }
-            },
+            onClick = { openUrl(context, TextCipher.repoUrl) },
             shape = RoundedCornerShape(12.dp)
         ) {
             Icon(
