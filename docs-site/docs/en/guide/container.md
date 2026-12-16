@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Container & Images: In AiVerse, the environment where the AI executes commands is called a \"container\"; the entry point is \"Settings → Cont…"
+---
+
 # Container & Images
 
 In AiVerse, the environment where the AI executes commands is called a "container"; the entry point is "Settings → Container & Images". The list is single-select, and the selected container is the environment where AI command execution, file read/write, and the terminal live.

@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Toolchain, SDK & Sample Plugins: plugins/template/ is a minimal TypeScript template (one echo tool + one config page); plugins/schema/plugi…"
+---
+
 # Toolchain, SDK & Sample Plugins
 
 ## Build toolchain and SDK

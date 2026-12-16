@@ -1,3 +1,7 @@
+---
+description: "AiVerse 文档「Token 统计与费用」：「设置 → Token 统计」记录每一次 AI 调用的消耗，用于查看 token 用量、费用与缓存命中情况。"
+---
+
 # Token 统计与费用
 
 「设置 → Token 统计」记录每一次 AI 调用的消耗，用于查看 token 用量、费用与缓存命中情况。

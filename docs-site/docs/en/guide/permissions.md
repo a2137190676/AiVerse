@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Tool Authorization: The AI needs your authorization before it runs commands or writes files. This page manages the authorization rules that…"
+---
+
 # Tool Authorization
 
 The AI needs your authorization before it runs commands or writes files. This page manages the authorization rules that have already been saved; the entry point is "Settings → Tool authorization".

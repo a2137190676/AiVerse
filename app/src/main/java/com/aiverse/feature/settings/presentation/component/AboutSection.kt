@@ -229,14 +229,14 @@ internal fun AboutSection(
             SettingsRow(
                 icon = FeatherIcons.MessageCircle,
                 title = stringResource(R.string.about_feedback),
-                onClick = { openUrl(context, FEEDBACK_URL) }
+                onClick = { openUrlInSystemBrowser(context, FEEDBACK_URL) }
             )
             SettingsDivider()
             SettingsRow(
                 icon = FeatherIcons.Users,
                 title = stringResource(R.string.about_qq_group),
                 subtitle = QQ_GROUP_ID,
-                onClick = { openUrl(context, QQ_GROUP_URL) }
+                onClick = { openUrlInSystemBrowser(context, QQ_GROUP_URL) }
             )
         }
 
@@ -266,7 +266,7 @@ internal fun AboutSection(
                     icon = FeatherIcons.GitBranch,
                     title = stringResource(R.string.about_contributors_contribute_title),
                     subtitle = stringResource(R.string.about_contributors_contribute_desc),
-                    onClick = { openUrl(context, CONTRIBUTE_URL) }
+                    onClick = { openUrlInSystemBrowser(context, CONTRIBUTE_URL) }
                 )
                 SettingsDivider()
                 // 贡献者墙入口默认收起，与上方更新设置同一套折叠模式。

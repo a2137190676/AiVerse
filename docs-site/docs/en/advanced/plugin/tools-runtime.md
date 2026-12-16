@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — AI Tools and Plugin Runtime: AI tools let the model call a plugin's own code, and the same runtime answers hooks and page calls. Register h…"
+---
+
 # AI Tools and Plugin Runtime
 
 AI tools let the model call a plugin's own code, and the same runtime answers hooks and page calls. Register handlers with TypeScript and the SDK; the source style is in [runtime and SDK](/en/advanced/plugin/source-build#runtime-and-sdk). This page covers tool behavior, host interfaces and the wire protocol.

@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Free Vendors: Want to try AI coding on a budget? The platforms below offer free quotas or promotional tokens — register and connect them in…"
+---
+
 # Free Vendors
 
 Want to try AI coding on a budget? The platforms below offer free quotas or promotional tokens — register and connect them in AiVerse. Free quotas are usually time-limited; once exhausted or expired you may need to top up, per each platform's rules.

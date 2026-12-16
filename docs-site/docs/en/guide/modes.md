@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Four Modes: Build / Plan / Auto / Expert: The mode button on the left of the input field opens a menu where you can switch between Auto, Bu…"
+---
+
 # Four Modes: Build / Plan / Auto / Expert
 
 The mode button on the left of the input field opens a menu where you can switch between Auto, Build, Plan, and Expert. What distinguishes the four modes is the AI's **scope of permissions**.

@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Session Goals: The Goal feature was introduced in 1.0.0."
+---
+
 # Session Goals
 
 "Goal" lets the AI advance **autonomously in a loop** toward a result you define: it plans, executes, and verifies on its own, and at the end of each round judges whether the goal is met, stopping only when it is done, blocked, or the budget is exhausted. It suits tasks that "have a clear endpoint and can verify their own progress", such as "make the checkout tests all green" or "bring an endpoint's p95 latency below 120 ms".

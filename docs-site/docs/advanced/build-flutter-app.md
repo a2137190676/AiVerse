@@ -1,3 +1,7 @@
+---
+description: "AiVerse 文档「在容器中编译 Flutter 应用」：在 AiVerse 的 Linux 容器（PRoot）中配置 JDK、Android SDK 与 Flutter SDK 后，即可直接从源码编译 Flutter 应用的 Andr…"
+---
+
 # 在容器中编译 Flutter 应用
 
 在 AiVerse 的 Linux 容器（PRoot）中配置 JDK、Android SDK 与 Flutter SDK 后，即可直接从源码编译 Flutter 应用的 Android APK。本文以 Debian 12 (bookworm) aarch64 为例，已在 PRoot 容器内实测通过 debug APK 的构建。

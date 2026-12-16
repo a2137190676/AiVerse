@@ -1,3 +1,7 @@
+---
+description: "AiVerse 文档「页面桥与槽位入口」：插件页面（槽位 page、workspaceTools.pageFile、configPage、overlay page）由宿主 WebView 加载，资源只经虚拟域提供："
+---
+
 # 页面桥与槽位入口
 
 ## 页面桥（91 个分支）

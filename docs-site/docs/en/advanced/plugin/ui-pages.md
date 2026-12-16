@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Plugin Pages and Host Interfaces: Pages work best in Vue 3 + TypeScript, built to HTML that the WebView loads. Through the host-injected wi…"
+---
+
 # Plugin Pages and Host Interfaces
 
 Pages work best in **Vue 3 + TypeScript**, built to HTML that the WebView loads. Through the host-injected `window.aicode` bridge a page reads and writes data, runs commands and subscribes to changes; the source layout is in [page build](/en/advanced/plugin/source-build#page-build).

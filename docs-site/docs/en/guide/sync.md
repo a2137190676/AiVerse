@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Workspace Sync: Sync the workspace directory on your phone to a remote server. The entry point is \"Settings → Runtime Environment → Connect…"
+---
+
 # Workspace Sync
 
 Sync the workspace directory on your phone to a remote server. The entry point is "Settings → Runtime Environment → Connections & Sync", and the page has three tabs at the bottom: Connection Configuration, Mount Directories, and Built-in FTP. Sync settings live behind the settings icon in the top-right of that page. The "Web Server" section at the end of this page is a separate entry in the main settings menu, not part of this page.

@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Memory and Project Rules: This chapter covers two capabilities — automatic memory and project rules — used to keep the AI's context continu…"
+---
+
 # Memory and Project Rules
 
 This chapter covers two capabilities — automatic memory and project rules — used to keep the AI's context continuous across sessions and consistent with the project.

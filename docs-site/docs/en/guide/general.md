@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Preferences: Automatically remove invalid models after fetching (enabled by default)"
+---
+
 # Preferences
 
 "Settings → General Settings → Preferences" holds the global preference switches that are not tied to a specific provider or a particular purpose. Changes take effect immediately; there is nothing to save.

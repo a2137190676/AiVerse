@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Tablets and Large Screens: The large-screen layout described on this page is available from 1.0.0 onward."
+---
+
 # Tablets and Large Screens
 
 Version note

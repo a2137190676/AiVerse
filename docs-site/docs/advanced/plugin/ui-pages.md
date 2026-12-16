@@ -1,3 +1,7 @@
+---
+description: "AiVerse 文档「插件页面与宿主接口」：推荐使用 Vue 3 + TypeScript 编写页面，构建后由 WebView 加载 HTML。页面通过宿主注入的 window.aicode 桥读写数据、执行命令、订阅变化；源码结构见页面…"
+---
+
 # 插件页面与宿主接口
 
 推荐使用 **Vue 3 + TypeScript** 编写页面，构建后由 WebView 加载 HTML。页面通过宿主注入的 `window.aicode` 桥读写数据、执行命令、订阅变化；源码结构见[页面构建](/advanced/plugin/source-build#页面构建)。

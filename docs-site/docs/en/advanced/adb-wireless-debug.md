@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Using adb to Wirelessly Debug Other Devices: Once adb is installed inside AiVerse's Linux container, you can use wireless debugging (Androi…"
+---
+
 # Using adb to Wirelessly Debug Other Devices
 
 Once adb is installed inside AiVerse's Linux container, you can use wireless debugging (Android 11 and above) to connect to another Android phone, or to the very phone AiVerse is running on — no computer needed the whole time.

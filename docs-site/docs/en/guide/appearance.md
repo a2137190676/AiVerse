@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Appearance and Language: On the \"Settings\" page, tap \"Appearance\" to enter the appearance settings page, which is grouped into General (the…"
+---
+
 # Appearance and Language
 
 On the "Settings" page, tap "Appearance" to enter the appearance settings page, which is grouped into General (theme, chat bubbles, background image), Font (chat / input box font size, code font size, UI scale), Interface density, Corner radius, Code display, input box quick bar, new conversation entries, and so on. Changes take effect immediately and are remembered; tapping "Language" pops up the language selection window. The whole set of appearance settings can be exported / imported as a "Theme Pack" for one-tap restyling.

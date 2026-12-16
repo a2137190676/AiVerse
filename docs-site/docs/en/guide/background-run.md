@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Background Running: When enabled, it shows a foreground notification to prevent the app's process from being terminated by the system when…"
+---
+
 # Background Running
 
 "Settings → Background Running" centrally manages the app's background running and notification behavior.

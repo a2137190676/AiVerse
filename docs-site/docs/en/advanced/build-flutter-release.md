@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Building a Flutter release APK in the Container: This article builds the release package for the android-arm64 target, using Flutter 3.27.4…"
+---
+
 # Building a Flutter release APK in the Container
 
 "Building Flutter Apps in the Container" covered the debug build pipeline. This article completes the **release build** inside the same Debian 12 (bookworm) aarch64 PRoot container: by using qemu user-mode translation to run Flutter's AOT compiler, which is only provided for x64, you can produce a release APK locally — verified working inside the container.
