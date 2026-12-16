@@ -9,7 +9,9 @@ import com.aiverse.feature.settings.domain.model.ProviderType
 import com.aiverse.feature.settings.domain.repository.AIProviderRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -23,17 +25,19 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import okhttp3.FormBody
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.SocketTimeoutException
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
-import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -64,8 +68,12 @@ data class SubscriptionLoginState(
 /**
  * ChatGPT 订阅 / Grok 订阅的 OAuth 管理器。
  *
- * ChatGPT 使用 Codex CLI 的授权码 + PKCE 流程（本地 127.0.0.1:1455 回调）；
- * Grok 使用 Grok CLI 的设备码流程。token 入库存加密字段，刷新时自动回写仓库。
+ * 协议与 RikkaHub 的 ChatGPTAuth / GrokAuth / ProviderAccountManager 对齐：
+ * - ChatGPT 使用 Codex CLI 的授权码 + PKCE 流程（固定 127.0.0.1:1455 回调，浏览器授权期间由
+ *   [SubscriptionOAuthService] 前台保活）；token 刷新接口只接受 JSON，且不带 scope。
+ * - Grok 使用 Grok CLI 设备码流程；刷新接口接受标准表单。
+ * - 过期宽限 5 分钟；401 时强制刷新一次并重试（由适配器通过 [refreshAfterUnauthorized] 调用）。
+ * token 入库存加密字段，刷新时自动回写仓库。
  */
 @Singleton
 class SubscriptionAuthManager @Inject constructor(
@@ -82,14 +90,18 @@ class SubscriptionAuthManager @Inject constructor(
         private const val CHATGPT_AUTH_URL = "https://auth.openai.com/oauth/authorize"
         private const val CHATGPT_TOKEN_URL = "https://auth.openai.com/oauth/token"
         private const val CHATGPT_SCOPE = "openid profile email offline_access"
+        private const val CHATGPT_AUTH_CLAIM = "https://api.openai.com/auth"
+        private const val CHATGPT_PROFILE_CLAIM = "https://api.openai.com/profile"
 
         private const val GROK_CLIENT_ID = "b1a00492-073a-47ea-816f-4c329264a828"
         private const val GROK_DEVICE_CODE_URL = "https://auth.x.ai/oauth2/device/code"
         private const val GROK_TOKEN_URL = "https://auth.x.ai/oauth2/token"
         private const val GROK_USERINFO_URL = "https://auth.x.ai/oauth2/userinfo"
         private const val GROK_SCOPE = "openid profile email offline_access grok-cli:access api:access"
+        private const val GROK_DEFAULT_VERIFICATION_URI = "https://accounts.x.ai/device"
 
         private const val LOGIN_TIMEOUT_MS = 10 * 60 * 1000L
+        private const val TOKEN_REFRESH_LEEWAY_MS = 5 * 60 * 1000L
     }
 
     /** 启动订阅账号登录；[onState] 用于把等待/设备码/成功/失败状态回传 UI。 */
@@ -111,7 +123,7 @@ class SubscriptionAuthManager @Inject constructor(
     }
 
     /**
-     * 保证 access token 可用：未过期直接返回；临近过期（60 秒内）或已过期则刷新并写回仓库。
+     * 保证 access token 可用：未过期直接返回；距过期不足 5 分钟（或过期/未知）则刷新并写回仓库。
      * 如果没有任何已登录凭据，返回原配置，由调用方报错提示先登录。
      */
     suspend fun ensureFresh(config: AIProviderConfig): AIProviderConfig {
@@ -121,70 +133,81 @@ class SubscriptionAuthManager @Inject constructor(
         }
         val now = System.currentTimeMillis()
         val expiresAt = config.subscriptionExpiresAt
-        if (expiresAt > now + 60_000L) return config
+        if (expiresAt > 0L && expiresAt - TOKEN_REFRESH_LEEWAY_MS > now) return config
         return refreshMutex.withLock {
             val latest = repository.getProviderById(config.id) ?: config
-            if (latest.subscriptionExpiresAt > now + 60_000L && latest.subscriptionAccessToken.isNotBlank()) {
+            val latestExpiresAt = latest.subscriptionExpiresAt
+            if (latest.subscriptionAccessToken.isNotBlank() &&
+                latestExpiresAt > 0L && latestExpiresAt - TOKEN_REFRESH_LEEWAY_MS > now
+            ) {
                 return@withLock latest
             }
             if (latest.subscriptionRefreshToken.isBlank()) {
                 throw IllegalStateException("${latest.type.subscriptionDefaultName}登录已过期，请重新登录")
             }
-            val creds = refreshToken(latest.type, latest.subscriptionRefreshToken)
-            val merged = creds.copy(
-                // 某些服务端刷新时不一定回传 refresh_token，保留旧值。
-                refreshToken = creds.refreshToken.ifBlank { latest.subscriptionRefreshToken },
-                email = creds.email.ifBlank { latest.subscriptionEmail },
-                accountId = creds.accountId.ifBlank { latest.subscriptionAccountId },
-                plan = creds.plan.ifBlank { latest.subscriptionPlan }
-            )
-            val updated = latest.copy(
-                subscriptionAccessToken = merged.accessToken,
-                subscriptionRefreshToken = merged.refreshToken,
-                subscriptionExpiresAt = merged.expiresAtMillis,
-                subscriptionAccountId = merged.accountId,
-                subscriptionEmail = merged.email,
-                subscriptionPlan = merged.plan
-            )
-            repository.saveProvider(updated)
-            updated
+            refreshLocked(latest)
+        }
+    }
+
+    /**
+     * 请求收到 401 时强制刷新一次（对应 RikkaHub 的 AccountTokenAuthenticator）。
+     * 传入被服务端拒绝的 access token：若并发请求已刷新过，直接返回最新的 token，不重复轮换 refresh token。
+     */
+    suspend fun refreshAfterUnauthorized(config: AIProviderConfig, rejectedAccessToken: String): AIProviderConfig? {
+        if (!config.type.isSubscription) return null
+        return refreshMutex.withLock {
+            val latest = repository.getProviderById(config.id) ?: config
+            if (latest.subscriptionAccessToken.isNotBlank() &&
+                rejectedAccessToken.isNotBlank() &&
+                latest.subscriptionAccessToken != rejectedAccessToken
+            ) {
+                return@withLock latest
+            }
+            if (latest.subscriptionRefreshToken.isBlank()) return@withLock null
+            runCatching { refreshLocked(latest) }.getOrNull()
         }
     }
 
     /** 为账号订阅型 provider 构造附加请求头（ChatGPT 需要账号 ID 与 Codex originator）。 */
     fun subscriptionHeaders(config: AIProviderConfig): Map<String, String> {
-        val base = buildMap {
-            if (config.type == ProviderType.CHATGPT_SUBSCRIPTION) {
-                put("originator", "codex_cli_rs")
-                if (config.subscriptionAccountId.isNotBlank()) {
-                    put("ChatGPT-Account-ID", config.subscriptionAccountId)
-                }
+        // 与 RikkaHub configureAccountAuth 一致：先应用 customHeaders，账号鉴权头后写入并覆盖同名头。
+        // Authorization 由 adapter 的 @Header 单独携带，这里剔除用户自定义的同名头，避免重复。
+        val merged = linkedMapOf<String, String>()
+        config.customHeaders.forEach { (name, value) ->
+            if (name.isNotBlank() && !name.equals("Authorization", ignoreCase = true)) {
+                merged[name] = value
             }
         }
-        // 用户自定义头优先覆盖。
-        return if (config.customHeaders.isEmpty()) base else base + config.customHeaders
+        if (config.type == ProviderType.CHATGPT_SUBSCRIPTION) {
+            if (config.subscriptionAccountId.isNotBlank()) {
+                merged["ChatGPT-Account-ID"] = config.subscriptionAccountId
+            }
+            merged["originator"] = "codex_cli_rs"
+        }
+        return merged
     }
 
     // ── ChatGPT：授权码 + PKCE ──
 
     private suspend fun loginChatGPT(onState: (SubscriptionLoginState) -> Unit): SubscriptionCredentials = withContext(Dispatchers.IO) {
-        val verifier = randomUrlToken(48)
+        val verifier = randomUrlToken(32)
         val challenge = Base64.getUrlEncoder().withoutPadding()
             .encodeToString(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)))
-        val state = randomUrlToken(24)
-        val authUrl = buildString {
-            append(CHATGPT_AUTH_URL)
-            append("?response_type=code")
-            append("&client_id=").append(CHATGPT_CLIENT_ID)
-            append("&redirect_uri=").append(Uri.encode(CHATGPT_REDIRECT_URI))
-            append("&scope=").append(Uri.encode(CHATGPT_SCOPE))
-            append("&code_challenge=").append(challenge)
-            append("&code_challenge_method=S256")
-            append("&state=").append(state)
-            append("&id_token_add_organizations=true")
-            append("&codex_cli_simplified_flow=true")
-            append("&originator=codex_cli_rs")
-        }
+        val state = randomUrlToken(16)
+        // 用 OkHttp HttpUrl 构造与编码，参数顺序与 RikkaHub ChatGPTAuth.authorizationRequest 完全一致。
+        val authUrl = CHATGPT_AUTH_URL.toHttpUrl().newBuilder()
+            .addQueryParameter("response_type", "code")
+            .addQueryParameter("client_id", CHATGPT_CLIENT_ID)
+            .addQueryParameter("redirect_uri", CHATGPT_REDIRECT_URI)
+            .addQueryParameter("code_challenge", challenge)
+            .addQueryParameter("code_challenge_method", "S256")
+            .addQueryParameter("state", state)
+            .addQueryParameter("scope", CHATGPT_SCOPE)
+            .addQueryParameter("id_token_add_organizations", "true")
+            .addQueryParameter("codex_cli_simplified_flow", "true")
+            .addQueryParameter("originator", "codex_cli_rs")
+            .build()
+            .toString()
         onState(
             SubscriptionLoginState(
                 providerType = ProviderType.CHATGPT_SUBSCRIPTION,
@@ -195,61 +218,94 @@ class SubscriptionAuthManager @Inject constructor(
         )
 
         val server = ServerSocket()
+        var fgsAcquired = false
         try {
             server.reuseAddress = true
-            server.bind(java.net.InetSocketAddress(InetAddress.getByName("127.0.0.1"), 1455))
+            server.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 1455))
             server.soTimeout = 1000
+
+            if (!SubscriptionOAuthService.acquire(context, state)) {
+                throw IllegalStateException("无法启动授权回调保活服务，请重试")
+            }
+            fgsAcquired = true
             openBrowser(authUrl)
 
-            val callbackPath = withTimeout(LOGIN_TIMEOUT_MS) {
-                var result: String? = null
-                val deadline = System.currentTimeMillis() + LOGIN_TIMEOUT_MS
-                while (result == null && System.currentTimeMillis() < deadline) {
+            val callback = withTimeout(LOGIN_TIMEOUT_MS) {
+                while (true) {
+                    currentCoroutineContext().ensureActive()
                     val socket = try {
                         server.accept()
                     } catch (_: SocketTimeoutException) {
                         null
-                    }
-                    if (socket == null) continue
+                    } ?: continue
+                    var accepted: OAuthCallbackResult? = null
                     socket.use { s ->
                         s.soTimeout = 3000
                         val requestLine = s.getInputStream().bufferedReader(Charsets.UTF_8).readLine().orEmpty()
                         val path = requestLine.split(" ").getOrNull(1).orEmpty()
-                        if (path.startsWith("/auth/callback")) {
-                            val uri = Uri.parse("http://127.0.0.1:1455$path")
-                            val html = if (uri.getQueryParameter("code") != null) {
-                                "<html><body style='font-family:sans-serif;padding:32px'><h2>登录成功</h2><p>请返回 AiVerse 继续使用。</p></body></html>"
+                        val url = "http://127.0.0.1:1455$path".toHttpUrlOrNull()
+                        if (url != null && url.encodedPath == "/auth/callback") {
+                            val callbackState = url.queryParameter("state")
+                            val code = url.queryParameter("code")
+                            val error = url.queryParameter("error")
+                            val errorDescription = url.queryParameter("error_description")
+                            // 与 RikkaHub OAuthLoopbackCallbackServer 一致：state 不匹配或既无 code 又无 error
+                            // 时回 400，不结束当前授权会话，继续等待正确的回调。
+                            if (callbackState != state || (code.isNullOrBlank() && error.isNullOrBlank())) {
+                                writeHttpResponse(s, 400, "Bad Request", "授权回调无效，请返回 AiVerse 重新发起登录。")
                             } else {
-                                "<html><body style='font-family:sans-serif;padding:32px'><h2>登录未完成</h2><p>${Uri.decode(uri.getQueryParameter("error_description") ?: "未收到授权码")}</p></body></html>"
+                                val html = if (error.isNullOrBlank()) {
+                                    "登录成功，请返回 AiVerse 继续使用。"
+                                } else {
+                                    "登录未完成，请返回 AiVerse 查看错误详情。"
+                                }
+                                writeHttpResponse(s, 200, "OK", html)
+                                accepted = OAuthCallbackResult(code, error, errorDescription)
                             }
-                            val bytes = html.toByteArray(Charsets.UTF_8)
-                            val out = s.getOutputStream()
-                            out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n").toByteArray(Charsets.US_ASCII))
-                            out.write(bytes)
-                            out.flush()
-                            result = path
                         } else {
-                            s.getOutputStream().write("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n".toByteArray())
+                            s.getOutputStream().write(
+                                "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                                    .toByteArray(Charsets.US_ASCII)
+                            )
+                            s.getOutputStream().flush()
                         }
                     }
+                    accepted?.let { return@withTimeout it }
                 }
-                result ?: throw IllegalStateException("登录超时，请重试")
+                @Suppress("UNREACHABLE_CODE")
+                throw IllegalStateException("unreachable")
             }
 
-            val uri = Uri.parse("http://127.0.0.1:1455$callbackPath")
-            val err = uri.getQueryParameter("error")
-            if (!err.isNullOrBlank()) {
-                val desc = uri.getQueryParameter("error_description") ?: err
-                throw IllegalStateException("ChatGPT 授权失败：$desc")
+            if (!callback.error.isNullOrBlank()) {
+                throw IllegalStateException("ChatGPT 授权失败：${callback.errorDescription ?: callback.error}")
             }
-            if (uri.getQueryParameter("state") != state) {
-                throw IllegalStateException("登录校验失败（state 不匹配），请重试")
-            }
-            val code = uri.getQueryParameter("code") ?: throw IllegalStateException("未收到授权码")
+            val code = callback.code ?: throw IllegalStateException("未收到授权码")
             exchangeChatGPTCode(code, verifier)
         } finally {
             runCatching { server.close() }
+            if (fgsAcquired) {
+                runCatching { SubscriptionOAuthService.release(context, state) }
+            }
         }
+    }
+
+    private data class OAuthCallbackResult(
+        val code: String?,
+        val error: String?,
+        val errorDescription: String?
+    )
+
+    private fun writeHttpResponse(socket: java.net.Socket, code: Int, status: String, message: String) {
+        val html = "<html><body style='font-family:sans-serif;padding:32px'><h2>AiVerse</h2><p>$message</p></body></html>"
+        val bytes = html.toByteArray(Charsets.UTF_8)
+        val out = socket.getOutputStream()
+        out.write(
+            "HTTP/1.1 $code $status\r\nContent-Type: text/html; charset=utf-8\r\n" +
+                "Cache-Control: no-store\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"
+                    .toByteArray(Charsets.US_ASCII)
+        )
+        out.write(bytes)
+        out.flush()
     }
 
     private fun exchangeChatGPTCode(code: String, verifier: String): SubscriptionCredentials {
@@ -260,9 +316,13 @@ class SubscriptionAuthManager @Inject constructor(
             .add("client_id", CHATGPT_CLIENT_ID)
             .add("code_verifier", verifier)
             .build()
-        val request = Request.Builder().url(CHATGPT_TOKEN_URL).post(form).build()
+        val request = Request.Builder()
+            .url(CHATGPT_TOKEN_URL)
+            .header("Accept", "application/json")
+            .post(form)
+            .build()
         val body = executeJson(request, "ChatGPT 换取 token 失败")
-        return parseTokenResponse(ProviderType.CHATGPT_SUBSCRIPTION, body)
+        return parseTokenResponse(ProviderType.CHATGPT_SUBSCRIPTION, body, previous = null)
     }
 
     // ── Grok：设备码 ──
@@ -273,16 +333,21 @@ class SubscriptionAuthManager @Inject constructor(
             .add("scope", GROK_SCOPE)
             .build()
         val deviceJson = executeJson(
-            Request.Builder().url(GROK_DEVICE_CODE_URL).post(form).build(),
+            Request.Builder()
+                .url(GROK_DEVICE_CODE_URL)
+                .header("Accept", "application/json")
+                .post(form)
+                .build(),
             "Grok 设备码申请失败"
         )
         val deviceCode = deviceJson.str("device_code") ?: throw IllegalStateException("Grok 设备码响应缺少 device_code")
         val userCode = deviceJson.str("user_code").orEmpty()
-        val verificationUri = deviceJson.str("verification_uri_complete")
-            ?: deviceJson.str("verification_uri")
-            ?: "https://accounts.x.ai/device"
+        val verificationUri = (deviceJson.str("verification_uri_complete")
+            ?: deviceJson.str("verification_uri"))
+            ?.takeIf { it.startsWith("https://") }
+            ?: GROK_DEFAULT_VERIFICATION_URI
         val expiresIn = deviceJson.str("expires_in")?.toLongOrNull() ?: 600L
-        var interval = (deviceJson.str("interval")?.toLongOrNull() ?: 5L).coerceAtLeast(1L)
+        var interval = (deviceJson.str("interval")?.toLongOrNull() ?: 5L).coerceIn(1L, 60L)
 
         onState(
             SubscriptionLoginState(
@@ -295,42 +360,47 @@ class SubscriptionAuthManager @Inject constructor(
         )
         openBrowser(verificationUri)
 
-        val deadline = System.currentTimeMillis() + expiresIn * 1000L
-        var lastError = "Grok 授权超时，请重试"
-        while (System.currentTimeMillis() < deadline) {
+        var waited = 0L
+        while (waited < expiresIn) {
             delay(interval * 1000L)
+            waited += interval
             val pollForm = FormBody.Builder()
                 .add("grant_type", "urn:ietf:params:oauth:grant-type:device_code")
                 .add("device_code", deviceCode)
                 .add("client_id", GROK_CLIENT_ID)
                 .build()
-            val request = Request.Builder().url(GROK_TOKEN_URL).post(pollForm).build()
+            val request = Request.Builder()
+                .url(GROK_TOKEN_URL)
+                .header("Accept", "application/json")
+                .post(pollForm)
+                .build()
             var obtained: SubscriptionCredentials? = null
             client.newCall(request).execute().use { resp ->
                 val body = resp.body?.string().orEmpty()
                 val obj = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull()
-                if (resp.isSuccessful && obj != null && obj.str("access_token") != null) {
-                    var creds = parseTokenResponse(ProviderType.GROK_SUBSCRIPTION, obj)
+                if (resp.isSuccessful) {
+                    val tokenObj = obj ?: throw IllegalStateException("Grok 授权响应格式异常")
+                    if (tokenObj.str("access_token") == null) {
+                        throw IllegalStateException("Grok 授权响应缺少 access_token")
+                    }
+                    var creds = parseTokenResponse(ProviderType.GROK_SUBSCRIPTION, tokenObj, previous = null)
                     if (creds.email.isBlank()) creds = creds.copy(email = fetchGrokEmail(creds.accessToken))
                     obtained = creds
                 } else {
-                    when (val error = obj.str("error") ?: "invalid_response") {
+                    when (val error = obj.str("error") ?: "http_${resp.code}") {
                         "authorization_pending" -> Unit
                         "slow_down" -> interval += 5L
                         "access_denied" -> throw IllegalStateException("已拒绝 Grok 授权")
                         "expired_token" -> throw IllegalStateException("Grok 设备码已过期，请重试")
-                        else -> {
-                            lastError = obj.str("error_description") ?: "Grok 授权失败：$error"
-                            if (resp.code in 400..499 && error != "authorization_pending") {
-                                throw IllegalStateException(lastError)
-                            }
-                        }
+                        else -> throw IllegalStateException(
+                            "Grok 授权失败（HTTP ${resp.code}）：${obj.str("error_description") ?: body.take(200)}"
+                        )
                     }
                 }
             }
             obtained?.let { return@withContext it }
         }
-        throw IllegalStateException(lastError)
+        throw IllegalStateException("Grok 设备码已过期，请重试")
     }
 
     private fun fetchGrokEmail(accessToken: String): String {
@@ -338,6 +408,7 @@ class SubscriptionAuthManager @Inject constructor(
             val req = Request.Builder()
                 .url(GROK_USERINFO_URL)
                 .header("Authorization", "Bearer $accessToken")
+                .header("Accept", "application/json")
                 .get()
                 .build()
             val obj = executeJson(req, "Grok 用户信息获取失败")
@@ -345,20 +416,53 @@ class SubscriptionAuthManager @Inject constructor(
         }.getOrDefault("")
     }
 
-    private suspend fun refreshToken(type: ProviderType, refreshToken: String): SubscriptionCredentials {
+    private suspend fun refreshLocked(latest: AIProviderConfig): AIProviderConfig {
+        val previous = SubscriptionCredentials(
+            accessToken = latest.subscriptionAccessToken,
+            refreshToken = latest.subscriptionRefreshToken,
+            expiresAtMillis = latest.subscriptionExpiresAt,
+            accountId = latest.subscriptionAccountId,
+            email = latest.subscriptionEmail,
+            plan = latest.subscriptionPlan
+        )
+        val creds = refreshToken(latest.type, latest.subscriptionRefreshToken, previous)
+        val merged = creds.copy(
+            // 与 RikkaHub 一致：刷新响应缺失的 refresh_token / accountId / email / plan 沿用旧值。
+            refreshToken = creds.refreshToken.ifBlank { previous.refreshToken },
+            email = creds.email.ifBlank { previous.email },
+            accountId = creds.accountId.ifBlank { previous.accountId },
+            plan = creds.plan.ifBlank { previous.plan }
+        )
+        val updated = latest.copy(
+            subscriptionAccessToken = merged.accessToken,
+            subscriptionRefreshToken = merged.refreshToken,
+            subscriptionExpiresAt = merged.expiresAtMillis,
+            subscriptionAccountId = merged.accountId,
+            subscriptionEmail = merged.email,
+            subscriptionPlan = merged.plan
+        )
+        repository.saveProvider(updated)
+        return updated
+    }
+
+    private suspend fun refreshToken(
+        type: ProviderType,
+        refreshToken: String,
+        previous: SubscriptionCredentials?
+    ): SubscriptionCredentials {
         return withContext(Dispatchers.IO) {
             val tokenUrl = if (type == ProviderType.CHATGPT_SUBSCRIPTION) CHATGPT_TOKEN_URL else GROK_TOKEN_URL
             val clientId = if (type == ProviderType.CHATGPT_SUBSCRIPTION) CHATGPT_CLIENT_ID else GROK_CLIENT_ID
-            // ChatGPT 刷新使用 JSON 请求体；Grok 使用标准表单。
+            // ChatGPT 刷新使用 JSON（且不带 scope，与 RikkaHub refreshRequest 一致）；Grok 使用标准表单。
             val request = if (type == ProviderType.CHATGPT_SUBSCRIPTION) {
                 val payload = buildJsonObject {
                     put("grant_type", JsonPrimitive("refresh_token"))
                     put("refresh_token", JsonPrimitive(refreshToken))
                     put("client_id", JsonPrimitive(clientId))
-                    put("scope", JsonPrimitive(CHATGPT_SCOPE))
                 }.toString()
                 Request.Builder()
                     .url(tokenUrl)
+                    .header("Accept", "application/json")
                     .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
                     .build()
             } else {
@@ -367,10 +471,14 @@ class SubscriptionAuthManager @Inject constructor(
                     .add("refresh_token", refreshToken)
                     .add("client_id", clientId)
                     .build()
-                Request.Builder().url(tokenUrl).post(form).build()
+                Request.Builder()
+                    .url(tokenUrl)
+                    .header("Accept", "application/json")
+                    .post(form)
+                    .build()
             }
             val body = executeJson(request, "${type.subscriptionDefaultName} token 刷新失败")
-            parseTokenResponse(type, body)
+            parseTokenResponse(type, body, previous)
         }
     }
 
@@ -387,30 +495,44 @@ class SubscriptionAuthManager @Inject constructor(
         }
     }
 
-    private fun parseTokenResponse(type: ProviderType, obj: JsonObject): SubscriptionCredentials {
+    /**
+     * 与 RikkaHub ChatGPTAuth.toCredential / GrokAuth.toCredential 对齐：
+     * 同时解码 access_token 与 id_token 的 JWT claims；响应缺失字段沿用 [previous]。
+     */
+    private fun parseTokenResponse(
+        type: ProviderType,
+        obj: JsonObject,
+        previous: SubscriptionCredentials?
+    ): SubscriptionCredentials {
         val access = obj.str("access_token") ?: throw IllegalStateException("响应缺少 access_token")
         val refresh = obj.str("refresh_token").orEmpty()
-        val expiresIn = obj.str("expires_in")?.toLongOrNull() ?: 3600L
-        val idToken = obj.str("id_token").orEmpty()
-        val jwt = runCatching { decodeJwtPayload(idToken) }.getOrNull()
+        val accessClaims = runCatching { decodeJwtPayload(access) }.getOrNull()
+        val idClaims = obj.str("id_token")?.takeIf { it.isNotBlank() }
+            ?.let { runCatching { decodeJwtPayload(it) }.getOrNull() }
+        val expiresAtMillis = obj.str("expires_in")?.toLongOrNull()?.takeIf { it > 0 }?.let {
+            System.currentTimeMillis() + it * 1000L
+        } ?: accessClaims?.str("exp")?.toLongOrNull()?.let { it * 1000L } ?: 0L
 
-        val email = obj.str("email")
-            ?: jwt?.str("email")
-            ?: ""
         val accountId: String
+        val email: String
         val plan: String
         if (type == ProviderType.CHATGPT_SUBSCRIPTION) {
-            val authClaims = jwt?.obj("https://api.openai.com/auth")
-            accountId = authClaims?.str("chatgpt_account_id") ?: authClaims?.str("account_id") ?: ""
-            plan = authClaims?.str("chatgpt_plan_type") ?: ""
+            val authClaims = (idClaims ?: accessClaims)?.obj(CHATGPT_AUTH_CLAIM)
+            accountId = authClaims?.str("chatgpt_account_id") ?: previous?.accountId ?: ""
+            email = idClaims?.str("email")
+                ?: idClaims?.obj(CHATGPT_PROFILE_CLAIM)?.str("email")
+                ?: previous?.email
+                ?: ""
+            plan = authClaims?.str("chatgpt_plan_type") ?: previous?.plan ?: ""
         } else {
-            accountId = jwt?.str("account_id") ?: jwt?.str("sub") ?: ""
-            plan = jwt?.str("plan") ?: ""
+            accountId = accessClaims?.str("sub") ?: idClaims?.str("sub") ?: previous?.accountId ?: ""
+            email = idClaims?.str("email") ?: accessClaims?.str("email") ?: previous?.email ?: ""
+            plan = previous?.plan ?: ""
         }
         return SubscriptionCredentials(
             accessToken = access,
             refreshToken = refresh,
-            expiresAtMillis = System.currentTimeMillis() + expiresIn * 1000L - 60_000L,
+            expiresAtMillis = expiresAtMillis,
             accountId = accountId,
             email = email,
             plan = plan
@@ -425,13 +547,15 @@ class SubscriptionAuthManager @Inject constructor(
 
     private fun openBrowser(url: String) {
         runCatching {
-            val intent = CustomTabsIntent.Builder().build().intent
+            val intent = CustomTabsIntent.Builder().setShowTitle(true).build().intent
             intent.data = Uri.parse(url)
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
         }.recoverCatching {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
+        }.getOrElse {
+            throw IllegalStateException("无法打开浏览器：${it.message ?: "未找到可用浏览器"}")
         }
     }
 

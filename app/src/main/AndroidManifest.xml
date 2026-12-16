@@ -8,6 +8,7 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- 手机控制任务结束：成功/失败的振动反馈。 -->
@@ -152,6 +153,18 @@
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- 账号订阅 OAuth 回调保活：ChatGPT 登录使用 127.0.0.1:1455 本地回调，
+             浏览器授权期间保持进程前台，避免后台冻结导致回调无法响应（对齐 RikkaHub）。 -->
+        <service
+            android:name=".feature.settings.data.auth.SubscriptionOAuthService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="temporary local OAuth loopback callback server awaiting browser authorization" />
+        </service>
 
         <!-- 插件悬浮窗（系统级，可拖动）：插件 overlay 贡献的前台服务，运行期间保持进程前台。 -->
         <service

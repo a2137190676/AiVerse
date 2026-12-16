@@ -4071,16 +4071,24 @@ class SettingsViewModel @Inject constructor(
             // 并行拉取：每个提供商独立 async，互不阻塞；结果按完成顺序逐个落库与计数。
             val deferred = enabled.map { provider ->
                 async {
-                    val result = if (!provider.hasUsableApiKey) {
-                        Result.failure(IllegalStateException("no api key"))
-                    } else {
-                        modelApiService.fetchModels(
-                            provider.baseUrl,
-                            provider.firstUsableApiKey,
-                            provider.type,
-                            provider.useFullUrl,
-                            provider.customHeaders
-                        )
+                    val result = try {
+                        val effective = prepareProviderForRequest(provider)
+                        val requestKey = effectiveRequestKey(effective)
+                        if (requestKey.isBlank()) {
+                            Result.failure(IllegalStateException("no api key"))
+                        } else {
+                            modelApiService.fetchModels(
+                                effectiveBaseUrl(effective),
+                                requestKey,
+                                effective.type,
+                                effective.useFullUrl,
+                                effectiveHeaders(effective)
+                            )
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Result.failure(e)
                     }
                     provider to result
                 }

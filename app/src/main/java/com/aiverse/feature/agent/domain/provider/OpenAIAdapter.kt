@@ -14,6 +14,7 @@ import com.aiverse.feature.agent.domain.model.AgentImage
 import com.aiverse.feature.agent.domain.model.AgentMessage
 import com.aiverse.feature.agent.domain.model.DisableFieldKind
 import com.aiverse.feature.agent.domain.model.ReasoningCapability
+import com.aiverse.feature.agent.domain.model.ReasoningEffort
 import com.aiverse.feature.agent.domain.model.ReasoningPlan
 import com.aiverse.feature.agent.domain.model.ReasoningWire
 import com.aiverse.feature.agent.domain.tool.AgentTool
@@ -96,8 +97,16 @@ class OpenAIAdapter @Inject constructor(
     var forceEncryptedReasoningContent: Boolean = false
     /** 是否发送 reasoning.summary；Grok 不接受该字段，关闭。 */
     var reasoningSummaryEnabled: Boolean = true
-    /** 是否在 Responses 请求里发送 prompt_cache_key；账号订阅渠道关闭。 */
+    /** ChatGPT 订阅：未指定推理档位时仍按 Codex 请求形态发送 `reasoning.summary="auto"`（仅推理模型）。 */
+    var forceReasoningSummaryOnOmit: Boolean = false
+    /** 是否在 Responses 请求里发送 prompt_cache_key；账号订阅渠道与 RikkaHub 一致开启。 */
     var promptCacheKeyEnabled: Boolean = true
+    /** ChatGPT 订阅：会话 ID 额外写入 `session-id` 请求头（对齐 RikkaHub ChatGPTProvider）。 */
+    var chatgptSessionHeaderEnabled: Boolean = false
+    /** Grok 订阅：会话 ID 额外写入 `x-grok-conv-id` 请求头（对齐 RikkaHub GrokProvider）。 */
+    var grokConvIdHeaderEnabled: Boolean = false
+    /** Grok 订阅：reasoning.effort 按 RikkaHub grokEffort 规则映射（含 grok-4.20 与 xhigh 特例）。 */
+    var grokReasoningMappingEnabled: Boolean = false
     /** 每次请求前执行（用于订阅 token 过期时刷新并更新 apiKey/customHeaders）。 */
     var prepareRequest: (suspend () -> Unit)? = null
 
@@ -115,7 +124,11 @@ class OpenAIAdapter @Inject constructor(
     override var temperature: Float? = null
 
     private fun extraHeaders(): Map<String, String> =
-        resolveCustomHeaders(customHeaders, logSessionId, apiKey)
+        resolveCustomHeaders(customHeaders, logSessionId, apiKey).toMutableMap().apply {
+            // 与 RikkaHub endpoint.configureRequest 一致：在账号鉴权头之后再写会话头并覆盖同名用户头。
+            if (chatgptSessionHeaderEnabled) logSessionId?.let { put("session-id", it) }
+            if (grokConvIdHeaderEnabled) logSessionId?.let { put("x-grok-conv-id", it) }
+        }
 
     /**
      * 目标端点：Responses API 开启时用 `v1/responses`，否则用 chat/completions 路径（[defaultProviderApiPath]）。
@@ -247,6 +260,29 @@ class OpenAIAdapter @Inject constructor(
     private fun responsesReasoningPlan(effort: String?): ReasoningPlan =
         ReasoningResolver.plan(ReasoningProtocol.OPENAI_RESPONSES, model, effort, effectiveReasoningCapability())
 
+    private val grokModelsWithoutReasoningEffort = Regex("""^grok-4\.20(-\d{4})?-(non-)?reasoning$""")
+
+    /**
+     * 与 RikkaHub GrokProvider.grokEffort 一致：
+     * - grok-4.20 的推理/非推理模型带任何 effort 都会报参数错误，直接不发；
+     * - AUTO/未知/未设置不发；
+     * - OFF 发 `none`；
+     * - XHIGH/MAX 只有 grok-4.6 支持 `xhigh`，其余模型落到 `high`；
+     * - 其余档位直传 low / medium / high（MINIMAL 落到 low）。
+     */
+    private fun grokReasoningEffort(effort: String?, modelId: String): String? {
+        if (grokModelsWithoutReasoningEffort.matches(modelId)) return null
+        val level = ReasoningEffort.fromApiValue(effort) ?: return null
+        return when (level) {
+            ReasoningEffort.AUTO -> null
+            ReasoningEffort.NONE -> "none"
+            ReasoningEffort.MINIMAL, ReasoningEffort.LOW -> "low"
+            ReasoningEffort.MEDIUM -> "medium"
+            ReasoningEffort.HIGH -> "high"
+            ReasoningEffort.XHIGH, ReasoningEffort.MAX -> if (modelId == "grok-4.6") "xhigh" else "high"
+        }
+    }
+
     /**
      * Responses 请求体。system prompt 作为首个 message item 进 `input`（与顶层 `instructions` 等价，
      * 服务端同样按首条 system 消息处理），因此不再单独发 `instructions`。
@@ -277,8 +313,13 @@ class OpenAIAdapter @Inject constructor(
             request["tool_choice"] = "auto"
         }
         if (stream) request["stream"] = true
+        else if (forceEncryptedReasoningContent) request["stream"] = false
         // Responses 端点的思考字段：effort 走 reasoning.effort；厂商私有开关走 thinking / enable_thinking。
-        when (val wire = responsesReasoningPlan(reasoningEffort).wire) {
+        if (grokReasoningMappingEnabled) {
+            grokReasoningEffort(reasoningEffort, model)?.let { effort ->
+                request["reasoning"] = mapOf("effort" to effort)
+            }
+        } else when (val wire = responsesReasoningPlan(reasoningEffort).wire) {
             is ReasoningWire.Effort -> {
                 if (isDeepSeek) {
                     request["reasoning"] = mapOf("effort" to wire.value)
@@ -309,6 +350,15 @@ class OpenAIAdapter @Inject constructor(
             ReasoningWire.BetweenTools -> request["thinking"] = mapOf("type" to "between_tools")
             // 预算型与「不发」在这条端点上没有对应字段，交给服务端默认。
             is ReasoningWire.Budget, ReasoningWire.Omit -> Unit
+        }
+        if (forceReasoningSummaryOnOmit &&
+            reasoningSummaryEnabled &&
+            request["reasoning"] == null &&
+            request["thinking"] == null &&
+            request["enable_thinking"] == null &&
+            effectiveReasoningCapability()?.let { it.isKnown && it.levels.isNotEmpty() } == true
+        ) {
+            request["reasoning"] = mapOf("summary" to "auto")
         }
         if (forceEncryptedReasoningContent && request["include"] == null) {
             request["include"] = listOf("reasoning.encrypted_content")
