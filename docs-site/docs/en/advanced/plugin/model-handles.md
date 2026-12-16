@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Model Handles and Streaming Calls: Model handles let a plugin call the AI providers the user already configured, without going through the…"
+---
+
 # Model Handles and Streaming Calls
 
 Model handles let a plugin call the AI providers the user already configured, without going through the chat page and without starting the host's agent tool loop. They suit scenarios where the plugin orchestrates requests itself, such as team group chats, multi-model comparisons and batch summaries.

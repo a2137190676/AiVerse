@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — File Browsing and Code Editing: The file tree and code editing pages have been available since 1.0.0."
+---
+
 # File Browsing and Code Editing
 
 Version Note

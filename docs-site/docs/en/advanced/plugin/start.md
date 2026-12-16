@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Getting Started: Install, Packaging & Troubleshooting: A plugin is a directory with plugin.json at its root:"
+---
+
 # Getting Started: Install, Packaging & Troubleshooting
 
 ## Package layout and install limits

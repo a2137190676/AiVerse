@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Custom Prompts: AiVerse's system prompts can be modified yourself. The default prompts ship with the App and are updated automatically on u…"
+---
+
 # Custom Prompts
 
 AiVerse's system prompts can be modified yourself. The default prompts ship with the App and are updated automatically on upgrade; you only need to put the snippets you want to change or add into the custom directory to override or extend them, without touching the App itself.

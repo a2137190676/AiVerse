@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Terminal: AiVerse has a full terminal built in. In local mode it connects to the Linux container on your phone; in remote mode it connects…"
+---
+
 # Terminal
 
 AiVerse has a full terminal built in. In local mode it connects to the Linux container on your phone; in remote mode it connects to your SSH server — in both cases it is a real shell where you can install packages, compile, and run services.

@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Role System: A role is a reusable \"AI persona\": each role contains a name, an avatar, and settings (prompt fragments) that influence the AI…"
+---
+
 # Role System
 
 A role is a reusable "AI persona": each role contains a name, an avatar, and settings (prompt fragments) that influence the AI's behavior and tone. When a conversation starts, the system injects the selected role's settings into the system prompt so the AI answers according to that persona.

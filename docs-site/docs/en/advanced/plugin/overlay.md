@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — System Overlays: A system overlay is a host-managed Android floating window whose page is still HTML from the plugin package. It suits desk…"
+---
+
 # System Overlays
 
 A system overlay is a host-managed Android floating window whose page is still HTML from the plugin package. It suits desktop pets, status HUDs and background approval panels, anything that must appear outside the app.

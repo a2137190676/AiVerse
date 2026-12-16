@@ -496,6 +496,8 @@
     <string name="plugins_runtime_hint_uninitialized">容器已安装，但基础环境尚未就绪。请进入终端完成初始化，或安装插件所需的 Node.js / Python 运行时。</string>
     <string name="plugins_runtime_hint_not_installed">容器尚未安装，请先进入终端完成安装与初始化。</string>
     <string name="plugins_runtime_hint_checking">正在检测插件运行时环境…</string>
+    <string name="plugins_update_notify_title">插件更新提醒</string>
+    <string name="plugins_update_notify_desc">启动时检查已安装插件的可更新版本</string>
     <string name="plugins_store_sources_label">第三方插件源</string>
     <string name="plugins_source_count">共 %1$d 个来源，点击管理</string>
     <string name="plugins_source_manage_title">第三方插件源</string>
@@ -1050,7 +1052,7 @@
     <string name="settings_category_help">帮助与关于</string>
     <string name="settings_category_background">后台运行</string>
     <string name="settings_category_system_permissions">系统权限</string>
-    <string name="settings_user_guide">使用手册</string>
+    <string name="settings_user_guide">官网</string>
 
     <!-- i18n: UI 文案 -->
     <!-- Common -->

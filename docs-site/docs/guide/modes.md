@@ -1,3 +1,7 @@
+---
+description: "AiVerse 文档「四种模式：Build / Plan / Auto / Expert」：输入框左侧的模式按钮弹出菜单，可在自动(AUTO)、构建(BUILD)、计划(PLAN)、专家(EXPERT)之间切换。四种模式的区别是 AI 的…"
+---
+
 # 四种模式：Build / Plan / Auto / Expert
 
 输入框左侧的模式按钮弹出菜单，可在自动(AUTO)、构建(BUILD)、计划(PLAN)、专家(EXPERT)之间切换。四种模式的区别是 AI 的**权限范围**。

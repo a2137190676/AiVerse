@@ -187,8 +187,8 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 
-/** 使用手册在线文档站地址。 */
-private const val USER_GUIDE_DOCS_URL = "https://www.aivapp.cn"
+/** 官网地址。 */
+private const val OFFICIAL_WEBSITE_URL = "https://www.aivapp.cn"
 
 /** 大屏设置页左侧常驻菜单宽度。 */
 private val SettingsMenuWidth = 320.dp
@@ -809,11 +809,7 @@ fun SettingsScreen(
             onOpenWelcomeEntriesSheet = { showWelcomeEntriesSheet = true },
             onOpenTerminalSettingsSheet = { showTerminalSettingsSheet = true },
             onOpenLanguageSheet = { showLanguageSheet = true },
-            onOpenManual = {
-                context.startActivity(
-                    Intent(Intent.ACTION_VIEW, Uri.parse(USER_GUIDE_DOCS_URL))
-                )
-            },
+            onOpenManual = { openUrl(context, OFFICIAL_WEBSITE_URL) },
             onRerunOnboarding = onRerunOnboarding,
             pluginPages = pluginPages,
             onOpenPluginPage = { page ->

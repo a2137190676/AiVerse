@@ -1,6 +1,7 @@
 package com.aiverse.feature.plugins.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -31,6 +32,15 @@ class PluginStoreSettingsRepository @Inject constructor(
         it[KEY]?.trim()?.takeIf { value -> value.isNotEmpty() } ?: DEFAULT_DOWNLOAD_MIRROR
     }
 
+    /** 是否在启动时检查插件更新并在会话页展示提示条；默认开启。 */
+    val updateNotifyEnabled: Flow<Boolean> = context.pluginStoreSettingsDataStore.data.map {
+        it[UPDATE_NOTIFY_KEY] ?: true
+    }
+
+    suspend fun setUpdateNotifyEnabled(enabled: Boolean) {
+        context.pluginStoreSettingsDataStore.edit { it[UPDATE_NOTIFY_KEY] = enabled }
+    }
+
     /** 只接受 http(s) 前缀；空白表示关闭加速，非法输入直接忽略。 */
     suspend fun setDownloadMirror(url: String) {
         val text = url.trim()
@@ -49,6 +59,7 @@ class PluginStoreSettingsRepository @Inject constructor(
         const val DEFAULT_DOWNLOAD_MIRROR = "https://gh-proxy.xyz/"
 
         private val KEY = stringPreferencesKey("download_mirror")
+        private val UPDATE_NOTIFY_KEY = booleanPreferencesKey("plugin_update_notify_enabled")
         private val SCHEME = Regex("https?://")
 
         /**

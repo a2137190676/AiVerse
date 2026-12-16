@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Subagents: Subagents are available from 1.0.0 onward."
+---
+
 # Subagents
 
 Version note

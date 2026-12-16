@@ -1,3 +1,7 @@
+---
+description: "AiVerse 文档「运行时进程协议与委托执行」：宿主与进程之间通过 stdin / stdout 单行 JSON-RPC 2.0 通信，一行一条："
+---
+
 # 运行时进程协议与委托执行
 
 ## runtime：进程协议

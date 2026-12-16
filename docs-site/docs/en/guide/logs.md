@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Logs and Troubleshooting: When the app misbehaves, logs are the most direct clue. \"Settings → Logs\" lets you view them right inside the app."
+---
+
 # Logs and Troubleshooting
 
 When the app misbehaves, logs are the most direct clue. "Settings → Logs" lets you view them right inside the app.

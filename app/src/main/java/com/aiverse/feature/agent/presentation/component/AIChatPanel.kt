@@ -155,6 +155,7 @@ import com.aiverse.feature.agent.domain.container.RootfsSource
 import com.aiverse.feature.agent.presentation.AgentUIMessage
 import com.aiverse.feature.agent.presentation.AgentUIState
 import com.aiverse.feature.agent.presentation.AIAgentViewModel
+import com.aiverse.feature.agent.presentation.UserQuestionDraft
 import com.aiverse.feature.agent.presentation.AgentAttachment
 import com.aiverse.feature.agent.presentation.MessageRole
 import com.aiverse.feature.agent.presentation.OptimizeEvent
@@ -2543,8 +2544,21 @@ fun AIChatPanel(
                                 exit = expandExit()
                             ) {
                                 questionForPanel?.let { question ->
+                                    val draft = viewModel.userQuestionDrafts[question.id] ?: UserQuestionDraft()
                                     AskUserQuestionPanel(
                                         question = question,
+                                        selectedMap = draft.selected,
+                                        customTexts = draft.customTexts,
+                                        expanded = draft.expanded,
+                                        onSelectionChanged = { index, selected ->
+                                            viewModel.setUserQuestionSelection(question.id, index, selected)
+                                        },
+                                        onCustomTextChanged = { index, text ->
+                                            viewModel.setUserQuestionCustomText(question.id, index, text)
+                                        },
+                                        onExpandedChange = { expanded ->
+                                            viewModel.setUserQuestionExpanded(question.id, expanded)
+                                        },
                                         onConfirm = { answer ->
                                             // 面板可能在退出动画中仍短暂展示已消费的旧问题：
                                             // 仅当它仍是当前会话队首时才回传答案，防止误答下一道或他会话的问题。

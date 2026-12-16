@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Quick Start: From installation to your first AI conversation."
+---
+
 # Quick Start
 
 From installation to your first AI conversation.

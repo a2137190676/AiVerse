@@ -1,3 +1,7 @@
+---
+description: "AiVerse Docs — Skills: A skill is a \"specialized capability extension pack\" for the AI — it distills a class of task's standard procedures, best practices…"
+---
+
 # Skills
 
 A skill is a "specialized capability extension pack" for the AI — it distills a class of task's standard procedures, best practices, and dedicated knowledge into a guideline document. When the AI encounters a related task it loads and executes the skill on demand, so you do not have to repeat the background rules in every conversation.
