@@ -99,6 +99,8 @@ class SubscriptionAuthManager @Inject constructor(
         private const val GROK_USERINFO_URL = "https://auth.x.ai/oauth2/userinfo"
         private const val GROK_SCOPE = "openid profile email offline_access grok-cli:access api:access"
         private const val GROK_DEFAULT_VERIFICATION_URI = "https://accounts.x.ai/device"
+        private const val CHATGPT_USAGE_URL = "https://chatgpt.com/backend-api/wham/usage"
+        private const val GROK_CLI_BASE_URL = "https://cli-chat-proxy.grok.com/v1"
 
         private const val LOGIN_TIMEOUT_MS = 10 * 60 * 1000L
         private const val TOKEN_REFRESH_LEEWAY_MS = 5 * 60 * 1000L
@@ -185,6 +187,61 @@ class SubscriptionAuthManager @Inject constructor(
             merged["originator"] = "codex_cli_rs"
         }
         return merged
+    }
+
+    /**
+     * 查询账号订阅型提供商的用量窗口（与 RikkaHub 对齐）：
+     * - ChatGPT: GET /backend-api/wham/usage，取 rate_limit 下的主/次窗口；
+     * - Grok: GET cli-chat-proxy /billing?format=credits（按周），统一计费账号回退到 /billing（按月）。
+     */
+    suspend fun fetchSubscriptionQuota(config: AIProviderConfig): SubscriptionQuota? = withContext(Dispatchers.IO) {
+        if (!config.type.isSubscription || config.subscriptionAccessToken.isBlank()) return@withContext null
+        when (config.type) {
+            ProviderType.CHATGPT_SUBSCRIPTION -> {
+                val body = fetchQuotaBody(config, CHATGPT_USAGE_URL, grokCli = false) ?: return@withContext null
+                parseCodexSubscriptionUsage(body, json)
+            }
+            ProviderType.GROK_SUBSCRIPTION -> {
+                val creditsBody = fetchQuotaBody(config, "$GROK_CLI_BASE_URL/billing?format=credits", grokCli = true)
+                    ?: return@withContext null
+                val credits = runCatching { json.parseToJsonElement(creditsBody).jsonObject }.getOrNull()
+                    ?: return@withContext null
+                val weekly = parseGrokWeeklyUsage(credits)
+                if (weekly != null && !credits.isUnifiedBilling()) return@withContext weekly
+                val monthlyBody = fetchQuotaBody(config, "$GROK_CLI_BASE_URL/billing", grokCli = true)
+                val monthly = monthlyBody?.let { runCatching { json.parseToJsonElement(it).jsonObject }.getOrNull() }
+                    ?.let { parseGrokMonthlyUsage(it) }
+                monthly ?: weekly ?: SubscriptionQuota(windows = emptyList(), limitReached = false)
+            }
+            else -> null
+        }
+    }
+
+    private suspend fun fetchQuotaBody(config: AIProviderConfig, url: String, grokCli: Boolean): String? {
+        var current = runCatching { ensureFresh(config) }.getOrElse { config }
+        if (current.subscriptionAccessToken.isBlank()) return null
+        repeat(2) { attempt ->
+            val builder = Request.Builder()
+                .url(url)
+                .header("Accept", "application/json")
+                .header("Authorization", "Bearer ${current.subscriptionAccessToken}")
+            subscriptionHeaders(current).forEach { (name, value) -> builder.header(name, value) }
+            if (grokCli) builder.header("X-XAI-Token-Auth", "xai-grok-cli")
+            val result = runCatching {
+                client.newCall(builder.get().build()).execute().use { response ->
+                    response.code to response.body?.string().orEmpty()
+                }
+            }.getOrNull() ?: return null
+            val (code, body) = result
+            if (code in 200..299) return body.takeIf { it.isNotBlank() }
+            if (code == 401 && attempt == 0) {
+                val refreshed = refreshAfterUnauthorized(current, current.subscriptionAccessToken) ?: return null
+                current = refreshed
+            } else {
+                return null
+            }
+        }
+        return null
     }
 
     // ── ChatGPT：授权码 + PKCE ──

@@ -68,7 +68,15 @@ import com.aiverse.feature.settings.data.repository.BalanceSettingsRepository
 import com.aiverse.feature.settings.domain.model.ModelMetadata
 import com.aiverse.feature.settings.domain.model.modelMetadataKey
 import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.DashboardSpeed02
 import me.rerere.hugeicons.stroke.MoneyBag02
+import com.aiverse.feature.settings.data.auth.SubscriptionAuthManager
+import com.aiverse.feature.settings.data.auth.SubscriptionQuota
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.components.SingletonComponent
+import kotlin.math.roundToInt
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.ArrowDown
 import compose.icons.feathericons.ArrowUp
@@ -693,7 +701,11 @@ internal fun ModelSelectionSheet(
                                     }
                                 },
                                 trailing = {
-                                    ProviderBalanceTrailing(entry.provider, balanceRepo, balanceFetcher)
+                                    if (entry.provider.type.isSubscription) {
+                                        ProviderSubscriptionQuotaTrailing(entry.provider)
+                                    } else {
+                                        ProviderBalanceTrailing(entry.provider, balanceRepo, balanceFetcher)
+                                    }
                                 }
                             )
                             is ModelSheetEntry.Model -> {
@@ -867,6 +879,70 @@ private fun formatTokenLimit(tokens: Int): String =
 
 private fun String.trimDecimal(): String =
     replace(Regex("(\\.\\d)\\d+"), "$1").removeSuffix(".0")
+
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+internal interface SubscriptionQuotaEntryPoint {
+    fun subscriptionAuthManager(): SubscriptionAuthManager
+}
+
+/**
+ * 订阅型提供商分组标题右侧的用量仪表盘：DashboardSpeed02 图标 + 各时间窗口已用百分比
+ * （如「1w 12% · 5h 0%」），与 RikkaHub 的 ProviderQuotaText 同口径。
+ */
+@Composable
+private fun ProviderSubscriptionQuotaTrailing(provider: AIProviderConfig) {
+    if (provider.subscriptionAccessToken.isBlank()) return
+    val context = LocalContext.current
+    val manager = remember(context) {
+        EntryPointAccessors.fromApplication(
+            context.applicationContext,
+            SubscriptionQuotaEntryPoint::class.java
+        ).subscriptionAuthManager()
+    }
+    var result by remember(provider.id, provider.subscriptionAccessToken) {
+        mutableStateOf<Result<SubscriptionQuota>?>(null)
+    }
+    LaunchedEffect(provider.id, provider.subscriptionAccessToken) {
+        result = null
+        result = runCatching {
+            manager.fetchSubscriptionQuota(provider) ?: error("Quota is not available")
+        }
+    }
+    val quota = result?.getOrNull()
+    val text = when {
+        result == null -> "~"
+        quota == null -> "Error"
+        else -> quota.windows.joinToString(" · ") { window ->
+            val label = window.windowMinutes?.let { minutes ->
+                when {
+                    minutes % (7 * 24 * 60) == 0 -> "${minutes / (7 * 24 * 60)}w"
+                    minutes % (24 * 60) == 0 -> "${minutes / (24 * 60)}d"
+                    minutes % 60 == 0 -> "${minutes / 60}h"
+                    else -> "${minutes}m"
+                }
+            }.orEmpty()
+            "$label ${window.usedPercent.roundToInt()}%".trim()
+        }
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Icon(
+            imageVector = HugeIcons.DashboardSpeed02,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(14.dp)
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
+    }
+}
 
 /** 模型名称右侧的余额：钱图标 + 数字；未开启/不适配返回空。查询失败显示 `--`。 */
 @Composable
