@@ -221,7 +221,7 @@ class ManagePluginTool @Inject constructor(
                         put("description", plugin.description.resolve("zh"))
                         plugin.version?.let { put("version", it) }
                         put("source", source.name)
-                        put("official", PluginOfficialRepositories.isOfficialAuthor(plugin.author))
+                        put("official", PluginOfficialRepositories.isOfficial(plugin.repository))
                         put("compatible", indexClient.isCompatible(plugin))
                         if (plugin.tags.isNotEmpty()) {
                             putJsonArray("tags") { plugin.tags.forEach { add(JsonPrimitive(it)) } }
@@ -326,7 +326,7 @@ class ManagePluginTool @Inject constructor(
             sourceName = source.name,
             indexUrl = source.indexUrl,
             repository = plugin.repository,
-            official = PluginOfficialRepositories.isOfficialAuthor(plugin.author)
+            official = PluginOfficialRepositories.isOfficial(plugin.repository)
         )
         return when (val result = manager.install(preview.token, origin)) {
             is PluginInstallResult.Failed -> ToolResult.Error(
