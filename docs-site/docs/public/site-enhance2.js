@@ -450,7 +450,7 @@
 })();
 
 
-/* 搜索按钮统一交给 search.php（VitePress 本地搜索弹层不再弹出） */
+/* 搜索按钮统一交给无后缀搜索页（避免 CDN 缓存查询结果） */
 (function () {
   function wirePhpSearch() {
     document.addEventListener('click', function (e) {
@@ -458,7 +458,7 @@
       if (!btn) return;
       e.preventDefault();
       e.stopPropagation();
-      location.href = /^\/en(\/|$)/.test(location.pathname) ? '/search.php?lang=en' : '/search.php';
+      location.href = /^\/en(\/|$)/.test(location.pathname) ? '/en/search/' : '/search/';
     }, true);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wirePhpSearch);
