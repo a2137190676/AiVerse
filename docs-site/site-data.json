@@ -277,7 +277,7 @@
             },
             {
               "text": "插件开发指南",
-              "link": "/advanced/plugin-dev"
+              "link": "/advanced/plugin"
             }
           ]
         }
@@ -523,7 +523,7 @@
             },
             {
               "text": "Plugin Development Guide",
-              "link": "/en/advanced/plugin-dev"
+              "link": "/en/advanced/plugin"
             }
           ]
         }
@@ -870,7 +870,7 @@
                 },
                 {
                   "text": "Plugin Development Guide",
-                  "link": "/en/advanced/plugin-dev"
+                  "link": "/en/advanced/plugin"
                 }
               ]
             }
