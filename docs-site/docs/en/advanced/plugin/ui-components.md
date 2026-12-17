@@ -257,7 +257,7 @@ aicode.events.on((event) => {
 
 `status` is `running` / `success` / `error` / `cancelled`; these events only describe turn state, and message bodies still come from `aicode.chat.listMessages`.
 
-Visible pages can also listen for `chat.messages.changed`, emitted when a session in the current workspace stores new messages; the payload only carries `sessionId` and can drive incremental reads without polling. Workspace, foreground, session selection, model, mode and approval events also arrive through `events.on`, with fields in [lifecycle hooks](/en/advanced/plugin/hooks#event-contents). On first open or resume the page should still read the current state itself.
+Besides file-change, lifecycle and run-status events, the page only receives custom `plugin.event` messages pushed by the plugin process; the host does not dispatch workspace, foreground, session-selection, model, mode or approval events to pages. On first open or resume the page should still read the current state itself.
 
 `aicode.context()` returns the current `contextKey` and `visible`. File methods accept `{contextKey}` in their last `options` argument; when the context has changed the request returns `STALE_CONTEXT`, blocking operations of an old project still queued. Async results should still be checked against the context on the page side, and refreshes must never overwrite input being edited.
 

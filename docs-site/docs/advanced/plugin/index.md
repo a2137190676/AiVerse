@@ -15,10 +15,10 @@ description: "AiVerse 文档「插件开发」：本文按 AiVerse 当前源码�
 | 项目 | 数量 | 说明 |
 | --- | --- | --- |
 | `plugin.json` 顶层允许的键 | 15 | 含可选的 `$schema`、`configPage`、`styleTokens`、`icon` |
-| `contributes` 允许的键 | 16 | 9 个数组 + 5 个授权对象 + `styleTokens` + `configPage` |
+| `contributes` 允许的键 | 19 | 12 个数组 + 6 个对象 + `configPage` 字符串 |
 | 宿主槽位 `slot` | 13 | 12 个界面槽 + 1 个数据槽 |
 | hook 事件 | 18 | 14 个 observe、3 个 transform、1 个 review |
-| 进程侧 `host.*` 方法 | 101 | 插件进程通过 stdout 发起，含 6 个上游别名与 4 个占位方法 |
+| 进程侧 `host.*` 方法 | 104 | 插件进程通过 stdout 发起，含 6 个上游别名与 4 个占位方法 |
 | 页面桥分支 | 99 | 含 7 个页面专属能力与 3 个 `style.*` 运行时外观令牌 |
 | 样式令牌字段 | 20 | 6 圆角、5 透明度、1 尺寸、1 阴影、7 颜色 |
 | 内置示例插件 | 12 | `plugins/samples/` |
@@ -54,11 +54,11 @@ plugin.zip
 
 | 能力轴 | 清单字段 | 职责边界 | 宿主接管的部分 |
 | --- | --- | --- | --- |
-| 执行后端 | `contributes.executionBackends` | 文件读写、命令执行、可选终端 PTY 与工作区发现 | 工作区文件树、编辑器、Git、内置工具与工作区切换 |
-| Agent 工作流 | `contributes.workflows` | 接收本轮输入与上下文，驱动推理与工具循环并产出流式事件 | 运行态托管、后台保活、并发互斥、中止与权限审批 |
-| 外部会话源 | `contributes.sessions` | 同步会话列表、分页读取历史、处理新建/删除/重命名/置顶 | 侧栏分组与增量刷新，不绑定具体传输方式 |
+| 外部会话源 | `contributes.sessionSources` | 同步会话列表、分页读取历史、推送消息与增量事件 | 侧栏分组与聊天页投影，不绑定具体传输方式 |
+| 自定义工具 / 动作 | `contributes.tools`、`contributes.uiEntries[].handler` | 插件进程实现工具或入口动作 | 进程按需启动、JSON-RPC 调用、超时与熔断 |
+| 声明式资源 | `contributes.skills`、`agents`、`mcp`、`languages`、`completions`、`languageServers` | 提供技能、子代理、MCP 配置、语法与词表 | 安装校验、注册与按插件隔离命名 |
 
-常见组合：只声明 `executionBackends` 时，远端机器、云沙箱或自定义容器的文件浏览与推理循环仍由宿主提供；只声明 `workflows` 时，外部 Agent 引擎跑在现有工作区上，会话与消息仍存宿主数据库；三者同时声明，则把外部运行体的工作区、历史会话与流式执行完整接进来。
+`host.workspaces.*` 与 `host.workflows.readAttachment` 仅保留上游方法名占位，调用返回 `METHOD_UNSUPPORTED`；清单不提供 `executionBackends`、`workflows` 或旧版 `sessions` 贡献类型，外部会话源使用 `sessionSources`。
 
 ## 阅读路径
 
@@ -81,7 +81,7 @@ plugin.zip
 | 监听运行、拦截请求、代审核或扩展备份 | `hooks`、`backup` + `runtime` | [生命周期 Hooks](./hooks) |
 | 添加工作区工具、设置页、菜单动作或配置页 | `workspaceTools`、`uiEntries`、`configPage` | [插件页面与宿主接口](./ui-pages)<br>[页面桥与槽位入口](./page) |
 | 读写文件、运行命令、管理会话、保存密钥或请求网络 | 进程 `host.*` / 页面桥 | [进程侧 host.* 接口](./host-api)<br>[页面桥与槽位入口](./page) |
-| 使用主题、组件、插件事件与文件订阅 | `aicode-*`、`events`、`fs.watch` | [页面样式、组件与事件](./ui-components)<br>[页面桥与槽位入口](./page) |
+| 使用样式令牌、组件、插件事件与文件订阅 | `aicode-*`、`events`、`fs.watch` | [页面样式、组件与事件](./ui-components)<br>[页面桥与槽位入口](./page) |
 | 直接调用已配置的模型并编排工具循环 | `modelAccess` + `model.*` | [模型句柄与流式调用](./model-handles) |
 | 创建 App 外的悬浮窗口 | `overlay` | [系统浮层](./overlay) |
 | 执行 Android 命令或接入上游模型服务 | `shizuku` + `providers`（或 `host.providers.register`） | [Shizuku 与插件提供商](./shizuku-providers) |

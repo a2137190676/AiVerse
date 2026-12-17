@@ -48,8 +48,9 @@ ZIP 里的符号链接与权限位被忽略，所有条目以普通文件写出�
 | 内容 | 上限 |
 | --- | --- |
 | `plugin.json` | 256 KiB |
-| 运行时入口 | 512 KiB |
-| 页面 HTML（含 overlay 页面） | 512 KiB |
+| 运行时入口 | 2 MiB |
+| 工作区工具页面 HTML | 2 MiB |
+| 其他页面 HTML（槽位 / 浮层 / 配置页） | 512 KiB |
 | 技能 / 子代理 Markdown | 512 KiB |
 | 工具 JSON Schema | 256 KiB |
 | MCP 配置 | 256 KiB |
@@ -195,13 +196,13 @@ App 启动后静默检查所有已安装插件（逐来源，单个来源失败�
 | 压缩包根目录里没有 `plugin.json` | 打包多嵌套了一层目录 |
 | `UNSUPPORTED_FIELD` / `UNSUPPORTED_CONTRIBUTION` | 清单里有不存在的键；宿主不忽略未知字段 |
 | `FIELD_MISSING: runtime` | 有 tools / hooks / sessionSources，或 uiEntries 带 handler，却没声明 `runtime` |
-| `FIELD_INVALID: contributes` | 写了 `contributes` 但 16 项全空 |
+| `FIELD_INVALID: contributes` | 写了 `contributes` 但所有贡献项均为空 |
 | `FIELD_INVALID: *.mode` | hook 的 `mode` 与事件模式不一致 |
 | `FIELD_MISSING: contributes.backup` | 声明了 `backup.*` 事件或 `backup.data` 槽位却没声明 `backup` |
 | `FIELD_MISSING: contributes.hooks` | 声明了 `backup.data` 却没有 `backup.export.before` hook |
 | `FIELD_INVALID: uiEntries[i]` | `page` 与 `handler` 不是恰好一个；`settings.*` 写了 handler；动作槽写了 page；`backup.data` 带了 page / handler / confirm |
 | `FIELD_INVALID: uiEntries[i].slot` | 同一槽位超过 2 条（`backup.data` 超过 1 条） |
-| `API_INCOMPATIBLE` | `pluginApi` 范围不包含 `1.0.0` |
+| `API_INCOMPATIBLE` | `pluginApi` 范围不包含 `1.1.0` |
 | `FILE_MISSING` | 清单引用的文件不存在或不在包内，注意大小写 |
 | `CONTENT_INVALID` | 技能 / 子代理正文为空；子代理声明了 `provider` / `model`；schema 根不是 `type: object`；MCP 文件无 server；文件超过类型上限 |
 | `PLUGIN_RUNTIME_UNAVAILABLE` | 容器未安装 / 未初始化，先用「终端」初始化 |

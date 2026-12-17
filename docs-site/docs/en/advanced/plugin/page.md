@@ -96,7 +96,7 @@ Use `var(--aiverse-space-md)` and `var(--aiverse-radius-lg)` instead of hard-cod
 | `aicode.ui.onBack(handler)` | registers a back handler; last registered runs first; returning `true` consumes the event |
 | `aicode.ui.setOverlay(visible, rect)` | in-page fullscreen panel |
 | `aicode.invoke(handler, args)` | calls a handler of the same plugin's process (`ui.invoke`); no cross-plugin calls |
-| `aicode.sheet.setHeight(height)` | only for `presentation: "sheet"` drawers: reports content height as a 0..1 fraction of screen height; the host sizes the drawer to it, overflow scrolls inside the WebView |
+| `aicode.sheet.setHeight(height)` | only for `presentation: "sheet"` drawers: reports content height as a 0.1–1 fraction of screen height; values below 0.1 are clamped to 0.1; the host sizes the drawer to it, overflow scrolls inside the WebView |
 | `aicode.fs.watch(path, recursive, handler)` / `aicode.fs.unwatch(id)` | subscribes to file changes inside the workspace; cancelled automatically when the page closes |
 
 ### The 84 capabilities shared with the process
@@ -167,7 +167,7 @@ A page entry can declare `"presentation": "sheet"` to render inside a native bot
 "sheet": { "height": { "mode": "content", "initial": 0.4, "max": 0.92 } }
 ```
 
-- `mode: "content"`: once the page is ready, call `aicode.sheet.setHeight(height)` to report the content height (0..1 fraction of screen height); the drawer follows the content up to `max`, and overflow scrolls inside the WebView.
+- `mode: "content"`: once the page is ready, call `aicode.sheet.setHeight(height)` to report the content height (0.1–1 fraction of screen height; runtime values below 0.1 are clamped to 0.1); the drawer follows the content up to `max`, and overflow scrolls inside the WebView.
 - `mode: "fixed"`: the drawer stays at the `initial` fraction of screen height.
 - Dismiss paths: tap the scrim, press the back button, or call `aicode.ui.close()` from the page. The drawer ignores drag gestures, and the top drag handle is purely decorative (it responds to neither dragging nor tapping) — do not use it as a dismiss entry. Vertical scrolling stays with the WebView instead of being swallowed by the drawer. The drawer opens directly at the height declared in the manifest, with no partially-expanded first stage.
 

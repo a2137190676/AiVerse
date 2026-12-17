@@ -42,7 +42,7 @@ my-plugin/
 
 ## Runtime and SDK
 
-Standalone projects use the `@jieapi/plugin-sdk` npm package, contract version `0.2.0`, dependency range `^0.2.0`, matching `engines.pluginApi: "^1.0.0"` in the manifest. The SDK package version and the host plugin API version use different numbering. Register handlers in `src/index.ts`:
+Standalone projects use the `@jieapi/plugin-sdk` npm package, contract version `0.2.0`, dependency range `^0.2.0`, matching `engines.pluginApi: "^1.1.0"` in the manifest. The SDK package version and the host plugin API version use different numbering. Register handlers in `src/index.ts`:
 
 ```ts
 import { definePlugin } from '@jieapi/plugin-sdk';
@@ -164,7 +164,7 @@ async function save(): Promise<void> {
 
 Vite scans `src/pages/*.html`, and each entry needs a matching `.vue` file. Output HTML references `assets/*.js` and `assets/*.css` by relative path, and a page may span several files. The standalone template writes to `dist/pages/`; the in-repository toolchain writes to `pages/` at the plugin root.
 
-Mount points, bridge interfaces and the back key are in [Plugin Pages and Host Interfaces](/en/advanced/plugin/ui-pages); themes and components are in [Page Styles, Components and Events](/en/advanced/plugin/ui-components).
+Mount points, bridge interfaces and the back key are in [Plugin Pages and Host Interfaces](/en/advanced/plugin/ui-pages); style tokens and components are in [Page Styles, Components and Events](/en/advanced/plugin/ui-components).
 
 ## Page type hints
 

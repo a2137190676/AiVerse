@@ -96,7 +96,7 @@ main {
 | `aicode.ui.onBack(handler)` | 注册返回键处理；后注册先执行，返回 `true` 表示已消费 |
 | `aicode.ui.setOverlay(visible, rect)` | 页面内全屏弹层 |
 | `aicode.invoke(handler, args)` | 调用同一插件进程的 handler（`ui.invoke`）；不支持跨插件 |
-| `aicode.sheet.setHeight(height)` | 仅 `presentation: "sheet"` 抽屉：上报内容高度（相对屏幕高度 0..1 比例），宿主据此收敛抽屉高度；超 `max` 部分交 WebView 内部滚动 |
+| `aicode.sheet.setHeight(height)` | 仅 `presentation: "sheet"` 抽屉：上报内容高度（相对屏幕高度 0.1–1 比例），低于 0.1 会被钳到 0.1，宿主据此收敛抽屉高度；超 `max` 部分交 WebView 内部滚动 |
 | `aicode.fs.watch(path, recursive, handler)` / `aicode.fs.unwatch(id)` | 订阅工作区内文件变更；页面关闭自动取消 |
 
 ### 与进程同名的 84 个能力
@@ -167,7 +167,7 @@ main {
 "sheet": { "height": { "mode": "content", "initial": 0.4, "max": 0.92 } }
 ```
 
-- `mode: "content"`：页面 ready 后调 `aicode.sheet.setHeight(height)` 上报一次内容高度（相对屏幕高度 0..1 比例），抽屉随内容铺开、不超过 `max`；超出部分交 WebView 内部滚动。
+- `mode: "content"`：页面 ready 后调 `aicode.sheet.setHeight(height)` 上报一次内容高度（相对屏幕高度 0.1–1 比例；运行时低于 0.1 会被钳到 0.1），抽屉随内容铺开、不超过 `max`；超出部分交 WebView 内部滚动。
 - `mode: "fixed"`：按 `initial` 比例固定抽屉高度。
 - 关闭路径：点遮罩、返回键，或页面调 `aicode.ui.close()`；抽屉不响应拖拽手势，顶部拖拽手柄只作视觉提示，既不能拖动也不能点击，不要把它当关闭入口。竖向滑动全部交给 WebView，避免原生滚动被抽屉手势吞掉。抽屉直接按清单高度展开，没有「先半屏、上滑再展开」的中间态。
 

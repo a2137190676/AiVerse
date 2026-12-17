@@ -1,10 +1,10 @@
 ---
-description: "AiVerse Docs — Process-side host.* API: reference for the 101 host methods available to plugin processes, covering files, terminal, sessions, network, notifications and error codes."
+description: "AiVerse Docs — Process-side host.* API: reference for the 104 host methods available to plugin processes, covering files, terminal, sessions, network, notifications and error codes."
 ---
 
 # Process-side host.* API
 
-## Process-side host.* methods (101)
+## Process-side host.* methods (104)
 
 The process calls `{"jsonrpc":"2.0","id":"...","method":"host.xxx","params":{...}}`; the host replies with `result` or `error` (`error.code` is a stable code such as `PARAM_MISSING`, `PATH_DENIED`, `TOO_LARGE`, `PLUGIN_INACTIVE`). Method names correspond one-to-one with the SDK `HostMethodMap`, verified by `scripts/check-host-methods.mjs`.
 
@@ -125,12 +125,12 @@ Only affects providers the calling plugin registered itself; `providerId` accept
 
 | Method | Params | Behaviour |
 | --- | --- | --- |
-| `host.sessionSource.setSessions` | `sessions: [{ id, title, updatedAt, ... }]` | Replaces this plugin's session list in the sidebar; the host diffs by id and repaints only changed entries |
-| `host.sessionSource.setMessages` | `sessionId`, `messages: [{ id, role, content, createdAt }]` | Replaces the message list of one external session, used to backfill after paged reads |
-| `host.sessionSource.pushEvent` | `sessionId`, `event` (same shape as the model side) | Pushes one stream event (delta text, tool call, finish and so on); the host forwards it to the chat page by session |
-| `host.sessionSource.setLoading` | `sessionId`, `loading` (boolean) | Marks whether the session is generating, which drives the input box and stop button state |
-| `host.sessionSource.setThinking` | `sessionId`, `thinking` (boolean) | Marks whether the session is thinking, for progress hints |
-| `host.sessionSource.setError` | `sessionId`, `message` | Shows the error inside that session's message stream without interrupting others |
+| `host.sessionSource.setSessions` | `sourceId`, `sessions: [{ sessionId, title, updatedAt?, ... }]` | Replaces this source's session list in the sidebar; the host diffs by id and repaints only changed entries |
+| `host.sessionSource.setMessages` | `sourceId`, `sessionId`, `page: { messages, hasMore? }`, `revision?` | Backfills one external session's message page; `messages` holds at most 100 entries |
+| `host.sessionSource.pushEvent` | `sourceId`, `sessionId`, `type`, `callId?`, ... | Pushes one stream event; `type` is `message`, `turn-end`, `tool-start`, `tool-output`, or `tool-end`; tool events require `callId` |
+| `host.sessionSource.setLoading` | `sourceId`, `loading` (boolean) | Marks whether the session source group is loading |
+| `host.sessionSource.setThinking` | `sourceId`, `sessionId`, `visible` (boolean), `text?` | Controls the waiting bubble and text |
+| `host.sessionSource.setError` | `sourceId`, `error` | Shows or clears the group error; pass `null` to clear |
 
 Older upstream names map one-to-one onto these and behave identically, so plugins written against the upstream docs work unchanged: `host.sessions.upsert` and `host.sessions.replaceAll` (both equivalent to `setSessions`), `host.sessions.remove`, `host.sessions.setLoading`, `host.sessions.setError`, `host.sessions.setThinking`.
 

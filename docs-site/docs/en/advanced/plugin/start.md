@@ -48,8 +48,9 @@ Symbolic links and permission bits in the ZIP are ignored; every entry is writte
 | Content | Limit |
 | --- | --- |
 | `plugin.json` | 256 KiB |
-| Runtime entry | 512 KiB |
-| Page HTML (including overlay pages) | 512 KiB |
+| Runtime entry | 2 MiB |
+| Workspace tool page HTML | 2 MiB |
+| Other page HTML (slot / overlay / config page) | 512 KiB |
 | Skill / agent Markdown | 512 KiB |
 | Tool JSON Schema | 256 KiB |
 | MCP config | 256 KiB |
@@ -195,13 +196,13 @@ On app start the host silently checks all installed plugins (per source; a faili
 | No `plugin.json` at the archive root | the zip has an extra nested directory |
 | `UNSUPPORTED_FIELD` / `UNSUPPORTED_CONTRIBUTION` | a key in the manifest does not exist; the host never ignores unknown fields |
 | `FIELD_MISSING: runtime` | tools / hooks / sessionSources present, or a uiEntry has a handler, but no `runtime` |
-| `FIELD_INVALID: contributes` | `contributes` written but all 16 items empty |
+| `FIELD_INVALID: contributes` | `contributes` written but every contribution item is empty |
 | `FIELD_INVALID: *.mode` | hook `mode` does not match the event's mode |
 | `FIELD_MISSING: contributes.backup` | `backup.*` events or the `backup.data` slot declared without `backup` |
 | `FIELD_MISSING: contributes.hooks` | `backup.data` declared without a `backup.export.before` hook |
 | `FIELD_INVALID: uiEntries[i]` | `page` / `handler` not exactly one; `settings.*` with a handler; an action slot with `page`; `backup.data` with page / handler / confirm |
 | `FIELD_INVALID: uiEntries[i].slot` | more than 2 entries in one slot (1 for `backup.data`) |
-| `API_INCOMPATIBLE` | the `pluginApi` range does not include `1.0.0` |
+| `API_INCOMPATIBLE` | the `pluginApi` range does not include `1.1.0` |
 | `FILE_MISSING` | a referenced file does not exist or is outside the package; check case |
 | `CONTENT_INVALID` | empty skill / agent body; agent declares `provider` / `model`; schema root is not `type: object`; MCP file has no server; file over its type limit |
 | `PLUGIN_RUNTIME_UNAVAILABLE` | container not installed / initialized; initialize it from "Terminal" first |

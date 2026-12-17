@@ -53,7 +53,7 @@ The manifest already points `runtime.entry` at `dist/main.js` and `contributes.c
 
 ## 3. Developer sideload
 
-Sideload is for verifying a plugin during development; `plugin.json` must sit at the root of the project directory. Pure-resource theme packages cannot be sideloaded, use [ZIP import](/en/advanced/plugin/packaging#pure-resource-theme-packages) to verify them instead.
+Sideload is for verifying a plugin during development; `plugin.json` must sit at the root of the project directory.
 
 1. In AiVerse open **Settings → Plugins**, tap the settings button in the top-right corner and enable **Developer sideload**.
 2. Put the project into `~/.aiverse/plugin-dev/my-plugin/`, including the latest build output.

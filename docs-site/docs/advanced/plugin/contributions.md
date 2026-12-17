@@ -1,10 +1,10 @@
 ---
-description: "AiVerse 文档「贡献与授权声明」：介绍插件清单中 tools、skills、providers、pages 等九类数组型贡献的字段、校验规则与授权声明写法。"
+description: "AiVerse 文档「贡献与授权声明」：介绍插件清单中 tools、skills、providers、sessionSources 等主要数组型贡献的字段、校验规则与授权声明写法。"
 ---
 
 # 贡献与授权声明
 
-## 九个数组型贡献
+## 主要数组型贡献
 
 ### 1. tools —— AI 可调用工具
 
@@ -71,7 +71,7 @@ description: "AiVerse 文档「贡献与授权声明」：介绍插件清单中 
 | `description` | 否 | 本地化 ≤ 600，默认空串 |
 | `icon` | 否 | 任意短标签，≤ 32，默认 `play` |
 | `category` | 否 | ≤ 32，默认 `通用` |
-| `pageFile` | 是 | 包内 `.html` / `.htm`，≤ 512 KiB |
+| `pageFile` | 是 | 包内 `.html` / `.htm`，≤ 2 MiB |
 
 生效方式：出现在右侧项目工具抽屉，按 `category` 分组；点击后以 WebView 打开该页面，页面可用页面桥。键名为 `<插件ID>:<局部ID>`。
 
@@ -109,7 +109,7 @@ description: "AiVerse 文档「贡献与授权声明」：介绍插件清单中 
 | `confirm` | 否 | 只能配合 `handler`，执行前弹确认框 |
 | `icon` | 否 | ≤ 32，默认 `book` |
 | `presentation` | 否 | 仅 `page` 入口：`fullscreen`（缺省，全屏）或 `sheet`（原生底部抽屉） |
-| `sheet` | 否 | 配 `presentation: "sheet"`：`{ "height": { "mode": "content" \| "fixed", "initial", "max" } }`，`initial` / `max` 为相对屏幕高度 0..1 比例 |
+| `sheet` | 否 | 配 `presentation: "sheet"`：嵌套结构 `{ "height": { "mode": "content" \| "fixed", "initial", "max" } }`，`initial` / `max` 为相对屏幕高度 0.1–1 比例 |
 
 规则：`page` 与 `handler` 必须且只能出现一个；**每个槽位最多 2 条**，数组总长 ≤ 64。动作入口以 `ui.invoke` 调用，`args` 固定带 `entryId`、`slot`，以及当前上下文里存在的 `sessionId`、`path`、`isDirectory`、`selection`、`language`、`lineStart`、`lineEnd`；返回 `{ "message": "..." }` 时宿主展示该文案。单次调用超时 120 秒，与插件工具调用一致；handler 可以等用户交互（例如 `host.askUser.pick` 弹单选面板）。
 
