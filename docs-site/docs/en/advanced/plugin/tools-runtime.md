@@ -256,6 +256,7 @@ await sessions.cancelQuestion({ sessionId, requestId });
 | --- | --- |
 | Tool scope | Built-in and MCP tools only; the `plugin__` prefix returns `TOOL_NOT_ALLOWED` and unknown tools return `TOOL_NOT_FOUND` |
 | Session-bound tools | `askUserQuestion`, `planMode`, `goalStatus`, `todo`, `task`, `messageParent` depend on a chat session and return `TOOL_NOT_ALLOWED` here |
+| Shizuku | The `Shizuku` tool and `host.shizuku.exec` share the same plugin-level grant: missing `contributes.shizuku` returns `SHIZUKU_NOT_DECLARED`, and missing plugin-detail authorization returns `SHIZUKU_NOT_AUTHORIZED`; a plugin that fails this check does not enter policy evaluation or suspend for approval |
 | Session namespace | `sessionId` defaults to `plugin:<plugin-id>`; only that session or its `:` sub-sessions work, anything else returns `SESSION_FORBIDDEN` |
 | Context | `context` accepts `path`, `selection`, `language`; `projectRoot` is always the current workspace |
 | Timeout | `timeoutMs` defaults to 120000, range 1000–600000, bounding both the approval wait and execution |
@@ -277,7 +278,7 @@ When the policy resolves to ASK, `execute` suspends for confirmation; the reques
 
 On tap, call `host.tools.resolve({requestId, choice})` with `choice` being `once` / `always` / `reject`; `always` only works with non-empty `rememberablePatterns`. `pending` returns requests of the given session only, and `resolve` accepts requests inside the current plugin's session namespace only.
 
-An approval wait times out with `TOOL_APPROVAL_TIMEOUT`, an execution timeout returns `TOOL_TIMEOUT`, a policy denial returns `TOOL_DENIED`, a user refusal returns `TOOL_USER_REJECTED`, and an expired, handled or foreign request returns `APPROVAL_NOT_FOUND`.
+An approval wait times out with `TOOL_APPROVAL_TIMEOUT`, an execution timeout returns `TOOL_TIMEOUT`, a policy denial returns `TOOL_DENIED`, a user refusal returns `TOOL_USER_REJECTED`, and an expired, handled or foreign request returns `APPROVAL_NOT_FOUND`. If the plugin-level Shizuku grant is revoked while waiting for `Shizuku` approval, execution is checked again and returns `SHIZUKU_NOT_AUTHORIZED`.
 
 A tool call binds the workspace and execution environment captured at dispatch. Switching workspace, local / SSH mode or SSH server during evaluation or the approval wait invalidates the old request; tell the user to re-issue in the new environment and never auto-retry writes. Invalidated requests neither execute nor write "always allow" into the new project.
 
