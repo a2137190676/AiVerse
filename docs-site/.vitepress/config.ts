@@ -1295,7 +1295,7 @@ export default defineConfig({
   head: [
     ['link', { rel: 'icon', href: '/favicon.ico', type: 'image/x-icon' }],
     ['link', { rel: 'stylesheet', href: `/custom-app.${customCssHash}.css` }],
-    ['script', { src: '/site-enhance2.js' }]
+    ['script', { src: '/site-enhance3.js' }]
   ],
   locales: siteData.locales,
   themeConfig: siteData.themeConfig
