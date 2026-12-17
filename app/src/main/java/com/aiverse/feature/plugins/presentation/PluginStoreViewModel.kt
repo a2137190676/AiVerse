@@ -565,7 +565,7 @@ class PluginStoreViewModel @Inject constructor(
             installedVersion = null,
             updateAvailable = false,
             compatible = client.isCompatible(plugin),
-            official = PluginOfficialRepositories.isOfficialAuthor(plugin.author)
+            official = PluginOfficialRepositories.isOfficial(plugin.repository)
         )
     }
 
