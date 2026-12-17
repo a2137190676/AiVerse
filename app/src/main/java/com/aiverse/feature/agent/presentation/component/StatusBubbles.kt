@@ -267,7 +267,9 @@ internal fun RetryingBubble(attempt: Int, maxRetries: Int, error: RetryErrorInfo
                 Text(
                     text = retryErrorLabel(error),
                     color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.labelMedium
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -316,9 +318,10 @@ internal fun KeySwitchedBubble(newIndex: Int, total: Int) {
     }
 }
 
-/** 错误摘要文本：类别文案 + 状态码（如「速率限制 (429)」）；无状态码时仅类别文案。 */
+/** 错误摘要文本：优先展示上游错误体里的真实说明，无说明时回退「类别文案 + 状态码」。 */
 @Composable
 private fun retryErrorLabel(error: RetryErrorInfo): String {
+    error.detail?.takeIf { it.isNotBlank() }?.let { return it }
     val base = stringResource(
         when (error.kind) {
             RetryErrorKind.RATE_LIMIT -> R.string.retry_error_rate_limit

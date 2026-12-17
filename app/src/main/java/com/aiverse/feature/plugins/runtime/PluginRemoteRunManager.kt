@@ -38,6 +38,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.aiverse.feature.settings.data.auth.SubscriptionAuthManager
+import com.aiverse.feature.agent.domain.provider.applySubscriptionConfig
 
 internal data class PluginRemoteRunState(
     val running: Boolean = false,
@@ -66,7 +68,8 @@ class PluginRemoteRunManager @Inject constructor(
     private val geminiApi: GeminiApi,
     private val keyRotator: ProviderKeyRotator,
     private val modelMetadataService: ModelMetadataService,
-    private val generalSettingsRepository: GeneralSettingsRepository
+    private val generalSettingsRepository: GeneralSettingsRepository,
+    private val subscriptionAuthManager: SubscriptionAuthManager
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val jobs = mutableMapOf<String, Job>()
@@ -158,6 +161,7 @@ class PluginRemoteRunManager @Inject constructor(
      * 不占用或修改主对话所用的 Provider 单例。
      */
     private suspend fun buildProvider(config: com.aiverse.feature.settings.domain.model.AIProviderConfig, sessionId: String): AIProvider {
+        val config = if (config.type.isSubscription) subscriptionAuthManager.ensureFresh(config) else config
         val provider: AIProvider = when (config.type) {
             ProviderType.ANTHROPIC -> AnthropicAdapter(anthropicApi).also {
                 it.cacheBreakpointsEnabled = config.anthropicCacheBreakpoints
@@ -168,8 +172,12 @@ class PluginRemoteRunManager @Inject constructor(
             }
         }
         val activeKeys = config.effectiveApiKeys
-        provider.apiKey = keyRotator.activeKey(config, sessionId)
-            ?: throw IllegalStateException("provider has no usable key: ${config.id}")
+        provider.apiKey = if (config.type.isSubscription) {
+            config.subscriptionAccessToken
+        } else {
+            keyRotator.activeKey(config, sessionId)
+                ?: throw IllegalStateException("provider has no usable key: ${config.id}")
+        }
         val keySwitcher: (suspend (Throwable, String, Set<String>) -> KeySwitchOutcome?)? =
             if (activeKeys.size > 1) {
                 { error, failedKey, triedKeys ->
@@ -205,6 +213,9 @@ class PluginRemoteRunManager @Inject constructor(
         provider.firstByteTimeoutMs = generalSettingsRepository.firstByteTimeoutMs()
         provider.streamIdleTimeoutMs = generalSettingsRepository.streamIdleTimeoutMs()
         provider.maxNetworkRetries = generalSettingsRepository.maxNetworkRetries()
+        if (config.type.isSubscription) {
+            (provider as OpenAIAdapter).applySubscriptionConfig(config, subscriptionAuthManager)
+        }
         return provider
     }
 

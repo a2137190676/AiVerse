@@ -1,5 +1,6 @@
 package com.aiverse.feature.agent.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -7,6 +8,7 @@ import com.aiverse.feature.agent.domain.model.AgentMode
 import com.aiverse.feature.agent.domain.model.ChatSession
 import com.aiverse.feature.agent.domain.model.GoalStatus
 import com.aiverse.feature.agent.domain.model.ReasoningEffort
+import com.aiverse.feature.agent.domain.model.ServiceTier
 
 @Entity(
     tableName = "chat_sessions",
@@ -29,6 +31,8 @@ data class ChatSessionEntity(
     val goalStartInputTokens: Int = 0,
     val goalStartOutputTokens: Int = 0,
     val reasoningEffort: String = ReasoningEffort.MEDIUM.name,
+    @ColumnInfo(defaultValue = "'STANDARD'")
+    val serviceTier: String = ServiceTier.STANDARD.name,
     val providerId: String? = null,
     val model: String? = null,
     val totalInputTokens: Int = 0,
@@ -56,6 +60,7 @@ data class ChatSessionEntity(
         goalStartInputTokens = goalStartInputTokens,
         goalStartOutputTokens = goalStartOutputTokens,
         reasoningEffort = runCatching { ReasoningEffort.valueOf(reasoningEffort) }.getOrDefault(ReasoningEffort.MEDIUM),
+        serviceTier = ServiceTier.fromStored(serviceTier),
         providerId = providerId,
         model = model,
         totalInputTokens = totalInputTokens,
@@ -82,6 +87,7 @@ data class ChatSessionEntity(
             goalStartInputTokens = session.goalStartInputTokens,
             goalStartOutputTokens = session.goalStartOutputTokens,
             reasoningEffort = session.reasoningEffort.name,
+            serviceTier = session.serviceTier.name,
             providerId = session.providerId,
             model = session.model,
             totalInputTokens = session.totalInputTokens,

@@ -14,6 +14,7 @@ import com.aiverse.feature.agent.domain.model.AgentImage
 import com.aiverse.feature.agent.domain.model.AgentMessage
 import com.aiverse.feature.agent.domain.model.DisableFieldKind
 import com.aiverse.feature.agent.domain.model.ReasoningCapability
+import com.aiverse.feature.agent.domain.model.ReasoningEffort
 import com.aiverse.feature.agent.domain.model.ReasoningPlan
 import com.aiverse.feature.agent.domain.model.ReasoningWire
 import com.aiverse.feature.agent.domain.tool.AgentTool
@@ -87,6 +88,28 @@ class OpenAIAdapter @Inject constructor(
     /** 自定义请求头：占位符替换后写出，完全覆盖同名默认头。 */
     override var customHeaders: Map<String, String> = emptyMap()
 
+    // ── 账号订阅型渠道（ChatGPT / Grok）的协议兼容开关 ──
+    /** Codex 仅接受流式；非流式 complete() 时改为消费 SSE 并聚合成最终结果。 */
+    var forceStreamComplete: Boolean = false
+    /** 强制 system prompt 使用 developer role（Codex 要求）。 */
+    var forceDeveloperRole: Boolean = false
+    /** 始终索取 reasoning.encrypted_content，供无状态多轮连续推理（Codex / Grok）。 */
+    var forceEncryptedReasoningContent: Boolean = false
+    /** 是否发送 reasoning.summary；Grok 不接受该字段，关闭。 */
+    var reasoningSummaryEnabled: Boolean = true
+    /** ChatGPT 订阅：未指定推理档位时仍按 Codex 请求形态发送 `reasoning.summary="auto"`（仅推理模型）。 */
+    var forceReasoningSummaryOnOmit: Boolean = false
+    /** 是否在 Responses 请求里发送 prompt_cache_key；账号订阅渠道与 RikkaHub 一致开启。 */
+    var promptCacheKeyEnabled: Boolean = true
+    /** ChatGPT 订阅：会话 ID 额外写入 `session-id` 请求头（对齐 RikkaHub ChatGPTProvider）。 */
+    var chatgptSessionHeaderEnabled: Boolean = false
+    /** Grok 订阅：会话 ID 额外写入 `x-grok-conv-id` 请求头（对齐 RikkaHub GrokProvider）。 */
+    var grokConvIdHeaderEnabled: Boolean = false
+    /** Grok 订阅：reasoning.effort 按 RikkaHub grokEffort 规则映射（含 grok-4.20 与 xhigh 特例）。 */
+    var grokReasoningMappingEnabled: Boolean = false
+    /** 每次请求前执行（用于订阅 token 过期时刷新并更新 apiKey/customHeaders）。 */
+    var prepareRequest: (suspend () -> Unit)? = null
+
     // OpenAI 系不发输出上限参数（用服务端默认），仅为接口完整性保留。
     override var maxOutputTokens: Int? = null
 
@@ -101,7 +124,11 @@ class OpenAIAdapter @Inject constructor(
     override var temperature: Float? = null
 
     private fun extraHeaders(): Map<String, String> =
-        resolveCustomHeaders(customHeaders, logSessionId, apiKey)
+        resolveCustomHeaders(customHeaders, logSessionId, apiKey).toMutableMap().apply {
+            // 与 RikkaHub endpoint.configureRequest 一致：在账号鉴权头之后再写会话头并覆盖同名用户头。
+            if (chatgptSessionHeaderEnabled) logSessionId?.let { put("session-id", it) }
+            if (grokConvIdHeaderEnabled) logSessionId?.let { put("x-grok-conv-id", it) }
+        }
 
     /**
      * 目标端点：Responses API 开启时用 `v1/responses`，否则用 chat/completions 路径（[defaultProviderApiPath]）。
@@ -118,18 +145,30 @@ class OpenAIAdapter @Inject constructor(
         systemPrompt: String,
         messages: List<AgentMessage>,
         tools: List<AgentTool>,
-        reasoningEffort: String?
+        reasoningEffort: String?,
+        serviceTier: String?
     ): AIResponse = withRequestPermit {
-        completeRequest(systemPrompt, messages, tools, reasoningEffort)
+        prepareRequest?.invoke()
+        completeRequest(systemPrompt, messages, tools, reasoningEffort, serviceTier)
     }
 
     private suspend fun completeRequest(
         systemPrompt: String,
         messages: List<AgentMessage>,
         tools: List<AgentTool>,
-        reasoningEffort: String?
+        reasoningEffort: String?,
+        serviceTier: String?
     ): AIResponse {
-        if (useResponseApi) return completeViaResponses(systemPrompt, messages, tools, reasoningEffort)
+        if (useResponseApi) {
+            if (forceStreamComplete) {
+                var final: AIResponse? = null
+                completeStreamRequest(systemPrompt, messages, tools, reasoningEffort, serviceTier, null).collect { chunk ->
+                    if (chunk is AIStreamChunk.Final) final = chunk.response
+                }
+                return final ?: throw IOException("Responses 流式响应未返回最终结果")
+            }
+            return completeViaResponses(systemPrompt, messages, tools, reasoningEffort, serviceTier)
+        }
 
         val openAIMessages = buildList {
             if (systemPrompt.isNotBlank()) {
@@ -156,6 +195,7 @@ class OpenAIAdapter @Inject constructor(
             messages = openAIMessages,
             temperature = temperature,
             reasoning_effort = (reasoningPlan.wire as? ReasoningWire.Effort)?.value,
+            service_tier = effectiveServiceTier(serviceTier),
             thinking = if (disableToggle?.field == DisableFieldKind.THINKING_TYPE) mapOf("type" to "disabled") else null,
             enable_thinking = if (disableToggle?.field == DisableFieldKind.ENABLE_THINKING) false else null,
             tools = toolDefs,
@@ -203,6 +243,7 @@ class OpenAIAdapter @Inject constructor(
      * 前缀，继续走 system，不受影响。
      */
     private fun systemRoleForModel(): String = when {
+        forceDeveloperRole -> "developer"
         model.startsWith("o", ignoreCase = true) -> "developer"
         model.startsWith("gpt-5", ignoreCase = true) -> "developer"
         else -> "system"
@@ -223,6 +264,40 @@ class OpenAIAdapter @Inject constructor(
         ReasoningResolver.plan(ReasoningProtocol.OPENAI_RESPONSES, model, effort, effectiveReasoningCapability())
 
     /**
+     * 只透传服务端认识且当前模型可用的档位：
+     * - `fast` 对 OpenAI/Codex 模型通用；
+     * - `ultrafast` 目前仅 GPT-6 系列模型开放，其他模型即使会话里选过也不发，避免必现 400。
+     */
+    private fun effectiveServiceTier(requested: String?): String? = when (requested) {
+        "fast" -> "fast"
+        "ultrafast" -> "ultrafast".takeIf { model.contains("gpt-6", ignoreCase = true) }
+        else -> null
+    }
+
+    private val grokModelsWithoutReasoningEffort = Regex("""^grok-4\.20(-\d{4})?-(non-)?reasoning$""")
+
+    /**
+     * 与 RikkaHub GrokProvider.grokEffort 一致：
+     * - grok-4.20 的推理/非推理模型带任何 effort 都会报参数错误，直接不发；
+     * - AUTO/未知/未设置不发；
+     * - OFF 发 `none`；
+     * - XHIGH/MAX 只有 grok-4.6 支持 `xhigh`，其余模型落到 `high`；
+     * - 其余档位直传 low / medium / high（MINIMAL 落到 low）。
+     */
+    private fun grokReasoningEffort(effort: String?, modelId: String): String? {
+        if (grokModelsWithoutReasoningEffort.matches(modelId)) return null
+        val level = ReasoningEffort.fromApiValue(effort) ?: return null
+        return when (level) {
+            ReasoningEffort.AUTO -> null
+            ReasoningEffort.NONE -> "none"
+            ReasoningEffort.MINIMAL, ReasoningEffort.LOW -> "low"
+            ReasoningEffort.MEDIUM -> "medium"
+            ReasoningEffort.HIGH -> "high"
+            ReasoningEffort.XHIGH, ReasoningEffort.MAX -> if (modelId == "grok-4.6") "xhigh" else "high"
+        }
+    }
+
+    /**
      * Responses 请求体。system prompt 作为首个 message item 进 `input`（与顶层 `instructions` 等价，
      * 服务端同样按首条 system 消息处理），因此不再单独发 `instructions`。
      */
@@ -231,6 +306,7 @@ class OpenAIAdapter @Inject constructor(
         messages: List<AgentMessage>,
         tools: List<AgentTool>,
         reasoningEffort: String?,
+        serviceTier: String?,
         stream: Boolean
     ): Map<String, Any?> {
         val isDeepSeek = model.contains("deepseek", ignoreCase = true)
@@ -251,17 +327,29 @@ class OpenAIAdapter @Inject constructor(
             request["tools"] = it
             request["tool_choice"] = "auto"
         }
+        effectiveServiceTier(serviceTier)?.let { request["service_tier"] = it }
         if (stream) request["stream"] = true
+        else if (forceEncryptedReasoningContent) request["stream"] = false
         // Responses 端点的思考字段：effort 走 reasoning.effort；厂商私有开关走 thinking / enable_thinking。
-        when (val wire = responsesReasoningPlan(reasoningEffort).wire) {
+        if (grokReasoningMappingEnabled) {
+            grokReasoningEffort(reasoningEffort, model)?.let { effort ->
+                request["reasoning"] = mapOf("effort" to effort)
+            }
+        } else when (val wire = responsesReasoningPlan(reasoningEffort).wire) {
             is ReasoningWire.Effort -> {
                 if (isDeepSeek) {
                     request["reasoning"] = mapOf("effort" to wire.value)
                 } else {
                     // OpenAI 官方/通用 Responses 规范：显式开启思考总结（summary: "auto"），
                     // 并索取 encrypted_content 密文，供无状态多轮对话连续推理。
-                    request["reasoning"] = mapOf("effort" to wire.value, "summary" to "auto")
-                    request["include"] = listOf("reasoning.encrypted_content")
+                    request["reasoning"] = if (reasoningSummaryEnabled) {
+                        mapOf("effort" to wire.value, "summary" to "auto")
+                    } else {
+                        mapOf("effort" to wire.value)
+                    }
+                    if (reasoningSummaryEnabled || forceEncryptedReasoningContent) {
+                        request["include"] = listOf("reasoning.encrypted_content")
+                    }
                 }
             }
             // OpenAI 官方关闭思考的唯一可靠写法（chat/completions 上 none 常被降成 low）。
@@ -279,9 +367,21 @@ class OpenAIAdapter @Inject constructor(
             // 预算型与「不发」在这条端点上没有对应字段，交给服务端默认。
             is ReasoningWire.Budget, ReasoningWire.Omit -> Unit
         }
+        if (forceReasoningSummaryOnOmit &&
+            reasoningSummaryEnabled &&
+            request["reasoning"] == null &&
+            request["thinking"] == null &&
+            request["enable_thinking"] == null &&
+            effectiveReasoningCapability()?.let { it.isKnown && it.levels.isNotEmpty() } == true
+        ) {
+            request["reasoning"] = mapOf("summary" to "auto")
+        }
+        if (forceEncryptedReasoningContent && request["include"] == null) {
+            request["include"] = listOf("reasoning.encrypted_content")
+        }
         // OpenAI 官方 Responses 原生支持 prompt_cache_key（同会话路由到同一缓存 shard）；
         // 自动管理缓存的服务（如 DeepSeek）会静默忽略该字段，不会报错。
-        logSessionId?.let { request["prompt_cache_key"] = it }
+        if (promptCacheKeyEnabled) logSessionId?.let { request["prompt_cache_key"] = it }
         return request
     }
 
@@ -294,10 +394,11 @@ class OpenAIAdapter @Inject constructor(
         systemPrompt: String,
         messages: List<AgentMessage>,
         tools: List<AgentTool>,
-        reasoningEffort: String?
+        reasoningEffort: String?,
+        serviceTier: String?
     ): AIResponse {
         val url = resolveApiUrl()
-        val request = buildResponsesRequest(systemPrompt, messages, tools, reasoningEffort, stream = false)
+        val request = buildResponsesRequest(systemPrompt, messages, tools, reasoningEffort, serviceTier, stream = false)
         val seq = AILogger.logRequest(logSessionId, "OpenAI", model, "POST", url, request)
 
         val triedKeys = mutableSetOf(apiKey)
@@ -346,13 +447,15 @@ class OpenAIAdapter @Inject constructor(
         messages: List<AgentMessage>,
         tools: List<AgentTool>,
         reasoningEffort: String?,
+        serviceTier: String?,
         httpContext: AgentHttpRequestContext?
     ): Flow<AIStreamChunk> = channelFlow {
+        prepareRequest?.invoke()
         withRequestPermit(
             onQueued = { send(AIStreamChunk.RequestQueued(it)) },
             onAdmitted = { send(AIStreamChunk.RequestStarted) }
         ) {
-            completeStreamRequest(systemPrompt, messages, tools, reasoningEffort, httpContext).collect { send(it) }
+            completeStreamRequest(systemPrompt, messages, tools, reasoningEffort, serviceTier, httpContext).collect { send(it) }
         }
     }
 
@@ -361,13 +464,14 @@ class OpenAIAdapter @Inject constructor(
         messages: List<AgentMessage>,
         tools: List<AgentTool>,
         reasoningEffort: String?,
+        serviceTier: String?,
         httpContext: AgentHttpRequestContext?
     ): Flow<AIStreamChunk> = channelFlow {
         if (useResponseApi) {
             if (useResponseWebSocket) {
-                streamViaResponsesWebSocket(systemPrompt, messages, tools, reasoningEffort, httpContext)
+                streamViaResponsesWebSocket(systemPrompt, messages, tools, reasoningEffort, serviceTier, httpContext)
             } else {
-                streamViaResponses(systemPrompt, messages, tools, reasoningEffort, httpContext)
+                streamViaResponses(systemPrompt, messages, tools, reasoningEffort, serviceTier, httpContext)
             }
             return@channelFlow
         }
@@ -397,6 +501,7 @@ class OpenAIAdapter @Inject constructor(
             messages = openAIMessages,
             temperature = temperature,
             reasoning_effort = (streamReasoningPlan.wire as? ReasoningWire.Effort)?.value,
+            service_tier = effectiveServiceTier(serviceTier),
             thinking = if (streamDisableToggle?.field == DisableFieldKind.THINKING_TYPE) mapOf("type" to "disabled") else null,
             enable_thinking = if (streamDisableToggle?.field == DisableFieldKind.ENABLE_THINKING) false else null,
             tools = toolDefs,
@@ -611,6 +716,7 @@ class OpenAIAdapter @Inject constructor(
         messages: List<AgentMessage>,
         tools: List<AgentTool>,
         reasoningEffort: String?,
+        serviceTier: String?,
         httpContext: AgentHttpRequestContext?
     ) {
         val endpoint = resolveApiUrl()
@@ -619,7 +725,7 @@ class OpenAIAdapter @Inject constructor(
             endpoint.startsWith("http://") -> "ws://" + endpoint.removePrefix("http://")
             else -> endpoint
         }
-        val payload = buildResponsesRequest(systemPrompt, messages, tools, reasoningEffort, stream = false)
+        val payload = buildResponsesRequest(systemPrompt, messages, tools, reasoningEffort, serviceTier, stream = false)
             .toMutableMap()
             .apply {
                 // WebSocket 下由 type 触发一次响应，事件本身就是流式的，不带 stream 字段。
@@ -636,7 +742,7 @@ class OpenAIAdapter @Inject constructor(
         var handshakeDone = false
         try {
             if (!connection.awaitOpen(WEBSOCKET_CONNECT_TIMEOUT_MS)) {
-                streamViaResponses(systemPrompt, messages, tools, reasoningEffort, httpContext)
+                streamViaResponses(systemPrompt, messages, tools, reasoningEffort, serviceTier, httpContext)
                 return
             }
             handshakeDone = true
@@ -677,7 +783,7 @@ class OpenAIAdapter @Inject constructor(
             send(AIStreamChunk.Final(acc.toResponse()))
         } catch (e: Exception) {
             if (!handshakeDone && e !is CancellationException) {
-                streamViaResponses(systemPrompt, messages, tools, reasoningEffort, httpContext)
+                streamViaResponses(systemPrompt, messages, tools, reasoningEffort, serviceTier, httpContext)
                 return
             }
             coroutineContext.ensureActive()
@@ -692,10 +798,11 @@ class OpenAIAdapter @Inject constructor(
         messages: List<AgentMessage>,
         tools: List<AgentTool>,
         reasoningEffort: String?,
+        serviceTier: String?,
         httpContext: AgentHttpRequestContext?
     ) {
         val url = resolveApiUrl()
-        val request = buildResponsesRequest(systemPrompt, messages, tools, reasoningEffort, stream = true)
+        val request = buildResponsesRequest(systemPrompt, messages, tools, reasoningEffort, serviceTier, stream = true)
         val seq = AILogger.logRequest(logSessionId, "OpenAI", model, "POST", url, request)
         // 原始 SSE 分批落盘（见 AILogger.beginRawSse），本轮结束在 finally 收尾。
         val sseLog = AILogger.beginRawSse(logSessionId, "OpenAI", seq)

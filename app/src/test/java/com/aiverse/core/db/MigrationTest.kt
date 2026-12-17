@@ -122,4 +122,25 @@ class MigrationTest {
             tables.contains("backup_targets")
         )
     }
+
+    @Test
+    fun migrate_73_to_74_adds_chat_session_service_tier() {
+        helper.createDatabase(dbName, 73).close()
+
+        val db = Room.databaseBuilder(context, AgentDatabase::class.java, dbName)
+            .addMigrations(*MigrationLoader.loadMigrations(context))
+            .build()
+        val columns = mutableMapOf<String, String?>()
+        db.openHelper.writableDatabase
+            .query("PRAGMA table_info(`chat_sessions`)")
+            .use { cursor ->
+                while (cursor.moveToNext()) columns[cursor.getString(1)] = cursor.getString(4)
+            }
+        db.close()
+
+        assertTrue(
+            "迁移 74 应为 chat_sessions 增加默认 STANDARD 的 serviceTier 列，实际列：$columns",
+            columns.containsKey("serviceTier") && columns["serviceTier"] == "'STANDARD'"
+        )
+    }
 }

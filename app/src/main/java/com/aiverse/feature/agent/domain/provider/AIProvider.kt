@@ -244,7 +244,8 @@ interface AIProvider {
         systemPrompt: String,
         messages: List<AgentMessage>,
         tools: List<AgentTool> = emptyList(),
-        reasoningEffort: String? = null
+        reasoningEffort: String? = null,
+        serviceTier: String? = null
     ): AIResponse
 
     /**
@@ -258,6 +259,7 @@ interface AIProvider {
         messages: List<AgentMessage>,
         tools: List<AgentTool> = emptyList(),
         reasoningEffort: String? = null,
+        serviceTier: String? = null,
         httpContext: AgentHttpRequestContext? = null
     ): Flow<AIStreamChunk>
 }

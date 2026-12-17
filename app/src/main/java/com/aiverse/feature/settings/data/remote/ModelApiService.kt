@@ -8,9 +8,12 @@ import com.aiverse.feature.settings.domain.model.ModelMetadata
 import com.aiverse.feature.settings.domain.model.ProviderType
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
@@ -77,6 +80,17 @@ class ModelApiService @Inject constructor(
         customHeaders: Map<String, String> = emptyMap()
     ): Result<FetchModelsResult> = withContext(Dispatchers.IO) {
         val start = System.nanoTime()
+        if (type.isSubscription) {
+            if (apiKey.isBlank()) {
+                return@withContext Result.failure(FetchModelsException(context.getString(R.string.provider_api_key_required), null))
+            }
+            return@withContext fetchSubscriptionModels(
+                type = type,
+                apiKey = apiKey,
+                customHeaders = customHeaders,
+                startNanos = start
+            )
+        }
         var capturedUrl = ""
         var capturedHeaders: Map<String, String> = emptyMap()
         runCatching {
@@ -182,6 +196,225 @@ class ModelApiService @Inject constructor(
         }
     }
 
+
+    /**
+     * 账号订阅型模型的目录端点，解析规则与 RikkaHub 对齐：
+     * - ChatGPT：`/backend-api/codex/models?client_version=0.177.4`，只保留 `visibility == "list"`，
+     *   若为空才回退全部；模型 ID 取 `slug`。
+     * - Grok：并发拉取 CLI `models-v2`（带 `X-XAI-Token-Auth: xai-grok-cli`）和官方 `/models`，
+     *   两边合并时 CLI 优先；过滤 `hidden` 与 `imagine|tts|embed|video`，ID 兼容
+     *   `model / modelId / id / _meta.model / _meta.modelId`。
+     */
+    private suspend fun fetchSubscriptionModels(
+        type: ProviderType,
+        apiKey: String,
+        customHeaders: Map<String, String>,
+        startNanos: Long
+    ): Result<FetchModelsResult> = coroutineScope {
+        val latency = (System.nanoTime() - startNanos) / 1_000_000
+        when (type) {
+            ProviderType.CHATGPT_SUBSCRIPTION -> {
+                val fetched = fetchSubscriptionCatalog(
+                    url = "https://chatgpt.com/backend-api/codex/models?client_version=0.177.4",
+                    extraHeaders = emptyMap(),
+                    apiKey = apiKey,
+                    type = type,
+                    customHeaders = customHeaders
+                )
+                val obj = fetched.obj
+                if (obj == null) {
+                    return@coroutineScope Result.failure<FetchModelsResult>(
+                        FetchModelsException(
+                            fetched.error?.message ?: context.getString(R.string.settings_models_fetch_failed),
+                            fetched.toDebug(latency, context.getString(R.string.settings_models_fetch_failed))
+                        )
+                    )
+                }
+                val allRows = (obj["models"] as? kotlinx.serialization.json.JsonArray).orEmpty()
+                    .mapNotNull { runCatching { it.jsonObject }.getOrNull() }
+                val visible = allRows.filter { row ->
+                    row["visibility"]?.jsonPrimitive?.contentOrNull == "list"
+                }.ifEmpty { allRows }
+                val models = visible.mapNotNull { row ->
+                    row["slug"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                }.distinct()
+                val debug = fetched.toDebug(
+                    latencyMs = latency,
+                    successMessage = context.getString(R.string.provider_fetch_success, models.size, latency)
+                )
+                if (models.isEmpty()) {
+                    Result.failure<FetchModelsResult>(
+                        FetchModelsException(context.getString(R.string.provider_fetch_missing_fields), debug)
+                    )
+                } else {
+                    Result.success(FetchModelsResult(models, debug))
+                }
+            }
+            ProviderType.GROK_SUBSCRIPTION -> {
+                val cliUrl = "https://cli-chat-proxy.grok.com/v1/models-v2"
+                val apiUrl = "https://api.x.ai/v1/models"
+                // 与 RikkaHub 一致：两个目录并发拉取，拿到一个就够用，两边都有时 CLI 优先。
+                val cliDeferred = async {
+                    fetchSubscriptionCatalog(
+                        url = cliUrl,
+                        extraHeaders = mapOf("X-XAI-Token-Auth" to "xai-grok-cli"),
+                        apiKey = apiKey,
+                        type = type,
+                        customHeaders = customHeaders
+                    )
+                }
+                val apiDeferred = async {
+                    fetchSubscriptionCatalog(
+                        url = apiUrl,
+                        extraHeaders = emptyMap(),
+                        apiKey = apiKey,
+                        type = type,
+                        customHeaders = customHeaders
+                    )
+                }
+                val cli = cliDeferred.await()
+                val api = apiDeferred.await()
+                if (cli.obj == null && api.obj == null) {
+                    val primary = cli.takeIf { it.code != 0 } ?: api
+                    val msg = primary.error?.message ?: context.getString(R.string.settings_models_fetch_failed)
+                    return@coroutineScope Result.failure<FetchModelsResult>(
+                        FetchModelsException(
+                            msg,
+                            primary.toDebug(latency, context.getString(R.string.settings_models_fetch_failed))
+                        )
+                    )
+                }
+                val models = parseGrokCatalogIds(cli.obj) + parseGrokCatalogIds(api.obj)
+                val distinct = models.distinct()
+                val primary = if (cli.obj != null) cli else api
+                val debug = primary.toDebug(
+                    latencyMs = latency,
+                    successMessage = context.getString(R.string.provider_fetch_success, distinct.size, latency)
+                )
+                if (distinct.isEmpty()) {
+                    Result.failure<FetchModelsResult>(
+                        FetchModelsException(context.getString(R.string.provider_fetch_missing_fields), debug)
+                    )
+                } else {
+                    Result.success(FetchModelsResult(distinct, debug))
+                }
+            }
+            else -> Result.failure<FetchModelsResult>(
+                FetchModelsException(context.getString(R.string.settings_models_fetch_failed), null)
+            )
+        }
+    }
+
+    private data class SubscriptionCatalogResponse(
+        val url: String,
+        val requestHeaders: Map<String, String>,
+        val code: Int = 0,
+        val responseHeaders: Map<String, String> = emptyMap(),
+        val body: String = "",
+        val obj: JsonObject? = null,
+        val error: Throwable? = null
+    ) {
+        fun toDebug(latencyMs: Long, successMessage: String): ModelTestResult {
+            val ok = obj != null
+            val message = if (ok) successMessage else (error?.message ?: "HTTP $code").take(200)
+            return ModelTestResult(
+                success = ok,
+                latencyMs = latencyMs,
+                message = message,
+                requestUrl = url,
+                requestHeaders = requestHeaders,
+                requestBody = "",
+                responseCode = code,
+                responseHeaders = responseHeaders,
+                responseBody = body,
+                errorDetail = if (ok) "" else error?.stackTraceToString()?.ifBlank { body } ?: body
+            )
+        }
+    }
+
+    private fun fetchSubscriptionCatalog(
+        url: String,
+        extraHeaders: Map<String, String>,
+        apiKey: String,
+        type: ProviderType,
+        customHeaders: Map<String, String>
+    ): SubscriptionCatalogResponse {
+        var reqHeaders: Map<String, String> = emptyMap()
+        return try {
+            val request = Request.Builder()
+                .url(url)
+                .applyAuth(apiKey, type)
+                .applyCustomHeaders(customHeaders)
+                .applyCustomHeaders(extraHeaders)
+                .get()
+                .build()
+            reqHeaders = request.headers.names().associateWith { name ->
+                val raw = request.header(name).orEmpty()
+                if (name.equals("Authorization", ignoreCase = true) || name.equals("x-api-key", ignoreCase = true)) {
+                    if (raw.length > 12) raw.take(7) + "..." + raw.takeLast(4) else "***"
+                } else raw
+            }
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                val respHeaders = response.headers.names().associateWith { response.header(it).orEmpty() }
+                if (!response.isSuccessful) {
+                    return SubscriptionCatalogResponse(
+                        url = url,
+                        requestHeaders = reqHeaders,
+                        code = response.code,
+                        responseHeaders = respHeaders,
+                        body = body,
+                        error = IllegalStateException("HTTP ${response.code}: ${body.take(200)}")
+                    )
+                }
+                val obj = runCatching { json.parseToJsonElement(body).jsonObject }.getOrElse {
+                    return SubscriptionCatalogResponse(
+                        url = url,
+                        requestHeaders = reqHeaders,
+                        code = response.code,
+                        responseHeaders = respHeaders,
+                        body = body,
+                        error = it
+                    )
+                }
+                SubscriptionCatalogResponse(
+                    url = url,
+                    requestHeaders = reqHeaders,
+                    code = response.code,
+                    responseHeaders = respHeaders,
+                    body = body,
+                    obj = obj
+                )
+            }
+        } catch (e: Exception) {
+            SubscriptionCatalogResponse(url = url, requestHeaders = reqHeaders, body = "", obj = null, error = e)
+        }
+    }
+
+    private val grokNonChatModelRegex = Regex("imagine|tts|embed|video", RegexOption.IGNORE_CASE)
+
+    private fun parseGrokCatalogIds(catalog: JsonObject?): List<String> {
+        val data = catalog?.get("data") as? kotlinx.serialization.json.JsonArray ?: return emptyList()
+        val ids = linkedSetOf<String>()
+        for (el in data) {
+            val row = runCatching { el.jsonObject }.getOrNull() ?: continue
+            val meta = row["_meta"] as? JsonObject
+            fun field(obj: JsonObject?, key: String): String? =
+                obj?.get(key)?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+            val id = field(row, "model")
+                ?: field(row, "modelId")
+                ?: field(row, "id")
+                ?: field(meta, "model")
+                ?: field(meta, "modelId")
+                ?: continue
+            val hidden = (row["hidden"] ?: meta?.get("hidden"))?.jsonPrimitive?.contentOrNull
+                ?.equals("true", ignoreCase = true) == true
+            if (hidden || grokNonChatModelRegex.containsMatchIn(id)) continue
+            ids += id
+        }
+        return ids.toList()
+    }
+
     /** 发送一条极短请求验证 Key + 模型 + 端点是否可用，返回耗时。 */
     suspend fun testModel(
         baseUrl: String,
@@ -242,6 +475,11 @@ class ModelApiService @Inject constructor(
                     }
                 }
                 else -> {
+                    if (type.isSubscription) {
+                        val u = if (baseUrl.isNotBlank()) baseUrl else joinUrl(baseUrl, "v1/responses")
+                        // ChatGPT Codex 仅接受流式；Grok 也支持 Responses 流式，测试统一用 stream=true。
+                        u to """{"model":${model.jsonStr()},"input":[{"role":"user","content":"hi"}],"stream":true,"store":false}"""
+                    } else {
                     // Responses API 的请求体是 `input` 格式，必须同时切到 v1/responses 端点；
                     // 仍打到 chat/completions 会被服务端以「missing field `messages`」拒绝。
                     val path = if (useResponseApi) "v1/responses" else "v1/chat/completions"
@@ -250,6 +488,7 @@ class ModelApiService @Inject constructor(
                         u to """{"model":${model.jsonStr()},"input":[{"role":"user","content":"hi"}]}"""
                     } else {
                         u to """{"model":${model.jsonStr()},"max_completion_tokens":1,"messages":[{"role":"user","content":"hi"}]}"""
+                    }
                     }
                 }
             }

@@ -33,6 +33,8 @@ fun providerBrandKey(provider: AIProviderConfig?): String? {
         com.aiverse.feature.settings.domain.model.ProviderType.OPENAI -> "openai"
         com.aiverse.feature.settings.domain.model.ProviderType.ANTHROPIC -> "anthropic"
         com.aiverse.feature.settings.domain.model.ProviderType.GEMINI -> "google"
+        com.aiverse.feature.settings.domain.model.ProviderType.CHATGPT_SUBSCRIPTION -> "openai"
+        com.aiverse.feature.settings.domain.model.ProviderType.GROK_SUBSCRIPTION -> "grok"
     }
 }
 

@@ -19,6 +19,7 @@ fun reasoningProtocolOf(provider: AIProviderConfig): ReasoningProtocol = when (p
     ProviderType.GEMINI -> ReasoningProtocol.GEMINI
     ProviderType.OPENAI ->
         if (provider.useResponseApi) ReasoningProtocol.OPENAI_RESPONSES else ReasoningProtocol.OPENAI_CHAT
+    ProviderType.CHATGPT_SUBSCRIPTION, ProviderType.GROK_SUBSCRIPTION -> ReasoningProtocol.OPENAI_RESPONSES
 }
 
 /**

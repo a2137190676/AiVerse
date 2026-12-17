@@ -180,6 +180,8 @@ import compose.icons.feathericons.Zap
 import com.aiverse.feature.onboarding.domain.OnboardingStep
 import com.aiverse.feature.onboarding.presentation.onboardingTarget
 import com.aiverse.feature.settings.data.local.ProviderPreset
+import com.aiverse.feature.settings.domain.model.ProviderType
+import com.aiverse.feature.settings.domain.model.defaultSubscriptionBaseUrl
 import com.aiverse.feature.terminal.data.repository.TerminalSettings
 import com.aiverse.feature.terminal.presentation.component.TerminalSettingsSheet
 import dagger.hilt.EntryPoint
@@ -2332,6 +2334,17 @@ fun SettingsScreen(
                 showAddProviderSheet = false
                 editingProvider = null
                 providerPresetPrefill = null
+                section = SettingsSection.ProviderEditor
+            },
+            onSelectSubscription = { type ->
+                showAddProviderSheet = false
+                editingProvider = null
+                providerPresetPrefill = ProviderPreset(
+                    id = type.name.lowercase(),
+                    name = type.subscriptionDefaultName,
+                    type = type.name,
+                    baseUrl = defaultSubscriptionBaseUrl(type)
+                )
                 section = SettingsSection.ProviderEditor
             },
             onSelectOfficial = { preset ->

@@ -181,6 +181,7 @@ class SessionUseCase @Inject constructor(
             providerId = providerId ?: parent.providerId,
             model = model ?: parent.model,
             reasoningEffort = reasoningEffort ?: parent.reasoningEffort,
+            serviceTier = parent.serviceTier,
             parentId = parentId,
             subagentType = subagentType
         )
@@ -241,6 +242,10 @@ class SessionUseCase @Inject constructor(
 
     suspend fun updateReasoningEffort(sessionId: String, effort: String) {
         chatSessionDao.updateReasoningEffort(sessionId, effort)
+    }
+
+    suspend fun updateServiceTier(sessionId: String, tier: String) {
+        chatSessionDao.updateServiceTier(sessionId, tier)
     }
 
     /** 绑定/切换会话角色；[roleId] 为 null 表示切回默认角色。 */

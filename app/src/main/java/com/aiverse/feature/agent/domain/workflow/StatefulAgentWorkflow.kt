@@ -103,6 +103,8 @@ import kotlinx.serialization.json.longOrNull
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
+import com.aiverse.feature.settings.data.auth.SubscriptionAuthManager
+import com.aiverse.feature.agent.domain.provider.applySubscriptionConfig
 
 /**
  * 阶段三重构 (完全版)：基于不可变状态 (Immutable State) 与 MVI 架构的 Agent 工作流引擎。
@@ -137,6 +139,7 @@ class StatefulAgentWorkflow @Inject constructor(
     private val eventInjector: AgentEventInjector,
     private val fileAccess: FileAccessProvider,
     private val pluginHookDispatcher: PluginHookDispatcher,
+    private val subscriptionAuthManager: SubscriptionAuthManager,
     @param:ApplicationContext private val appContext: Context
 ) : AgentWorkflow {
 
@@ -245,7 +248,9 @@ class StatefulAgentWorkflow @Inject constructor(
     private suspend fun getEffectiveProvider(sessionId: String?): AIProvider {
         val config = resolveProviderConfig(sessionId)
             ?: throw IllegalStateException("当前会话未配置模型，请先选择一个模型")
-        if (!config.hasUsableApiKey) throw IllegalStateException("「${config.name}」未填写 API Key")
+        if (!config.hasUsableApiKey) throw IllegalStateException(
+            if (config.type.isSubscription) "请先登录「${config.name}」订阅账号" else "「${config.name}」未填写 API Key"
+        )
         if (config.effectiveModel.isBlank()) throw IllegalStateException("「${config.name}」未选择模型")
         return createStandaloneProvider(config, sessionId)
     }
@@ -289,7 +294,9 @@ class StatefulAgentWorkflow @Inject constructor(
     override suspend fun compactSession(sessionId: String, onEvent: suspend (AgentEvent) -> Unit): Boolean {
         val config = resolveProviderConfig(sessionId)
             ?: throw IllegalStateException("当前会话未配置模型，请先选择一个模型")
-        if (!config.hasUsableApiKey) throw IllegalStateException("「${config.name}」未填写 API Key")
+        if (!config.hasUsableApiKey) throw IllegalStateException(
+            if (config.type.isSubscription) "请先登录「${config.name}」订阅账号" else "「${config.name}」未填写 API Key"
+        )
         if (config.effectiveModel.isBlank()) throw IllegalStateException("「${config.name}」未选择模型")
         val provider = createStandaloneProvider(config, sessionId)
         val history = messagePersistenceUseCase.buildHistory(sessionId, "__manual_compress__")
@@ -311,6 +318,7 @@ class StatefulAgentWorkflow @Inject constructor(
      * 同时把提供商级 LLM 缓存开关（Anthropic 断点 / OpenAI cache key）应用到实例。
      */
     private suspend fun createStandaloneProvider(config: AIProviderConfig, sessionId: String?): AIProvider {
+        val config = if (config.type.isSubscription) subscriptionAuthManager.ensureFresh(config) else config
         val provider: AIProvider = when (config.type) {
             ProviderType.ANTHROPIC -> AnthropicAdapter(anthropicApi).also {
                 it.cacheBreakpointsEnabled = config.anthropicCacheBreakpoints
@@ -322,8 +330,12 @@ class StatefulAgentWorkflow @Inject constructor(
         }
         // 多 Key 模式下由轮换器决定本次用哪个 Key（会话内粘住，Key 不可用时切下一个并重发）。
         val activeKeys = config.effectiveApiKeys
-        provider.apiKey = keyRotator.activeKey(config, sessionId)
-            ?: throw IllegalStateException("「${config.name}」的 Key 均在冷却中，请稍后重试")
+        provider.apiKey = if (config.type.isSubscription) {
+            config.subscriptionAccessToken
+        } else {
+            keyRotator.activeKey(config, sessionId)
+                ?: throw IllegalStateException("「${config.name}」的 Key 均在冷却中，请稍后重试")
+        }
         // 只有真正的多 Key 才需要自动切换：单 Key 冷却后没有可切换目标，只会把用户锁死一段时间。
         val keySwitcher: (suspend (Throwable, String, Set<String>) -> KeySwitchOutcome?)? =
             if (activeKeys.size > 1) {
@@ -364,6 +376,9 @@ class StatefulAgentWorkflow @Inject constructor(
         provider.firstByteTimeoutMs = generalSettingsRepository.firstByteTimeoutMs()
         provider.streamIdleTimeoutMs = generalSettingsRepository.streamIdleTimeoutMs()
         provider.maxNetworkRetries = generalSettingsRepository.maxNetworkRetries()
+        if (config.type.isSubscription) {
+            (provider as OpenAIAdapter).applySubscriptionConfig(config, subscriptionAuthManager)
+        }
         return provider
     }
 
@@ -753,6 +768,7 @@ class StatefulAgentWorkflow @Inject constructor(
                                     messagesToSend,
                                     currentTools,
                                     currentContext.reasoningEffort,
+                                    currentContext.serviceTier,
                                     httpContext
                                 ).collect { stream.onChunk(it) }
                             } finally {

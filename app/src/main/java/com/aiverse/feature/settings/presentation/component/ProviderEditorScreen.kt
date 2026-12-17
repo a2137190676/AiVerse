@@ -100,6 +100,12 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -183,6 +189,9 @@ import androidx.compose.ui.res.stringResource
 import com.aiverse.R
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import com.aiverse.feature.settings.data.auth.SubscriptionCredentials
+import com.aiverse.feature.settings.data.auth.SubscriptionLoginStatus
+import com.aiverse.feature.settings.domain.model.defaultSubscriptionBaseUrl
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -246,6 +255,20 @@ fun ProviderEditorScreen(
     var proxyPassword by remember { mutableStateOf(initialProvider?.proxyPassword ?: "") }
     var isEnabled by remember { mutableStateOf(initialProvider?.isEnabled ?: true) }
     var type by remember { mutableStateOf(initialProvider?.type ?: presetType ?: ProviderType.OPENAI) }
+    var subscriptionCreds by remember {
+        mutableStateOf(
+            SubscriptionCredentials(
+                accessToken = initialProvider?.subscriptionAccessToken ?: "",
+                refreshToken = initialProvider?.subscriptionRefreshToken ?: "",
+                expiresAtMillis = initialProvider?.subscriptionExpiresAt ?: 0L,
+                accountId = initialProvider?.subscriptionAccountId ?: "",
+                email = initialProvider?.subscriptionEmail ?: "",
+                plan = initialProvider?.subscriptionPlan ?: ""
+            )
+        )
+    }
+    val subscriptionLoginState by viewModel.subscriptionLoginState.collectAsStateWithLifecycle()
+    var showLogoutConfirm by remember { mutableStateOf(false) }
     val providerId = remember { initialProvider?.id ?: System.currentTimeMillis().toString() }
     val models = remember {
         mutableStateListOf<String>().apply {
@@ -290,6 +313,7 @@ fun ProviderEditorScreen(
     val dashboardTestState by viewModel.dashboardTestState.collectAsStateWithLifecycle()
     val dashboardScripts by viewModel.dashboardScripts.collectAsStateWithLifecycle()
     val modelMetadata by viewModel.modelMetadata.collectAsStateWithLifecycle()
+    // 订阅登录状态在下方 LaunchedEffect 中消费；这里单独收集避免未使用告警。
     val modelIdSet by remember {
         derivedStateOf { models.toSet() }
     }
@@ -302,6 +326,8 @@ fun ProviderEditorScreen(
             viewModel.resetFetchState()
             viewModel.clearTestResults()
             viewModel.clearDashboardTestState()
+            viewModel.cancelSubscriptionLogin()
+            viewModel.resetSubscriptionLoginState()
         }
     }
 
@@ -333,7 +359,9 @@ fun ProviderEditorScreen(
         maxConcurrentRequests = maxConcurrentRequests.toIntOrNull()
             ?.coerceAtLeast(0)
             ?: if (maxConcurrentRequests.isBlank()) DEFAULT_PROVIDER_MAX_CONCURRENT_REQUESTS else Int.MAX_VALUE,
-        baseUrl = baseUrl.ifBlank { defaultProviderBaseUrl(type) },
+        baseUrl = baseUrl.ifBlank {
+            if (type.isSubscription) defaultSubscriptionBaseUrl(type) else defaultProviderBaseUrl(type)
+        },
         useFullUrl = useFullUrl,
         isEnabled = isEnabled,
         defaultModel = initialProvider?.defaultModel ?: "",
@@ -354,7 +382,13 @@ fun ProviderEditorScreen(
         proxyPort = proxyPort,
         proxyUsername = proxyUsername,
         proxyPassword = proxyPassword,
-        scriptParams = scriptParams.filter { it.first.isNotBlank() }.toMap()
+        scriptParams = scriptParams.filter { it.first.isNotBlank() }.toMap(),
+        subscriptionAccessToken = subscriptionCreds.accessToken,
+        subscriptionRefreshToken = subscriptionCreds.refreshToken,
+        subscriptionExpiresAt = subscriptionCreds.expiresAtMillis,
+        subscriptionAccountId = subscriptionCreds.accountId,
+        subscriptionEmail = subscriptionCreds.email,
+        subscriptionPlan = subscriptionCreds.plan
     ).sanitized()
 
     // 新建场景下判断用户是否填写了实质内容：名称、API Key、Base URL 任一非空白，或已添加模型 / DIY 脚本参数。
@@ -380,6 +414,27 @@ fun ProviderEditorScreen(
         if (config == lastSubmittedConfig) return
         onSave(config)
         lastSubmittedConfig = config
+    }
+
+    LaunchedEffect(subscriptionLoginState) {
+        val st = subscriptionLoginState
+        if (st.providerType == type && st.status == SubscriptionLoginStatus.SUCCESS) {
+            val creds = st.credentials
+            if (creds != null) {
+                subscriptionCreds = creds
+                val cfg = currentConfig().copy(
+                    subscriptionAccessToken = creds.accessToken,
+                    subscriptionRefreshToken = creds.refreshToken,
+                    subscriptionExpiresAt = creds.expiresAtMillis,
+                    subscriptionAccountId = creds.accountId,
+                    subscriptionEmail = creds.email,
+                    subscriptionPlan = creds.plan
+                ).sanitized()
+                onSave(cfg)
+                lastSubmittedConfig = cfg
+            }
+            viewModel.resetSubscriptionLoginState()
+        }
     }
 
     // 拉取成功后自动对齐：远端已不存在的本地模型直接移除（可在「偏好设置」关掉）。拉取失败或返回空列表时不动列表。
@@ -501,6 +556,178 @@ fun ProviderEditorScreen(
                             .padding(bottom = 70.dp),
                         verticalArrangement = Arrangement.spacedBy(t.sm)
                     ) {
+                    if (type.isSubscription) {
+                        val loginInProgress = subscriptionLoginState.providerType == type &&
+                            (subscriptionLoginState.status == SubscriptionLoginStatus.WAITING ||
+                                subscriptionLoginState.status == SubscriptionLoginStatus.DEVICE_CODE)
+                        SettingsGroupHeader(text = stringResource(R.string.provider_subscription_account))
+                        SettingsGroup {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = t.lg, vertical = t.md),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = if (subscriptionCreds.isLoggedIn) {
+                                            stringResource(R.string.provider_subscription_logged_in)
+                                        } else {
+                                            stringResource(R.string.provider_subscription_not_logged_in)
+                                        },
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (subscriptionCreds.isLoggedIn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                    if (subscriptionCreds.isLoggedIn) {
+                                        Spacer(Modifier.width(t.sm))
+                                        Text(
+                                            text = subscriptionCreds.email.ifBlank { subscriptionCreds.accountId },
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                val subscriptionDesc = stringResource(
+                                    if (type == ProviderType.CHATGPT_SUBSCRIPTION) R.string.provider_subscription_desc_chatgpt
+                                    else R.string.provider_subscription_desc_grok
+                                )
+                                val planLine = if (subscriptionCreds.plan.isNotBlank()) {
+                                    stringResource(R.string.provider_subscription_plan, subscriptionCreds.plan)
+                                } else {
+                                    ""
+                                }
+                                Text(
+                                    text = if (subscriptionCreds.isLoggedIn) {
+                                        planLine.ifBlank { subscriptionDesc }
+                                    } else {
+                                        subscriptionDesc
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                if (loginInProgress) {
+                                    Text(
+                                        text = subscriptionLoginState.message.ifBlank {
+                                            stringResource(R.string.provider_subscription_login_waiting)
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                } else if (subscriptionLoginState.providerType == type &&
+                                    subscriptionLoginState.status == SubscriptionLoginStatus.ERROR) {
+                                    Text(
+                                        text = subscriptionLoginState.message,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            }
+                            SettingsDivider()
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = t.lg, vertical = t.sm),
+                                horizontalArrangement = Arrangement.spacedBy(t.sm),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (subscriptionCreds.isLoggedIn) {
+                                    Button(onClick = { showLogoutConfirm = true }) {
+                                        Text(stringResource(R.string.provider_subscription_logout))
+                                    }
+                                } else {
+                                    Button(
+                                        onClick = { viewModel.loginSubscription(type) },
+                                        enabled = !loginInProgress
+                                    ) {
+                                        if (loginInProgress) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(16.dp),
+                                                strokeWidth = 2.dp,
+                                                color = MaterialTheme.colorScheme.onPrimary
+                                            )
+                                            Spacer(Modifier.width(t.xs))
+                                        }
+                                        Text(
+                                            stringResource(
+                                                if (type == ProviderType.CHATGPT_SUBSCRIPTION) R.string.provider_subscription_login_chatgpt
+                                                else R.string.provider_subscription_login_grok
+                                            )
+                                        )
+                                    }
+                                }
+                                if (loginInProgress) {
+                                    TextButton(onClick = { viewModel.cancelSubscriptionLogin() }) {
+                                        Text(stringResource(R.string.provider_subscription_cancel_login))
+                                    }
+                                }
+                            }
+                            SettingsDivider()
+                            val testNoticeLinkStyles = TextLinkStyles(
+                                style = SpanStyle(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    textDecoration = TextDecoration.Underline
+                                )
+                            )
+                            val testNotice = buildAnnotatedString {
+                                append(stringResource(R.string.provider_subscription_test_notice_prefix))
+                                withLink(
+                                    LinkAnnotation.Clickable("subscription_issue", testNoticeLinkStyles) {
+                                        openUrlInSystemBrowser(context, SUBSCRIPTION_FEEDBACK_URL)
+                                    }
+                                ) {
+                                    append(stringResource(R.string.provider_subscription_test_notice_issue))
+                                }
+                                append(stringResource(R.string.provider_subscription_test_notice_middle))
+                                withLink(
+                                    LinkAnnotation.Clickable("subscription_qq_group", testNoticeLinkStyles) {
+                                        openUrlInSystemBrowser(context, SUBSCRIPTION_QQ_GROUP_URL)
+                                    }
+                                ) {
+                                    append(stringResource(R.string.provider_subscription_test_notice_qq))
+                                }
+                                append(stringResource(R.string.provider_subscription_test_notice_suffix))
+                            }
+                            Text(
+                                text = testNotice,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = t.lg, end = t.lg, bottom = t.md)
+                            )
+                        }
+                        if (showLogoutConfirm) {
+                            AlertDialog(
+                                onDismissRequest = { showLogoutConfirm = false },
+                                title = { Text(stringResource(R.string.provider_subscription_logout)) },
+                                text = { Text(stringResource(R.string.provider_subscription_logout_confirm)) },
+                                confirmButton = {
+                                    TextButton(onClick = {
+                                        showLogoutConfirm = false
+                                        subscriptionCreds = SubscriptionCredentials()
+                                        val cfg = currentConfig().copy(
+                                            subscriptionAccessToken = "",
+                                            subscriptionRefreshToken = "",
+                                            subscriptionExpiresAt = 0L,
+                                            subscriptionAccountId = "",
+                                            subscriptionEmail = "",
+                                            subscriptionPlan = ""
+                                        ).sanitized()
+                                        onSave(cfg)
+                                        lastSubmittedConfig = cfg
+                                        viewModel.resetSubscriptionLoginState()
+                                    }) {
+                                        Text(stringResource(R.string.provider_subscription_logout))
+                                    }
+                                },
+                                dismissButton = {
+                                    TextButton(onClick = { showLogoutConfirm = false }) {
+                                        Text(stringResource(R.string.common_cancel))
+                                    }
+                                }
+                            )
+                        }
+                    }
+
                     // ── 基本信息 ──
                     SettingsGroupHeader(text = stringResource(R.string.provider_section_basic))
                     SettingsGroup(
@@ -511,7 +738,7 @@ fun ProviderEditorScreen(
                             value = name,
                             onValueChange = { name = it }
                         )
-                        if (!multiKeyEnabled) {
+                        if (!type.isSubscription && !multiKeyEnabled) {
                             ProviderTextFieldRow(
                                 label = stringResource(R.string.provider_api_key),
                                 value = apiKey,
@@ -536,6 +763,7 @@ fun ProviderEditorScreen(
                                 }
                             )
                         }
+                        if (!type.isSubscription) {
                         ProviderTextFieldRow(
                             label = stringResource(R.string.provider_base_url),
                             value = baseUrl,
@@ -576,6 +804,7 @@ fun ProviderEditorScreen(
                                 )
                             }
                         )
+                        }
                     }
 
                     // ── 选项 ──
@@ -602,6 +831,7 @@ fun ProviderEditorScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = t.lg, vertical = t.xs)
                         )
+                        if (!type.isSubscription) {
                         SettingsDivider()
                         ProviderSwitchRow(
                             title = stringResource(R.string.provider_full_url),
@@ -662,6 +892,8 @@ fun ProviderEditorScreen(
                                 onCheckedChange = { anthropicCacheBreakpoints = it }
                             )
                         }
+                        }
+                        if (!type.isSubscription) {
                         SettingsDivider()
                         ProviderSwitchRow(
                             title = stringResource(R.string.provider_multi_key_title),
@@ -691,6 +923,7 @@ fun ProviderEditorScreen(
                                     )
                                 }
                             )
+                        }
                         }
                         SettingsDivider()
                         SettingsRow(
@@ -2051,6 +2284,8 @@ private fun SkeletonBlock(
 internal fun defaultProviderBaseUrl(type: ProviderType): String = when (type) {
     ProviderType.ANTHROPIC -> "https://api.anthropic.com/"
     ProviderType.GEMINI -> "https://generativelanguage.googleapis.com/"
+    ProviderType.CHATGPT_SUBSCRIPTION -> defaultSubscriptionBaseUrl(type)
+    ProviderType.GROK_SUBSCRIPTION -> defaultSubscriptionBaseUrl(type)
     else -> "https://api.openai.com/"
 }
 
@@ -2343,7 +2578,7 @@ private fun ProviderTypeSelectionSheet(
                     .padding(horizontal = t.lg)
                     .padding(bottom = t.md)
             )
-            ProviderType.entries.forEach { providerType ->
+            ProviderType.entries.filterNot { it.isSubscription }.forEach { providerType ->
                 val isSelected = providerType == selected
                 Surface(
                     onClick = {
@@ -2384,6 +2619,8 @@ internal fun providerTypeLabel(type: ProviderType): String = when (type) {
     ProviderType.OPENAI -> "OpenAI"
     ProviderType.ANTHROPIC -> "Anthropic"
     ProviderType.GEMINI -> "Gemini"
+    ProviderType.CHATGPT_SUBSCRIPTION -> "ChatGPT 订阅"
+    ProviderType.GROK_SUBSCRIPTION -> "Grok 订阅"
 }
 
 @Composable
@@ -3565,3 +3802,6 @@ private fun ProviderScriptParamsSheet(
         }
     }
 }
+
+private const val SUBSCRIPTION_FEEDBACK_URL = "https://github.com/yhdmgf/AiVerse/issues/new"
+private const val SUBSCRIPTION_QQ_GROUP_URL = "https://qm.qq.com/q/468hF5S7Ek"

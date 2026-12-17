@@ -556,6 +556,7 @@ object AgentModule {
         eventInjector: AgentEventInjector,
         fileAccess: FileAccessProvider,
         pluginHookDispatcher: com.aiverse.feature.plugins.runtime.PluginHookDispatcher,
+        subscriptionAuthManager: com.aiverse.feature.settings.data.auth.SubscriptionAuthManager,
         @ApplicationContext context: Context
     ): AgentWorkflow {
         return StatefulAgentWorkflow(
@@ -586,6 +587,7 @@ object AgentModule {
             eventInjector,
             fileAccess,
             pluginHookDispatcher,
+            subscriptionAuthManager,
             context
         )
     }

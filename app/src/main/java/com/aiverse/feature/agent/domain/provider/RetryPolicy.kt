@@ -290,6 +290,30 @@ fun isRateLimitError(t: Throwable): Boolean {
     return RATE_LIMIT_MESSAGES.any { message.contains(it) }
 }
 
+/**
+ * 判断 429 是否属于「额度/配额已耗尽」而非瞬时速率限制：
+ * 例如 Grok 免费账号返回的 `actual/limit: 0/0`、`insufficient_quota`、`quota_exceeded`。
+ * 这类错误等待后重试也不会恢复，应立刻结束并展示服务端原文。
+ */
+internal fun Throwable.isPermanentQuotaRateLimit(): Boolean {
+    var current: Throwable? = this
+    var depth = 0
+    while (current != null && depth < MAX_CAUSE_DEPTH) {
+        if (current is HttpException && current.code() == 429) {
+            val detail = runCatching { extractHttpErrorDetail(extractRawErrorBody()) }
+                .getOrNull()?.lowercase().orEmpty()
+            if (detail.isNotBlank()) {
+                if (Regex("""\b0\s*/\s*0\b""").containsMatchIn(detail)) return true
+                if (detail.contains("insufficient_quota") || detail.contains("quota_exceeded")) return true
+                if (detail.contains("rate limit is") && detail.contains("actual/limit")) return true
+            }
+        }
+        current = current.cause
+        depth++
+    }
+    return false
+}
+
 /** 重试错误的用户可见类别，用于 UI 展示具体原因（而非笼统的「网络波动」）。 */
 enum class RetryErrorKind {
     /** HTTP 429 / 服务端 rate limit 类错误。 */
@@ -320,16 +344,23 @@ enum class RetryErrorKind {
  */
 data class RetryErrorInfo(
     val kind: RetryErrorKind,
-    val statusCode: Int? = null
+    val statusCode: Int? = null,
+    /** 上游错误响应体中的可读说明（如 429 的限流详情）；无则回退类别文案。 */
+    val detail: String? = null
 )
 
 /** 把触发重试的异常归类为 UI 可展示的错误摘要。 */
 fun Throwable.toRetryErrorInfo(): RetryErrorInfo = when {
-    this is HttpException -> when {
-        code() == 429 -> RetryErrorInfo(RetryErrorKind.RATE_LIMIT, code())
-        code() == 503 -> RetryErrorInfo(RetryErrorKind.SERVER_OVERLOADED, code())
-        code() >= 500 -> RetryErrorInfo(RetryErrorKind.SERVER_ERROR, code())
-        else -> RetryErrorInfo(RetryErrorKind.UNKNOWN, code())
+    this is HttpException -> {
+        // 429 等错误体常带真实原因（例如团队额度 0/0 的完整说明），透传到重试状态行，不只显示状态码。
+        val detail = runCatching { extractHttpErrorDetail(extractRawErrorBody()) }
+            .getOrNull()?.trim()?.takeIf { it.isNotBlank() }
+        when {
+            code() == 429 -> RetryErrorInfo(RetryErrorKind.RATE_LIMIT, code(), detail)
+            code() == 503 -> RetryErrorInfo(RetryErrorKind.SERVER_OVERLOADED, code(), detail)
+            code() >= 500 -> RetryErrorInfo(RetryErrorKind.SERVER_ERROR, code(), detail)
+            else -> RetryErrorInfo(RetryErrorKind.UNKNOWN, code(), detail)
+        }
     }
     this is StreamApiException -> when (code) {
         "rate_limit_exceeded", "rate_limit_error", "insufficient_quota" -> RetryErrorInfo(RetryErrorKind.RATE_LIMIT)
@@ -459,8 +490,9 @@ suspend fun <T> retryStaircase(
                     attempt = 0
                     continue
                 }
-                // 无 Key 可切（单 Key）时的限流退避重试：429 是瞬时限流，等待后重试优于直接失败
-                if (!isRateLimitError(e)) throw e
+                // 无 Key 可切（单 Key）时的限流退避重试：429 是瞬时限流，等待后重试优于直接失败；
+                // 但账号额度已耗尽（如 actual/limit 0/0）不是瞬时限流，重试没有意义，直接抛给上层展示原文。
+                if (!isRateLimitError(e) || e.isPermanentQuotaRateLimit()) throw e
             }
             if (attempt >= maxRetries) throw e
             val wait = retryDelayMillis(attempt, e)
@@ -507,8 +539,9 @@ suspend fun streamWithStaircaseRetry(
                     attempt = 0
                     continue
                 }
-                // 限流且尚未吐字、又无 Key 可切（单 Key）→ 退避重试；已吐字不重发，保持原行为
-                if (!(isRateLimitError(e) && !receivedContent)) throw e
+                // 限流且尚未吐字、又无 Key 可切（单 Key）→ 退避重试；已吐字不重发，保持原行为。
+                // 额度已耗尽的 429（如 0/0）不重试，直接抛给上层展示服务端原文。
+                if (!(isRateLimitError(e) && !receivedContent) || e.isPermanentQuotaRateLimit()) throw e
             }
             if (attempt >= maxRetries) throw e
             val wait = retryDelayMillis(attempt, e)

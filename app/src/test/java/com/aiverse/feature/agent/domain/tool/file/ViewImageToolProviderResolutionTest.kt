@@ -9,6 +9,7 @@ import com.aiverse.feature.agent.data.remote.openai.OpenAIApi
 import com.aiverse.feature.agent.domain.provider.ProviderRequestConcurrencyLimiter
 import com.aiverse.feature.agent.domain.session.SessionUseCase
 import com.aiverse.feature.plugins.runtime.PluginProviderIds
+import com.aiverse.feature.settings.data.auth.SubscriptionAuthManager
 import com.aiverse.feature.settings.data.remote.ModelMetadataService
 import com.aiverse.feature.settings.data.repository.DefaultModelSettingsRepository
 import com.aiverse.feature.settings.data.repository.GeneralSettingsRepository
@@ -51,6 +52,7 @@ class ViewImageToolProviderResolutionTest {
     private val requestConcurrencyLimiter = mockk<ProviderRequestConcurrencyLimiter>()
     private val appContext = mockk<Context>()
     private val keyRotator = ProviderKeyRotator()
+    private val subscriptionAuthManager = mockk<SubscriptionAuthManager>(relaxed = true)
 
     /** 资源 id → 便于断言的标签，模拟 Android Resources 的文案解析。 */
     private val labels = mapOf(
@@ -87,7 +89,8 @@ class ViewImageToolProviderResolutionTest {
         geminiApi = geminiApi,
         requestConcurrencyLimiter = requestConcurrencyLimiter,
         appContext = appContext,
-        keyRotator = keyRotator
+        keyRotator = keyRotator,
+        subscriptionAuthManager = subscriptionAuthManager
     )
 
     private fun providerConfig(

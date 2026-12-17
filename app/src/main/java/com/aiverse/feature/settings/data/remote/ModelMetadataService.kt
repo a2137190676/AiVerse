@@ -363,6 +363,8 @@ class ModelMetadataService @Inject constructor(
             )
             ProviderType.ANTHROPIC -> listOf("anthropic", "google-vertex-anthropic")
             ProviderType.GEMINI -> listOf("google", "google-vertex")
+            ProviderType.CHATGPT_SUBSCRIPTION -> listOf("openai", "github-copilot")
+            ProviderType.GROK_SUBSCRIPTION -> listOf("xai")
         }
 
         /** 在 [catalog]（键大小写已由调用方对齐）里按候选顺序查找：先偏好 provider，再全目录同名键。 */

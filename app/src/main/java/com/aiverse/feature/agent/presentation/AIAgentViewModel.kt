@@ -55,6 +55,7 @@ import com.aiverse.feature.agent.domain.model.AgentMessage
 import com.aiverse.feature.agent.domain.model.ChatSession
 import com.aiverse.feature.agent.domain.model.CONTEXT_COMPACTION_MARKER
 import com.aiverse.feature.agent.domain.model.ReasoningEffort
+import com.aiverse.feature.agent.domain.model.ServiceTier
 import com.aiverse.feature.agent.domain.provider.preferredOnLevel
 import com.aiverse.feature.agent.domain.provider.reasoningCapabilityOf
 import com.aiverse.feature.agent.domain.provider.reasoningLevelsForUi
@@ -2619,6 +2620,11 @@ class AIAgentViewModel @Inject constructor(
         currentSessionState.map { it?.reasoningEffort ?: ReasoningEffort.MEDIUM }
             .stateIn(viewModelScope, SharingStarted.Eagerly, ReasoningEffort.MEDIUM)
 
+    /** 当前会话的 OpenAI/Codex 服务档位（默认 STANDARD）。 */
+    val currentSessionServiceTier: StateFlow<ServiceTier> =
+        currentSessionState.map { it?.serviceTier ?: ServiceTier.STANDARD }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, ServiceTier.STANDARD)
+
     /** 当前会话绑定的 providerId/model（null 表示未绑定，回退全局 active provider）。 */
     val currentSessionProviderModel: StateFlow<Pair<String?, String?>> = combine(
         currentSessionState,
@@ -3640,6 +3646,13 @@ class AIAgentViewModel @Inject constructor(
             if (!pid.isNullOrBlank() && !model.isNullOrBlank()) {
                 modelReasoningEffortRepository.set(pid, model, effort.name)
             }
+        }
+    }
+
+    fun setSessionServiceTier(tier: ServiceTier) {
+        val sid = _currentSessionId.value ?: return
+        viewModelScope.launch {
+            sessionUseCase.updateServiceTier(sid, tier.name)
         }
     }
 

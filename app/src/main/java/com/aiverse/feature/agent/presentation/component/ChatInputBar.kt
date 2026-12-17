@@ -126,6 +126,7 @@ import com.aiverse.feature.agent.domain.model.AgentMode
 import com.aiverse.feature.agent.domain.model.GoalStatus
 import com.aiverse.feature.agent.presentation.SessionGoalUi
 import com.aiverse.feature.agent.domain.model.ReasoningEffort
+import com.aiverse.feature.agent.domain.model.ServiceTier
 import com.aiverse.feature.agent.domain.model.TodoItem
 import com.aiverse.feature.agent.domain.provider.ReasoningProtocol
 import com.aiverse.feature.agent.domain.provider.reasoningCapabilityOf
@@ -214,6 +215,9 @@ internal fun ChatInputBar(
     onClearGoal: () -> Unit = {},
     reasoningEffort: ReasoningEffort,
     onReasoningEffortChange: (ReasoningEffort) -> Unit,
+    serviceTier: ServiceTier = ServiceTier.STANDARD,
+    onServiceTierChange: (ServiceTier) -> Unit = {},
+    showServiceTier: Boolean = false,
     pendingAttachments: List<PendingUploadAttachment>,
     onRemoveAttachment: (Int) -> Unit,
     canUploadFiles: Boolean,
@@ -937,7 +941,7 @@ internal fun ChatInputBar(
                         // 模式名与右侧工具条之间的竖直分割线：仅当快捷工具条有任何启用项时才显示，
                         // 工具条全关后不再留下孤线（#369）。
                         val capability = reasoningCapabilityOf(activeProvider, activeProvider?.effectiveModel.orEmpty(), modelMetadata)
-                        val hasReasoningControl = !capability.isKnown ||
+                        val hasReasoningControl = showServiceTier || !capability.isKnown ||
                             capability.levels.isNotEmpty() || capability.canDisable
                         val hasQuickAction = inputBarPrefs.showModel ||
                             (workspaceViewModel != null && inputBarPrefs.showFolder) ||
@@ -1063,6 +1067,9 @@ internal fun ChatInputBar(
                                             protocol = activeProvider?.let { reasoningProtocolOf(it) } ?: ReasoningProtocol.OPENAI_CHAT,
                                             model = activeProvider?.effectiveModel.orEmpty(),
                                             onChange = onReasoningEffortChange,
+                                            serviceTier = serviceTier,
+                                            showServiceTier = showServiceTier,
+                                            onServiceTierChange = onServiceTierChange,
                                             enabled = !isBusy,
                                             openSignal = thinkingCombinedSignal
                                         )
@@ -1074,6 +1081,9 @@ internal fun ChatInputBar(
                                             protocol = activeProvider?.let { reasoningProtocolOf(it) } ?: ReasoningProtocol.OPENAI_CHAT,
                                             model = activeProvider?.effectiveModel.orEmpty(),
                                             onChange = onReasoningEffortChange,
+                                            serviceTier = serviceTier,
+                                            showServiceTier = showServiceTier,
+                                            onServiceTierChange = onServiceTierChange,
                                             enabled = !isBusy,
                                             openSignal = thinkingCombinedSignal,
                                             buttonVisible = false
