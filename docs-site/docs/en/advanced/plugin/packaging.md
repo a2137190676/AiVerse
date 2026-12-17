@@ -4,7 +4,7 @@ description: "AiVerse Docs — Packaging, Import and Troubleshooting: Runtime an
 
 # Packaging, Import and Troubleshooting
 
-Runtime and page plugins can be verified with [developer sideload](/en/advanced/plugin/quick-start#3-developer-sideload) first, then delivered as a `.zip` containing the manifest and runtime files. Build conventions are in [TypeScript + Vue Development and Build](/en/advanced/plugin/source-build). Pure-resource theme packages are verified by ZIP import directly.
+Runtime and page plugins can be verified with [developer sideload](/en/advanced/plugin/quick-start#3-developer-sideload) first, then delivered as a `.zip` containing the manifest and runtime files. Build conventions are in [TypeScript + Vue Development and Build](/en/advanced/plugin/source-build).
 
 ## Packaging
 
@@ -29,16 +29,6 @@ Add directories according to the manifest:
 | `node_modules`, virtualenv, `.git`, caches, fixtures, secrets | Exclude |
 
 `plugin.json` must sit directly at the archive root, never `my-plugin/plugin.json`. Page assets must ship too, never the HTML alone.
-
-### Pure-resource theme packages
-
-Write `plugin.json` and the theme JSON per the [theme manifest](/en/advanced/plugin/manifest#themes), then put referenced images into the ZIP. For example, with themes in `themes/` and images in `images/`:
-
-```bash
-zip -r ../paper-theme-1.0.0.zip plugin.json themes images
-```
-
-Omit `images` when you only ship colors. Theme packages need no build and cannot be sideloaded; import them as a ZIP or publish them in the store like any plugin. After installing, enable the package first, then pick the whole theme under **Settings → Appearance theme → Theme packages** or assign each part's source separately; enabling alone never changes the current appearance. A selected theme keeps working across updates under the same partial ID, and only the parts the new version still provides survive. Disabling or uninstalling a theme package revokes the selections it supplied without touching appearance from other sources.
 
 Word-list completion plugins are pure resource packages as well: declare `contributes.completions` and drop the JSON word list into the ZIP; no `runtime`, no build. See `plugins/samples/editor-completions/`.
 

@@ -15,10 +15,10 @@ Code and identifiers are in English. "Host" means the AiVerse app itself; "proce
 | Item | Count | Notes |
 | --- | --- | --- |
 | Keys allowed at the top level of `plugin.json` | 15 | Includes optional `$schema`, `configPage`, `styleTokens`, `icon` |
-| Keys allowed in `contributes` | 16 | 9 arrays + 5 authorization objects + `styleTokens` + `configPage` |
+| Keys allowed in `contributes` | 19 | 12 arrays + 6 objects + the `configPage` string |
 | Host slots (`slot`) | 13 | 12 UI slots + 1 data slot |
 | Hook events | 18 | 14 observe, 3 transform, 1 review |
-| Process-side `host.*` methods | 101 | Issued by the plugin process over stdout, including 6 upstream aliases and 4 placeholder methods |
+| Process-side `host.*` methods | 104 | Issued by the plugin process over stdout, including 6 upstream aliases and 4 placeholder methods |
 | Page bridge branches | 99 | Includes 7 page-only capabilities and 3 `style.*` runtime appearance tokens |
 | Style token fields | 20 | 6 radius, 5 opacity, 1 size, 1 shadow, 7 colors |
 | Bundled sample plugins | 12 | `plugins/samples/` |
@@ -48,17 +48,15 @@ plugin.zip
 
 The host runs build output only and the developer owns the source. For skills, subagents or MCP configuration alone, plain Markdown / JSON is enough and neither a runtime nor a page is needed.
 
-## Three Orthogonal Extension Axes
-
-For remote environments, external agent engines and external session hosting, the plugin system splits three responsibilities into orthogonal axes that work alone or together:
+## Extension Axes
 
 | Axis | Manifest field | Responsibility | What the host takes over |
 | --- | --- | --- | --- |
-| Execution backend | `contributes.executionBackends` | File read/write, command execution, optional terminal PTY and workspace discovery | Workspace file tree, editor, Git, built-in tools and workspace switching |
-| Agent workflow | `contributes.workflows` | Receives this turn's input and context, drives reasoning and the tool loop, produces stream events | Run hosting, background keep-alive, concurrency exclusion, abort and permission approval |
-| External session source | `contributes.sessions` | Syncs session lists, pages history, handles create/delete/rename/pin | Sidebar grouping and incremental refresh, without binding a transport |
+| External session source | `contributes.sessionSources` | Sync session lists, page history, push messages and incremental events | Sidebar grouping and chat-page projection, without binding a transport |
+| Custom tools / actions | `contributes.tools`, `contributes.uiEntries[].handler` | The plugin process implements tools or entry actions | On-demand process start, JSON-RPC calls, timeouts and circuit breaking |
+| Declarative resources | `contributes.skills`, `agents`, `mcp`, `languages`, `completions`, `languageServers` | Provide skills, subagents, MCP configs, grammars and completions | Install validation, registration and plugin-scoped namespacing |
 
-Common combinations: with `executionBackends` alone, the host still provides file browsing and the reasoning loop for a remote machine, cloud sandbox or custom container; with `workflows` alone, an external agent engine runs on the existing workspace while sessions and messages stay in the host database; declaring all three wires in the external runtime's workspaces, historical sessions and streaming execution completely.
+`host.workspaces.*` and `host.workflows.readAttachment` retain upstream method names only as placeholders; their calls return `METHOD_UNSUPPORTED`. The manifest has no `executionBackends`, `workflows`, or legacy `sessions` contribution type; external session sources use `sessionSources`.
 
 ## Reading Path
 
@@ -82,7 +80,7 @@ Common combinations: with `executionBackends` alone, the host still provides fil
 | Observe runs, intercept requests, review on behalf, or extend backup | `hooks`, `backup` + `runtime` | [Lifecycle Hooks](./hooks) |
 | Add workspace tools, settings pages, menu actions or a config page | `workspaceTools`, `uiEntries`, `configPage` | [Plugin Pages and Host Interfaces](./ui-pages)<br>[Page Bridge & Slot Entries](./page) |
 | Read/write files, run commands, manage sessions, store secrets or make network requests | process `host.*` / page bridge | [Process-side host.* API](./host-api)<br>[Page Bridge & Slot Entries](./page) |
-| Use themes, components, plugin events and file watching | `aicode-*`, `events`, `fs.watch` | [Page Styles, Components and Events](./ui-components)<br>[Page Bridge & Slot Entries](./page) |
+| Use style tokens, components, plugin events and file watching | `aicode-*`, `events`, `fs.watch` | [Page Styles, Components and Events](./ui-components)<br>[Page Bridge & Slot Entries](./page) |
 | Call configured models directly and orchestrate tool loops | `modelAccess` + `model.*` | [Model Handles and Streaming Calls](./model-handles) |
 | Create floating windows outside the app | `overlay` | [System Overlays](./overlay) |
 | Run Android commands or connect upstream model services | `shizuku` + `host.providers.register` | [Shizuku and Plugin Providers](./shizuku-providers) |

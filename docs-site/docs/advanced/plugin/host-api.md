@@ -1,10 +1,10 @@
 ---
-description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程可调用的 101 个宿主方法，涵盖文件、终端、会话、网络与通知等能力及错误码。"
+description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程可调用的 104 个宿主方法，涵盖文件、终端、会话、网络与通知等能力及错误码。"
 ---
 
 # 进程侧 host.* 接口
 
-## 进程侧 host.* 方法表（101 个）
+## 进程侧 host.* 方法表（104 个）
 
 进程用 `{"jsonrpc":"2.0","id":"...","method":"host.xxx","params":{...}}` 调用，宿主回 `result` 或 `error`（`error.code` 是稳定错误码，如 `PARAM_MISSING`、`PATH_DENIED`、`TOO_LARGE`、`PLUGIN_INACTIVE`）。方法名与 SDK `HostMethodMap` 一一对应，由 `scripts/check-host-methods.mjs` 校验。
 
@@ -125,12 +125,12 @@ description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程�
 
 | 方法 | 参数 | 行为 |
 | --- | --- | --- |
-| `host.sessionSource.setSessions` | `sessions: [{ id, title, updatedAt, ... }]` | 覆盖本插件会话源在侧栏的列表；宿主按 id 做增量 Diff，只有变化项才重绘 |
-| `host.sessionSource.setMessages` | `sessionId`, `messages: [{ id, role, content, createdAt }]` | 覆盖某个外部会话的消息列表，用于分页拉取后回填 |
-| `host.sessionSource.pushEvent` | `sessionId`, `event`（与模型侧同结构） | 推送一条流式事件（增量文本、工具调用、结束等），宿主按会话归属转发到聊天页 |
-| `host.sessionSource.setLoading` | `sessionId`, `loading`（布尔） | 标记该会话是否在生成，决定输入框与停止按钮状态 |
-| `host.sessionSource.setThinking` | `sessionId`, `thinking`（布尔） | 标记该会话是否处于思考态，用于显示进度提示 |
-| `host.sessionSource.setError` | `sessionId`, `message` | 把错误显示在该会话的消息流里，不中断其它会话 |
+| `host.sessionSource.setSessions` | `sourceId`, `sessions: [{ sessionId, title, updatedAt?, ... }]` | 覆盖本会话源在侧栏的列表；宿主按 id 做增量 Diff，只有变化项才重绘 |
+| `host.sessionSource.setMessages` | `sourceId`, `sessionId`, `page: { messages, hasMore? }`, `revision?` | 回填某个外部会话的消息分页；`messages` 最多 100 条 |
+| `host.sessionSource.pushEvent` | `sourceId`, `sessionId`, `type`, `callId?`, ... | 推送一条流式事件；`type` 为 `message`、`turn-end`、`tool-start`、`tool-output`、`tool-end`，工具事件需要 `callId` |
+| `host.sessionSource.setLoading` | `sourceId`, `loading`（布尔） | 标记会话源分组是否在加载 |
+| `host.sessionSource.setThinking` | `sourceId`, `sessionId`, `visible`（布尔）, `text?` | 控制会话等待思考气泡展示与文案 |
+| `host.sessionSource.setError` | `sourceId`, `error` | 显示或清除分组错误；传 `null` 清除 |
 
 ### 上游会话源别名 `host.sessions.*`（6）
 

@@ -42,7 +42,7 @@ my-plugin/
 
 ## 运行时与 SDK
 
-独立项目使用 npm 包 `@jieapi/plugin-sdk`，当前契约版本为 `0.2.0`，依赖范围使用 `^0.2.0`，对应清单 `engines.pluginApi: "^1.0.0"`。SDK 包版本与宿主插件 API 版本不是同一编号。在 `src/index.ts` 注册 handler：
+独立项目使用 npm 包 `@jieapi/plugin-sdk`，当前契约版本为 `0.2.0`，依赖范围使用 `^0.2.0`，对应清单 `engines.pluginApi: "^1.1.0"`。SDK 包版本与宿主插件 API 版本不是同一编号。在 `src/index.ts` 注册 handler：
 
 ```ts
 import { definePlugin } from '@jieapi/plugin-sdk';
@@ -164,7 +164,7 @@ async function save(): Promise<void> {
 
 Vite 扫描 `src/pages/*.html`，每个入口须有同名 `.vue` 文件。输出 HTML 通过相对路径引用 `assets/*.js` 和 `assets/*.css`，页面可以由多个文件组成。独立模板输出到 `dist/pages/`；主仓库工具链输出到插件根部的 `pages/`。
 
-页面挂载位置、桥接口与返回键见[插件页面与宿主接口](/advanced/plugin/ui-pages)，主题和组件用法见[页面样式、组件与事件](/advanced/plugin/ui-components)。
+页面挂载位置、桥接口与返回键见[插件页面与宿主接口](/advanced/plugin/ui-pages)，样式令牌和组件用法见[页面样式、组件与事件](/advanced/plugin/ui-components)。
 
 ## 页面类型提示
 

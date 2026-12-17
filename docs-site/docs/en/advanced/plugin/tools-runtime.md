@@ -58,8 +58,6 @@ Host to plugin:
 | `tool.invoke` | `{handler, args}` | Runs an AI tool |
 | `hook.invoke` | `{handler, args}` | Runs a lifecycle hook |
 | `ui.invoke` | `{handler, args}` | A page calls the process via `aicode.invoke`; editor actions may return `edits` |
-| `backend.invoke` | `{handler, args}` | Runs backend file, command, terminal and workspace operations |
-| `workflow.invoke` | `{handler, args}` | Runs an agent workflow turn, cancellation, compaction or title generation |
 
 The plugin replies with `result` or `error` under the same `id`:
 
@@ -75,30 +73,6 @@ Page events use the SDK `emit`, see [plugin events](/en/advanced/plugin/ui-compo
 ```json
 {"jsonrpc":"2.0","method":"plugin.event","params":{"name":"records.changed","payload":{"count":4}}}
 ```
-
-### UDS binary channel
-
-For high-throughput traffic (`executionBackends` file byte transfers, streamed command output, `pty` terminals and `workflows` stream events), the host injects Unix Domain Socket (`AF_UNIX`) parameters as environment variables when starting the plugin process:
-
-| Variable | Meaning |
-| --- | --- |
-| `AICODE_IPC_SOCKET` | Unix Domain Socket file path inside the container |
-| `AICODE_IPC_TOKEN` | Auth token for the first-frame handshake |
-
-With `definePlugin(...)` from `@jieapi/plugin-sdk`, the SDK listens on `AICODE_IPC_SOCKET` automatically and announces readiness on `stdout` with `{"jsonrpc":"2.0","method":"ipc.ready","params":{"socket":...}}`. Once connected the host immediately sends a `PING` frame carrying `{"token": "..."}` and completes the handshake by replying `PONG`; after that, `hostCall`, `emit`, `backend.invoke` and `workflow.invoke` all prefer the binary channel and fall back seamlessly to NDJSON over `stdin`/`stdout` when it is unavailable.
-
-Binary frames use a 16-byte big-endian header separating scheduling metadata from the raw payload (avoiding Base64 and JSON escaping overhead):
-
-```text
-+------------+---------+------+----------+----------+------------+-------------------+-------------------+
-| Magic (2B) | Ver(1B) | Type | StreamId | MetaLen  | PayloadLen | Meta (UTF-8 JSON) | Payload (Raw)     |
-| 0x4143     | 0x01    | 1B   | 4B (u32) | 4B (u32) | 4B (u32)   | MetaLen bytes     | PayloadLen bytes  |
-+------------+---------+------+----------+----------+------------+-------------------+-------------------+
-```
-
-- **Frame types (`Type`)**: `REQ (1)`, `RESP (2)`, `ERR (3)`, `STREAM_DATA (4)`, `STREAM_END (5)`, `EVENT (6)`, `PING (7)`, `PONG (8)`.
-- **Fragmentation and limits**: `Meta` up to `1 MiB`, one frame `Payload` up to `16 MiB`, default fragment size `64 KiB`. Heavy traffic multiplexes by `StreamId` and writes on a separate queue from control frames, so file or log streams never block cancellation, approvals and other control requests.
-- **SDK helpers**: `binaryResult(payload, meta)` returns a `Uint8Array` payload directly; `workflow.invoke` handlers may return an async generator (`async function*`) yielding workflow events one by one; high-frequency deltas can use `createEventCoalescer` for micro-batching.
 
 ## host API details
 
@@ -219,72 +193,40 @@ Session scope, message shapes, run state and approval behavior are in the [page 
 
 In local container mode the container shares the app's network namespace and needs no tunnel: it returns `direct: true` and `url` is reachable directly. Over SSH the target is probed first, returning `TARGET_UNREACHABLE` immediately when nothing listens or the server sets `AllowTcpForwarding no`; disconnecting or switching environments reclaims forwards centrally so nothing lingers across connections.
 
-### Workspaces and external sessions
+### External session sources
 
-Active plugins declaring `contributes.executionBackends` or `contributes.sessions` can incrementally maintain their workspaces and external session groups through the methods below (`backendId` / `sourceId` must belong to the current plugin and accept a local ID or `<plugin-id>:<local-id>`):
+After declaring `sessionSources`, the plugin process maintains the sidebar session groups, message snapshots and deltas through these methods:
 
 | Method | Parameters | Notes |
 | --- | --- | --- |
-| `host.workspaces.upsert` | `{backendId, workspaces}` | Inserts or updates workspaces by the required `id`; up to 500 per call |
-| `host.workspaces.remove` | `{backendId, workspaceIds}` | Removes workspaces of that backend by ID |
-| `host.workspaces.set` | `{backendId, workspaces}` | Replaces the backend's whole workspace list |
-| `host.sessions.upsert` | `{sourceId, sessions}` | Inserts or updates external session summaries by `sessionId` (partial diff) |
-| `host.sessions.remove` | `{sourceId, sessionIds}` | Removes the given external sessions by `sessionId` |
-| `host.sessions.replaceAll` | `{sourceId, sessions}` | Replaces the source's whole session list (first fetch or resync) |
-| `host.sessions.setLoading` | `{sourceId, loading}` | Sets the loading indicator of the external session group |
-| `host.sessions.setError` | `{sourceId, error}` | Sets or clears the group's error state (pass `null` to clear) |
-| `host.sessions.setThinking` | `{sourceId, sessionId, visible, text?}` | Controls the waiting bubble and text in the external session chat page |
+| `host.sessionSource.setSessions` | `{sourceId, sessions}` | Replaces the source's sidebar list; the host diffs by ID |
+| `host.sessionSource.setMessages` | `{sourceId, sessionId, page: {messages, hasMore?}, revision?}` | Backfills paged messages for an external session |
+| `host.sessionSource.pushEvent` | `{sourceId, sessionId, type, callId?, ...}` | Pushes `message`, `turn-end`, `tool-start`, `tool-output` or `tool-end` events |
+| `host.sessionSource.setLoading` | `{sourceId, loading}` | Marks whether the session source group is loading |
+| `host.sessionSource.setError` | `{sourceId, error}` | Shows or clears the group error; pass `null` to clear |
+| `host.sessionSource.setThinking` | `{sourceId, sessionId, visible, text?}` | Controls the waiting bubble and text |
 
-Each `WorkspaceItem` in `workspaces` has the required `id`, `name`, `path`, plus optional `group`, `available` (default `true`) and a nested `capabilities` object (optional booleans `createChild`, `delete`, `git`); capability fields never sit at the top level. For example:
+The upstream aliases `host.sessions.upsert` / `replaceAll` map to `setSessions`; `host.sessions.remove`, `setLoading`, `setError` and `setThinking` map to the corresponding `host.sessionSource.*` methods. `host.workspaces.*` and `host.workflows.readAttachment` keep upstream names only as placeholders; their calls return `METHOD_UNSUPPORTED`.
 
-```json
-{
-  "backendId": "cloud-box",
-  "workspaces": [{
-    "id": "demo",
-    "name": "Demo",
-    "path": "/srv/demo",
-    "group": "cloud",
-    "available": true,
-    "capabilities": { "createChild": true, "delete": false, "git": true }
-  }]
-}
-```
+Handler parameters, return shapes and session fields are in the [external session source protocol](/en/advanced/plugin/session#session-source-protocol).
 
-Remove entries with `host.workspaces.remove({backendId: 'cloud-box', workspaceIds: ['demo']})` — the parameter is `workspaceIds`, not `ids`. `visible` in `host.sessions.setThinking` is a required boolean.
+#### Native structured questions (process only)
 
-External session summaries may carry metadata such as `workflowId`, `backendId` and `workspaceId`, letting the host route a continued conversation into the matching workflow. `readMessages` returns `createdAt` as the time field, and paging `nextCursor` may be any JSON value (object, array, string, number, boolean or `null`); pass it back verbatim as `cursor` on the next read instead of stringifying it:
-
-```json
-{
-  "messages": [{
-    "id": "m1",
-    "role": "assistant",
-    "createdAt": 1700000000000,
-    "blocks": [{ "type": "text", "text": "Hello" }]
-  }],
-  "hasMore": true,
-  "nextCursor": { "page": 2, "boundary": ["m1", 123] }
-}
-```
-
-#### Native structured questions in external sessions (runtime only)
-
-`host.sessions.requestQuestion` / `host.sessions.cancelQuestion` are for plugin processes only; the page bridge offers no counterpart. `sessionId` must be a registered composite `<sourceKey>|<sessionId>` and never a bare `sessionId`; questions render as native single/multi select cards, and users may add a free-form "other" answer per question.
+`host.sessions.requestQuestion` / `host.sessions.cancelQuestion` are process-only; the page bridge offers no counterpart. `sessionId` may be a bare ID or the upstream composite `<sourceKey>|<sessionId>`; questions render as native single/multi select cards, and users may add a free-form "other" answer per question.
 
 | Method | Parameters | Returns |
 | --- | --- | --- |
 | `host.sessions.requestQuestion` | `{sessionId, requestId, questions, timeoutMs?}` | Waits for the user; `{requestId, sessionId, status, answers?, reason?}` |
 | `host.sessions.cancelQuestion` | `{sessionId, requestId}` | `{requestId, sessionId, status, cancelled}` |
 
-- `questions` holds 1–4 questions with 2–4 options each; `multiSelect` defaults to `false`. `timeoutMs` is clamped to between 5 seconds and 10 minutes, default 5 minutes.
-- Requests dedupe by `requestId` within one plugin and session: repeating while still pending ends with a `REQUEST_EXISTS` error, and retrying soon after a terminal state returns `already_resolved` with `previousStatus` without showing another card or resending answers. The terminal dedupe cache holds about 60 seconds and up to 128 entries.
-- Answers reach only the original suspended call, once. Tapping "supplement" returns `dismissed`; a timeout returns `timeout`; remote withdrawal, session removal, plugin disable/reinstall or a backend/workspace change returns `cancelled` with `reason`. `cancelled` from `cancelQuestion` says whether this call actually withdrew: repeating a withdrawal, or cancelling an answered or timed-out question, returns the original terminal state with `cancelled: false` and never overwrites it; an unknown `requestId` returns `not_found`.
+- `questions` holds 1–4 questions with 2–4 options each; `multiSelect` defaults to `false`. `timeoutMs` is clamped between 5 seconds and 10 minutes, default 5 minutes.
+- Requests dedupe by `requestId` within one plugin and session: repeating while still pending ends with `REQUEST_EXISTS`; a retry soon after a terminal state returns the resolved state with `previousStatus` without showing another card or resending answers.
+- Answers reach only the original suspended call, once. Tapping "supplement" returns `dismissed`; a timeout returns `timeout`; remote withdrawal, session removal, plugin disable/reinstall returns `cancelled` with `reason`. `cancelled` from `cancelQuestion` says whether this call actually withdrew: repeating a withdrawal or cancelling an answered/timed-out question returns the original terminal state with `cancelled: false`; an unknown `requestId` returns `not_found`.
 
 ```ts
 import { sessions } from '@jieapi/plugin-sdk';
 
-const sessionId = 'demo.remote:harness|s1'; // <sourceKey>|<sessionId>
+const sessionId = 'harness|s1';
 const requestId = 'deploy-choice-1';
 const result = await sessions.requestQuestion({
   sessionId,
@@ -300,132 +242,9 @@ const result = await sessions.requestQuestion({
   timeoutMs: 120000
 });
 
-if (result.status === 'answered') {
-  // Only this call receives answers; retries with the same requestId never resend them.
-}
-
 // Withdraw while not yet terminal:
 await sessions.cancelQuestion({ sessionId, requestId });
 ```
-
-### Read-only passive subscription
-
-When an external session opens, the host first pulls the latest snapshot through `readMessages`, which may also return `watchCursor` marking the subscription start for that snapshot; it is independent of the paging `nextCursor` and the two never mix. The host then opens a read-only long stream over binary IPC with `watchMessages`:
-
-```json
-{
-  "sourceId": "harness",
-  "sourceKey": "demo.remote:harness",
-  "sessionId": "s1",
-  "afterCursor": { "seq": 120 }
-}
-```
-
-`afterCursor` comes from the previous `readMessages.watchCursor` or the last subscription block and may be omitted on the first call. The handler returns streamed blocks:
-
-```json
-{
-  "type": "upsert",
-  "message": {
-    "id": "m1",
-    "role": "assistant",
-    "createdAt": 1700000000000,
-    "blocks": [{ "type": "text", "text": "Hello" }]
-  },
-  "cursor": { "seq": 121 }
-}
-```
-
-| Field | Required | Notes |
-| --- | --- | --- |
-| `type` | Yes | Only `upsert` is supported; other types are ignored by the host |
-| `message.id` | Yes | Stable message ID used for merging and dedupe; blocks without it or blank never reach the chat |
-| `message` | Yes | Whole message; the body may be a snapshot still accumulating, and a later block with the same ID replaces it in place |
-| `cursor` | No | Ordering position after this event, any JSON; the host stores it without interpreting and passes it back verbatim as `afterCursor` after a reconnect |
-
-Subscription semantics:
-
-- enabled only when binary IPC is available; without the channel or without the declared handler the host falls back to `readMessages` paging without errors or affecting older plugins;
-- the host merges snapshots and deltas and dedupes by ID; repeated or already applied cursors never write an updated body back to an old value. Prefer a unique cursor per event and, when batching, attach the cursor only to the last event;
-- cancelling unsubscribes the stream only (the SDK aborts `context.signal`) and never sends or stops remote work; release remote listeners on `signal.aborted`;
-- when a turn starts locally via `startTurn` the host pauses the subscription, then re-reads the snapshot and reconnects from the new `watchCursor`; after leaving or switching sessions, late events of the old session are dropped;
-- the host binds source identity; once a summary is removed or the backend/workspace changes, it accepts no more old bodies and registers no more old attachments.
-
-Minimal handler (pseudocode, no third-party dependencies):
-
-```js
-'sessions.readMessages': async (args) => ({
-  messages: await remote.read(args.sessionId, args.cursor),
-  nextCursor,
-  watchCursor: currentPosition
-}),
-
-'sessions.watchMessages': async function* (args, context) {
-  const queue = remote.subscribe(args.sessionId, args.afterCursor);
-  try {
-    while (!context.signal.aborted) {
-      const event = await queue.next();
-      yield {
-        type: 'upsert',
-        message: event.message, // { id, role, createdAt, blocks }
-        cursor: event.cursor
-      };
-    }
-  } finally {
-    queue.close();
-  }
-}
-```
-
-`handlers.watchMessages` requires an app build that implements the interface; plugins without the handler keep plain paged reads.
-
-### Workflow attachments and historical attachments
-
-Once a workflow declares `capabilities.attachments: true`, the host passes this turn's attachment descriptors in `startTurn.attachments`: `[{ id, name, mimeType, size, isImage }]`. `id` is an opaque handle carrying no real path and granting no arbitrary file access; read it in chunks with the method below, echoing the current turn's `turnId`, and the handle expires as soon as the turn ends, is cancelled or the plugin is disabled:
-
-| Method | Parameters | Returns / limits |
-| --- | --- | --- |
-| `host.workflows.readAttachment` | `{attachmentId, turnId, offset?, maxBytes?}` | `{data, offset, size, eof, name?, mimeType?}`; `data` is Base64, up to 256 KiB per chunk; `turnId` must be the current `startTurn` ID, `offset` must match the request, and `eof: true` means finished |
-
-The same image appearing in both the image and attachment lists yields a single handle; sessions with the attachment capability never put phone paths into `userRequest`. Workflows without the capability fail explicitly on attachments instead of sending text and silently dropping files.
-
-Attachment blocks in external session history may carry stable identity: `{ type: "attachment", id: "a1", name, mimeType, size }` (likewise for `file` / `image`). With `handlers.readAttachment` declared on the session source, the native chat renders such blocks as tappable attachment cards and calls the handler on tap:
-
-```json
-{
-  "sourceId": "harness",
-  "sourceKey": "demo.remote:harness",
-  "sessionId": "s1",
-  "messageId": "m1",
-  "attachmentId": "a1",
-  "offset": 0,
-  "maxBytes": 262144
-}
-```
-
-The handler returns `{ data, offset, size, eof, mimeType? }` under the same rules as `host.workflows.readAttachment`: Base64 `data`, at most 256 KiB per chunk, `offset` echoed from the request, total size no more than 32 MiB, and the last chunk carrying `eof: true` with a length matching `size`. The host calls only with `messageId + attachmentId` from loaded messages and never accepts `path` / `url`; without the handler or with blocks missing `id`, older plugins keep showing `[Attachment: name]` text, and read failures only notify the user without polluting history.
-
-### Execution backend handler parameters
-
-Backend calls dispatch through `backend.invoke` with `args.backendId` holding the full backend ID. A backend `fs` handler and a plugin's `host.fs.*` are two different interfaces, so never mix operation names or parameters.
-
-The formal `fs` `op` values are `readFile`, `writeFile`, `readBytes`, `writeBytes`, `listFiles`, `listFilesRecursive`, `stat`, `fingerprint`, `permissions`, `resolvePath`, `delete`, `deleteRecursively`, `rename`, `copy`, `move`, `mkdirs`. Every operation carries `path`; the rest are:
-
-| Operation | Extra parameters |
-| --- | --- |
-| `writeFile` | `overwrite: boolean`, `encoding: string`; content travels as a binary payload |
-| `writeBytes` | `overwrite: boolean`; bytes travel as a binary payload |
-| `readBytes` | optional `maxBytes: number` |
-| `listFilesRecursive` | `maxDepth: number` |
-| `resolvePath` | `followFinalLink: boolean` |
-| `rename` | `newPath: string` |
-| `copy`, `move` | `newPath: string`, `overwrite: boolean` |
-
-`permissions` is a formal operation name; the host currently reads permissions from the `permissions` field of a `stat` result. `readFile` / `readBytes` may return content as a binary payload, while metadata operations such as `stat` / `listFiles` return JSON. File watching and plugin backend port forwarding are not open yet: manifest `fileWatch` / `portForward` may only be omitted or `false`, and declaring `true` does not enable them.
-
-`exec` and `execStream` receive `{backendId, command, projectPath?, timeoutMs, unbounded?}`; the working directory field is `projectPath` and timeouts are in milliseconds. `unbounded: true` widens output limits for a synchronous request and never means unlimited time. Synchronous results are `{output, exitCode, truncated?}`; streamed commands return text chunks with an exit frame `{type: 'exit', exitCode}`.
-
-`terminal` operations are currently `start`, `status`, `send`, `write`, `writeBytes`, `read`, `stream`, `list`, `close`. `start` takes `command` plus optional `title` / `notify` / `sourceSessionId` / `ownerPluginId`; everything except `start` / `list` takes `tabId`, `send` also needs `input` with `appendNewline`, `write` needs `text`, and `writeBytes` uses a binary payload. Do not use unopened operations such as `open` / `resize`.
 
 ### Tool catalog and delegated execution
 

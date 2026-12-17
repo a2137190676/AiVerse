@@ -58,8 +58,6 @@ TypeScript SDK 负责消息收发；使用其他语言或自行接入协议时�
 | `tool.invoke` | `{handler, args}` | 执行 AI 工具 |
 | `hook.invoke` | `{handler, args}` | 执行生命周期 hook |
 | `ui.invoke` | `{handler, args}` | 页面通过 `aicode.invoke` 调用进程；编辑器动作可返回 `edits` |
-| `backend.invoke` | `{handler, args}` | 执行后端文件、命令、终端与工作区操作 |
-| `workflow.invoke` | `{handler, args}` | 执行 Agent 工作流轮次、取消、压缩或标题生成 |
 
 插件使用同一条 `id` 返回 `result` 或 `error`：
 
@@ -75,30 +73,6 @@ TypeScript SDK 负责消息收发；使用其他语言或自行接入协议时�
 ```json
 {"jsonrpc":"2.0","method":"plugin.event","params":{"name":"records.changed","payload":{"count":4}}}
 ```
-
-### UDS 二进制通道
-
-对于高吞吐场景（`executionBackends` 文件字节传输、流式命令输出、`pty` 终端以及 `workflows` 流式事件），宿主在启动插件进程时会通过环境变量注入 Unix Domain Socket（`AF_UNIX`）通道参数：
-
-| 环境变量 | 说明 |
-| --- | --- |
-| `AICODE_IPC_SOCKET` | 容器内 Unix Domain Socket 文件路径 |
-| `AICODE_IPC_TOKEN` | 建连首帧握手用的鉴权令牌 |
-
-使用 `@jieapi/plugin-sdk` 的 `definePlugin(...)` 时，SDK 会自动在 `AICODE_IPC_SOCKET` 创建监听服务端并在就绪后向 `stdout` 发送 `{"jsonrpc":"2.0","method":"ipc.ready","params":{"socket":...}}`。宿主连接后立即发送 `PING` 帧携带 `{"token": "..."}`，校验通过后回复 `PONG` 完成握手；此后 `hostCall`、`emit` 与 `backend.invoke` / `workflow.invoke` 均优先复用该二进制通道，未连接或通道不可用时无缝回退到 `stdin`/`stdout` NDJSON。
-
-二进制帧采用 16 字节大端（Big-Endian）帧头，将调度元数据与原始二进制载荷分离（免去 Base64 编码与 JSON 转义开销）：
-
-```text
-+------------+---------+------+----------+----------+------------+-------------------+-------------------+
-| Magic (2B) | Ver(1B) | Type | StreamId | MetaLen  | PayloadLen | Meta (UTF-8 JSON) | Payload (Raw)     |
-| 0x4143     | 0x01    | 1B   | 4B (u32) | 4B (u32) | 4B (u32)   | MetaLen bytes     | PayloadLen bytes  |
-+------------+---------+------+----------+----------+------------+-------------------+-------------------+
-```
-
-- **帧类型（`Type`）**：`REQ (1)`、`RESP (2)`、`ERR (3)`、`STREAM_DATA (4)`、`STREAM_END (5)`、`EVENT (6)`、`PING (7)`、`PONG (8)`。
-- **分片与限额**：`Meta` 上限 `1 MiB`，单帧 `Payload` 上限 `16 MiB`，默认分片大小 `64 KiB`。大流量按 `StreamId` 多路复用并与控制帧分队列写出，避免文件读写或日志流阻塞取消、审批等控制请求。
-- **SDK 辅助能力**：可使用 `binaryResult(payload, meta)` 直接返回 `Uint8Array` 二进制载荷；`workflow.invoke` handler 支持返回异步生成器（`async function*`）逐条 `yield` 工作流事件；高频增量输出可使用 `createEventCoalescer` 进行微批合并。
 
 ## host API 细节
 
@@ -219,72 +193,40 @@ TypeScript SDK 负责消息收发；使用其他语言或自行接入协议时�
 
 本地容器模式下容器与 App 处于同一网络命名空间，无需隧道：返回 `direct: true`，`url` 可直接访问。SSH 模式下建隧道前会先探测目标，目标未监听或服务器 `AllowTcpForwarding no` 时立即返回 `TARGET_UNREACHABLE`；连接断开或切换执行环境时宿主统一回收映射，不会跨连接残留。
 
-### 工作区与外部会话
+### 外部会话源
 
-声明了 `contributes.executionBackends` 或 `contributes.sessions` 的已激活插件，可通过以下方法增量维护自己的工作区与外部会话分组（`backendId` / `sourceId` 必须归属当前插件，支持本地 ID 或 `<插件ID>:<局部ID>`）：
+声明 `sessionSources` 后，插件进程通过以下方法维护侧栏会话分组、消息快照与流式增量：
 
 | 方法 | 参数 | 说明 |
 | --- | --- | --- |
-| `host.workspaces.upsert` | `{backendId, workspaces}` | 按必填的工作区 `id` 增量插入或更新工作区；单次最多 500 条 |
-| `host.workspaces.remove` | `{backendId, workspaceIds}` | 按 ID 批量移除该执行后端下的工作区 |
-| `host.workspaces.set` | `{backendId, workspaces}` | 全量替换该执行后端下的工作区列表 |
-| `host.sessions.upsert` | `{sourceId, sessions}` | 按 `sessionId` 增量新增或更新外部会话摘要（局部 Diff 更新） |
-| `host.sessions.remove` | `{sourceId, sessionIds}` | 按 `sessionId` 批量移除指定外部会话 |
-| `host.sessions.replaceAll` | `{sourceId, sessions}` | 全量替换该会话源的会话列表（首次拉取或重同步使用） |
-| `host.sessions.setLoading` | `{sourceId, loading}` | 设置外部会话分组的加载指示状态 |
-| `host.sessions.setError` | `{sourceId, error}` | 设置或清除外部会话分组的错误提示（传 `null` 清除） |
-| `host.sessions.setThinking` | `{sourceId, sessionId, visible, text?}` | 控制外部会话聊天页的等待思考气泡展示与文案 |
+| `host.sessionSource.setSessions` | `{sourceId, sessions}` | 覆盖本会话源在侧栏的会话列表；宿主按 ID 做增量 Diff |
+| `host.sessionSource.setMessages` | `{sourceId, sessionId, page: {messages, hasMore?}, revision?}` | 回填某个外部会话的消息分页 |
+| `host.sessionSource.pushEvent` | `{sourceId, sessionId, type, callId?, ...}` | 推送 `message`、`turn-end`、`tool-start`、`tool-output`、`tool-end` 事件 |
+| `host.sessionSource.setLoading` | `{sourceId, loading}` | 标记会话源分组是否在加载 |
+| `host.sessionSource.setError` | `{sourceId, error}` | 显示或清除分组错误；传 `null` 清除 |
+| `host.sessionSource.setThinking` | `{sourceId, sessionId, visible, text?}` | 控制会话等待思考气泡展示与文案 |
 
-`workspaces` 数组中的每个 `WorkspaceItem` 包含必填的 `id`、`name`、`path`，以及可选的 `group`、`available`（默认 `true`）和嵌套的 `capabilities`（可选布尔字段 `createChild`、`delete`、`git`），能力字段不能平铺在条目顶层。例如：
+上游别名 `host.sessions.upsert` / `replaceAll` 等价于 `setSessions`；`host.sessions.remove`、`setLoading`、`setError`、`setThinking` 分别等价于对应 `host.sessionSource.*` 方法。`host.workspaces.*` 与 `host.workflows.readAttachment` 仅保留上游方法名占位，调用返回 `METHOD_UNSUPPORTED`。
 
-```json
-{
-  "backendId": "cloud-box",
-  "workspaces": [{
-    "id": "demo",
-    "name": "Demo",
-    "path": "/srv/demo",
-    "group": "cloud",
-    "available": true,
-    "capabilities": { "createChild": true, "delete": false, "git": true }
-  }]
-}
-```
+清单 handler 的参数、返回结构与会话字段见[外部会话源协议](/advanced/plugin/session#会话源协议)。
 
-移除条目使用 `host.workspaces.remove({backendId: 'cloud-box', workspaceIds: ['demo']})`，参数名不是 `ids`。`host.sessions.setThinking` 的 `visible` 是必填布尔值。
+#### 原生结构化问答（仅进程侧）
 
-外部会话摘要可关联 `workflowId`、`backendId`、`workspaceId` 等元数据，供用户在聊天页继续发送消息时由宿主路由到对应工作流。`readMessages` 返回消息的时间字段为 `createdAt`，分页的 `nextCursor` 可为任意 JSON 值（对象、数组、字符串、数字、布尔或 `null`），下一页读取时由宿主原样传入 `cursor`，不要自行转为字符串：
-
-```json
-{
-  "messages": [{
-    "id": "m1",
-    "role": "assistant",
-    "createdAt": 1700000000000,
-    "blocks": [{ "type": "text", "text": "Hello" }]
-  }],
-  "hasMore": true,
-  "nextCursor": { "page": 2, "boundary": ["m1", 123] }
-}
-```
-
-#### 外部会话原生结构化问答（仅 runtime）
-
-`host.sessions.requestQuestion` / `host.sessions.cancelQuestion` 只供插件进程侧使用，页面桥不提供对应调用。`sessionId` 必须是已登记的 composite `<sourceKey>|<sessionId>`，不接受裸 `sessionId`；问题通过宿主原生单选/多选卡展示，用户可对每题追加「其他」自由输入。
+`host.sessions.requestQuestion` / `host.sessions.cancelQuestion` 只供插件进程侧使用，页面桥不提供对应调用。`sessionId` 可以是裸会话 ID，也兼容上游 `<sourceKey>|<sessionId>` 复合 ID；问题通过宿主原生单选 / 多选卡展示，用户可对每题追加「其他」自由输入。
 
 | 方法 | 参数 | 返回 |
 | --- | --- | --- |
 | `host.sessions.requestQuestion` | `{sessionId, requestId, questions, timeoutMs?}` | 等待用户作答；`{requestId, sessionId, status, answers?, reason?}` |
 | `host.sessions.cancelQuestion` | `{sessionId, requestId}` | `{requestId, sessionId, status, cancelled}` |
 
-- `questions` 为 1-4 题，每题 2-4 个选项；`multiSelect` 默认为 `false`。`timeoutMs` 会被收紧到 5 秒至 10 分钟，默认 5 分钟。
-- 同一插件、同一会话内按 `requestId` 去重：请求仍在等待时重复调用以 `REQUEST_EXISTS` 错误结束；终态后在短期窗口内重试返回 `already_resolved` 与 `previousStatus`，不会重新出卡，也不重发答案。终态去重缓存约保留 60 秒、最多 128 条。
-- 答案只返回给首次挂起的原调用一次。用户点「补充」时返回 `dismissed`；超时返回 `timeout`；远端撤回、会话被移除、插件停用/重装或会话 backend/workspace 变化时返回 `cancelled` 并带 `reason`。`cancelQuestion` 的 `cancelled` 表示本次调用是否真的撤回：重复撤回或撤销已答/已超时的问题时只返回原终态且 `cancelled: false`，不会覆盖终态；未知 `requestId` 返回 `not_found`。
+- `questions` 为 1–4 题，每题 2–4 个选项；`multiSelect` 默认为 `false`。`timeoutMs` 会被收紧到 5 秒至 10 分钟，默认 5 分钟。
+- 同一插件、同一会话内按 `requestId` 去重：请求仍在等待时重复调用以 `REQUEST_EXISTS` 错误结束；终态后在短期窗口内重试返回已解决状态与 `previousStatus`，不会重新出卡，也不重发答案。
+- 答案只返回给首次挂起的原调用一次。用户点「补充」时返回 `dismissed`；超时返回 `timeout`；远端撤回、会话被移除、插件停用或重装时返回 `cancelled` 并带 `reason`。`cancelQuestion` 的 `cancelled` 表示本次调用是否真的撤回；重复撤回或撤销已答 / 已超时问题时只返回原终态且 `cancelled: false`；未知 `requestId` 返回 `not_found`。
 
 ```ts
 import { sessions } from '@jieapi/plugin-sdk';
 
-const sessionId = 'demo.remote:harness|s1'; // <sourceKey>|<sessionId>
+const sessionId = 'harness|s1';
 const requestId = 'deploy-choice-1';
 const result = await sessions.requestQuestion({
   sessionId,
@@ -300,132 +242,9 @@ const result = await sessions.requestQuestion({
   timeoutMs: 120000
 });
 
-if (result.status === 'answered') {
-  // 只有本次调用会收到 answers；相同 requestId 重试不会重发答案。
-}
-
 // 未终态时需要主动撤回：
 await sessions.cancelQuestion({ sessionId, requestId });
 ```
-
-### 只读被动订阅
-
-打开外部会话时，宿主先通过 `readMessages` 拉取最新快照。`readMessages` 可额外返回 `watchCursor`，表示该快照对应的订阅起点；它与向前翻页的 `nextCursor` 相互独立，不能混用。随后宿主用 `watchMessages` 在二进制 IPC 上建立只读长流：
-
-```json
-{
-  "sourceId": "harness",
-  "sourceKey": "demo.remote:harness",
-  "sessionId": "s1",
-  "afterCursor": { "seq": 120 }
-}
-```
-
-`afterCursor` 来自上一次 `readMessages.watchCursor` 或上一订阅块；首次可省略。handler 返回流式单块：
-
-```json
-{
-  "type": "upsert",
-  "message": {
-    "id": "m1",
-    "role": "assistant",
-    "createdAt": 1700000000000,
-    "blocks": [{ "type": "text", "text": "Hello" }]
-  },
-  "cursor": { "seq": 121 }
-}
-```
-
-| 字段 | 必填 | 说明 |
-| --- | --- | --- |
-| `type` | 是 | 当前仅支持 `upsert`；其它类型会被宿主忽略 |
-| `message.id` | 是 | 稳定消息 ID，宿主按它合并与去重；缺失或空白的块不会进入聊天 |
-| `message` | 是 | 完整消息，正文可以是累积中的快照；同 ID 后到的块原位替换 |
-| `cursor` | 否 | 该事件之后的顺序位置，任意 JSON；宿主只保存不解释，断流重连时原样作为 `afterCursor` 回传 |
-
-订阅语义：
-
-- 仅二进制 IPC 可用时启用；通道不可用或未声明 handler 时，宿主退回 `readMessages` 分页，不报错也不影响旧插件。
-- 宿主负责快照与增量合并、同 ID 去重；重复或已应用过的 cursor 不会把已更新正文写回旧值。每个事件建议使用唯一 cursor；批量发送时只在最后一个事件带 cursor。
-- 取消订阅只取消流（SDK 侧 `context.signal` 会 abort），不会发送或停止远端任务；收到 `signal.aborted` 后请释放远端监听。
-- 本机通过 `startTurn` 发起轮次时，宿主会暂停订阅，结束后重新读取快照并从新 `watchCursor` 重接；离开或切换到其它会话后，旧会话的迟到事件会被丢弃。
-- 来源身份由宿主绑定；会话摘要被移除或 backend/workspace 改变后，宿主不再接收旧正文或登记旧附件。
-
-最小 handler（伪代码，无第三方依赖）：
-
-```js
-'sessions.readMessages': async (args) => ({
-  messages: await remote.read(args.sessionId, args.cursor),
-  nextCursor,
-  watchCursor: currentPosition
-}),
-
-'sessions.watchMessages': async function* (args, context) {
-  const queue = remote.subscribe(args.sessionId, args.afterCursor);
-  try {
-    while (!context.signal.aborted) {
-      const event = await queue.next();
-      yield {
-        type: 'upsert',
-        message: event.message, // { id, role, createdAt, blocks }
-        cursor: event.cursor
-      };
-    }
-  } finally {
-    queue.close();
-  }
-}
-```
-
-`handlers.watchMessages` 需要包含该接口实现的 App；旧插件不声明该 handler 时仍是单纯分页读取。
-
-### 工作流附件与历史附件
-
-工作流在清单里声明 `capabilities.attachments: true` 后，宿主会在 `startTurn.attachments` 里传入本轮附件描述：`[{ id, name, mimeType, size, isImage }]`。`id` 是不透明句柄，不含真实路径，也不代表任意文件访问权限；插件通过下面的方法按块读取，读取时须回传当前轮的 `turnId`，轮次结束、取消或插件停用后句柄立即失效：
-
-| 方法 | 参数 | 返回 / 限制 |
-| --- | --- | --- |
-| `host.workflows.readAttachment` | `{attachmentId, turnId, offset?, maxBytes?}` | `{data, offset, size, eof, name?, mimeType?}`；`data` 为 Base64，单块最多 256 KiB；`turnId` 必须是当前 `startTurn` 的 `turnId`，`offset` 必须与请求一致，`eof: true` 表示读完 |
-
-同一份图片即使同时出现在图片与附件列表也只会生成一个句柄；声明附件能力的会话不会把手机路径写进 `userRequest`。未声明该能力的工作流收到附件时会明确失败，宿主不会发送文本后静默丢弃附件。
-
-外部会话历史中的附件块可带上稳定身份：`{ type: "attachment", id: "a1", name, mimeType, size }`（`file` / `image` 类型同理）。会话源声明 `handlers.readAttachment` 后，原生聊天会把这类块显示为可点击附件卡片，并按用户点击调用 handler：
-
-```json
-{
-  "sourceId": "harness",
-  "sourceKey": "demo.remote:harness",
-  "sessionId": "s1",
-  "messageId": "m1",
-  "attachmentId": "a1",
-  "offset": 0,
-  "maxBytes": 262144
-}
-```
-
-handler 返回 `{ data, offset, size, eof, mimeType? }`，规则与 `host.workflows.readAttachment` 相同：`data` 为 Base64、单块最多 256 KiB、`offset` 必须回传请求值、总大小不能超过 32 MiB，最后一块必须带 `eof: true` 且长度与 `size` 对齐。宿主只按已加载消息里的 `messageId + attachmentId` 调用，不接受 `path` / `url`；未声明 handler 或附件块缺少 `id` 时，旧插件继续显示 `[附件：名称]` 文本，读取失败只提示使用者，不会写进历史。
-
-### 执行后端 handler 参数
-
-后端调用通过 `backend.invoke` 分发，`args.backendId` 为后端完整 ID。后端 `fs` handler 与插件调用的 `host.fs.*` 是两套不同接口，不要混用操作名或参数。
-
-`fs` 的正式 `op` 为 `readFile`、`writeFile`、`readBytes`、`writeBytes`、`listFiles`、`listFilesRecursive`、`stat`、`fingerprint`、`permissions`、`resolvePath`、`delete`、`deleteRecursively`、`rename`、`copy`、`move`、`mkdirs`。所有操作都带 `path`；其余参数为：
-
-| 操作 | 额外参数 |
-| --- | --- |
-| `writeFile` | `overwrite: boolean`、`encoding: string`；内容通过二进制 payload 传输 |
-| `writeBytes` | `overwrite: boolean`；字节通过二进制 payload 传输 |
-| `readBytes` | 可选 `maxBytes: number` |
-| `listFilesRecursive` | `maxDepth: number` |
-| `resolvePath` | `followFinalLink: boolean` |
-| `rename` | `newPath: string` |
-| `copy`、`move` | `newPath: string`、`overwrite: boolean` |
-
-`permissions` 属于正式操作名；当前宿主读取权限时从 `stat` 返回的 `permissions` 字段取值。`readFile` / `readBytes` 可通过二进制 payload 返回内容，`stat` / `listFiles` 等元数据操作返回 JSON。文件监听与插件后端端口转发当前未开放，清单 `fileWatch` / `portForward` 只能省略或为 `false`，不能通过声明 `true` 启用。
-
-`exec` 与 `execStream` 收到 `{backendId, command, projectPath?, timeoutMs, unbounded?}`；工作目录字段为 `projectPath`，超时单位为毫秒。`unbounded: true` 表示同步执行请求扩大输出限制，不代表无限超时。同步结果为 `{output, exitCode, truncated?}`；流式命令返回文本块，退出帧使用 `{type: 'exit', exitCode}`。
-
-`terminal` 当前操作为 `start`、`status`、`send`、`write`、`writeBytes`、`read`、`stream`、`list`、`close`。`start` 使用 `command`、可选 `title` / `notify` / `sourceSessionId` / `ownerPluginId`；除 `start` / `list` 外均使用 `tabId`，`send` 还需要 `input` 与 `appendNewline`，`write` 需要 `text`，`writeBytes` 使用二进制 payload。不要使用未开放的 `open` / `resize` 等操作。
 
 ### 工具目录与代执行
 
