@@ -82,7 +82,7 @@ Snippets fall into two kinds, with different naming rules:
 Custom snippets go in `prompts.custom/`:
 
 -   **Top-level files** must be named `-.md` (such as `05-opening.md`, `50-my-safety-rules.md`). The number is the identity:
--   If the number matches a built-in static baseline snippet (the built-in numbers are `00`, `10`, `15`, `20`, `30`, `40`, `50`, `60`, `70`, `80`, `99`) → it **overrides** that snippet, and the trailing name can be anything;
+-   If the number matches a built-in static baseline snippet (the built-in numbers are `00`, `10`, `15`, `20`, `30`, `40`, `50`, `60`, `70`, `99`) → it **overrides** that snippet, and the trailing name can be anything;
 -   If the number is not in that set → it becomes a **new snippet**, inserted at the corresponding position in the baseline by number (e.g. `05-opening.md` sorts between `00` and `10`).
 -   Files that don't match this format (such as `notes.md`, `2024-memo.md`) are ignored.
 -   When several files share a number, only the one that sorts first by file name is used and the rest are ignored — keep numbers unique.
@@ -236,10 +236,6 @@ Tool descriptions and path conventions
 `70-skills-and-mcp.md`
 
 Skills and MCP descriptions
-
-`80-build-environment.md`
-
-Build-environment notes (shipped in the app; override or disable with number `80`)
 
 `99-runtime-context.md`
 
