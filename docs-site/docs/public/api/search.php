@@ -1,4 +1,7 @@
 <?php
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
+header('Expires: 0');
 /**
  * AI 抓取用文档搜索接口。
  * GET /api/search.php?wd=关键词[&limit=N]

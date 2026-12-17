@@ -1,4 +1,7 @@
 <?php
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
+header('Expires: 0');
 /**
  * 服务端搜索页：读取 ?wd=（兼容 ?q=），在 search-index.json 中检索并渲染结果。
  * 索引由 search.html 内联的 VINDEX 抽取而来，两处共用同一份数据。
