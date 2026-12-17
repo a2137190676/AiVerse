@@ -34,6 +34,17 @@ fi
 
 detect_pmgr
 
+# ── 欢迎字符画：终端启动与 `aiverse` 命令都会展示（与上游 AiCode 的启动页风格一致）──
+print_banner() {
+    cat <<EOF
+${C_CYAN}    _    _____     _______ ____  ____  _____ ${C_RESET}
+${C_CYAN}   / \  |_ _\ \   / / ____|  _ \/ ___|| ____|${C_RESET}
+${C_CYAN}  / _ \  | | \ \ / /|  _| | |_) \___ \|  _|  ${C_RESET}
+${C_CYAN} / ___ \ | |  \ V / | |___|  _ < ___) | |___ ${C_RESET}
+${C_CYAN}/_/   \_\___|  \_/  |_____|_| \_\____/|_____|${C_RESET}
+EOF
+}
+
 # ── 已安装运行时一览（环境安装菜单用）──
 list_installed() {
     echo ""
@@ -121,6 +132,7 @@ env_install_menu() {
 # ══ 入口 2：`aiverse`（provision.sh --env）→ 直接打开环境安装菜单，不受初始化标记影响 ══
 if [ "$1" = "--env" ]; then
     plog "aiverse 打开环境安装菜单：PMGR=${PMGR:-未识别}"
+    print_banner
     if [ -z "$PMGR" ]; then
         echo "${C_RED}未识别的包管理器（apk/apt-get/dnf/yum/pacman），无法安装依赖。${C_RESET}"
         exit 1
@@ -131,6 +143,7 @@ fi
 
 # ══ 入口 1：首次进入终端的初始化流程 ══
 plog "provision.sh 启动：version=$PROVISION_VERSION HOME=$HOME uid=$(id -u 2>/dev/null) PATH=$PATH"
+print_banner
 
 # ── 宿主 supplementary gid 修复：proot 会把宿主进程的补充组（Android AID 3003 inet、
 # 9997 everybody、App 自身 uid 派生 gid 等）透传进容器，/etc/group 查不到名字会让
