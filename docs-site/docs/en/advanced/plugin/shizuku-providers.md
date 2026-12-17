@@ -18,6 +18,8 @@ Fill in a `purpose` under `contributes.shizuku`; field limits are in the [manife
 
 Once granted, the plugin runs Shizuku commands directly without per-command confirmation. The purpose text does not restrict which commands run, so only grant it to trusted plugins.
 
+This grant is the single gate for Shizuku use. In addition to `host.shizuku.exec`, plugins running the built-in `Shizuku` tool through `host.tools.execute` must also pass the declaration and authorization check: an undeclared plugin returns `SHIZUKU_NOT_DECLARED`, and an unauthorized plugin returns `SHIZUKU_NOT_AUTHORIZED`.
+
 ### Running commands
 
 From a page:

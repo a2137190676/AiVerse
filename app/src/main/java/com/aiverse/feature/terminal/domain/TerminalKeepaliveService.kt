@@ -28,6 +28,9 @@ class TerminalKeepaliveService : Service() {
     private val binder = LocalBinder()
     private var sessionCount = 0
 
+    /** 当前是否已成功进入前台。 */
+    private var inForeground = false
+
     /** 用户在设置页开启的常驻保活：为 true 时即便没有后台会话也保持前台通知。 */
     private var persistent = false
 
@@ -59,6 +62,7 @@ class TerminalKeepaliveService : Service() {
     }
 
     override fun onDestroy() {
+        inForeground = false
         serviceScope.cancel()
         releaseWifiLocks()
         super.onDestroy()
@@ -71,6 +75,7 @@ class TerminalKeepaliveService : Service() {
         // 开关本身保持不变，下次打开 app 时由 MainActivity / AIEditorApp 自动恢复。
         KeepaliveWorker.cancel(this)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        inForeground = false
         stopSelf()
         FileLogger.i(TAG, "Task removed, keepalive stopped")
     }
@@ -119,6 +124,8 @@ class TerminalKeepaliveService : Service() {
      * startForeground 在 Android 12+ 从后台启动前台服务时可能抛
      * ForegroundServiceStartNotAllowedException，此处捕获仅记录——常驻通知本次未能展示，
      * 不应让进程崩溃（设置页的开关仍是开启态，下次前台时由 [com.aiverse.MainActivity] 恢复）。
+     *
+     * 尚未进前台时启动失败必须立刻停掉服务；否则系统到期可能按未完成前台服务回收进程。
      */
     private fun ensureForeground() {
         val text = when {
@@ -147,8 +154,14 @@ class TerminalKeepaliveService : Service() {
             .build()
 
         runCatching { startForeground(NOTIFICATION_ID, notification) }
-            .onSuccess { acquireWifiLocks() }
-            .onFailure { FileLogger.e(TAG, "startForeground failed", it) }
+            .onSuccess {
+                inForeground = true
+                acquireWifiLocks()
+            }
+            .onFailure {
+                FileLogger.e(TAG, "startForeground failed", it)
+                if (!inForeground) stopSelf()
+            }
     }
 
     /**
