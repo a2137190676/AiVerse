@@ -125,13 +125,13 @@
 -keepclassmembers class * implements org.apache.mina.core.service.IoProcessor {
     public <init>(...);
 }
-# R8 full mode 会把内置 FTP 的 UserManager 实现与无关同形类横向合并，并删掉接口未直接调用的方法；
-# 合并后的类在真机上登录恒返回 530（debug 不混淆正常）。整体 keep 用户表与登录链路模型类。
--keep,allowobfuscation class com.aiverse.feature.workspace.domain.remote.ftp.FtpServerUserManager { *; }
--keep,allowobfuscation interface org.apache.ftpserver.ftplet.UserManager { *; }
--keep,allowobfuscation class org.apache.ftpserver.usermanager.UsernamePasswordAuthentication { *; }
--keep,allowobfuscation class org.apache.ftpserver.usermanager.AnonymousAuthentication { *; }
--keep,allowobfuscation class org.apache.ftpserver.usermanager.impl.BaseUser { *; }
+# R8 full mode 对 FTP 服务端链路有误编译（release 包登录恒 530，debug 不混淆正常）：
+# MINA 未实例化过滤器会与链上真实过滤器横向合并，随后的 check-cast 被 R8 改成抛
+# ClassCastException；自定义 UserManager 也曾被与无关同形类合并。
+# 禁止合并/内联/常量折叠，允许删除未用代码与改名。
+-keep,allowshrinking,allowobfuscation class org.apache.ftpserver.** { *; }
+-keep,allowshrinking,allowobfuscation class org.apache.mina.** { *; }
+-keep,allowshrinking,allowobfuscation class com.aiverse.feature.workspace.domain.remote.ftp.FtpServerUserManager { *; }
 
 # ---- DataStore / security-crypto（内部反射）----
 -dontwarn androidx.security.**
