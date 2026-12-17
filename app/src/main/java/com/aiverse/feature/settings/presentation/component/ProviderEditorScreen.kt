@@ -3803,5 +3803,5 @@ private fun ProviderScriptParamsSheet(
     }
 }
 
-private const val SUBSCRIPTION_FEEDBACK_URL = "https://github.com/yhdmgf/AiVerse/issues/new"
+private const val SUBSCRIPTION_FEEDBACK_URL = "https://github.com/yhdmgf/AiVerse/issues/new?template=bug_report.yml"
 private const val SUBSCRIPTION_QQ_GROUP_URL = "https://qm.qq.com/q/468hF5S7Ek"
