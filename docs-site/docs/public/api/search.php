@@ -4,7 +4,7 @@ header('Pragma: no-cache');
 header('Expires: 0');
 /**
  * AI 抓取用文档搜索接口。
- * GET /api/search.php?wd=关键词[&limit=N]
+ * GET /api/search/关键词[&limit=N]（兼容旧 /api/search.php?wd=关键词）
  * 返回结构化 JSON：{ query, count, total, results: [{url,title,snippet}] }
  * 与搜索页共用同一份 search-index.json。
  */
@@ -15,7 +15,12 @@ header('X-Content-Type-Options: nosniff');
 $lang = (($_GET['lang'] ?? '') === 'en') ? 'en' : 'zh';
 $indexFile = dirname(__DIR__) . ($lang === 'en' ? '/search-index-en.json' : '/search-index.json');
 
-$raw = isset($_GET['wd']) ? $_GET['wd'] : (isset($_GET['q']) ? $_GET['q'] : '');
+$path = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: '';
+$pathQ = '';
+if (preg_match('#^/api/search/(.*)$#', $path, $m)) {
+    $pathQ = rawurldecode($m[1]);
+}
+$raw = $pathQ !== '' ? $pathQ : (isset($_GET['wd']) ? $_GET['wd'] : (isset($_GET['q']) ? $_GET['q'] : ''));
 $q = trim(strip_tags((string) $raw));
 $q = mb_substr($q, 0, 64, 'UTF-8');
 $limit = isset($_GET['limit']) ? max(1, min(30, (int) $_GET['limit'])) : 10;

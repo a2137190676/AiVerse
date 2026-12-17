@@ -28,7 +28,7 @@ class HelpCommandHandler @Inject constructor() : ActionCommandHandler {
 
 检索步骤：
 1. 从问题中提取 1~4 个检索关键词（去掉「怎么」「如何」「是什么」等停用词）。
-2. 用 `webfetch` 抓取官网搜索接口：https://www.aivapp.cn/api/search.php?wd=关键词
+2. 用 `webfetch` 抓取官网搜索接口：https://www.aivapp.cn/api/search/关键词
    （多个关键词用空格或 `+` 连接；接口返回 JSON 数组，每项含 url / title / snippet。）
 3. 若结果不理想，智能改写关键词重搜：换同义词、拆分或合并词、中英文互换。例如搜不到「插件」就依次试「插件 开发」「plugin」「plugin sdk」；搜不到「思考强度」就试「推理」「reasoning」。最多尝试 3~5 次。
 4. 从命中的结果里挑最相关的 1~3 篇，必要时再 `webfetch` 抓取正文页面确认细节。

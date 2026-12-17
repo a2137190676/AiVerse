@@ -3,13 +3,19 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 header('Expires: 0');
 /**
- * 服务端搜索页：读取 ?wd=（兼容 ?q=），在 search-index.json 中检索并渲染结果。
+ * 服务端搜索页：优先读取 /search/<关键词> 路径，兼容旧 ?wd= / ?q= 查询参数。
  * 索引由 search.html 内联的 VINDEX 抽取而来，两处共用同一份数据。
  */
 
-$lang = (($_GET['lang'] ?? '') === 'en') ? 'en' : 'zh';
+$path = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: '';
+$isEnPath = strpos($path, '/en/search/') === 0 || $path === '/en/search';
+$lang = ((($_GET['lang'] ?? '') === 'en') || $isEnPath) ? 'en' : 'zh';
 $indexFile = __DIR__ . ($lang === 'en' ? '/search-index-en.json' : '/search-index.json');
-$raw = isset($_GET['wd']) ? $_GET['wd'] : (isset($_GET['q']) ? $_GET['q'] : '');
+$pathQ = '';
+if (preg_match('#^/(?:en/)?search(?:/(.*))?$#', $path, $m)) {
+    $pathQ = rawurldecode($m[1] ?? '');
+}
+$raw = $pathQ !== '' ? $pathQ : (isset($_GET['wd']) ? $_GET['wd'] : (isset($_GET['q']) ? $_GET['q'] : ''));
 $q = trim(strip_tags((string) $raw));
 $q = mb_substr($q, 0, 64, 'UTF-8');
 
@@ -171,7 +177,7 @@ mark { background: var(--av-brand-soft); color: var(--av-brand); border-radius: 
 </header>
 <main>
   <h1><?= $T['h1'] ?></h1>
-  <form class="search-form" method="get" action="">
+  <form class="search-form" method="get" action="<?= $lang === 'en' ? '/en/search/' : '/search/' ?>">
     <input type="hidden" name="lang" value="<?= $lang ?>">
     <input class="search-input" type="search" name="wd" value="<?= $escQ ?>" placeholder="<?= $T['ph'] ?>" autofocus>
     <button class="search-btn" type="submit"><?= $T['btn'] ?></button>
@@ -193,5 +199,30 @@ mark { background: var(--av-brand-soft); color: var(--av-brand); border-radius: 
     <?php endif; ?>
   <?php endif; ?>
 </main>
+<script>
+(function () {
+  var base = <?= json_encode($lang === 'en' ? '/en/search/' : '/search/') ?>;
+  var form = document.querySelector('.search-form');
+  if (form) {
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var input = form.querySelector('input[name="wd"]');
+      var q = input ? input.value.trim() : '';
+      location.href = q ? base + encodeURIComponent(q) : base;
+    });
+  }
+  // 旧链接可能被 CDN 按路径缓存成别的关键词结果：发现页面关键词与 URL 不一致时自动跳到按路径区分的新地址。
+  var oldPath = location.pathname === '/search.php' || location.pathname === '/search' ||
+                location.pathname === '/en/search.php' || location.pathname === '/en/search';
+  if (oldPath) {
+    var params = new URLSearchParams(location.search);
+    var actual = (params.get('wd') || params.get('q') || '').trim();
+    var rendered = <?= json_encode($q, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    if (actual && actual !== rendered) {
+      location.replace(base + encodeURIComponent(actual));
+    }
+  }
+})();
+</script>
 </body>
 </html>
