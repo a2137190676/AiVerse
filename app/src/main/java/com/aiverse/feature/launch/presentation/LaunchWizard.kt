@@ -92,8 +92,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.aiverse.core.ui.Motion
 import com.aiverse.core.ui.motionTween
 import com.aiverse.R
+import com.aiverse.feature.settings.presentation.component.joinQQGroup
 import com.aiverse.feature.settings.presentation.component.openUrl
-import com.aiverse.feature.settings.presentation.component.openUrlInSystemBrowser
 import com.aiverse.app.util.TextCipher
 import com.aiverse.core.theme.AppThemePreset
 import com.aiverse.core.theme.ChatBubbleStyle
@@ -133,6 +133,7 @@ enum class LaunchWizardPage { AGREEMENT, PERMISSIONS, APPEARANCE, BETA_HANDOFF, 
  * @param bubbleStyle 当前聊天气泡样式（改动即时生效并持久化）。
  */
 private const val QQ_GROUP_ID = "1139652342"
+private const val QQ_GROUP_KEY = "t5Gd2WKtYk0EgrJdT1GnQ5qYHMxdYrtg"
 private const val QQ_GROUP_URL = "https://qm.qq.com/q/468hF5S7Ek"
 
 @Composable
@@ -456,8 +457,7 @@ private fun AgreementPage(isBeta: Boolean) {
         append(qqGroupLabel)
         append("：")
         withLink(LinkAnnotation.Clickable("qq_group", linkStyle) {
-            // QQ 群链接需要唤起 QQ，直接交给系统浏览器，不走 Custom Tabs。
-            openUrlInSystemBrowser(context, QQ_GROUP_URL)
+            joinQQGroup(context, QQ_GROUP_KEY, QQ_GROUP_URL)
         }) { append(QQ_GROUP_ID) }
     }
 

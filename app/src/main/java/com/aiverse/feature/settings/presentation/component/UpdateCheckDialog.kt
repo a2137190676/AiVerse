@@ -187,6 +187,19 @@ internal fun openUrlInSystemBrowser(context: android.content.Context, url: Strin
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
 }
 
+/** 优先唤起 QQ 客户端申请加群；未安装 QQ 或版本不支持时，回退到浏览器打开群链接。 */
+internal fun joinQQGroup(context: android.content.Context, key: String, fallbackUrl: String) {
+    val schemeUri = Uri.parse(
+        "mqqopensdkapi://bizAgent/qm/qr?url=http%3A%2F%2Fqm.qq.com%2Fcgi-bin%2Fqm%2Fqr%3Ffrom%3Dapp%26p%3Dandroid%26jump_from%3Dwebapi%26k%3D$key"
+    )
+    val launched = runCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW, schemeUri))
+    }.isSuccess
+    if (!launched) {
+        openUrlInSystemBrowser(context, fallbackUrl)
+    }
+}
+
 /** 优先用 Chrome Custom Tabs 打开外部网页，不支持时回退到系统默认浏览器。 */
 internal fun openUrl(context: android.content.Context, url: String) {
     val uri = Uri.parse(url)
