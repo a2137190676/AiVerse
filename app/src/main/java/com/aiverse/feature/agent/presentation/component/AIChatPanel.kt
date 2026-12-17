@@ -183,6 +183,7 @@ import com.aiverse.feature.plugins.presentation.PluginsViewModel
 import com.aiverse.feature.plugins.presentation.chatSlotEntries
 import com.aiverse.feature.plugins.presentation.currentLanguageTag
 import com.aiverse.feature.settings.domain.model.ProviderDashboardState
+import com.aiverse.feature.settings.domain.model.ProviderType
 import com.aiverse.feature.settings.domain.model.modelMetadataKey
 import com.aiverse.feature.workspace.domain.WorkspacePathMapper
 import com.aiverse.feature.workspace.presentation.WorkspaceViewModel
@@ -1361,6 +1362,7 @@ fun AIChatPanel(
     var showAppUploadSheet by remember { mutableStateOf(false) }
     var showSketchCanvas by remember { mutableStateOf(false) }
     val reasoningEffort by viewModel.currentSessionReasoningEffort.collectAsStateWithLifecycle()
+    val serviceTier by viewModel.currentSessionServiceTier.collectAsStateWithLifecycle()
     // 顶栏副行只读展示「模型名 / 档位」；不思考时省略档位（issue #271）。
     val reasoningEffortLabel = reasoningEffort
         ?.takeIf { it != ReasoningEffort.NONE }
@@ -2905,6 +2907,10 @@ fun AIChatPanel(
                 onClearGoal = { viewModel.clearGoal() },
                 reasoningEffort = reasoningEffort,
                 onReasoningEffortChange = { viewModel.setSessionReasoningEffort(it) },
+                serviceTier = serviceTier,
+                onServiceTierChange = { viewModel.setSessionServiceTier(it) },
+                showServiceTier = activeProvider?.type == ProviderType.OPENAI ||
+                    activeProvider?.type == ProviderType.CHATGPT_SUBSCRIPTION,
                 pendingAttachments = pendingAttachments,
                 onRemoveAttachment = viewModel::removePendingAttachment,
                 canUploadFiles = canUploadFiles,

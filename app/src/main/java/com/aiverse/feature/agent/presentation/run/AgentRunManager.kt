@@ -1354,6 +1354,7 @@ class AgentRunManager @Inject constructor(
                 goal = sessionDomain?.goal,
                 goalStatus = sessionDomain?.goalStatus,
                 reasoningEffort = sessionDomain?.reasoningEffort?.apiValue,
+                serviceTier = sessionDomain?.serviceTier?.wireValue,
                 agentDefinition = agentDefinition,
                 roleIdentity = roleIdentity
             )

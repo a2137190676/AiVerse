@@ -63,6 +63,30 @@ enum class GoalStatus {
 }
 
 /**
+ * OpenAI/Codex 请求的 service_tier 服务档位。
+ *
+ * - [STANDARD]：不携带 `service_tier`，走账号/服务端默认档位；
+ * - [FAST]：`service_tier="fast"`，快速响应（可能消耗更多额度或产生额外费用）；
+ * - [ULTRAFAST]：`service_tier="ultrafast"`，超快响应（OpenAI 当前仅对 GPT-6 系列开放）。
+ */
+enum class ServiceTier(val wireValue: String?) {
+    STANDARD(null),
+    FAST("fast"),
+    ULTRAFAST("ultrafast");
+
+    companion object {
+        fun fromStored(raw: String?): ServiceTier =
+            entries.firstOrNull { it.name == raw } ?: STANDARD
+
+        /** 当前模型是否可安全使用指定档位；Ultrafast 仅 GPT-6 系列模型支持。 */
+        fun supports(model: String, tier: ServiceTier): Boolean = when (tier) {
+            STANDARD, FAST -> true
+            ULTRAFAST -> model.contains("gpt-6", ignoreCase = true)
+        }
+    }
+}
+
+/**
  * 一次独立的聊天会话。消息通过 sessionId 归属到会话，切换会话即切换聊天历史。
  */
 data class ChatSession(
@@ -85,6 +109,7 @@ data class ChatSession(
     /** 设定 goal 时本会话累计输出 token 快照。 */
     val goalStartOutputTokens: Int = 0,
     val reasoningEffort: ReasoningEffort = ReasoningEffort.MEDIUM,
+    val serviceTier: ServiceTier = ServiceTier.STANDARD,
     val providerId: String? = null,
     val model: String? = null,
     val totalInputTokens: Int = 0,

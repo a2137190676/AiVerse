@@ -1204,6 +1204,11 @@
     <string name="sketch_clear_confirm">清空</string>
     <string name="sketch_clear_cancel">继续绘制</string>
     <string name="chat_reasoning_effort">思考强度</string>
+    <string name="chat_service_tier_title">服务档位</string>
+    <string name="chat_service_tier_standard">标准</string>
+    <string name="chat_service_tier_fast">Fast</string>
+    <string name="chat_service_tier_ultrafast">Ultrafast</string>
+    <string name="chat_service_tier_hint">Fast 响应更快，可能产生额外费用；Ultrafast 仅 GPT-6 系列模型支持</string>
     <string name="chat_reasoning_effort_none">不思考</string>
     <string name="chat_reasoning_effort_auto">自动</string>
     <string name="chat_reasoning_effort_minimal">极低</string>

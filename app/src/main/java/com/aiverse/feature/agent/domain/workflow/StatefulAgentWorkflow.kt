@@ -768,6 +768,7 @@ class StatefulAgentWorkflow @Inject constructor(
                                     messagesToSend,
                                     currentTools,
                                     currentContext.reasoningEffort,
+                                    currentContext.serviceTier,
                                     httpContext
                                 ).collect { stream.onChunk(it) }
                             } finally {

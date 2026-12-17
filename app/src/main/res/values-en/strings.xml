@@ -1205,6 +1205,11 @@
     <string name="sketch_clear_confirm">Clear</string>
     <string name="sketch_clear_cancel">Keep drawing</string>
     <string name="chat_reasoning_effort">Reasoning effort</string>
+    <string name="chat_service_tier_title">Service tier</string>
+    <string name="chat_service_tier_standard">Standard</string>
+    <string name="chat_service_tier_fast">Fast</string>
+    <string name="chat_service_tier_ultrafast">Ultrafast</string>
+    <string name="chat_service_tier_hint">Fast responds faster and may cost extra; Ultrafast is available for GPT-6 models only</string>
     <string name="chat_reasoning_effort_none">None</string>
     <string name="chat_reasoning_effort_auto">Auto</string>
     <string name="chat_reasoning_effort_minimal">Minimal</string>

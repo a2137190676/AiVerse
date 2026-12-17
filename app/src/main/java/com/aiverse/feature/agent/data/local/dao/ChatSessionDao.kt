@@ -109,6 +109,9 @@ interface ChatSessionDao {
     @Query("UPDATE chat_sessions SET reasoningEffort = :effort WHERE id = :id")
     suspend fun updateReasoningEffort(id: String, effort: String)
 
+    @Query("UPDATE chat_sessions SET serviceTier = :tier WHERE id = :id")
+    suspend fun updateServiceTier(id: String, tier: String)
+
     @Query("UPDATE chat_sessions SET roleId = :roleId WHERE id = :id")
     suspend fun updateRoleId(id: String, roleId: String?)
 

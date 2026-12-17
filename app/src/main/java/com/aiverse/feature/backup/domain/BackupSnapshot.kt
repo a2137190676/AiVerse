@@ -358,6 +358,7 @@ data class ChatSessionDto(
     val mode: String = "BUILD",
     val modeBeforePlan: String? = null,
     val reasoningEffort: String = "MEDIUM",
+    val serviceTier: String = "STANDARD",
     val providerId: String? = null,
     val model: String? = null,
     val isPinned: Boolean = false,

@@ -2,6 +2,7 @@ package com.aiverse.feature.agent.presentation.component
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +43,7 @@ import com.aiverse.core.ui.AppSwitch
 import com.aiverse.feature.agent.domain.model.ReasoningCapability
 import com.aiverse.feature.agent.domain.model.ReasoningEffort
 import com.aiverse.feature.agent.domain.model.ReasoningPlan
+import com.aiverse.feature.agent.domain.model.ServiceTier
 import com.aiverse.feature.agent.domain.provider.ReasoningProtocol
 import com.aiverse.feature.agent.domain.provider.ReasoningResolver
 import com.aiverse.feature.agent.domain.provider.preferredOnLevel
@@ -134,6 +138,9 @@ internal fun ReasoningEffortSelector(
     protocol: ReasoningProtocol,
     model: String,
     onChange: (ReasoningEffort) -> Unit,
+    serviceTier: ServiceTier = ServiceTier.STANDARD,
+    showServiceTier: Boolean = false,
+    onServiceTierChange: (ServiceTier) -> Unit = {},
     enabled: Boolean,
     /** 外部触发信号：每次递增时打开思考强度弹层（供溢出菜单调用）。 */
     openSignal: Int = 0,
@@ -242,6 +249,37 @@ internal fun ReasoningEffortSelector(
                     }
                 )
 
+                if (showServiceTier) {
+                    Spacer(Modifier.height(Spacing.md))
+                    Text(
+                        text = stringResource(R.string.chat_service_tier_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.height(Spacing.sm))
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        ServiceTier.entries.forEach { tier ->
+                            val supported = ServiceTier.supports(model, tier)
+                            FilterChip(
+                                selected = serviceTier == tier,
+                                onClick = { onServiceTierChange(tier) },
+                                enabled = enabled && supported,
+                                label = { Text(stringResource(tier.labelRes())) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            )
+                        }
+                    }
+                    Text(
+                        text = stringResource(R.string.chat_service_tier_hint),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = Spacing.xs)
+                    )
+                }
+
                 // 免责说明：档位定义参考模型官方文档，实际行为以官方文档为准。
                 Text(
                     text = stringResource(R.string.chat_reasoning_disclaimer),
@@ -287,6 +325,12 @@ private fun ReasoningHint(text: String) {
 @Composable
 private fun ReasoningEffort.withApiLabel(): String =
     stringResource(R.string.common_label_with_api, stringResource(labelRes()), apiValue)
+
+private fun ServiceTier.labelRes(): Int = when (this) {
+    ServiceTier.STANDARD -> R.string.chat_service_tier_standard
+    ServiceTier.FAST -> R.string.chat_service_tier_fast
+    ServiceTier.ULTRAFAST -> R.string.chat_service_tier_ultrafast
+}
 
 private fun ReasoningEffort.labelRes(): Int = when (this) {
     ReasoningEffort.NONE -> com.aiverse.R.string.chat_reasoning_effort_none

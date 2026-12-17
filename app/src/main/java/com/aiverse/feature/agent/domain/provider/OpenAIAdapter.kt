@@ -145,27 +145,29 @@ class OpenAIAdapter @Inject constructor(
         systemPrompt: String,
         messages: List<AgentMessage>,
         tools: List<AgentTool>,
-        reasoningEffort: String?
+        reasoningEffort: String?,
+        serviceTier: String?
     ): AIResponse = withRequestPermit {
         prepareRequest?.invoke()
-        completeRequest(systemPrompt, messages, tools, reasoningEffort)
+        completeRequest(systemPrompt, messages, tools, reasoningEffort, serviceTier)
     }
 
     private suspend fun completeRequest(
         systemPrompt: String,
         messages: List<AgentMessage>,
         tools: List<AgentTool>,
-        reasoningEffort: String?
+        reasoningEffort: String?,
+        serviceTier: String?
     ): AIResponse {
         if (useResponseApi) {
             if (forceStreamComplete) {
                 var final: AIResponse? = null
-                completeStreamRequest(systemPrompt, messages, tools, reasoningEffort, null).collect { chunk ->
+                completeStreamRequest(systemPrompt, messages, tools, reasoningEffort, serviceTier, null).collect { chunk ->
                     if (chunk is AIStreamChunk.Final) final = chunk.response
                 }
                 return final ?: throw IOException("Responses 流式响应未返回最终结果")
             }
-            return completeViaResponses(systemPrompt, messages, tools, reasoningEffort)
+            return completeViaResponses(systemPrompt, messages, tools, reasoningEffort, serviceTier)
         }
 
         val openAIMessages = buildList {
@@ -193,6 +195,7 @@ class OpenAIAdapter @Inject constructor(
             messages = openAIMessages,
             temperature = temperature,
             reasoning_effort = (reasoningPlan.wire as? ReasoningWire.Effort)?.value,
+            service_tier = effectiveServiceTier(serviceTier),
             thinking = if (disableToggle?.field == DisableFieldKind.THINKING_TYPE) mapOf("type" to "disabled") else null,
             enable_thinking = if (disableToggle?.field == DisableFieldKind.ENABLE_THINKING) false else null,
             tools = toolDefs,
@@ -260,6 +263,17 @@ class OpenAIAdapter @Inject constructor(
     private fun responsesReasoningPlan(effort: String?): ReasoningPlan =
         ReasoningResolver.plan(ReasoningProtocol.OPENAI_RESPONSES, model, effort, effectiveReasoningCapability())
 
+    /**
+     * 只透传服务端认识且当前模型可用的档位：
+     * - `fast` 对 OpenAI/Codex 模型通用；
+     * - `ultrafast` 目前仅 GPT-6 系列模型开放，其他模型即使会话里选过也不发，避免必现 400。
+     */
+    private fun effectiveServiceTier(requested: String?): String? = when (requested) {
+        "fast" -> "fast"
+        "ultrafast" -> "ultrafast".takeIf { model.contains("gpt-6", ignoreCase = true) }
+        else -> null
+    }
+
     private val grokModelsWithoutReasoningEffort = Regex("""^grok-4\.20(-\d{4})?-(non-)?reasoning$""")
 
     /**
@@ -292,6 +306,7 @@ class OpenAIAdapter @Inject constructor(
         messages: List<AgentMessage>,
         tools: List<AgentTool>,
         reasoningEffort: String?,
+        serviceTier: String?,
         stream: Boolean
     ): Map<String, Any?> {
         val isDeepSeek = model.contains("deepseek", ignoreCase = true)
@@ -312,6 +327,7 @@ class OpenAIAdapter @Inject constructor(
             request["tools"] = it
             request["tool_choice"] = "auto"
         }
+        effectiveServiceTier(serviceTier)?.let { request["service_tier"] = it }
         if (stream) request["stream"] = true
         else if (forceEncryptedReasoningContent) request["stream"] = false
         // Responses 端点的思考字段：effort 走 reasoning.effort；厂商私有开关走 thinking / enable_thinking。
@@ -378,10 +394,11 @@ class OpenAIAdapter @Inject constructor(
         systemPrompt: String,
         messages: List<AgentMessage>,
         tools: List<AgentTool>,
-        reasoningEffort: String?
+        reasoningEffort: String?,
+        serviceTier: String?
     ): AIResponse {
         val url = resolveApiUrl()
-        val request = buildResponsesRequest(systemPrompt, messages, tools, reasoningEffort, stream = false)
+        val request = buildResponsesRequest(systemPrompt, messages, tools, reasoningEffort, serviceTier, stream = false)
         val seq = AILogger.logRequest(logSessionId, "OpenAI", model, "POST", url, request)
 
         val triedKeys = mutableSetOf(apiKey)
@@ -430,6 +447,7 @@ class OpenAIAdapter @Inject constructor(
         messages: List<AgentMessage>,
         tools: List<AgentTool>,
         reasoningEffort: String?,
+        serviceTier: String?,
         httpContext: AgentHttpRequestContext?
     ): Flow<AIStreamChunk> = channelFlow {
         prepareRequest?.invoke()
@@ -437,7 +455,7 @@ class OpenAIAdapter @Inject constructor(
             onQueued = { send(AIStreamChunk.RequestQueued(it)) },
             onAdmitted = { send(AIStreamChunk.RequestStarted) }
         ) {
-            completeStreamRequest(systemPrompt, messages, tools, reasoningEffort, httpContext).collect { send(it) }
+            completeStreamRequest(systemPrompt, messages, tools, reasoningEffort, serviceTier, httpContext).collect { send(it) }
         }
     }
 
@@ -446,13 +464,14 @@ class OpenAIAdapter @Inject constructor(
         messages: List<AgentMessage>,
         tools: List<AgentTool>,
         reasoningEffort: String?,
+        serviceTier: String?,
         httpContext: AgentHttpRequestContext?
     ): Flow<AIStreamChunk> = channelFlow {
         if (useResponseApi) {
             if (useResponseWebSocket) {
-                streamViaResponsesWebSocket(systemPrompt, messages, tools, reasoningEffort, httpContext)
+                streamViaResponsesWebSocket(systemPrompt, messages, tools, reasoningEffort, serviceTier, httpContext)
             } else {
-                streamViaResponses(systemPrompt, messages, tools, reasoningEffort, httpContext)
+                streamViaResponses(systemPrompt, messages, tools, reasoningEffort, serviceTier, httpContext)
             }
             return@channelFlow
         }
@@ -482,6 +501,7 @@ class OpenAIAdapter @Inject constructor(
             messages = openAIMessages,
             temperature = temperature,
             reasoning_effort = (streamReasoningPlan.wire as? ReasoningWire.Effort)?.value,
+            service_tier = effectiveServiceTier(serviceTier),
             thinking = if (streamDisableToggle?.field == DisableFieldKind.THINKING_TYPE) mapOf("type" to "disabled") else null,
             enable_thinking = if (streamDisableToggle?.field == DisableFieldKind.ENABLE_THINKING) false else null,
             tools = toolDefs,
@@ -696,6 +716,7 @@ class OpenAIAdapter @Inject constructor(
         messages: List<AgentMessage>,
         tools: List<AgentTool>,
         reasoningEffort: String?,
+        serviceTier: String?,
         httpContext: AgentHttpRequestContext?
     ) {
         val endpoint = resolveApiUrl()
@@ -704,7 +725,7 @@ class OpenAIAdapter @Inject constructor(
             endpoint.startsWith("http://") -> "ws://" + endpoint.removePrefix("http://")
             else -> endpoint
         }
-        val payload = buildResponsesRequest(systemPrompt, messages, tools, reasoningEffort, stream = false)
+        val payload = buildResponsesRequest(systemPrompt, messages, tools, reasoningEffort, serviceTier, stream = false)
             .toMutableMap()
             .apply {
                 // WebSocket 下由 type 触发一次响应，事件本身就是流式的，不带 stream 字段。
@@ -721,7 +742,7 @@ class OpenAIAdapter @Inject constructor(
         var handshakeDone = false
         try {
             if (!connection.awaitOpen(WEBSOCKET_CONNECT_TIMEOUT_MS)) {
-                streamViaResponses(systemPrompt, messages, tools, reasoningEffort, httpContext)
+                streamViaResponses(systemPrompt, messages, tools, reasoningEffort, serviceTier, httpContext)
                 return
             }
             handshakeDone = true
@@ -762,7 +783,7 @@ class OpenAIAdapter @Inject constructor(
             send(AIStreamChunk.Final(acc.toResponse()))
         } catch (e: Exception) {
             if (!handshakeDone && e !is CancellationException) {
-                streamViaResponses(systemPrompt, messages, tools, reasoningEffort, httpContext)
+                streamViaResponses(systemPrompt, messages, tools, reasoningEffort, serviceTier, httpContext)
                 return
             }
             coroutineContext.ensureActive()
@@ -777,10 +798,11 @@ class OpenAIAdapter @Inject constructor(
         messages: List<AgentMessage>,
         tools: List<AgentTool>,
         reasoningEffort: String?,
+        serviceTier: String?,
         httpContext: AgentHttpRequestContext?
     ) {
         val url = resolveApiUrl()
-        val request = buildResponsesRequest(systemPrompt, messages, tools, reasoningEffort, stream = true)
+        val request = buildResponsesRequest(systemPrompt, messages, tools, reasoningEffort, serviceTier, stream = true)
         val seq = AILogger.logRequest(logSessionId, "OpenAI", model, "POST", url, request)
         // 原始 SSE 分批落盘（见 AILogger.beginRawSse），本轮结束在 finally 收尾。
         val sseLog = AILogger.beginRawSse(logSessionId, "OpenAI", seq)
