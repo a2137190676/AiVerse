@@ -8,7 +8,7 @@ import com.aiverse.feature.agent.domain.tool.ToolCapability
 import com.aiverse.feature.agent.domain.tool.ToolParameter
 import com.aiverse.feature.agent.domain.tool.ToolPermissionPolicy
 import com.aiverse.feature.agent.domain.tool.ToolResult
-import com.aiverse.feature.workspace.data.repository.WorkspaceRepository
+import com.aiverse.feature.git.domain.GitRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
@@ -31,7 +31,7 @@ import javax.inject.Inject
  */
 class ReviewPrTool @Inject constructor(
     private val commandEngine: CommandEngine,
-    private val workspaceRepository: WorkspaceRepository
+    private val gitRepository: GitRepository
 ) : AgentTool() {
     private companion object {
         const val TAG = "ReviewPrTool"
@@ -63,7 +63,7 @@ class ReviewPrTool @Inject constructor(
 
     override suspend fun execute(args: Map<String, JsonElement>): ToolResult {
         return try {
-            val workdir = workspaceRepository.currentPath()
+            val workdir = gitRepository.resolveWorkDir()
             val pr = args["pr"]?.jsonPrimitive?.contentOrNull?.trim() ?: ""
             if (pr.isBlank() || !pr.all { it.isDigit() }) {
                 return ToolResult.Error("参数无效：pr 必须是数字编号（如 reviewPr(pr=\"123\")）")

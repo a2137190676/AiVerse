@@ -62,8 +62,40 @@ class GitRepository @Inject constructor(
         vararg args: String
     ): String = gitRaw(args)
 
-    /** 当前 git 命令的执行目录：选中了子目录仓库用其路径，否则工作区根。 */
-    private fun repoCwd(): String = currentRepoPath ?: workspaceRepository.currentPath()
+    /**
+     * 当前 git 命令的执行目录。
+     *
+     * 选中了仓库就用选中的路径；未选中（冷启动）或指针还停在别的工作区时按当前工作区重新解析：
+     * 工作区根是仓库就用根，否则落到发现到的第一个子目录仓库（代码放在工作区下的文件夹里时也能直接用），
+     * 一个仓库都没有才回到工作区根。解析结果写回 [currentRepoPath]，后续命令不再重复探测。
+     */
+    private suspend fun repoCwd(): String {
+        val root = workspaceRepository.currentPath()
+        val selected = currentRepoPath
+        if (selected != null && isSameOrUnder(selected, root)) return selected
+        // 工作区已切换：旧工作区的仓库指针作废，按新工作区重新解析
+        if (selected != null) currentRepoPath = null
+        if (isGitRepo(root)) {
+            currentRepoPath = root
+            return root
+        }
+        val nested = discoverRepos().firstOrNull()
+        if (nested != null) {
+            currentRepoPath = nested
+            return nested
+        }
+        return root
+    }
+
+    /** 当前 git 命令实际生效的目录（选中的仓库，或自动解析到的工作区子目录仓库），供审查等外部工具取用。 */
+    suspend fun resolveWorkDir(): String = repoCwd()
+
+    /** [path] 是否就是 [root] 或在 [root] 之下（两侧都按绝对路径归一后比较）。 */
+    private fun isSameOrUnder(path: String, root: String): Boolean {
+        val p = java.io.File(path).absolutePath.trimEnd('/')
+        val r = java.io.File(root).absolutePath.trimEnd('/')
+        return p == r || p.startsWith("$r/")
+    }
 
     /** 设置当前选中的 git 仓库路径（null 回到工作区根）。 */
     fun setRepoPath(path: String?) {
@@ -72,19 +104,12 @@ class GitRepository @Inject constructor(
 
     /**
      * 发现工作区里的 git 仓库：工作区根 + 一层直接子目录。
-     * 本地模式用 File 列子目录；远程模式下跳过本地 FS 扫描（路径是远程的，File 操作无效且
-     * 会把远程路径当本地目录、徒增 ENOENT），只检查工作区根。返回按「根优先、子目录按名称排序」的路径列表。
+     * 子目录由 [listSubdirectories] 列出（本地读宿主目录，远程交给执行后端列），
+     * 返回按「根优先、子目录按名称排序」的路径列表。
      */
     suspend fun discoverRepos(): List<String> {
         val root = workspaceRepository.currentPath()
-        val candidates = mutableListOf(root)
-        if (modeHolder.currentMode() != ExecutionMode.REMOTE_SSH) {
-            runCatching {
-                java.io.File(root).listFiles { f -> f.isDirectory }
-                    ?.sortedBy { it.name }
-                    ?.forEach { candidates.add(it.absolutePath) }
-            }
-        }
+        val candidates = listOf(root) + listSubdirectories()
         return candidates.filter { isGitRepo(it) }
     }
 
@@ -96,17 +121,36 @@ class GitRepository @Inject constructor(
     }
 
     /**
-     * 列出工作区根的一层直接子目录（供仓库选择弹窗展示扫描范围）。
-     * 本地模式用 File 列；远程模式下跳过本地 FS 扫描（路径是远程的，File 操作无效），返回空。
+     * 列出工作区根的一层直接子目录（仓库发现与仓库选择弹窗共用）。
+     * 本地模式直接读宿主目录；远程模式路径在服务器上、本地 File 读不到，
+     * 交给执行后端在远端列一层目录。
      */
-    fun listSubdirectories(): List<String> {
+    suspend fun listSubdirectories(): List<String> {
         val root = workspaceRepository.currentPath()
-        if (modeHolder.currentMode() == ExecutionMode.REMOTE_SSH) return emptyList()
+        if (modeHolder.currentMode() == ExecutionMode.REMOTE_SSH) {
+            return listRemoteSubdirectories(root)
+        }
         return runCatching {
             java.io.File(root).listFiles { f -> f.isDirectory }
                 ?.sortedBy { it.name }
                 ?.map { it.absolutePath }
                 .orEmpty()
+        }.getOrDefault(emptyList())
+    }
+
+    /** 远程模式下列一层子目录：只取目录名（每行一个），按名称排序后拼回完整路径；执行失败按空处理。 */
+    private suspend fun listRemoteSubdirectories(root: String): List<String> {
+        val base = root.trimEnd('/')
+        val cmd = "for d in */; do [ -d \"\$d\" ] && printf '%s\\n' \"\${d%/}\"; done"
+        return runCatching {
+            val result = engine.runCommandSyncUnbounded(cmd, root)
+            if (result.exitCode != 0) return@runCatching emptyList<String>()
+            result.output.lineSequence()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .sorted()
+                .map { "$base/$it" }
+                .toList()
         }.getOrDefault(emptyList())
     }
 
@@ -773,9 +817,17 @@ class GitRepository @Inject constructor(
         runCatching { git("config", "--global", "--unset", "remote.origin.url") }
     }
 
-    /** 读取 git 当前实际生效的 remote.origin.url（local→global→system），UI 回显与编辑框初值。失败返回空串。 */
-    suspend fun getRepoUrl(): String =
-        runCatching { git("config", "--get", "remote.origin.url").trim() }.getOrDefault("").removeSuffix("\r")
+    /**
+     * 读取 git 当前实际生效的 remote.origin.url（local→global→system），UI 回显与编辑框初值。
+     * 非仓库时 git 会把 fatal 提示写到输出里，这类错误行不算地址；取不到返回空串。
+     */
+    suspend fun getRepoUrl(): String {
+        val raw = runCatching { git("config", "--get", "remote.origin.url") }.getOrDefault("")
+        return raw.lineSequence()
+            .map { it.trim() }
+            .firstOrNull { it.isNotEmpty() && !it.startsWith("fatal:") && !it.startsWith("error:") }
+            .orEmpty()
+    }
 
     /**
      * 读取指定仓库路径的 remote.origin.url，供「列出仓库」场景逐个回显。
