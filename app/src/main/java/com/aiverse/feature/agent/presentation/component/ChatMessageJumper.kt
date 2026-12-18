@@ -40,12 +40,18 @@ internal const val MESSAGE_JUMPER_HIDE_DELAY_MS = 1500L
  *
  * 只在「刚滚过列表」的短窗口内出现（见调用处的滚动监听），不滚动时不占位、不遮挡内容。
  * 位置固定在右侧并垂直居中；显示与否由偏好设置里的「消息导航按钮」开关控制。
+ *
+ * [onJumpStart] 在每次跳转前调用：调用方要借此退出「贴底跟随」，否则列表的贴底校准
+ * 会在下一帧把视口拽回底部，表现为「跳上去又自己回来」。[onJumpToBottom] 在跳到底部
+ * 之后调用，用于恢复跟随。
  */
 @Composable
 internal fun BoxScope.ChatMessageJumper(
     show: Boolean,
     scope: CoroutineScope,
-    state: LazyListState
+    state: LazyListState,
+    onJumpStart: () -> Unit = {},
+    onJumpToBottom: () -> Unit = {}
 ) {
     AnimatedVisibility(
         visible = show,
@@ -60,7 +66,10 @@ internal fun BoxScope.ChatMessageJumper(
             // 跳到最上方：首条消息。
             JumperButton(
                 description = stringResource(R.string.chat_message_jumper_top),
-                onClick = { scope.launch { state.scrollToItem(0) } }
+                onClick = {
+                    onJumpStart()
+                    scope.launch { state.scrollToItem(0) }
+                }
             ) {
                 Icon(
                     imageVector = FeatherIcons.ChevronsUp,
@@ -72,6 +81,7 @@ internal fun BoxScope.ChatMessageJumper(
             JumperButton(
                 description = stringResource(R.string.chat_message_jumper_previous),
                 onClick = {
+                    onJumpStart()
                     scope.launch {
                         state.animateScrollToItem((state.firstVisibleItemIndex - 1).coerceAtLeast(0))
                     }
@@ -87,6 +97,7 @@ internal fun BoxScope.ChatMessageJumper(
             JumperButton(
                 description = stringResource(R.string.chat_message_jumper_next),
                 onClick = {
+                    onJumpStart()
                     scope.launch { state.animateScrollToItem(state.firstVisibleItemIndex + 1) }
                 }
             ) {
@@ -100,9 +111,13 @@ internal fun BoxScope.ChatMessageJumper(
             JumperButton(
                 description = stringResource(R.string.chat_message_jumper_bottom),
                 onClick = {
+                    onJumpStart()
                     scope.launch {
                         val lastIndex = state.layoutInfo.totalItemsCount - 1
-                        if (lastIndex >= 0) state.scrollToItem(lastIndex, Int.MAX_VALUE)
+                        if (lastIndex >= 0) {
+                            state.scrollToItem(lastIndex, Int.MAX_VALUE)
+                            onJumpToBottom()
+                        }
                     }
                 }
             ) {

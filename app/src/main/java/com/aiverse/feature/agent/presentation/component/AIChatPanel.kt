@@ -1059,12 +1059,12 @@ fun AIChatPanel(
         (settingsViewModel?.showMessageJumper?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(true) })
     // 按钮只在「刚滚过列表」的窗口内出现：滚动中常亮，停下后停留一小会儿再淡出，
     // 与列表滚动状态绑定，不滚动时不挡正文。
+    // 计时只从「滚动停下」开始算：滚动期间不能起计时，否则长距离跳转（跳顶部/跳底部）还没停
+    // 按钮就自己消失了，用户没法连续点。
     var messageJumperVisible by remember { mutableStateOf(false) }
     LaunchedEffect(listState.isScrollInProgress) {
         if (listState.isScrollInProgress) {
             messageJumperVisible = true
-            delay(MESSAGE_JUMPER_HIDE_DELAY_MS)
-            messageJumperVisible = false
         } else {
             delay(MESSAGE_JUMPER_HIDE_DELAY_MS)
             messageJumperVisible = false
@@ -2777,10 +2777,14 @@ fun AIChatPanel(
                     }
                     // 消息导航按钮：列表侧边一列跳转按钮（最上方 / 上一条 / 下一条 / 最下方），
                     // 位置与列表同层居中，滚动时才出现，开关在偏好设置里。
+                    // 跳转前必须退出贴底跟随：跟随中的常驻校准循环会在下一帧把视口拉回锚点
+                    // （最后一条消息底部），表现为「跳到顶部/上一条后自己弹回底部」。
                     ChatMessageJumper(
                         show = messageJumperVisible && showMessageJumper,
                         scope = scope,
-                        state = listState
+                        state = listState,
+                        onJumpStart = { followBottom = false },
+                        onJumpToBottom = { followBottom = true }
                     )
                 }
             }
