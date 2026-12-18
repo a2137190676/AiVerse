@@ -89,7 +89,7 @@ import kotlinx.serialization.json.put
  * - resolve/reject 后只按 targetDomain 及本次登录访问过的子域逐个 host 清理本次写入的 Cookie，
  *   不清整盘默认 jar（否则会连带清掉内置浏览器的登录态）。
  *
- * 与 [PluginImportActivity] 同构：`@AndroidEntryPoint` + `ComponentActivity` + `AIEditorTheme`。
+ * 与 原独立导入 Activity 同构：`@AndroidEntryPoint` + `ComponentActivity` + `AIEditorTheme`。
  * 宿主无关、返回栈干净：系统返回键 / 关闭按钮 → CANCELLED。
  */
 @AndroidEntryPoint

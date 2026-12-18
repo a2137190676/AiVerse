@@ -58,12 +58,20 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden"
             android:theme="@style/Theme.AICode.Splash"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- 通过协议直接导入插件：`aiverse://plugin?url=<zip直链>`，走应用内真实导入路由。 -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="aiverse" android:host="plugin" />
             </intent-filter>
         </activity>
 
@@ -101,22 +109,6 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="aiverse" android:host="backup" android:path="/import" />
-            </intent-filter>
-        </activity>
-
-        <!-- 通过协议直接导入插件（测试）：`aiverse://plugin?url=<zip直链>`。
-             只保留 host=plugin 的过滤器；不再注册无 host 的 scheme-only 过滤器，否则它会宽泛匹配
-             所有 aiverse:// 链接，把授权页（auth）/备份接收页（backup）的深链也抢过来，导致系统弹
-             「打开方式」并把备份链接误路由到插件导入页。 -->
-        <activity
-            android:name=".feature.plugins.presentation.PluginImportActivity"
-            android:exported="true"
-            android:theme="@style/Theme.AICode">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="aiverse" android:host="plugin" />
             </intent-filter>
         </activity>
 

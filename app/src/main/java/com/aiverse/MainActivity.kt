@@ -182,6 +182,23 @@ import com.aiverse.R
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
+    /** `aiverse://plugin?url=` 深链由主 Activity 承载（应用内真实路由，不再用独立临时 Activity）。 */
+    private val pendingPluginImportUrlState = mutableStateOf<String?>(null)
+    private val pendingPluginImportVersion = mutableIntStateOf(0)
+
+    private fun handlePluginImportIntent(intent: Intent?) {
+        val data = intent?.data ?: return
+        if (data.scheme != "aiverse" || data.host != "plugin") return
+        pendingPluginImportUrlState.value = data.getQueryParameter("url")?.trim().orEmpty()
+        pendingPluginImportVersion.intValue += 1
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handlePluginImportIntent(intent)
+    }
+
     /** 诊断 #462：在最顶层派发处记录控制键，判断回车/退格是否到达 Activity、落在哪个持焦组件。 */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val code = event.keyCode
@@ -295,6 +312,7 @@ class MainActivity : ComponentActivity() {
         // 绘制到系统状态栏/导航栏之下，让应用背景与系统栏融为一体（消除割裂的色块）。
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) handlePluginImportIntent(intent)
 
         // 挂载离屏 WebView 隐藏宿主，确保后台/离屏状态下 WebView 也能触发 onAttachedToWindow 完成首帧真实光栅化渲染
         val hiddenHost = android.widget.FrameLayout(this).apply {
@@ -517,7 +535,9 @@ class MainActivity : ComponentActivity() {
                                 isContainerReady = isContainerReady,
                                 webMessageBridge = this@MainActivity.webMessageBridge,
                                 pluginUpdateNotifier = this@MainActivity.pluginUpdateNotifier,
-                                fileTreeDisplayPrefs = fileTreeDisplayPrefs
+                                fileTreeDisplayPrefs = fileTreeDisplayPrefs,
+                                pluginImportUrl = pendingPluginImportUrlState.value,
+                                pluginImportRequestVersion = pendingPluginImportVersion.intValue
                             )
                             // 全局凭据弹窗：覆盖所有页面，命令行 git 缺凭据在任意页面都能弹。
                             com.aiverse.feature.credentials.presentation.component.GlobalCredentialDialogHost(
@@ -586,7 +606,9 @@ fun AppNavigation(
     isContainerReady: () -> Boolean,
     webMessageBridge: com.aiverse.feature.web.WebMessageBridge,
     pluginUpdateNotifier: com.aiverse.feature.plugins.domain.PluginUpdateNotifier,
-    fileTreeDisplayPrefs: FileTreeDisplayPrefs
+    fileTreeDisplayPrefs: FileTreeDisplayPrefs,
+    pluginImportUrl: String? = null,
+    pluginImportRequestVersion: Int = 0
 ) {
     val navController = rememberNavController()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -599,6 +621,13 @@ fun AppNavigation(
     // 记录当前路由到全局，崩溃报告用它定位崩溃页面。
     LaunchedEffect(currentRoute) {
         AIEditorApp.currentRoute = currentRoute
+    }
+
+    // 处理 aiverse://plugin?url= 深链：交给应用内插件导入路由，同时在返回栈底部保留聊天首页。
+    LaunchedEffect(pluginImportRequestVersion) {
+        if (pluginImportRequestVersion > 0 && pluginImportUrl != null) {
+            navController.navigate("pluginImport") { launchSingleTop = true }
+        }
     }
 
     // Activity 级别的 ViewModel——Drawer 和 AIChatPanel 共享同一个实例。
@@ -1376,17 +1405,32 @@ fun AppNavigation(
                     }
                 }
             }
+            composable("pluginImport") {
+                com.aiverse.feature.plugins.presentation.PluginImportRoute(
+                    url = pluginImportUrl.orEmpty(),
+                    onBack = { navController.popBackStack() },
+                    onInstalled = {
+                        // 安装成功落到设置 → 插件 → 已安装列表；返回栈固定为 对话页 → 设置。
+                        navController.navigate("settings?section=plugins&from=chat&tab=installed&direct=0") {
+                            popUpTo("chat") { inclusive = false }
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
             composable(
-                route = "settings?section={section}&from={from}&tab={tab}",
+                route = "settings?section={section}&from={from}&tab={tab}&direct={direct}",
                 arguments = listOf(
                     navArgument("section") { type = NavType.StringType; defaultValue = "" },
                     navArgument("from") { type = NavType.StringType; defaultValue = "" },
-                    navArgument("tab") { type = NavType.StringType; defaultValue = "" }
+                    navArgument("tab") { type = NavType.StringType; defaultValue = "" },
+                    navArgument("direct") { type = NavType.StringType; defaultValue = "1" }
                 )
             ) { backStackEntry ->
                 val sectionArg = backStackEntry.arguments?.getString("section").orEmpty()
                 val fromChat = backStackEntry.arguments?.getString("from") == "chat"
                 val pluginTabArg = backStackEntry.arguments?.getString("tab").orEmpty()
+                val directEntry = backStackEntry.arguments?.getString("direct") != "0"
                 // 设置页主菜单按系统返回：与顶栏返回一致（回聊天页；聊天快捷入口进来的直接回聊天不弹抽屉）。
                 // 子 section 的返回由 SettingsScreen 内部 BackHandler 优先处理（回父菜单）。
                 BackHandler {
@@ -1400,6 +1444,7 @@ fun AppNavigation(
                     viewModel = settingsViewModel,
                     initialSection = sectionArg,
                     fromChat = fromChat,
+                    directEntry = directEntry,
                     initialPluginTab = pluginTabArg,
                     onNavigateBack = {
                         navController.popBackStack()

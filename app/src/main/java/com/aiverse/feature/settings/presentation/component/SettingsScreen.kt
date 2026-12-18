@@ -308,6 +308,8 @@ fun SettingsScreen(
     onNavigateBack: () -> Unit,
     initialSection: String = "",
     fromChat: Boolean = false,
+    /** 聊天快捷入口直达分区时默认把该分区作为根；协议导入等需要「分区 → 设置主菜单 → 对话」时传 false。 */
+    directEntry: Boolean = true,
     /** 插件页初始 tab：`installed` 定位到已安装；空串沿用上次停留位置。 */
     initialPluginTab: String = "",
     onStopAllAndCloseTerminal: () -> Unit = {},
@@ -509,8 +511,8 @@ fun SettingsScreen(
     }
     // 聊天页长按图标直达某个设置分区时，该分区就是这次设置页的入口根：
     // 返回应直接退出设置页，而不是先落到设置主菜单（issue #303）。
-    val directEntryRoot = remember(initialSection, fromChat) {
-        if (fromChat) initialSection.toInitialSettingsSection() else null
+    val directEntryRoot = remember(initialSection, fromChat, directEntry) {
+        if (fromChat && directEntry) initialSection.toInitialSettingsSection() else null
     }
     var logReturnSection by remember { mutableStateOf(SettingsSection.Menu) }
     var phoneControlGrantReturn by remember { mutableStateOf(SettingsSection.PhoneControl) }
