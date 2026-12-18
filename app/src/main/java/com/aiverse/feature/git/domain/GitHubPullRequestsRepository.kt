@@ -1,7 +1,6 @@
 package com.aiverse.feature.git.domain
 
 import com.aiverse.feature.credentials.domain.repository.CredentialRepository
-import com.aiverse.feature.git.domain.model.GitHubCheckRun
 import com.aiverse.feature.git.domain.model.GitHubCheckSummary
 import com.aiverse.feature.git.domain.model.GitHubCommitDetail
 import com.aiverse.feature.git.domain.model.GitHubMergeResult
@@ -12,7 +11,6 @@ import com.google.gson.Gson
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
-import com.google.gson.annotations.SerializedName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -47,8 +45,6 @@ class GitHubPullRequestsRepository @Inject constructor(
 ) {
     private companion object {
         const val PER_PAGE = 100
-        /** CI 检查摘要截断长度：避免把整段日志塞进列表/工具结果。 */
-        const val MAX_SUMMARY_CHARS = 300
         /** 按 SHA 取文件内容时的字节上限：超过则降级为「文件过大」，不拉全量文本。 */
         const val MAX_RAW_FILE_BYTES = 2L * 1024 * 1024
         val VALID_STATES = setOf("open", "closed", "all")
@@ -88,64 +84,11 @@ class GitHubPullRequestsRepository @Inject constructor(
                 }
                 val repoBase = target.repoBase
                 val runsBody = execute(target, rawUrl = "$repoBase/commits/$sha/check-runs?per_page=$PER_PAGE")
-                val runsResponse = gson.fromJson(runsBody, CheckRunsResponse::class.java)
-                    ?: CheckRunsResponse()
-                val runs = runsResponse.checkRuns.map { dto ->
-                    GitHubCheckRun(
-                        name = dto.name.ifBlank { dto.output?.title ?: "" },
-                        status = dto.status,
-                        conclusion = dto.conclusion,
-                        htmlUrl = dto.htmlUrl,
-                        summary = listOfNotNull(dto.output?.title, dto.output?.summary)
-                            .filter { it.isNotBlank() }
-                            .joinToString("\n")
-                            .take(MAX_SUMMARY_CHARS)
-                            .takeIf { it.isNotBlank() }
-                    )
+                parseCheckRunsResponse(gson, runsBody)?.let { summary ->
+                    return@withContext Result.success(summary)
                 }
-                if (runs.isNotEmpty()) {
-                    return@withContext Result.success(summarize(runs))
-                }
-
                 val statusBody = execute(target, rawUrl = "$repoBase/commits/$sha/status")
-                val statusResponse = gson.fromJson(statusBody, CombinedStatusResponse::class.java)
-                    ?: CombinedStatusResponse()
-                val converted = statusResponse.statuses.map { status ->
-                    when (status.state) {
-                        "success" -> GitHubCheckRun(
-                            name = status.context,
-                            status = "completed",
-                            conclusion = "success",
-                            htmlUrl = status.targetUrl,
-                            summary = status.description
-                        )
-                        "failure", "error" -> GitHubCheckRun(
-                            name = status.context,
-                            status = "completed",
-                            conclusion = "failure",
-                            htmlUrl = status.targetUrl,
-                            summary = status.description
-                        )
-                        "neutral" -> GitHubCheckRun(
-                            name = status.context,
-                            status = "completed",
-                            conclusion = "success",
-                            htmlUrl = status.targetUrl,
-                            summary = status.description
-                        )
-                        else -> GitHubCheckRun(
-                            name = status.context,
-                            status = "pending",
-                            conclusion = null,
-                            htmlUrl = status.targetUrl,
-                            summary = status.description
-                        )
-                    }
-                }
-                Result.success(
-                    if (converted.isEmpty()) GitHubCheckSummary.EMPTY
-                    else summarize(converted, statusResponse.state.takeIf { it.isNotBlank() })
-                )
+                Result.success(parseCombinedStatusResponse(gson, statusBody) ?: GitHubCheckSummary.EMPTY)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -345,16 +288,6 @@ class GitHubPullRequestsRepository @Inject constructor(
         }
     }
 
-    private fun summarize(runs: List<GitHubCheckRun>, combinedState: String? = null): GitHubCheckSummary =
-        GitHubCheckSummary(
-            total = runs.size,
-            success = runs.count { it.outcome == "success" },
-            failure = runs.count { it.outcome == "failure" },
-            pending = runs.count { it.outcome == "pending" },
-            runs = runs,
-            combinedState = combinedState
-        )
-
     private suspend fun resolveTarget(): IssueTarget =
         resolveIssueTarget(gitRepository, credentialRepository)
 
@@ -416,33 +349,4 @@ class GitHubPullRequestsRepository @Inject constructor(
                 Result.failure(e)
             }
         }
-
-    private data class CheckRunsResponse(
-        @SerializedName("check_runs") val checkRuns: List<CheckRunDto> = emptyList()
-    )
-
-    private data class CheckRunDto(
-        val name: String = "",
-        val status: String = "",
-        val conclusion: String? = null,
-        @SerializedName("html_url") val htmlUrl: String = "",
-        val output: CheckOutputDto? = null
-    )
-
-    private data class CheckOutputDto(
-        val title: String? = null,
-        val summary: String? = null
-    )
-
-    private data class CombinedStatusResponse(
-        val state: String = "",
-        val statuses: List<StatusDto> = emptyList()
-    )
-
-    private data class StatusDto(
-        val context: String = "",
-        val state: String = "",
-        val description: String? = null,
-        @SerializedName("target_url") val targetUrl: String = ""
-    )
 }

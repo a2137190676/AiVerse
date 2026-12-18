@@ -179,32 +179,33 @@ class GitHubActionsLogsRepository @Inject constructor(
         .get()
         .build()
 
+    // Gson 按字段名反射取值，所有字段都显式标注 JSON 名，避免压缩构建里字段名被混淆后读不到值。
     private data class RunsResponse(
         @SerializedName("workflow_runs") val workflowRuns: List<RunDto>? = null
     )
 
     private data class RunDto(
-        val id: Long = 0,
-        val name: String? = null,
-        val conclusion: String? = null,
+        @SerializedName("id") val id: Long = 0,
+        @SerializedName("name") val name: String? = null,
+        @SerializedName("conclusion") val conclusion: String? = null,
         @SerializedName("html_url") val htmlUrl: String? = null
     )
 
     private data class JobsResponse(
-        val jobs: List<JobDto>? = null
+        @SerializedName("jobs") val jobs: List<JobDto>? = null
     )
 
     private data class JobDto(
-        val id: Long = 0,
-        val name: String? = null,
-        val conclusion: String? = null,
-        val steps: List<StepDto>? = null,
+        @SerializedName("id") val id: Long = 0,
+        @SerializedName("name") val name: String? = null,
+        @SerializedName("conclusion") val conclusion: String? = null,
+        @SerializedName("steps") val steps: List<StepDto>? = null,
         @SerializedName("html_url") val htmlUrl: String? = null
     )
 
     private data class StepDto(
-        val name: String? = null,
-        val conclusion: String? = null
+        @SerializedName("name") val name: String? = null,
+        @SerializedName("conclusion") val conclusion: String? = null
     )
 
 }
