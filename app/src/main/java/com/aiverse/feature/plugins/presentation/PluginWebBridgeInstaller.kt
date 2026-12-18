@@ -19,8 +19,6 @@ import java.util.WeakHashMap
  *
  * 对同一个 WebView 重复注入不会重复注册；换桥实例时先解除旧注册再注册新的。
  * [bridge] 在回退路径下必须提供带 `@JavascriptInterface` 的 `postMessage(String)` 方法。
- *
- * 由 AiCode（`com.aicode.feature.plugin.presentation.PluginWebBridgeInstaller`）移植。
  */
 internal object PluginWebBridgeInstaller {
 

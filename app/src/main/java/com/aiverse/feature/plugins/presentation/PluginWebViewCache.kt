@@ -15,8 +15,6 @@ import android.webkit.WebView
  *
  * 淘汰只回收已经脱离容器的实例：还挂在容器里的实例可能正在显示，留到 [release] 后再销毁。
  * 缓存只活在一次宿主会话里，退出时 [clear] 统一销毁，避免 WebView 长期持有 Activity Context。
- *
- * 由 AiCode（`com.aicode.feature.plugin.presentation.PluginWebViewCache`）移植。
  */
 internal object PluginWebViewCache {
 

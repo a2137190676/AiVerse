@@ -21,7 +21,7 @@ internal data class RemoteAgentConfigFingerprint(val sha256: String, val size: I
  * 任一不符即抛 [IOException]，绝不把半截/被篡改的远端内容当配置用。
  *
  * 线上魔数（`AICODE_CONFIG_1` / `aicode-config` argv0）仅为本 App 生成与解析两端约定的内部标识，
- * 不对外暴露；两端同在本文件内，故保持与上游一致以复用同一套测试。
+ * 不对外暴露；两端同在本文件内，保持同一套定义以便复用测试。
  */
 internal object RemoteAgentConfigProtocol {
     const val MAX_FILES = 4096

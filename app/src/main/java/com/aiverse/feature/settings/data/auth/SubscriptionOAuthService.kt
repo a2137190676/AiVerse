@@ -24,7 +24,7 @@ private const val TAG = "SubscriptionOAuthFgs"
  * 在浏览器完成账号订阅授权期间保持进程存活。
  *
  * ChatGPT 使用 127.0.0.1:1455 本地回调，系统把 AiVerse 切到后台后可能冻结进程或网络，
- * 浏览器随后访问回环地址会直接失败。这里与 RikkaHub 的 OAuthCallbackForegroundService 对齐：
+ * 浏览器随后访问回环地址会直接失败。这里用前台服务承接回调：
  * 授权期间挂一条低优先级前台通知，直到回调收到或登录取消才释放。
  */
 class SubscriptionOAuthService : Service() {

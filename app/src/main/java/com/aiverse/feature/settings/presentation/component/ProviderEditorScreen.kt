@@ -2354,7 +2354,7 @@ private fun ProviderSwitchRow(
 
 /**
  * 模型编辑页的「余额信息」项：标题 + 查询结果副标题 + 展开箭头 + 开关；展开显示 URL / Header 名称 / Header 值 / JSON 键 / 额外 Header。
- * 字段变更即落盘（仿 rikkahub QuotaQueryOption），开关开启即查询。
+ * 字段变更即落盘，开关开启即查询。
  */
 @Composable
 private fun ProviderBalanceInfoRow(

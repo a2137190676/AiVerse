@@ -99,7 +99,7 @@ class PluginDependencyPreparer @Inject constructor(
     /**
      * 宿主文件 → 容器内路径。
      *
-     * TODO(适配): AiVerse 的 ContainerInstaller 没有 aicode 的 containerPathFor(file)。宿主把
+     * TODO(适配): ContainerInstaller 没有 containerPathFor(file)。宿主把
      * [ContainerInstaller.aiverseDir] 绑定到容器 /root/.aiverse，故这里按「文件相对 aiverseDir 的路径」
      * 拼出容器路径；仅对 aiverseDir 下的文件（插件安装目录/依赖输入）有效，工作区等其它位置不适用。
      * 若后续需要通用映射，应由 Lead 决定是否给 ContainerInstaller 补 containerPathFor 等价方法。

@@ -8,7 +8,7 @@ import kotlinx.serialization.decodeFromString
 /**
  * 索引静态校验；不依赖 Android，便于单元测试。
  *
- * 与 Nox 版保持一致：单步反序列化 [PluginIndexDocument]，AUTHOR 允许中文等 Unicode 字母，
+ * 单步反序列化 [PluginIndexDocument]，AUTHOR 允许中文等 Unicode 字母，
  * 不再支持旧式顶层数组格式，也不再有 lastUpdate 字段（商店索引统一走 schema_version=1 对象格式）。
  */
 internal object PluginIndexParser {

@@ -101,13 +101,13 @@ class OpenAIAdapter @Inject constructor(
     var reasoningSummaryEnabled: Boolean = true
     /** ChatGPT 订阅：未指定推理档位时仍按 Codex 请求形态发送 `reasoning.summary="auto"`（仅推理模型）。 */
     var forceReasoningSummaryOnOmit: Boolean = false
-    /** 是否在 Responses 请求里发送 prompt_cache_key；账号订阅渠道与 RikkaHub 一致开启。 */
+    /** 是否在 Responses 请求里发送 prompt_cache_key；账号订阅渠道开启。 */
     var promptCacheKeyEnabled: Boolean = true
-    /** ChatGPT 订阅：会话 ID 额外写入 `session-id` 请求头（对齐 RikkaHub ChatGPTProvider）。 */
+    /** ChatGPT 订阅：会话 ID 额外写入 `session-id` 请求头。 */
     var chatgptSessionHeaderEnabled: Boolean = false
-    /** Grok 订阅：会话 ID 额外写入 `x-grok-conv-id` 请求头（对齐 RikkaHub GrokProvider）。 */
+    /** Grok 订阅：会话 ID 额外写入 `x-grok-conv-id` 请求头。 */
     var grokConvIdHeaderEnabled: Boolean = false
-    /** Grok 订阅：reasoning.effort 按 RikkaHub grokEffort 规则映射（含 grok-4.20 与 xhigh 特例）。 */
+    /** Grok 订阅：reasoning.effort 按档位规则映射（含 grok-4.20 与 xhigh 特例）。 */
     var grokReasoningMappingEnabled: Boolean = false
     /** 每次请求前执行（用于订阅 token 过期时刷新并更新 apiKey/customHeaders）。 */
     var prepareRequest: (suspend () -> Unit)? = null
@@ -127,7 +127,7 @@ class OpenAIAdapter @Inject constructor(
 
     private fun extraHeaders(): Map<String, String> =
         resolveCustomHeaders(customHeaders, logSessionId, apiKey).toMutableMap().apply {
-            // 与 RikkaHub endpoint.configureRequest 一致：在账号鉴权头之后再写会话头并覆盖同名用户头。
+            // 在账号鉴权头之后再写会话头，并覆盖同名用户头。
             if (chatgptSessionHeaderEnabled) logSessionId?.let { put("session-id", it) }
             if (grokConvIdHeaderEnabled) logSessionId?.let { put("x-grok-conv-id", it) }
         }
@@ -281,7 +281,7 @@ class OpenAIAdapter @Inject constructor(
     private val grokModelsWithoutReasoningEffort = Regex("""^grok-4\.20(-\d{4})?-(non-)?reasoning$""")
 
     /**
-     * 与 RikkaHub GrokProvider.grokEffort 一致：
+     * 档位映射规则：
      * - grok-4.20 的推理/非推理模型带任何 effort 都会报参数错误，直接不发；
      * - AUTO/未知/未设置不发；
      * - OFF 发 `none`；

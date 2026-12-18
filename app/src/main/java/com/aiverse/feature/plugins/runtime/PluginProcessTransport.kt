@@ -114,7 +114,7 @@ class PluginProcessTransport(
         if (closed) throw PluginProcessException("PLUGIN_CLOSED", "[$pluginId] 运行时已关闭")
         FileLogger.i(TAG, "[$pluginId] 启动插件进程: $program ${programArgs.joinToString(" ")}")
         val p = try {
-            // 与 aicode 对齐：插件进程跑在自己的容器内安装目录（workingDir 是容器内路径，由
+            // 插件进程跑在自己的容器内安装目录（workingDir 是容器内路径，由
             // PluginRuntimeManager.containerDir 提供），不绑定工作区（projectPath=null），
             // 避免 proot 把宿主目录绑到 /root/workspace 并在那里启动，导致读不到插件自身的
             // `node_modules` / 脚本而启动即退出。进程保活依赖 stdin 保持打开（这里不重定向 stdin），

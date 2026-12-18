@@ -13,7 +13,7 @@ import javax.inject.Singleton
  *
  * TODO(适配): [PluginManager] 在此引用的是 AiVerse 同包下的同名类。现有旧 PluginManager（QuickJS
  * 脚本插件）没有 activeSkills()/allSkills()/activeAgents()/allAgents()/revision 这些成员，需要由 P2
- * 提供基于贡献清单的新 PluginManager（或扩展旧类补齐这些 API）才能编译；本文件按 aicode 原结构写好
+ * 提供基于贡献清单的新 PluginManager（或扩展旧类补齐这些 API）才能编译；本文件按现有结构写好
  * 类型引用，方法缺失的编译问题待 P2 落地后自然消除。
  */
 @Singleton

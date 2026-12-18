@@ -246,7 +246,7 @@ class PluginChatService @Inject constructor(
     /**
      * 插件向用户发起原生结构化问答（`host.sessions.requestQuestion`）。
      *
-     * 协议与上游 #89 对齐：`requestId` 幂等、`questions` 支持一次多问、`timeoutMs` 超时、
+     * 协议约定：`requestId` 幂等、`questions` 支持一次多问、`timeoutMs` 超时、
      * 结果按 `status`（answered / cancelled / dismissed / timeout）返回，不向插件抛 reject。
      * 卡片复用模型侧同一套 [AskUserQuestionManager] 与面板，因此天然按会话过滤、队首回填。
      */

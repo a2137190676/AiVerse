@@ -83,10 +83,7 @@ import com.aiverse.feature.agent.domain.provider.applySubscriptionConfig
  * 流式采用 start / read / cancel 的拉取式协议：请求体只经一次 JSON-RPC，
  * 事件在宿主缓冲后由插件按 cursor 批量读取，避免逐 token 跨进程调用。
  *
- * 由 AiCode（`com.aicode.feature.plugin.runtime.PluginModelService`）移植。
- *
- * 适配说明：AiCode 用一个共享的 `ProviderInstanceFactory` 装配 provider；AiVerse 没有这类工厂
- * （各调用点各自内联装配，见 `StatefulAgentWorkflow.createStandaloneProvider`），因此本类的
+ * 本类没有共享的 provider 工厂：各调用点各自内联装配（见 `StatefulAgentWorkflow.createStandaloneProvider`），因此本类的
  * [buildProvider] 复用同一批协作者内联装配，不新建宿主基础设施。
  */
 @Singleton

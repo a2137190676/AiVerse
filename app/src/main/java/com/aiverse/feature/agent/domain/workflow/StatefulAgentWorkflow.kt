@@ -1436,7 +1436,6 @@ class StatefulAgentWorkflow @Inject constructor(
     /**
      * 清掉 [fromMessageId] 及其后所有 assistant 消息的 thinking 快照。
      * 定位失败时清理全部（官方允许的变体）；thinking 文本本身保留，只去掉回传用的签名与快照。
-     * 来源：上游 AiCode 515dafd1。
      */
     private fun stripThinkingSnapshots(
         messages: List<AgentMessage>,

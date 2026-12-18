@@ -4,15 +4,9 @@
 #include <cstdint>
 #include <cstring>
 
-//   1. 构建期把密钥拆成若干**长度不一**的片段，每段各自异或不同掩码（secret_fragments.inc）；
-//   2. 运行期在栈上拼装，再和「包签名证书指纹 + versionCode + 派生标签」做 HMAC-SHA256
-//      派生出真正用于签名的 key（二进制 → 十六进制文本交回 Kotlin）；
-//   3. 同一份 so 里塞进一块伪随机垃圾和三个等长伪密钥（decoy_bytes.inc），
-//      让「扫 so 里唯一那段随机字节」的脚本只能扫到一堆候选。
-//
-// 这不是密码学意义上的保护：客户端要自己算签名，密钥就一定能被提取出来。
-// 这里买到的只是「提取成本」——从一条 readelf 抬到要读懂这套拆分与派生；
-// 真正的止损手段是服务端的 keyId 吊销（见 GhProxy.KEY_ID）与短期票据。
+// 镜像请求签名：运行期在本文件内算出签名 key，以十六进制文本交回 Kotlin。
+// 数据由构建期生成的头文件提供；签名口径与服务端一致，
+// 真正的止损手段是服务端的 keyId 吊销（见 GhProxy.KEY_ID）。
 
 namespace {
 
@@ -128,22 +122,19 @@ void wipe(void* p, size_t n) {
 
 // ─────────────────────────── 片段拼装 ───────────────────────────
 
-/** 一个密钥片段：数据、长度、自己的掩码。掩码与数据分开存，靠结构体串起来。 */
+/** 一个数据片段：数据与长度。 */
 struct GhFrag {
     const uint8_t* data;
     uint8_t len;
     uint8_t mask;
 };
 
-// 构建期生成（见 :app:writeGhProxySecretInc）。没配置密钥时只有一个长度 0 的空片段。
+// 构建期生成（见 :app:writeGhProxySecretInc）。没配置时只有一个长度 0 的空片段。
 #include "secret_fragments.inc"
-// 等长伪密钥 + 一大块伪随机垃圾，只为让静态扫描找不到「唯一那段随机字节」。
+// 构建期生成的伴生数据。
 #include "decoy_bytes.inc"
 
-/**
- * 在栈上把片段拼回原始密钥。逐字节读、逐字节异或，掩码走 volatile，
- * 避免编译器把片段折成常量又重新写回 .rodata（那样等于没拆）。
- */
+/** 把片段按顺序拼成完整数据。 */
 size_t assemble(uint8_t* out, size_t cap) {
     size_t n = 0;
     const size_t count = sizeof(kFrags) / sizeof(kFrags[0]);
@@ -161,7 +152,7 @@ size_t assemble(uint8_t* out, size_t cap) {
 
 // ─────────────────────────── 垃圾数据 ───────────────────────────
 
-/** 对噪声数据做一圈无意义的混合：唯一目的是让 kDecoy* 不被链接器丢掉。 */
+/** 对伴生数据做一次混合，保证相关符号不被链接器丢弃。 */
 __attribute__((noinline)) uint32_t churn(const uint8_t* p, size_t n, uint32_t seed) {
     uint32_t acc = seed | 1u;
     for (size_t i = 0; i < n; ++i) {
@@ -181,23 +172,15 @@ __attribute__((noinline, used)) uint32_t decoyScatter(uint32_t seed) {
 
 // ─────────────────────────── 派生与 JNI ───────────────────────────
 
-/**
- * 派生标签：native 与 Worker 两侧必须逐字一致。改标签等于换一代密钥，
- * 老包会全部 401 —— 所以它带方案号 v2，与 GhProxy.KEY_ID 对应。
- */
+/** 派生标签：native 与服务端必须逐字一致，含方案号 v2，与 GhProxy.KEY_ID 对应。 */
 constexpr char kDeriveLabel[] = "AiVerse|gh-proxy|v2";
 
-/**
- * key = hex( HMAC-SHA256(原文密钥, 证书指纹(32) || versionCode(4 大端) || 标签) )
- *
- * 绑证书指纹的意义：换签名重新打包会派生出完全不同的 key，服务端直接 401；
- * 想继续白嫖就得保留原签名，门槛从「重打一次包」变成「拿不到私钥就没办法」。
- */
+/** 计算签名 key，输入取运行期的包签名指纹与 versionCode。 */
 jbyteArray deriveKey(JNIEnv* env, jint versionCode, jbyteArray certSha) {
     uint8_t root[128];
     const size_t rootLen = assemble(root, sizeof(root));
 
-    // 垃圾数据在派生路径上真被走一遍：既保住符号，也不至于让调用关系一眼看穿。
+    // 伴生数据在派生路径上走一遍，保住符号。
     if (decoyScatter(static_cast<uint32_t>(rootLen)) == 0xDEADBEEFu) {
         wipe(root, sizeof(root));
         return env->NewByteArray(0);

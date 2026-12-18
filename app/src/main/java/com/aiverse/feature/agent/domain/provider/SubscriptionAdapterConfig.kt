@@ -9,12 +9,12 @@ import retrofit2.HttpException
 
 /**
  * 把账号订阅型（ChatGPT 订阅 / Grok 订阅）的端点与协议差异应用到 [OpenAIAdapter]。
- * 与 RikkaHub 的 ChatGPTProvider / GrokProvider / ResponseAPI 对齐：
+ * 账号订阅适配器的统一约定：
  * - ChatGPT: Codex responses 端点，必须流式、developer system role、始终 encrypted reasoning，
  *   同会话发 `prompt_cache_key` 与 `session-id` 头。
  * - Grok: xAI responses 端点，system role、不发 reasoning.summary、始终 encrypted reasoning，
  *   同会话发 `prompt_cache_key` 与 `x-grok-conv-id` 头，effort 走 grokEffort 映射。
- * - 两者都在 401 时强制刷新一次 access token 并重试一次（对应 RikkaHub AccountTokenAuthenticator）。
+ * - 两者都在 401 时强制刷新一次 access token 并重试一次。
  */
 internal fun OpenAIAdapter.applySubscriptionConfig(
     config: AIProviderConfig,
@@ -42,7 +42,7 @@ internal fun OpenAIAdapter.applySubscriptionConfig(
         customHeaders = authManager.subscriptionHeaders(fresh)
     }
     keySwitcher = { error, failedKey, triedKeys ->
-        // 与 RikkaHub 一致：只在 401 时刷新并重试一次；已尝试过第二个 token 仍 401 则直接返回失败。
+        // 只在 401 时刷新并重试一次；已尝试过第二个 token 仍 401 则直接返回失败。
         if (!error.isUnauthorized() || triedKeys.size > 1) {
             null
         } else {

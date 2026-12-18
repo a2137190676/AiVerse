@@ -359,8 +359,7 @@ class PluginRuntimeManager @Inject constructor(
             "host.permissions.request" -> hostCall { permissionService.request(pluginId, params) }
             "host.permissions.cancel" -> hostCall { permissionService.cancel(pluginId, params) }
             "host.askUser.pick" -> hostCall { chatService.askPick(pluginId, params) }
-            // 上游 #89 的外部会话方法名：与我们的 sessionSource.* 同义，这里保留别名，
-            // 让照上游文档写的插件直接可用。
+            // 外部会话方法名：与 sessionSource.* 同义，保留别名以便照文档写的插件直接可用。
             "host.sessions.upsert" -> hostCall { sessionSourceHostService.setSessions(pluginId, params) }
             "host.sessions.replaceAll" -> hostCall { sessionSourceHostService.setSessions(pluginId, params) }
             "host.sessions.remove" -> hostCall { sessionSourceHostService.removeSessions(pluginId, params) }
@@ -546,7 +545,7 @@ class PluginRuntimeManager @Inject constructor(
         val timeoutSeconds = (params["timeout"] as? JsonPrimitive)?.longOrNull
             ?: PluginHostPaths.DEFAULT_BASH_TIMEOUT_SECONDS
         val timeoutMs = timeoutSeconds.coerceIn(1L, PluginHostPaths.MAX_BASH_TIMEOUT_SECONDS) * 1000L
-        // 插件路径不走 AI 工具链的限幅：输出原样返回，只在硬上限处截断（移植上游 dd29cbec）。
+        // 插件路径不走 AI 工具链的限幅：输出原样返回，只在硬上限处截断。
         val result = commandEngine.runCommandSyncUnbounded(command, workspaceRepository.currentPath(), timeoutMs)
         return buildJsonObject {
             put("output", result.output)

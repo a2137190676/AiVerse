@@ -888,7 +888,7 @@ internal interface SubscriptionQuotaEntryPoint {
 
 /**
  * 订阅型提供商分组标题右侧的用量仪表盘：DashboardSpeed02 图标 + 各时间窗口已用百分比
- * （如「1w 12% · 5h 0%」），与 RikkaHub 的 ProviderQuotaText 同口径。
+ * （如「1w 12% · 5h 0%」）。
  */
 @Composable
 private fun ProviderSubscriptionQuotaTrailing(provider: AIProviderConfig) {

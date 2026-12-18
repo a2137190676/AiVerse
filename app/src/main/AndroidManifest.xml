@@ -147,7 +147,7 @@
             android:foregroundServiceType="dataSync" />
 
         <!-- 账号订阅 OAuth 回调保活：ChatGPT 登录使用 127.0.0.1:1455 本地回调，
-             浏览器授权期间保持进程前台，避免后台冻结导致回调无法响应（对齐 RikkaHub）。 -->
+             浏览器授权期间保持进程前台，避免后台冻结导致回调无法响应。 -->
         <service
             android:name=".feature.settings.data.auth.SubscriptionOAuthService"
             android:enabled="true"
