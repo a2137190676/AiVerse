@@ -45,6 +45,8 @@ class GeminiAdapter @Inject constructor(
     override var firstByteTimeoutMs: Long = FIRST_BYTE_TIMEOUT_MS
     override var streamIdleTimeoutMs: Long = 0L
     override var maxNetworkRetries: Int = MAX_NETWORK_RETRIES
+    override var retryBaseDelayMs: Long = DEFAULT_RETRY_BASE_DELAY_MS
+    override var retryMaxDelayMs: Long = DEFAULT_RETRY_MAX_DELAY_MS
 
     /** 自定义请求头：占位符替换后写出，完全覆盖同名默认头。 */
     override var customHeaders: Map<String, String> = emptyMap()
@@ -114,6 +116,8 @@ class GeminiAdapter @Inject constructor(
         val response = try {
             retryStaircase(
                 maxRetries = maxNetworkRetries,
+                baseDelayMs = retryBaseDelayMs,
+                maxDelayMs = retryMaxDelayMs,
                 onKeyFailure = { e, _ -> switchKeyOnFailure(e, triedKeys) != null }
             ) {
                 api.generateContent(url = url, apiKey = apiKey, extraHeaders = extraHeaders(), request = request)
@@ -251,6 +255,8 @@ class GeminiAdapter @Inject constructor(
             val triedKeys = mutableSetOf(apiKey)
             streamWithStaircaseRetry(
                 maxRetries = maxNetworkRetries,
+                baseDelayMs = retryBaseDelayMs,
+                maxDelayMs = retryMaxDelayMs,
                 onKeyFailure = { e, canRetry ->
                     val outcome = switchKeyOnFailure(e, triedKeys)
                     if (outcome != null && canRetry) {
@@ -452,6 +458,8 @@ class GeminiAdapter @Inject constructor(
         val response = try {
             retryStaircase(
                 maxRetries = maxNetworkRetries,
+                baseDelayMs = retryBaseDelayMs,
+                maxDelayMs = retryMaxDelayMs,
                 onKeyFailure = { e, _ -> switchKeyOnFailure(e, triedKeys) != null }
             ) {
                 api.createInteraction(url = url, apiKey = apiKey, extraHeaders = extraHeaders(), request = request)
@@ -510,6 +518,8 @@ class GeminiAdapter @Inject constructor(
             val triedKeys = mutableSetOf(apiKey)
             streamWithStaircaseRetry(
                 maxRetries = maxNetworkRetries,
+                baseDelayMs = retryBaseDelayMs,
+                maxDelayMs = retryMaxDelayMs,
                 onKeyFailure = { e, canRetry ->
                     val outcome = switchKeyOnFailure(e, triedKeys)
                     if (outcome != null && canRetry) {

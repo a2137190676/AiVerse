@@ -213,6 +213,8 @@ class PluginRemoteRunManager @Inject constructor(
         provider.firstByteTimeoutMs = generalSettingsRepository.firstByteTimeoutMs()
         provider.streamIdleTimeoutMs = generalSettingsRepository.streamIdleTimeoutMs()
         provider.maxNetworkRetries = generalSettingsRepository.maxNetworkRetries()
+        provider.retryBaseDelayMs = generalSettingsRepository.retryBaseDelayMs().toLong()
+        provider.retryMaxDelayMs = generalSettingsRepository.retryMaxDelayMs().toLong()
         if (config.type.isSubscription) {
             (provider as OpenAIAdapter).applySubscriptionConfig(config, subscriptionAuthManager)
         }

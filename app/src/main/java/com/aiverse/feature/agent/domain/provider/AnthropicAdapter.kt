@@ -54,6 +54,8 @@ class AnthropicAdapter @Inject constructor(
     override var firstByteTimeoutMs: Long = FIRST_BYTE_TIMEOUT_MS
     override var streamIdleTimeoutMs: Long = 0L
     override var maxNetworkRetries: Int = MAX_NETWORK_RETRIES
+    override var retryBaseDelayMs: Long = DEFAULT_RETRY_BASE_DELAY_MS
+    override var retryMaxDelayMs: Long = DEFAULT_RETRY_MAX_DELAY_MS
 
     /** 是否启用显式缓存断点（cache_control）。默认开启；第三方兼容网关严格校验未知字段时由设置项关闭。 */
     var cacheBreakpointsEnabled: Boolean = true
@@ -124,6 +126,8 @@ class AnthropicAdapter @Inject constructor(
         val response = try {
             retryStaircase(
                 maxRetries = maxNetworkRetries,
+                baseDelayMs = retryBaseDelayMs,
+                maxDelayMs = retryMaxDelayMs,
                 onKeyFailure = { e, _ -> switchKeyOnFailure(e, triedKeys) != null }
             ) {
                 api.createMessage(url = url, apiKey = apiKey, extraHeaders = extraHeaders(), request = request)
@@ -230,6 +234,8 @@ class AnthropicAdapter @Inject constructor(
         try {
             streamWithStaircaseRetry(
                 maxRetries = maxNetworkRetries,
+                baseDelayMs = retryBaseDelayMs,
+                maxDelayMs = retryMaxDelayMs,
                 onKeyFailure = { e, canRetry ->
                     // 签名校验失败与 Key 无关：换 Key 只会把同一份历史发到另一套上游，直接交给上层清理后重试。
                     if (canRetry) e.asThinkingSignatureInvalid(converted.sourceIds)?.let { throw it }

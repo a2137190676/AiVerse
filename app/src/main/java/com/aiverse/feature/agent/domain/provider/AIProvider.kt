@@ -234,6 +234,12 @@ interface AIProvider {
      */
     var maxNetworkRetries: Int
 
+    /** 重试退避的基础延迟（毫秒），调用前由工作流按「偏好设置 → 网络」写入。 */
+    var retryBaseDelayMs: Long
+
+    /** 重试退避的最大延迟（毫秒），调用前由工作流按「偏好设置 → 网络」写入。 */
+    var retryMaxDelayMs: Long
+
     /**
      * 单轮补全。[tools] 会以提供商的 function-calling 格式真正发给模型，
      * 模型若决定调用工具，结果会出现在返回的 [AIResponse.toolCalls] 中。

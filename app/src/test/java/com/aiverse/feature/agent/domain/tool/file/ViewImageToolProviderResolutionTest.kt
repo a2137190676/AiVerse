@@ -126,6 +126,8 @@ class ViewImageToolProviderResolutionTest {
         coEvery { generalSettingsRepository.firstByteTimeoutMs() } returns 10_000L
         coEvery { generalSettingsRepository.streamIdleTimeoutMs() } returns 5_000L
         coEvery { generalSettingsRepository.maxNetworkRetries() } returns 2
+        coEvery { generalSettingsRepository.retryBaseDelayMs() } returns 500
+        coEvery { generalSettingsRepository.retryMaxDelayMs() } returns 10_000
     }
 
     /** 无识图专用配置、无会话绑定，落到全局默认模型。 */

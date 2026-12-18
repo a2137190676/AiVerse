@@ -291,6 +291,12 @@
     <string name="settings_max_network_retries_desc">网络失败后的指数退避重试次数</string>
     <string name="settings_retries_count">%1$d 次</string>
     <string name="settings_retries_input_hint">填 0 表示不重试</string>
+    <string name="settings_retry_base_delay">重试基础延迟</string>
+    <string name="settings_retry_base_delay_desc">首次重试前的等待时间</string>
+    <string name="settings_retry_max_delay">重试最大延迟</string>
+    <string name="settings_retry_max_delay_desc">单次重试等待时间上限</string>
+    <string name="settings_retry_delay_ms_value">%1$d 毫秒</string>
+    <string name="settings_retry_delay_input_hint">毫秒，范围 1-60000</string>
     <string name="settings_general_subagent">子代理</string>
     <string name="settings_subagent_max_running">并发上限</string>
     <string name="settings_subagent_max_running_desc">同时运行的子代理数量上限</string>

@@ -350,6 +350,8 @@ fun SettingsScreen(
     val firstByteTimeoutSec by viewModel.firstByteTimeoutSec.collectAsStateWithLifecycle()
     val streamIdleTimeoutSec by viewModel.streamIdleTimeoutSec.collectAsStateWithLifecycle()
     val maxNetworkRetries by viewModel.maxNetworkRetries.collectAsStateWithLifecycle()
+    val retryBaseDelayMs by viewModel.retryBaseDelayMs.collectAsStateWithLifecycle()
+    val retryMaxDelayMs by viewModel.retryMaxDelayMs.collectAsStateWithLifecycle()
     val maxSubagentRunning by viewModel.maxSubagentRunning.collectAsStateWithLifecycle()
     val enterToSend by viewModel.enterToSend.collectAsStateWithLifecycle()
     val pasteImageDirectUpload by viewModel.pasteImageDirectUpload.collectAsStateWithLifecycle()
@@ -1682,6 +1684,10 @@ fun SettingsScreen(
                     onSetStreamIdleTimeoutSec = { viewModel.setStreamIdleTimeoutSec(it) },
                     maxNetworkRetries = maxNetworkRetries,
                     onSetMaxNetworkRetries = { viewModel.setMaxNetworkRetries(it) },
+                    retryBaseDelayMs = retryBaseDelayMs,
+                    onSetRetryBaseDelayMs = { viewModel.setRetryBaseDelayMs(it) },
+                    retryMaxDelayMs = retryMaxDelayMs,
+                    onSetRetryMaxDelayMs = { viewModel.setRetryMaxDelayMs(it) },
                     maxSubagentRunning = maxSubagentRunning,
                     onSetMaxSubagentRunning = { viewModel.setMaxSubagentRunning(it) },
                     enterToSend = enterToSend,

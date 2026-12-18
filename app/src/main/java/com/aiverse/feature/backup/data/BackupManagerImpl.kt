@@ -447,6 +447,8 @@ class BackupManagerImpl @Inject constructor(
         firstByteTimeoutSec = if (options.appSettings) generalSettingsRepository.firstByteTimeoutSecSnapshot() else 300,
         streamIdleTimeoutSec = if (options.appSettings) generalSettingsRepository.streamIdleTimeoutSecSnapshot() else 0,
         maxNetworkRetries = if (options.appSettings) generalSettingsRepository.maxNetworkRetriesSnapshot() else 6,
+        retryBaseDelayMs = if (options.appSettings) generalSettingsRepository.retryBaseDelayMsSnapshot() else 500,
+        retryMaxDelayMs = if (options.appSettings) generalSettingsRepository.retryMaxDelayMsSnapshot() else 10_000,
         subAgentMaxRunning = if (options.appSettings) generalSettingsRepository.maxSubagentRunningSnapshot()
             else GeneralSettingsRepository.DEFAULT_MAX_SUBAGENT_RUNNING,
         enterToSend = if (options.appSettings) generalSettingsRepository.enterToSendSnapshot() else false,
@@ -1116,6 +1118,9 @@ class BackupManagerImpl @Inject constructor(
             generalSettingsRepository.restoreFirstByteTimeoutSec(meta.firstByteTimeoutSec)
             generalSettingsRepository.restoreStreamIdleTimeoutSec(meta.streamIdleTimeoutSec)
             generalSettingsRepository.restoreMaxNetworkRetries(meta.maxNetworkRetries)
+            generalSettingsRepository.restoreRetryBaseDelayMs(meta.retryBaseDelayMs)
+            generalSettingsRepository.restoreRetryMaxDelayMs(meta.retryMaxDelayMs)
+            generalSettingsRepository.normalizeRetryDelays()
             generalSettingsRepository.restoreSubAgentMaxRunning(meta.subAgentMaxRunning)
             generalSettingsRepository.restoreEnterToSend(meta.enterToSend)
             generalSettingsRepository.restoreCompactionThresholdPercent(meta.compactionThresholdPercent)
