@@ -76,6 +76,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -131,7 +133,11 @@ sealed interface PluginImportState {
         val officialSource: Boolean = false
     ) : PluginImportState
 
-    data class Failed(val errors: List<PluginError>) : PluginImportState
+    data class Failed(
+        val errors: List<PluginError>,
+        /** 协议直链导入时用于覆盖通用错误文案（如下载失败）。 */
+        @androidx.annotation.StringRes val messageRes: Int? = null
+    ) : PluginImportState
 }
 
 /** 依赖准备的界面状态；按插件 ID 隔离。 */
@@ -394,6 +400,10 @@ class PluginsViewModel @Inject constructor(
     private val _importState = MutableStateFlow<PluginImportState>(PluginImportState.Idle)
     val importState: StateFlow<PluginImportState> = _importState.asStateFlow()
 
+    /** 一次安装成功事件（pluginId），供协议导入页在成功后跳转插件列表。 */
+    private val _pluginInstalledEvents = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val pluginInstalledEvents: SharedFlow<String> = _pluginInstalledEvents.asSharedFlow()
+
     /** 已安装插件导出结果：成功给打包好的 zip 文件（供界面层 FileProvider 分享），失败给原因。 */
     private val _exportResult = MutableSharedFlow<Result<File>>(extraBufferCapacity = 1)
     val exportResult: SharedFlow<Result<File>> = _exportResult.asSharedFlow()
@@ -497,6 +507,82 @@ class PluginsViewModel @Inject constructor(
         }
     }
 
+    /**
+     * 协议直链导入（`aiverse://plugin?url=`）：下载 zip 到 cache 后走统一预览校验。
+     * 下载失败与包解析失败分别映射错误，供导入页展示并保留右上角安装按钮。
+     */
+    fun importFromUrl(url: String) {
+        if (_importState.value !is PluginImportState.Idle && _importState.value !is PluginImportState.Failed) return
+        if (url.isBlank()) {
+            _importState.value = PluginImportState.Failed(
+                errors = emptyList(),
+                messageRes = R.string.plugin_import_link_invalid
+            )
+            return
+        }
+        _importState.value = PluginImportState.Reading
+        viewModelScope.launch(Dispatchers.IO) {
+            val file = runCatching { downloadPluginZipToCache(url) }.getOrElse { e ->
+                FileLogger.w(TAG, "通过链接下载插件包失败: $url", e)
+                _importState.value = PluginImportState.Failed(
+                    errors = emptyList(),
+                    messageRes = R.string.plugin_import_download_failed
+                )
+                return@launch
+            }
+            val result = try {
+                file.inputStream().use { manager.preview(it) }
+            } catch (e: Exception) {
+                FileLogger.w(TAG, "读取通过链接下载的插件包失败", e)
+                PluginPreviewResult.Failed(listOf(PluginError(PluginErrorCode.ARCHIVE_UNREADABLE)))
+            } finally {
+                file.delete()
+            }
+            _importState.value = when (result) {
+                is PluginPreviewResult.Ready -> PluginImportState.Preview(preview = result.preview)
+                is PluginPreviewResult.Failed -> PluginImportState.Failed(
+                    errors = result.errors,
+                    messageRes = R.string.plugin_import_failed
+                )
+            }
+        }
+    }
+
+    /** 把远程 zip 下到 cacheDir/import/；跟随一次重定向，供协议直链导入使用。 */
+    private fun downloadPluginZipToCache(url: String): File {
+        val dir = File(context.cacheDir, "import").apply { mkdirs() }
+        val out = File(dir, "plugin-import-${System.currentTimeMillis()}.zip")
+        var connection: HttpURLConnection? = null
+        try {
+            var target = url
+            repeat(2) {
+                val conn = URL(target).openConnection() as HttpURLConnection
+                conn.instanceFollowRedirects = false
+                conn.connectTimeout = 10_000
+                conn.readTimeout = 30_000
+                connection = conn
+                val code = conn.responseCode
+                if (code in 300..399) {
+                    val location = conn.getHeaderField("Location") ?: error("重定向缺少 Location")
+                    target = location
+                    conn.disconnect()
+                    return@repeat
+                }
+                if (code !in 200..299) error("下载失败 HTTP $code")
+                conn.inputStream.use { input ->
+                    out.outputStream().use { output -> input.copyTo(output) }
+                }
+                return out
+            }
+            error("重定向次数过多")
+        } catch (e: Exception) {
+            out.delete()
+            throw e
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
     fun confirmInstall() {
         val state = _importState.value as? PluginImportState.Preview ?: return
         if (state.installing) return
@@ -520,6 +606,7 @@ class PluginsViewModel @Inject constructor(
                         refreshDevProjects()
                     }
                     _importState.value = PluginImportState.Idle
+                    _pluginInstalledEvents.tryEmit(result.pluginId)
                 }
                 is PluginInstallResult.Failed -> _importState.update { current ->
                     (current as? PluginImportState.Preview)?.copy(installing = false, error = result.error) ?: current
