@@ -106,16 +106,25 @@ internal fun BoxScope.ChatMessageJumper(
     // 动画继续朝那个错位的下标滚，落点就停在半路。key 不会漂。
     // 动画结束再校验一次落点，对不上就用 scrollToItem 瞬时钉到位（用户中途打断时
     // animateScrollToItem 会抛取消异常，不会走到这里，不会和用户手势抢）。
+    //
+    // 只有目标当前就在视口里才做动画：animateScrollToItem 要滚过中间的内容，
+    // 目标在一条超长回复（拆块后单块可能几屏高）另一侧时要一段段挪过去，
+    // 表现为「先在这条长消息里慢慢挪一两秒才落到目标」。导航按钮要的是“一步到位”，
+    // 所以目标不在屏上时直接用 scrollToItem 瞬时定位，和「跳到最上方/最下方」一致。
     suspend fun scrollToKey(key: String) {
         repeat(MESSAGE_JUMPER_MAX_ATTEMPTS) { attempt ->
-            val index = latestItems.value.indexOfFirst { it.key == key }
+            val list = latestItems.value
+            val index = list.indexOfFirst { it.key == key }
             if (index < 0) return
-            if (attempt == 0) {
+            val visible = state.layoutInfo.visibleItemsInfo
+            val onScreen = visible.isNotEmpty() &&
+                index >= visible.first().index && index <= visible.last().index
+            if (attempt == 0 && onScreen) {
                 state.animateScrollToItem(index)
             } else {
                 state.scrollToItem(index)
             }
-            val landed = latestItems.value.getOrNull(state.firstVisibleItemIndex)?.key
+            val landed = list.getOrNull(state.firstVisibleItemIndex)?.key
             if (landed == key) return
         }
     }
