@@ -227,6 +227,8 @@ internal fun ChatInputBar(
     onUploadImage: () -> Unit,
     onTakePhoto: () -> Unit,
     onUploadCanvas: () -> Unit = {},
+    /** 粘贴内容超过阈值（issue #710）：交由宿主落盘为 txt 附件，输入框不承载大段文本。 */
+    onPasteLargeText: (String) -> Unit = {},
     slashCommands: List<SlashCommand> = emptyList(),
     fileMentionState: FileMentionState = FileMentionState.Idle,
     onFileMentionOpen: () -> Unit = {},
@@ -747,8 +749,13 @@ internal fun ChatInputBar(
                         TextField(
                             value = inputFieldValue,
                             onValueChange = { new ->
-                                inputFieldValue = new
-                                onValueChange(new.text)
+                                val pasted = largePastedFragment(inputFieldValue.text, new.text)
+                                if (pasted != null) {
+                                    onPasteLargeText(pasted)
+                                } else {
+                                    inputFieldValue = new
+                                    onValueChange(new.text)
+                                }
                             },
                             textStyle = MaterialTheme.typography.bodyLarge.copy(
                                 fontSize = LocalInputFontSizeSp.current.sp
@@ -1377,6 +1384,7 @@ internal fun ChatInputBar(
         FullScreenInputDialog(
             value = value,
             onValueChange = onValueChange,
+            onPasteLargeText = onPasteLargeText,
             placeholder = stringResource(if (isBusy) R.string.chat_queue_hint else R.string.chat_input_placeholder),
             onPasteImageFromMenu = onPasteImageFromMenu,
             hasImageAttachment = hasImageAttachment,
@@ -1393,6 +1401,7 @@ internal fun ChatInputBar(
 private fun FullScreenInputDialog(
     value: String,
     onValueChange: (String) -> Unit,
+    onPasteLargeText: (String) -> Unit = {},
     placeholder: String,
     onPasteImageFromMenu: () -> Unit = {},
     hasImageAttachment: Boolean = false,
@@ -1493,7 +1502,10 @@ private fun FullScreenInputDialog(
                 ) {
                     TextField(
                         value = value,
-                        onValueChange = onValueChange,
+                        onValueChange = { newText ->
+                            val pasted = largePastedFragment(value, newText)
+                            if (pasted != null) onPasteLargeText(pasted) else onValueChange(newText)
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)

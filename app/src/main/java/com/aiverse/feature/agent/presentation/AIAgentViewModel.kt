@@ -248,6 +248,8 @@ data class UserQuestionDraft(
     val expanded: Boolean = true
 )
 
+private const val DRAFT_PERSIST_DEBOUNCE_MS = 400L
+
 @HiltViewModel
 class AIAgentViewModel @Inject constructor(
     private val agentWorkflow: AgentWorkflow,
@@ -327,6 +329,7 @@ class AIAgentViewModel @Inject constructor(
     }
 
     override fun onCleared() {
+        flushPendingDraftPersists()
         agentRunManager.setSelectedLocalSession(streamingAssistantOwner, null)
         super.onCleared()
     }
@@ -443,6 +446,36 @@ class AIAgentViewModel @Inject constructor(
             (v as? String)?.takeIf { it.isNotEmpty() }?.let { k to it }
         }.toMap()
     )
+    /** 草稿落盘防抖：逐字输入只合并写一次磁盘，避免每次按键都整段写入 SharedPreferences（issue #710）。 */
+    private val pendingDraftPersists = mutableMapOf<String, String?>()
+    private var draftPersistJob: Job? = null
+
+    private fun scheduleDraftPersist(id: String, text: String?) {
+        pendingDraftPersists[id] = text
+        draftPersistJob?.cancel()
+        draftPersistJob = viewModelScope.launch {
+            delay(DRAFT_PERSIST_DEBOUNCE_MS)
+            flushPendingDraftPersists()
+        }
+    }
+
+    private fun flushPendingDraftPersists() {
+        if (pendingDraftPersists.isEmpty()) return
+        val writes = pendingDraftPersists.toMap()
+        pendingDraftPersists.clear()
+        val editor = draftPrefs.edit()
+        writes.forEach { (id, text) ->
+            if (text.isNullOrEmpty()) editor.remove(id) else editor.putString(id, text)
+        }
+        editor.apply()
+    }
+
+    private fun persistDraftNow(id: String, text: String?) {
+        pendingDraftPersists.remove(id)
+        val editor = draftPrefs.edit()
+        if (text.isNullOrEmpty()) editor.remove(id) else editor.putString(id, text)
+        editor.apply()
+    }
     val inputDraft: StateFlow<String> = _currentSessionId
         .flatMapLatest { id ->
             if (id == null) flowOf("") else _inputDrafts.map { it[id].orEmpty() }
@@ -462,21 +495,19 @@ class AIAgentViewModel @Inject constructor(
 
     /** 指定会话的草稿写入：优化输入在 A 启动后切到 B，增量仍必须回填 A，不能串到 B。 */
     private fun updateInputDraftFor(id: String, text: String) {
-        val editor = draftPrefs.edit()
         if (text.isEmpty()) {
             _inputDrafts.value = _inputDrafts.value - id
-            editor.remove(id)
+            scheduleDraftPersist(id, null)
         } else {
             _inputDrafts.value = _inputDrafts.value + (id to text)
-            editor.putString(id, text)
+            scheduleDraftPersist(id, text)
         }
-        editor.apply()
     }
 
     fun clearInputDraft() {
         val id = _currentSessionId.value ?: return
         _inputDrafts.value = _inputDrafts.value - id
-        draftPrefs.edit().remove(id).apply()
+        persistDraftNow(id, null)
     }
 
     /**
@@ -3584,7 +3615,7 @@ class AIAgentViewModel @Inject constructor(
     private fun clearSessionRuntimeState(sessionId: String) {
         agentRunManager.clearSessionRuntimeState(sessionId)
         _inputDrafts.value = _inputDrafts.value - sessionId
-        draftPrefs.edit().remove(sessionId).apply()
+        persistDraftNow(sessionId, null)
     }
 
     /** 新建会话；工作区里已有空会话时直接切过去复用（当前会话为空则优先），避免堆积空会话。 */

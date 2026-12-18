@@ -1554,6 +1554,7 @@
     <string name="chat_paste_image_sheet_title">Send to current chat</string>
     <string name="chat_paste_image_send">Send</string>
     <string name="chat_paste_image_failed">Failed to read clipboard image</string>
+    <string name="chat_pasted_text_as_attachment">Large text saved as a text attachment</string>
 
     <!-- Session Management (settings secondary page) -->
     <string name="settings_session_management_title">Session Management</string>
