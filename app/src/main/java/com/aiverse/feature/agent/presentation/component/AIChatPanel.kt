@@ -1712,6 +1712,29 @@ fun AIChatPanel(
         }
     }
 
+    /** 粘贴大段文本（issue #710）：写入 txt 附件加入待发送列表，不进入输入框状态。 */
+    fun handlePastedLargeText(text: String) {
+        if (text.isEmpty()) return
+        if (projectRoot.isBlank()) {
+            Toast.makeText(context, emptyWorkspaceMessage(context), Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!hasAttachmentSlots(pendingAttachments.size)) {
+            Toast.makeText(context, maxAttachmentMessage(context, MAX_PENDING_ATTACHMENTS), Toast.LENGTH_SHORT).show()
+            return
+        }
+        scope.launch {
+            runCatching { savePastedTextAttachment(text, viewModel.fileAccess) }
+                .onSuccess { attachment ->
+                    viewModel.addPendingAttachment(attachment)
+                    Toast.makeText(context, context.getString(R.string.chat_pasted_text_as_attachment), Toast.LENGTH_SHORT).show()
+                }
+                .onFailure {
+                    Toast.makeText(context, uploadFallbackError(context), Toast.LENGTH_LONG).show()
+                }
+        }
+    }
+
     /** 关闭粘贴确认抽屉：未发送，落盘文件全部清理（容器侧 + 宿主副本）。 */
     fun dismissPasteSheet() {
         showPasteSheet = false
@@ -2924,6 +2947,7 @@ fun AIChatPanel(
                 },
                 onTakePhoto = ::takePhoto,
                 onUploadCanvas = { showSketchCanvas = true },
+                onPasteLargeText = { handlePastedLargeText(it) },
                 slashCommands = slashCommands,
                 fileMentionState = fileMentionState,
                 onFileMentionOpen = viewModel::requestFileMention,

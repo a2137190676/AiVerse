@@ -101,6 +101,36 @@ internal fun UploadedWorkspaceFile.toPendingAttachment(): PendingUploadAttachmen
  * 附件去重键：图片按下采样后的内容（base64）比对；普通文件按文件名 + 大小 + MIME 比对。
  * 用于拦截同一张图/同一个文件被重复粘贴、重复选入待发送列表（issue #448）。
  */
+/**
+ * 从一次文本变化中提取被插入的大段内容（issue #710）。
+ *
+ * 用公共前缀/后缀把输入前后的文本对齐，中间差异即本次插入/替换的片段；普通逐字输入
+ * 只有 1 个字符直接返回 null。粘贴片段达到 [LARGE_PASTE_TEXT_LINES] 行时返回该片段，
+ * 交由宿主落盘成「粘贴的文本.txt」附件，避免大段文本进入输入框状态触发卡顿与崩溃。
+ */
+internal fun largePastedFragment(
+    oldText: String,
+    newText: String,
+    maxLines: Int = LARGE_PASTE_TEXT_LINES
+): String? {
+    val prefixMax = minOf(oldText.length, newText.length)
+    var prefix = 0
+    while (prefix < prefixMax && oldText[prefix] == newText[prefix]) prefix++
+    var suffix = 0
+    while (
+        suffix < oldText.length - prefix &&
+        suffix < newText.length - prefix &&
+        oldText[oldText.length - 1 - suffix] == newText[newText.length - 1 - suffix]
+    ) suffix++
+    val end = newText.length - suffix
+    if (end <= prefix) return null
+    val inserted = newText.substring(prefix, end)
+    val lineCount = inserted.count { it == '\n' } + 1
+    return inserted.takeIf { lineCount >= maxLines }
+}
+
+internal const val LARGE_PASTE_TEXT_LINES = 600
+
 internal fun PendingUploadAttachment.dedupKey(): String {
     val imageData = image?.base64Data
     if (!imageData.isNullOrEmpty()) return "img:$imageData"
@@ -400,6 +430,30 @@ internal suspend fun saveSketchAttachment(
         mimeType = "image/png",
         sizeBytes = rawBytes.size.toLong(),
         image = image
+    )
+}
+
+/**
+ * 把粘贴的大段纯文本落盘为 txt 附件（issue #710）：复用附件目录与 FileAccessProvider，
+ * 本地直写、远程 SSH 走同一接口，返回可直接加入待发送列表的附件。
+ */
+internal suspend fun savePastedTextAttachment(
+    text: String,
+    fileAccess: FileAccessProvider
+): PendingUploadAttachment = withContext(Dispatchers.IO) {
+    val attachmentsDir = "${WorkspacePathMapper.CONTAINER_ROOT}/.aiverse/attachments"
+    val fileName = uniqueUploadName(fileAccess, attachmentsDir, "粘贴的文本.txt")
+    val containerPath = "$attachmentsDir/$fileName"
+    val bytes = text.toByteArray(Charsets.UTF_8)
+    fileAccess.writeBytes(containerPath, bytes, overwrite = true)
+    val localFile = fileAccess.copyToLocal(containerPath)
+    PendingUploadAttachment(
+        fileName = fileName,
+        containerPath = containerPath,
+        localPath = localFile.absolutePath,
+        mimeType = "text/plain",
+        sizeBytes = bytes.size.toLong(),
+        image = null
     )
 }
 

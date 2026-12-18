@@ -1680,6 +1680,7 @@
     <string name="chat_paste_image_sheet_title">发送到当前聊天</string>
     <string name="chat_paste_image_send">发送</string>
     <string name="chat_paste_image_failed">读取剪贴板图片失败</string>
+    <string name="chat_pasted_text_as_attachment">大段文本已转为文本附件</string>
 
     <!-- Chat Input Bar -->
     <string name="chat_input_placeholder">输入消息，与 AI 对话…</string>
