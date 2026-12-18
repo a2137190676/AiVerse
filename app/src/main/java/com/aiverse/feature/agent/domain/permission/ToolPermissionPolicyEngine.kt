@@ -186,7 +186,13 @@ open class ToolPermissionPolicyEngine @Inject constructor(
                 }
             }
             if (toolName == SHIZUKU_TOOL) {
-                return EvalResult(Verdict.ASK, emptyList(), rememberDisabledReason = appContext.getString(R.string.tool_shizuku_confirmation_reason))
+                // 与 AUTO 分支保持一致：仅在 AUTO 模式下且已开启「禁用安全拦截」时放行；
+                // 其它模式下「禁用安全拦截」不生效，仍逐次确认。
+                val safetyDisabled = mode == com.aiverse.feature.agent.domain.model.AgentMode.AUTO &&
+                    toolSafetySettings.isSafetyInterceptionDisabled()
+                if (!safetyDisabled) {
+                    return EvalResult(Verdict.ASK, emptyList(), rememberDisabledReason = appContext.getString(R.string.tool_shizuku_confirmation_reason))
+                }
             }
             return EvalResult(Verdict.ALLOW, emptyList())
         }

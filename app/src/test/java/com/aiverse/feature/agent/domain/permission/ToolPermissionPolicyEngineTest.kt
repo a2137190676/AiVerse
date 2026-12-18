@@ -46,6 +46,7 @@ class ToolPermissionPolicyEngineTest {
     private fun engine(
         vararg rules: PermissionRule,
         safetyDisabled: Boolean = false,
+        globalAutoApprove: Boolean = false,
         phoneSettings: PhoneControlSettings = PhoneControlSettings(),
         overlayGranted: Boolean = true
     ): ToolPermissionPolicyEngine {
@@ -53,6 +54,7 @@ class ToolPermissionPolicyEngineTest {
         coEvery { repo.loadEffectiveForCurrentProject() } returns rules.toList()
         val safety = mockk<ToolSafetySettingsRepository>(relaxed = true)
         coEvery { safety.isSafetyInterceptionDisabled() } returns safetyDisabled
+        coEvery { safety.isGlobalAutoApprove() } returns globalAutoApprove
         return object : ToolPermissionPolicyEngine(
             repo,
             safety,
@@ -488,6 +490,27 @@ class ToolPermissionPolicyEngineTest {
         val e = engine(safetyDisabled = true)
         val r = e.evaluate(tool(ToolCapability.EXECUTE_COMMANDS), "Shizuku", shizuku("pm list packages"), AgentMode.AUTO)
         assertEquals(ToolPermissionPolicyEngine.Verdict.ALLOW, r.verdict)
+    }
+
+    @Test
+    fun shizuku_autoMode_globalAutoApprove_safetyEnabled_stillAsks() = runTest {
+        val e = engine(globalAutoApprove = true, safetyDisabled = false)
+        val r = e.evaluate(tool(ToolCapability.EXECUTE_COMMANDS), "Shizuku", shizuku("pm list packages"), AgentMode.AUTO)
+        assertEquals(ToolPermissionPolicyEngine.Verdict.ASK, r.verdict)
+    }
+
+    @Test
+    fun shizuku_autoMode_globalAutoApprove_safetyDisabled_allows() = runTest {
+        val e = engine(globalAutoApprove = true, safetyDisabled = true)
+        val r = e.evaluate(tool(ToolCapability.EXECUTE_COMMANDS), "Shizuku", shizuku("pm list packages"), AgentMode.AUTO)
+        assertEquals(ToolPermissionPolicyEngine.Verdict.ALLOW, r.verdict)
+    }
+
+    @Test
+    fun shizuku_buildMode_globalAutoApprove_safetyDisabled_stillAsks() = runTest {
+        val e = engine(globalAutoApprove = true, safetyDisabled = true)
+        val r = e.evaluate(tool(ToolCapability.EXECUTE_COMMANDS), "Shizuku", shizuku("pm list packages"), AgentMode.BUILD)
+        assertEquals(ToolPermissionPolicyEngine.Verdict.ASK, r.verdict)
     }
 
     @Test
