@@ -15,7 +15,7 @@ import com.aiverse.feature.agent.domain.tool.picker.AskPickerManager
 import com.aiverse.feature.agent.domain.tool.picker.PendingPicker
 import com.aiverse.feature.agent.domain.shizuku.ShizukuManager
 import com.aiverse.feature.agent.domain.shizuku.ShizukuState
-// TODO(P2): 以下 data 层 permission/开发者/商店仓库由 AiCode 的 feature.plugin.data 提供；
+// TODO(P2): 以下 data 层 permission/开发者/商店仓库由插件数据层提供；
 // AiVerse 新插件宿主的 data 层（P2）尚未全部落地，落地后可直接编译。
 import com.aiverse.feature.plugins.data.PluginBackupPermissionRepository
 import com.aiverse.feature.plugins.data.PluginDevPackageBuilder
@@ -24,7 +24,7 @@ import com.aiverse.feature.plugins.data.PluginOverlayPermissionRepository
 import com.aiverse.feature.plugins.data.PluginShizukuPermissionRepository
 import com.aiverse.feature.plugins.data.PluginSshPermissionRepository
 import com.aiverse.feature.plugins.data.PluginStoreSettingsRepository
-// TODO(P3a): PluginIndexSourceRepository 由 AiCode 的 data.index 提供；
+// TODO(P3a): PluginIndexSourceRepository 由 data.index 提供；
 // AiVerse 已由 P3a 落地（data.index 目录已就绪），import 可直接解析。
 import com.aiverse.feature.plugins.data.index.PluginIndexSource
 import com.aiverse.feature.plugins.data.index.PluginIndexSourceRepository
@@ -178,14 +178,14 @@ internal fun installSourceChanged(preview: PluginPreview, origin: PluginInstallO
  * 插件设置的宿主 ViewModel：安装/启停/卸载、开发者侧载、索引仓库与镜像、依赖准备、
  * 槽位动作分发与页面桥构造。
  *
- * 移植适配说明（AiCode → AiVerse）：
- * - AiCode 的 `InstalledPlugin.status == PluginStatus.OK` 在 AiVerse 没有对应字段：
+ * 适配说明：
+ * - 旧实现的 `InstalledPlugin.status == PluginStatus.OK` 在当前模型里没有对应字段：
  *   AiVerse 的 [InstalledPlugin] 以 `manifest != null && content != null` 表达「清单与贡献可读」，
  *   因此 UI 侧改用 [InstalledPlugin.isActive]（含 enabled）与逐字段可空访问（[InstalledPlugin.content] 可空）。
  * - `plugin.record.enabled` 改用 AiVerse 的 [InstalledPlugin.enabled] 顶层字段。
- * - 开发者目录展示路径 `devRootPath` 由 AiCode 的 `~/.aicode/plugin-dev` 改为 `~/.aiverse/plugin-dev`。
+ * - 开发者目录展示路径 `devRootPath` 现为 `~/.aiverse/plugin-dev`。
  *
- * TODO(P2): [PluginManager.devDir] / [PluginManager.prepareDependencies] 由 AiCode 的 domain 提供，
+ * TODO(P2): [PluginManager.devDir] / [PluginManager.prepareDependencies] 由插件域提供，
  * AiVerse 的 PluginManager 尚未落地这两个 API（依赖准备目前由 runtime.PluginDependencyPreparer 独立承担）；
  * 开发者侧载与依赖准备落地后删除 TODO。
  * TODO(P2): 其余 data 层类型（permission/开发者/商店设置仓库、PluginDevPackageBuilder）由 AiVerse 新插件 data 层补齐。

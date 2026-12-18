@@ -73,7 +73,7 @@ class WebSearchTool @Inject constructor(
         }
 
         return withContext(Dispatchers.IO) {
-            // 主路径：用所选搜索提供商（模仿 RikkaHub 的搜索服务）。
+            // 主路径：用所选搜索提供商。
             val providerResult = searchViaProvider(query)
             if (providerResult != null) {
                 providerResult

@@ -30,8 +30,7 @@ import org.json.JSONObject
  * 只提供 overlay.* 与 context；不暴露 Shizuku、Shell、终端等能力。
  * 页面脚本由插件提供，桥的能力边界必须比设置页更窄。
  *
- * 由 AiCode（`com.aicode.feature.plugin.overlay.PluginOverlayBridge`）移植，适配 AiVerse
- * （`com.aiverse` 包名、`PluginPage` 于 newmodel、消息约定 `__aiverseResolve`）。
+ * 包名、`PluginPage` 来源与消息约定 `__aiverseResolve` 均按当前宿主实现。
  */
 internal class PluginOverlayBridge(
     private val pluginId: String,

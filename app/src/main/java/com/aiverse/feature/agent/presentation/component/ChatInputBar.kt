@@ -312,7 +312,7 @@ internal fun ChatInputBar(
     var showFullScreenInput by remember { mutableStateOf(false) }
     // 粘贴剪贴板图片（issue #432）：长按菜单项文字在组合期先取好，菜单 lambda 不是 Composable 作用域。
     val pasteImageLabel = stringResource(R.string.chat_paste_image_action)
-    // 粘贴完全走系统原生工具栏（与上游一致）；「粘贴图片」用输入框右侧的独立按钮承接。
+    // 粘贴完全走系统原生工具栏；「粘贴图片」用输入框右侧的独立按钮承接。
     var clipboardImageReady by remember { mutableStateOf(false) }
     // 输入框是否聚焦：兜底的剪贴板监听只在聚焦时注册，避免在后台乱弹抽屉。
     var hasInputFocus by remember { mutableStateOf(false) }
@@ -1829,7 +1829,7 @@ internal fun ToolPermissionPanel(
                             pill = true
                         )
                         // 插件主动授权请求不产生永久授权：仅插件来源隐藏「始终允许」。
-                        // 常规工具沿用 pill 行（本地已重构为内容自适应，与上游 weight 行不同）。
+                        // 常规工具沿用 pill 行（内容自适应宽度）。
                         if (request.origin != PendingToolPermission.ORIGIN_PLUGIN_PERMISSION) AgentActionButton(
                             text = stringResource(R.string.chat_perm_always_allow),
                             onClick = { onChoice(PermissionChoice.ALWAYS) },

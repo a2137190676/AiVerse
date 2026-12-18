@@ -198,7 +198,7 @@ class ModelApiService @Inject constructor(
 
 
     /**
-     * 账号订阅型模型的目录端点，解析规则与 RikkaHub 对齐：
+     * 账号订阅型模型的目录端点，解析规则如下：
      * - ChatGPT：`/backend-api/codex/models?client_version=0.177.4`，只保留 `visibility == "list"`，
      *   若为空才回退全部；模型 ID 取 `slug`。
      * - Grok：并发拉取 CLI `models-v2`（带 `X-XAI-Token-Auth: xai-grok-cli`）和官方 `/models`，
@@ -253,7 +253,7 @@ class ModelApiService @Inject constructor(
             ProviderType.GROK_SUBSCRIPTION -> {
                 val cliUrl = "https://cli-chat-proxy.grok.com/v1/models-v2"
                 val apiUrl = "https://api.x.ai/v1/models"
-                // 与 RikkaHub 一致：两个目录并发拉取，拿到一个就够用，两边都有时 CLI 优先。
+                // 两个目录并发拉取，拿到一个就够用，两边都有时 CLI 优先。
                 val cliDeferred = async {
                     fetchSubscriptionCatalog(
                         url = cliUrl,

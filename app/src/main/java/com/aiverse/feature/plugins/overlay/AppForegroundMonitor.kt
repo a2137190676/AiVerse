@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * 以 [ProcessLifecycleOwner] 为准：只要还有一个 Activity 处于 STARTED 就算前台，
  * 只有服务/插件进程存活不算。观察者必须在主线程注册，因此这里统一 post 到主线程。
  *
- * 由 AiCode（`com.aicode.feature.plugin.overlay.AppForegroundMonitor`）移植；与悬浮窗无关，
+ * 与悬浮窗无关，
  * 作为进程前台状态源被 [com.aiverse.feature.plugins.presentation.PluginWebBridge] 的
  * `app.isForeground` 使用。
  */

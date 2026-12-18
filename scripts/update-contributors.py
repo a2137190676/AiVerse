@@ -12,10 +12,10 @@ schedule, which is what keeps the wall current without anybody thinking about it
 
 What is derived, and from where:
 
-  commits      `git log` over authored, non-merge commits reachable from HEAD. Only HEAD: an
-               author whose work sits on another branch is not credited for something this app does
-               not contain, and counting every ref would double-count what a fork shares with its
-               upstream.
+  commits      `git log` over authored commits reachable from HEAD, including merge commits so
+               the number matches GitHub's contributor count. Only HEAD: an author whose work sits
+               on another branch is not credited for something this app does not contain, and
+               counting every ref would double-count what a fork shares with its upstream.
   areas        the paths each person's commits touched, so a badge is a fact and not a guess.
   account      the GitHub account behind a commit email, asked of the API. Where an email is not
                tied to an account there is no photo and the wall draws the person's initial.
@@ -200,7 +200,7 @@ def area_of(path: str) -> str | None:
 def git_history() -> tuple[collections.Counter, dict[str, str], dict[str, collections.Counter]]:
     """Every author in HEAD, with the areas their commits touched."""
     out = subprocess.run(
-        ["git", "-C", REPO_ROOT, "log", "--no-merges", "--format=__A__%ae\t%an", "--name-only",
+        ["git", "-C", REPO_ROOT, "log", "--format=__A__%ae\t%an", "--name-only",
          "HEAD"],
         capture_output=True, text=True, encoding="utf-8", errors="replace",
     ).stdout

@@ -68,7 +68,7 @@ data class SubscriptionLoginState(
 /**
  * ChatGPT 订阅 / Grok 订阅的 OAuth 管理器。
  *
- * 协议与 RikkaHub 的 ChatGPTAuth / GrokAuth / ProviderAccountManager 对齐：
+ * 账号订阅的授权协议约定：
  * - ChatGPT 使用 Codex CLI 的授权码 + PKCE 流程（固定 127.0.0.1:1455 回调，浏览器授权期间由
  *   [SubscriptionOAuthService] 前台保活）；token 刷新接口只接受 JSON，且不带 scope。
  * - Grok 使用 Grok CLI 设备码流程；刷新接口接受标准表单。
@@ -152,7 +152,7 @@ class SubscriptionAuthManager @Inject constructor(
     }
 
     /**
-     * 请求收到 401 时强制刷新一次（对应 RikkaHub 的 AccountTokenAuthenticator）。
+     * 请求收到 401 时强制刷新一次。
      * 传入被服务端拒绝的 access token：若并发请求已刷新过，直接返回最新的 token，不重复轮换 refresh token。
      */
     suspend fun refreshAfterUnauthorized(config: AIProviderConfig, rejectedAccessToken: String): AIProviderConfig? {
@@ -172,7 +172,7 @@ class SubscriptionAuthManager @Inject constructor(
 
     /** 为账号订阅型 provider 构造附加请求头（ChatGPT 需要账号 ID 与 Codex originator）。 */
     fun subscriptionHeaders(config: AIProviderConfig): Map<String, String> {
-        // 与 RikkaHub configureAccountAuth 一致：先应用 customHeaders，账号鉴权头后写入并覆盖同名头。
+        // 先应用 customHeaders，账号鉴权头后写入并覆盖同名头。
         // Authorization 由 adapter 的 @Header 单独携带，这里剔除用户自定义的同名头，避免重复。
         val merged = linkedMapOf<String, String>()
         config.customHeaders.forEach { (name, value) ->
@@ -190,7 +190,7 @@ class SubscriptionAuthManager @Inject constructor(
     }
 
     /**
-     * 查询账号订阅型提供商的用量窗口（与 RikkaHub 对齐）：
+     * 查询账号订阅型提供商的用量窗口：
      * - ChatGPT: GET /backend-api/wham/usage，取 rate_limit 下的主/次窗口；
      * - Grok: GET cli-chat-proxy /billing?format=credits（按周），统一计费账号回退到 /billing（按月）。
      */
@@ -251,7 +251,7 @@ class SubscriptionAuthManager @Inject constructor(
         val challenge = Base64.getUrlEncoder().withoutPadding()
             .encodeToString(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)))
         val state = randomUrlToken(16)
-        // 用 OkHttp HttpUrl 构造与编码，参数顺序与 RikkaHub ChatGPTAuth.authorizationRequest 完全一致。
+        // 用 OkHttp HttpUrl 构造与编码，参数顺序固定。
         val authUrl = CHATGPT_AUTH_URL.toHttpUrl().newBuilder()
             .addQueryParameter("response_type", "code")
             .addQueryParameter("client_id", CHATGPT_CLIENT_ID)
@@ -306,7 +306,7 @@ class SubscriptionAuthManager @Inject constructor(
                             val code = url.queryParameter("code")
                             val error = url.queryParameter("error")
                             val errorDescription = url.queryParameter("error_description")
-                            // 与 RikkaHub OAuthLoopbackCallbackServer 一致：state 不匹配或既无 code 又无 error
+                            // 回调校验：state 不匹配或既无 code 又无 error
                             // 时回 400，不结束当前授权会话，继续等待正确的回调。
                             if (callbackState != state || (code.isNullOrBlank() && error.isNullOrBlank())) {
                                 writeHttpResponse(s, 400, "Bad Request", "授权回调无效，请返回 AiVerse 重新发起登录。")
@@ -482,7 +482,7 @@ class SubscriptionAuthManager @Inject constructor(
         )
         val creds = refreshToken(latest.type, latest.subscriptionRefreshToken, previous)
         val merged = creds.copy(
-            // 与 RikkaHub 一致：刷新响应缺失的 refresh_token / accountId / email / plan 沿用旧值。
+            // 刷新响应缺失的 refresh_token / accountId / email / plan 时沿用旧值。
             refreshToken = creds.refreshToken.ifBlank { previous.refreshToken },
             email = creds.email.ifBlank { previous.email },
             accountId = creds.accountId.ifBlank { previous.accountId },
@@ -508,7 +508,7 @@ class SubscriptionAuthManager @Inject constructor(
         return withContext(Dispatchers.IO) {
             val tokenUrl = if (type == ProviderType.CHATGPT_SUBSCRIPTION) CHATGPT_TOKEN_URL else GROK_TOKEN_URL
             val clientId = if (type == ProviderType.CHATGPT_SUBSCRIPTION) CHATGPT_CLIENT_ID else GROK_CLIENT_ID
-            // ChatGPT 刷新使用 JSON（且不带 scope，与 RikkaHub refreshRequest 一致）；Grok 使用标准表单。
+            // ChatGPT 刷新使用 JSON（且不带 scope）；Grok 使用标准表单。
             val request = if (type == ProviderType.CHATGPT_SUBSCRIPTION) {
                 val payload = buildJsonObject {
                     put("grant_type", JsonPrimitive("refresh_token"))
@@ -551,7 +551,7 @@ class SubscriptionAuthManager @Inject constructor(
     }
 
     /**
-     * 与 RikkaHub ChatGPTAuth.toCredential / GrokAuth.toCredential 对齐：
+     * 凭据落库字段约定：
      * 同时解码 access_token 与 id_token 的 JWT claims；响应缺失字段沿用 [previous]。
      */
     private fun parseTokenResponse(

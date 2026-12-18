@@ -45,7 +45,7 @@ import kotlinx.serialization.json.JsonPrimitive
 /**
  * 搜索服务详情编辑页：名字放顶栏标题（最左），按服务类型动态渲染配置字段（apiKey / url / depth /
  * model / mode 等），编辑即实时保存（写回仓库，无底部保存按钮）；下方提供搜索测试卡（查询输入 +
- * 测试按钮 + 结果展示）。模仿 RikkaHub 的 SettingSearchDetailPage。
+ * 测试按钮 + 结果展示）。
  */
 @OptIn(kotlin.uuid.ExperimentalUuidApi::class)
 @Composable

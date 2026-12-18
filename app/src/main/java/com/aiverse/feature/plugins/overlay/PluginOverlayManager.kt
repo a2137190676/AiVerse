@@ -47,8 +47,7 @@ import kotlinx.serialization.json.put
  * 窗口、WebView、权限和生命周期都由这里持有；插件只拿到 overlayId 与消息通道，
  * 不能直接接触 WindowManager、Binder 或 Surface。
  *
- * 由 AiCode（`com.aicode.feature.plugin.overlay.PluginOverlayManager`）移植，适配 AiVerse
- * （`com.aiverse` 包名；插件 content 可空；overlay 基础设施类位于 `plugins.overlay`）。
+ * 包名为 `com.aiverse`；插件 content 可空；overlay 基础设施类位于 `plugins.overlay`。
  */
 @Singleton
 class PluginOverlayManager @Inject constructor(

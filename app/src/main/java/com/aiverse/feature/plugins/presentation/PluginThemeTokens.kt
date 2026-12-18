@@ -14,8 +14,8 @@ import kotlin.math.roundToInt
  * 页面只依赖 CSS 变量；主题切换时宿主更新变量即可，不重新加载页面。
  *
  * 变量名是插件作者可见的稳定接口，改动等于破坏插件页面，新增变量只能追加。
- * 变量按 `--aiverse-*` 生成，同时镜像一份 `--aicode-*`（含三个 AiCode 示例页用的短名），
- * 插件文档以 `--aicode-*` 为准，两套前缀在当前版本等价可用。
+ * 变量按 `--aiverse-*` 生成，同时镜像一份 `--aicode-*`（含示例页用的短名），
+ * 两套前缀在当前版本等价可用。
  */
 object PluginThemeTokens {
 
@@ -86,7 +86,7 @@ object PluginThemeTokens {
             aiverse.forEach { (k, v) ->
                 if (k.startsWith("--aiverse-")) put("--aicode-" + k.removePrefix("--aiverse-"), v)
             }
-            // demo.provider 等 AiCode 示例页面用 --aicode-text/--aicode-background/--aicode-text-secondary。
+            // 示例页面用 --aicode-text/--aicode-background/--aicode-text-secondary。
             put("--aicode-text", aiverse["--aiverse-on-surface"] ?: "#1f2328")
             put("--aicode-background", aiverse["--aiverse-bg"] ?: "#ffffff")
             put("--aicode-text-secondary", aiverse["--aiverse-on-surface-variant"] ?: "#59636e")

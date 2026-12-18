@@ -256,9 +256,9 @@ class PluginHostPaths(
 
     @Suppress("UNUSED_PARAMETER")
     private fun identity(path: String, followFinalLink: Boolean = true): String {
-        // TODO(适配): AiVerse 的 FileAccessProvider 没有 aicode 的 resolvePath(path, followFinalLink)。
+        // TODO(适配): FileAccessProvider 没有 resolvePath(path, followFinalLink)。
         // 这里退化为「容器路径 → 绝对路径」的字符串规范化（~ 展开 + 相对路径挂工作区根，与 resolve() 同源），
-        // 不做符号链接跟随与文件系统真实路径解析——受保护根 / 嵌套判定基于容器路径前缀，语义与 aicode 有差异。
+        // 不做符号链接跟随与文件系统真实路径解析——受保护根 / 嵌套判定基于容器路径前缀，语义与完整路径解析不同。
         // 若需精确的 followFinalLink 语义，需由 Lead 决定是否给 FileAccessProvider 补 resolvePath 等价方法。
         val expanded = homeResolver.expandHome(path.trim())
         val absolute = if (expanded.startsWith("/")) expanded else workspaceRoot().trimEnd('/') + "/" + expanded

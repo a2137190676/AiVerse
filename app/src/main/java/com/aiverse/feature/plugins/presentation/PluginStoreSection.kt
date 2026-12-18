@@ -742,7 +742,7 @@ private fun StoreInstallBar(
                     .fillMaxWidth()
                     .height(t.scale(48))
             ) {
-                // 与上游一致：进度以按钮底色的形式从左往右铺，文字始终居中，不再单独摆一根进度条。
+                // 进度以按钮底色的形式从左往右铺，文字始终居中，不单独摆进度条。
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center

@@ -149,13 +149,13 @@ import compose.icons.feathericons.Users
 import compose.icons.feathericons.Zap
 
 /**
- * 插件设置主界面（AiCode 移植版）。
+ * 插件设置主界面。
  *
- * 移植适配说明（AiCode → AiVerse）：
+ * 适配说明：
  * - 密度：全部间距/圆角/尺寸统一走 [Spacing] / [Radius] / [LocalUIDensityTokens.scale]，不引入硬编码 dp；
  *   列表行内垂直内边距用 [LocalUIDensityTokens.listCellPaddingVertical]（11dp 基准），对齐 AiVerse 设置页 SettingsRow。
  * - `plugin.status == PluginStatus.OK` 在 AiVerse 无对应字段，改用 `manifest != null && content != null`
- *   （清单与贡献可读 = AiCode 的 OK 语义）；[InstalledPlugin.content] 可空，逐字段用安全访问。
+ *   （清单与贡献可读即视为可用）；[InstalledPlugin.content] 可空，逐字段用安全访问。
  * - `plugin.record.enabled` 改用 AiVerse 顶层 [InstalledPlugin.enabled]。
  * - 跨 feature 复用 AiVerse 设置页组件（SettingsGroup/SettingsRow/SettingsDivider/SettingsGroupHeader/
  *   LazyGroupItem/ModelSearchField/SettingsEmptyState/McpPill/openUrl/settingsPageBackground），
@@ -1048,7 +1048,7 @@ private fun PluginNativeConfigContent(
     ) {
         Spacer(Modifier.height(Spacing.xs))
 
-        // 头部卡片：状态 / 发布者 / 版本 / 简介 / 能力摘要，启停开关固定在卡片底部（对齐上游）。
+        // 头部卡片：状态 / 发布者 / 版本 / 简介 / 能力摘要，启停开关固定在卡片底部。
         PluginHeaderCard(
             plugin = plugin,
             languageTag = languageTag,

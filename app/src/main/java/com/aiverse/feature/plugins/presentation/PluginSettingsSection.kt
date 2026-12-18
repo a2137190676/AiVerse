@@ -71,7 +71,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * 设置 → 插件主入口（AiCode 移植版）：插件列表（已安装 / 开发中 / 商店 tab）、
+ * 设置 → 插件主入口：插件列表（已安装 / 开发中 / 商店 tab）、
  * 插件详情页、右上角「＋」导入与「⚙」设置弹层。
  *
  * 详情与导入均在组件内切换，不新增 SettingsSection 路由，最小侵入 AiVerse 设置页。

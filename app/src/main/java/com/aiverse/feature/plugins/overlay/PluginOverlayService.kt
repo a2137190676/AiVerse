@@ -27,8 +27,7 @@ import javax.inject.Inject
  * 窗口本身由 [PluginOverlayManager] 持有；服务只负责把进程留在前台、把锁屏状态转给窗口，
  * 并在任务被划掉或服务销毁时统一回收窗口。
  *
- * 由 AiCode（`com.aicode.feature.plugin.overlay.PluginOverlayService`）移植，适配 AiVerse
- * （`com.aiverse` 包名与资源）。
+ * 包名与资源均按当前宿主。
  */
 @AndroidEntryPoint
 class PluginOverlayService : Service() {

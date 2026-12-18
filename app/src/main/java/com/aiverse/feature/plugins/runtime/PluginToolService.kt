@@ -105,7 +105,7 @@ class PluginToolService @Inject constructor(
         val context = buildContext(params, sessionId)
         val guard = ExecutionGuard(pluginId, context.projectRoot)
         return guard.run {
-            // TODO(适配): AiVerse 的 ToolPermissionPolicyEngine 没有 aicode 的 captureProject(projectRoot)
+            // TODO(适配): ToolPermissionPolicyEngine 没有 captureProject(projectRoot)
             // 与 project 作用域评估（evaluate 只接受 mode，不接项目上下文）；这里直接按 mode 评估，
             // 项目级白名单/规则由引擎内部按当前工作区处理。
             guard.check()
@@ -148,7 +148,7 @@ class PluginToolService @Inject constructor(
     fun pending(pluginId: String, params: JsonObject): JsonElement {
         ensureActive(pluginId)
         val sessionId = resolveSessionId(pluginId, params)
-        // TODO(适配): AiVerse PendingToolPermission 无 origin 字段（aicode 的 ORIGIN_PLUGIN）；
+        // TODO(适配): PendingToolPermission 无 origin 字段（旧实现的 ORIGIN_PLUGIN）；
         // 插件会话 id 已命名空间化为 "plugin:<id>:" 前缀，仅按 sessionId 归属即可区分插件请求，
         // 不再额外按 origin 过滤。
         val approval = permissionManager.pendingForSession(sessionId)
@@ -192,7 +192,7 @@ class PluginToolService @Inject constructor(
     ) {
         val callId = "plugin-tool-${UUID.randomUUID()}"
         val argsPreview = JsonObject(arguments).toString().take(MAX_ARGS_PREVIEW_CHARS)
-        // TODO(适配): AiVerse PendingToolPermission 无 origin 字段；aicode 用 ORIGIN_PLUGIN 标记
+        // TODO(适配): PendingToolPermission 无 origin 字段；旧实现用 ORIGIN_PLUGIN 标记
         // 插件发起的请求，此处省略（会话 id 已带插件命名空间）。
         val request = tool.buildPermissionRequest(callId, arguments, argsPreview).copy(
             rememberablePatterns = eval.rememberablePatterns,
@@ -217,7 +217,7 @@ class PluginToolService @Inject constructor(
             PermissionChoice.REJECT ->
                 throw PluginHostException("TOOL_USER_REJECTED", "user rejected tool execution: $name")
             PermissionChoice.ALWAYS -> if (eval.rememberablePatterns.isNotEmpty()) {
-                // TODO(适配): aicode 把规则记忆到当前项目作用域；AiVerse 只暴露 PROJECT/GLOBAL 两档，
+                // TODO(适配): 规则记忆到当前项目作用域；本实现只暴露 PROJECT/GLOBAL 两档，
                 // 这里固定写项目作用域（与聊天页默认一致）。
                 policyEngine.remember(name, eval.rememberablePatterns, PermissionScope.PROJECT)
                 guard.check()
