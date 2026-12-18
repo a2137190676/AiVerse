@@ -176,6 +176,34 @@ class ToolPermissionPolicyEngineTest {
         assertEquals(ToolPermissionPolicyEngine.Verdict.DENY, r.verdict)
     }
 
+    @Test
+    fun globalAutoApprove_auto_safetyDisabled_allowsCatastrophicRm() = runTest {
+        val e = engine(globalAutoApprove = true, safetyDisabled = true)
+        val r = e.evaluate(tool(ToolCapability.EXECUTE_COMMANDS), "Bash", bash("rm -rf /"), AgentMode.AUTO)
+        assertEquals(ToolPermissionPolicyEngine.Verdict.ALLOW, r.verdict)
+    }
+
+    @Test
+    fun globalAutoApprove_auto_safetyEnabled_blocksCatastrophicRm() = runTest {
+        val e = engine(globalAutoApprove = true, safetyDisabled = false)
+        val r = e.evaluate(tool(ToolCapability.EXECUTE_COMMANDS), "Bash", bash("rm -rf /"), AgentMode.AUTO)
+        assertEquals(ToolPermissionPolicyEngine.Verdict.DENY, r.verdict)
+    }
+
+    @Test
+    fun globalAutoApprove_auto_safetyEnabled_blocksUnanalyzableDestructive() = runTest {
+        val e = engine(globalAutoApprove = true, safetyDisabled = false)
+        val r = e.evaluate(tool(ToolCapability.EXECUTE_COMMANDS), "Bash", bash("rm -rf \$(echo /)"), AgentMode.AUTO)
+        assertEquals(ToolPermissionPolicyEngine.Verdict.DENY, r.verdict)
+    }
+
+    @Test
+    fun globalAutoApprove_build_safetyDisabled_stillBlocksCatastrophicRm() = runTest {
+        val e = engine(globalAutoApprove = true, safetyDisabled = true)
+        val r = e.evaluate(tool(ToolCapability.EXECUTE_COMMANDS), "Bash", bash("rm -rf /"), AgentMode.BUILD)
+        assertEquals(ToolPermissionPolicyEngine.Verdict.DENY, r.verdict)
+    }
+
     // ── 只读 Agent 配置自动放行 ─────────────────────────────────────
 
     @Test
