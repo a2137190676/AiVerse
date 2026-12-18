@@ -73,6 +73,8 @@ fun modelBrandKey(modelName: String): String {
         target.contains("ollama") -> "ollama"
         target.contains("meta") || target.contains("llama") -> "meta"
         target.contains("mistral") -> "mistral"
+        target.contains("sensenova") || target.contains("sensetime") || target.contains("sensechat") ||
+            target.contains("商汤") || target.contains("日日新") -> "sensenova"
         target.contains("gpt") || target.contains("o1") || target.contains("o3") || target.contains("o4") || target.contains("openai") || target.contains("chatgpt") || target.contains("dall-e") -> "openai"
         else -> "other"
     }
@@ -97,6 +99,7 @@ fun brandDisplayName(context: Context, key: String): String = when (key) {
     "ollama" -> "Ollama"
     "meta" -> "Meta"
     "mistral" -> "Mistral"
+    "sensenova" -> "SenseNova"
     "openai" -> "OpenAI"
     "other" -> context.getString(R.string.common_other)
     else -> key.replaceFirstChar { it.uppercase() }
@@ -121,6 +124,7 @@ fun brandLogoRes(key: String): Int? = when (key) {
     "ollama" -> R.drawable.logo_ollama
     "meta" -> R.drawable.logo_meta
     "mistral" -> R.drawable.logo_mistral
+    "sensenova" -> R.drawable.logo_sensenova
     "openai" -> R.drawable.logo_openai
     else -> null
 }
