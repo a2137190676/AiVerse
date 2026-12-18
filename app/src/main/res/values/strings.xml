@@ -1990,6 +1990,8 @@
     <string name="credential_add_manual_subtitle">适用于 GitLab、Gitee、自建服务器或个人访问令牌</string>
     <string name="credential_add_github_title">GitHub 快捷登录</string>
     <string name="credential_add_github_desc">通过 GitHub 账号一键授权，无需手动创建 Token</string>
+    <string name="credential_github_repos_title">GitHub 仓库一键授权</string>
+    <string name="credential_github_repos_desc">在 GitHub 中为本应用授权当前账号的仓库，用于推送与拉取代码</string>
     <string name="credential_device_title">GitHub 授权登录</string>
     <string name="credential_device_subtitle">通过 GitHub 官方设备流安全授权访问权限</string>
     <string name="credential_device_requesting">正在请求设备码…</string>

@@ -1991,6 +1991,8 @@
     <string name="credential_add_manual_subtitle">For GitLab, Gitee, self-hosted servers or personal access tokens</string>
     <string name="credential_add_github_title">GitHub Quick Sign-in</string>
     <string name="credential_add_github_desc">One-tap sign-in with GitHub account, no manual token required</string>
+    <string name="credential_github_repos_title">Authorize GitHub Repositories</string>
+    <string name="credential_github_repos_desc">Grant this app access to repositories in your GitHub account for push and pull</string>
     <string name="credential_device_title">GitHub Sign-in</string>
     <string name="credential_device_subtitle">Securely authorize access permissions via GitHub device flow</string>
     <string name="credential_device_requesting">Requesting device code…</string>

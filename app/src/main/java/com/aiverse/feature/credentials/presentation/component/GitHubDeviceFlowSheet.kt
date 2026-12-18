@@ -3,8 +3,6 @@ package com.aiverse.feature.credentials.presentation.component
 import com.aiverse.core.theme.LocalUIDensityTokens
 import android.content.ClipData
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -61,6 +59,7 @@ import com.aiverse.core.theme.semanticColors
 import com.aiverse.core.ui.AdaptiveModalBottomSheet
 import com.aiverse.feature.credentials.data.remote.GITHUB_APP_INSTALL_URL
 import com.aiverse.feature.credentials.presentation.QuickLoginUiState
+import com.aiverse.feature.settings.presentation.component.openUrl
 import com.aiverse.feature.settings.presentation.component.settingsPageBackground
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.AlertCircle
@@ -146,11 +145,7 @@ internal fun GitHubDeviceFlowSheet(
                                 context.getString(R.string.credential_device_code_copied_opening),
                                 Toast.LENGTH_SHORT
                             ).show()
-                            runCatching {
-                                context.startActivity(
-                                    Intent(Intent.ACTION_VIEW, Uri.parse(state.verificationUri))
-                                )
-                            }
+                            openUrl(context, state.verificationUri)
                         }
                     )
                 }
@@ -546,13 +541,7 @@ private fun SuccessContent(
                         horizontalArrangement = Arrangement.spacedBy(t.sm)
                     ) {
                         Button(
-                            onClick = {
-                                runCatching {
-                                    context.startActivity(
-                                        Intent(Intent.ACTION_VIEW, Uri.parse(GITHUB_APP_INSTALL_URL))
-                                    )
-                                }
-                            },
+                            onClick = { openUrl(context, GITHUB_APP_INSTALL_URL) },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(t.rMdLarge)
                         ) {
