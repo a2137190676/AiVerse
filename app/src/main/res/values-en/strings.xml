@@ -267,6 +267,12 @@
     <string name="settings_auto_expand_reasoning_desc">Expand reasoning cards by default; turn off to expand manually</string>
     <string name="settings_show_turn_speed_stats">Show token throughput stats</string>
     <string name="settings_show_turn_speed_stats_desc">Show first-token latency and average speed below replies</string>
+    <string name="settings_show_message_jumper">Message navigation buttons</string>
+    <string name="settings_show_message_jumper_desc">Show previous, next and jump buttons beside the chat list while scrolling</string>
+    <string name="chat_message_jumper_top">Jump to top</string>
+    <string name="chat_message_jumper_previous">Previous</string>
+    <string name="chat_message_jumper_next">Next</string>
+    <string name="chat_message_jumper_bottom">Scroll to bottom</string>
     <string name="mode_build">Build</string>
     <string name="mode_plan">Plan</string>
     <string name="mode_auto">Auto</string>

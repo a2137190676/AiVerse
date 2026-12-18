@@ -74,6 +74,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -1054,6 +1055,25 @@ fun AIChatPanel(
     var editingMessage by remember { mutableStateOf<AgentUIMessage?>(null) }
     var queuedEditing by remember { mutableStateOf<QueuedRequest?>(null) }
     val listState = rememberLazyListState()
+    //「消息导航按钮」偏好：关闭后列表侧边不再出现上下跳转按钮。
+    val showMessageJumper by
+        (settingsViewModel?.showMessageJumper?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(true) })
+    // 按钮只在「刚滚过列表」的窗口内出现：滚动中常亮，停下后停留一小会儿再淡出，
+    // 与列表滚动状态绑定，不滚动时不挡正文。
+    // 计时只从「滚动停下」开始算：滚动期间不能起计时，否则长距离跳转（跳顶部/跳底部）还没停
+    // 按钮就自己消失了，用户没法连续点。
+    // 瞬时跳转（跳顶部/跳底部）的滚动状态在一帧内就结束，界面感知不到它在滚动，
+    // 所以每次点按钮都要把计时重新开始，否则连点时按钮会沿用上一次剩下的时间突然消失。
+    var messageJumperVisible by remember { mutableStateOf(false) }
+    var messageJumperPing by remember { mutableIntStateOf(0) }
+    LaunchedEffect(listState.isScrollInProgress, messageJumperPing) {
+        if (listState.isScrollInProgress) {
+            messageJumperVisible = true
+        } else {
+            delay(MESSAGE_JUMPER_HIDE_DELAY_MS)
+            messageJumperVisible = false
+        }
+    }
     // 消息时间线浮窗（顶栏 ··· 菜单「消息导航」入口）：显示当前会话各条消息，点某条滚动定位。
     var showMessageTimeline by remember { mutableStateOf(false) }
     // 打开浮窗时加载当前会话的全量消息（见 [AIAgentViewModel.openMessageTimeline]）。
@@ -1114,7 +1134,7 @@ fun AIChatPanel(
     val context = LocalContext.current
     // 「粘贴图片直接上传」偏好（issue #432）：关闭时落盘后弹预览确认抽屉，开启时直接进待发送附件。
     val pasteImageDirectUpload =
-        settingsViewModel?.pasteImageDirectUpload?.collectAsStateWithLifecycle()?.value ?: false
+        settingsViewModel?.pasteImageDirectUpload?.collectAsStateWithLifecycle()?.value ?: true
     val clipboardManager = remember(context) {
         context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
     }
@@ -1314,8 +1334,8 @@ fun AIChatPanel(
     // 朗读按钮口径同 actionableMessageIds：只挂每轮「结论」（最后一条 isResultCandidate 的助手消息），
     // 多步工具调用轮的中间助手正文不再各自挂喇叭。isBusy 期间最新一轮暂不挂，避免生成中途按钮乱跳。
     // leading 段（轮首前散消息，如欢迎语）不挂：保持「只有结论才挂」的一致口径。
-    val speakableMessageIds = remember(messages, isBusy, ttsEnabled) {
-        if (!ttsEnabled) return@remember emptySet<String>()
+    // 每一轮的结论回复（最后一条有可见正文的助手消息）。朗读按钮与消息导航按钮共用这一口径。
+    val resultMessageIds = remember(messages, isBusy) {
         val (_, turns) = splitChatTurns(messages)
         val ids = mutableSetOf<String>()
         for (i in turns.indices) {
@@ -1327,6 +1347,7 @@ fun AIChatPanel(
         }
         ids
     }
+    val speakableMessageIds: Set<String> = if (ttsEnabled) resultMessageIds else emptySet()
     val activeModel = activeProvider?.effectiveModel.orEmpty()
     val activeModelMetadata = activeProvider?.let { modelMetadata[modelMetadataKey(it.id, activeModel)] }
     // 上下文用量明细：点击快捷栏圆环弹出；分类按当前会话消息快照估算。
@@ -2759,6 +2780,44 @@ fun AIChatPanel(
                             }
                         }
                     }
+                    // 消息导航按钮：列表侧边一列跳转按钮（最上方 / 上一条 / 下一条 / 最下方），
+                    // 位置与列表同层居中，滚动时才出现，开关在偏好设置里。
+                    // 跳转前必须退出贴底跟随：跟随中的常驻校准循环会在下一帧把视口拉回锚点
+                    // （最后一条消息底部），表现为「跳到顶部/上一条后自己弹回底部」。
+                    // 「上一条 / 下一条」只停在对话正文上：你发的消息和结论回复。整轮折叠头、思考块、
+                    // 工具卡片与分组都不是落脚点，即使某一轮处于展开状态也会被略过。结论回复与朗读按钮
+                    // 同一口径（见 resultMessageIds）；超长回复拆成多块时停在首块。
+                    val isMessageAnchor = remember(chatItems, resultMessageIds) {
+                        { item: ChatRenderItem ->
+                            if (item.turnHeader != null || item.toolGroup != null || item.groupMember ||
+                                item.contentType == REASONING_CONTENT_TYPE
+                            ) {
+                                false
+                            } else {
+                                val m = item.message
+                                !m.isBackgroundNotification && !m.isCompactionMarker && !m.isContextSummary &&
+                                    !m.isCompactionFailure && m.resultCard == null &&
+                                    when (m.role) {
+                                        MessageRole.USER -> true
+                                        MessageRole.ASSISTANT -> item.isChunkHeader && m.id in resultMessageIds
+                                        else -> false
+                                    }
+                            }
+                        }
+                    }
+                    ChatMessageJumper(
+                        show = messageJumperVisible && showMessageJumper,
+                        scope = scope,
+                        state = listState,
+                        items = chatItems,
+                        isAnchor = isMessageAnchor,
+                        onJumpStart = {
+                            followBottom = false
+                            messageJumperVisible = true
+                            messageJumperPing++
+                        },
+                        onJumpToBottom = { followBottom = true }
+                    )
                 }
             }
             } // 内容层结束

@@ -56,6 +56,8 @@ class GeneralSettingsRepository @Inject constructor(
         val PASTE_IMAGE_DIRECT_UPLOAD_KEY = booleanPreferencesKey("paste_image_direct_upload")
         val AUTO_EXPAND_REASONING_KEY = booleanPreferencesKey("auto_expand_reasoning")
         val SHOW_TURN_SPEED_STATS_KEY = booleanPreferencesKey("show_turn_speed_stats")
+        /** 「消息导航按钮」：滚动聊天列表时在侧边显示上下跳转按钮（默认开启）。 */
+        val SHOW_MESSAGE_JUMPER_KEY = booleanPreferencesKey("show_message_jumper")
         val COMPACTION_THRESHOLD_PERCENT_KEY = intPreferencesKey("compaction_threshold_percent")
         val SENDFILE_MAX_SIZE_MB_KEY = intPreferencesKey("sendfile_max_size_mb")
         val GOAL_MAX_TURNS_KEY = intPreferencesKey("goal_max_turns")
@@ -295,7 +297,7 @@ class GeneralSettingsRepository @Inject constructor(
 
     /** 粘贴剪贴板图片是否直接加入待发送附件（不弹预览确认）；默认关闭。 */
     val pasteImageDirectUploadFlow: Flow<Boolean> =
-        context.generalDataStore.data.map { it[PASTE_IMAGE_DIRECT_UPLOAD_KEY] ?: false }
+        context.generalDataStore.data.map { it[PASTE_IMAGE_DIRECT_UPLOAD_KEY] ?: true }
 
     suspend fun setPasteImageDirectUpload(enabled: Boolean) {
         context.generalDataStore.edit { it[PASTE_IMAGE_DIRECT_UPLOAD_KEY] = enabled }
@@ -315,6 +317,14 @@ class GeneralSettingsRepository @Inject constructor(
 
     suspend fun setShowTurnSpeedStats(enabled: Boolean) {
         context.generalDataStore.edit { it[SHOW_TURN_SPEED_STATS_KEY] = enabled }
+    }
+
+    /** 滚动聊天列表时是否在侧边显示消息导航按钮；默认显示。关闭后按钮不再出现。 */
+    val showMessageJumperFlow: Flow<Boolean> =
+        context.generalDataStore.data.map { it[SHOW_MESSAGE_JUMPER_KEY] ?: true }
+
+    suspend fun setShowMessageJumper(enabled: Boolean) {
+        context.generalDataStore.edit { it[SHOW_MESSAGE_JUMPER_KEY] = enabled }
     }
 
     /** 自动压缩触发阈值（上下文窗口的百分比）；默认 90，限定 1..100。 */

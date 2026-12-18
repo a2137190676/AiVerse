@@ -269,6 +269,12 @@
     <string name="settings_auto_expand_reasoning_desc">默认展开思考卡片，关闭后需手动展开</string>
     <string name="settings_show_turn_speed_stats">显示令牌吞吐量统计</string>
     <string name="settings_show_turn_speed_stats_desc">在回复下方显示首字耗时与平均生成速度</string>
+    <string name="settings_show_message_jumper">消息导航按钮</string>
+    <string name="settings_show_message_jumper_desc">滚动聊天列表时在侧边显示上一条、下一条等跳转按钮</string>
+    <string name="chat_message_jumper_top">跳到最上方</string>
+    <string name="chat_message_jumper_previous">上一条</string>
+    <string name="chat_message_jumper_next">下一条</string>
+    <string name="chat_message_jumper_bottom">滚到最下方</string>
     <string name="mode_build">构建</string>
     <string name="mode_plan">计划</string>
     <string name="mode_auto">自动</string>

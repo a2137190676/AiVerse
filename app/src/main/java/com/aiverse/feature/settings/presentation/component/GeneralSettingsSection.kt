@@ -82,7 +82,9 @@ internal fun GeneralSettingsSection(
     mcpLazyTools: Boolean,
     onToggleMcpLazyTools: (Boolean) -> Unit,
     showTurnSpeedStats: Boolean,
-    onToggleShowTurnSpeedStats: (Boolean) -> Unit
+    onToggleShowTurnSpeedStats: (Boolean) -> Unit,
+    showMessageJumper: Boolean,
+    onToggleShowMessageJumper: (Boolean) -> Unit
 ) {
     var showStartupSessionSheet by remember { mutableStateOf(false) }
     var editingFirstByteTimeout by remember { mutableStateOf(false) }
@@ -169,6 +171,18 @@ internal fun GeneralSettingsSection(
                     AppSwitch(
                         checked = showTurnSpeedStats,
                         onCheckedChange = onToggleShowTurnSpeedStats
+                    )
+                }
+            )
+            SettingsDivider()
+            SettingsRow(
+                icon = null,
+                title = stringResource(R.string.settings_show_message_jumper),
+                subtitle = stringResource(R.string.settings_show_message_jumper_desc),
+                trailing = {
+                    AppSwitch(
+                        checked = showMessageJumper,
+                        onCheckedChange = onToggleShowMessageJumper
                     )
                 }
             )
