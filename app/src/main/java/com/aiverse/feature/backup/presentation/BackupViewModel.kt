@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aiverse.feature.backup.data.BackupTargetRepository
+import com.aiverse.feature.backup.data.DeepSeekExportConverter
 import com.aiverse.feature.backup.domain.BackupDecryptionException
 import com.aiverse.feature.backup.domain.BackupManager
 import com.aiverse.feature.backup.domain.BackupOptions
@@ -291,12 +292,24 @@ class BackupViewModel @Inject constructor(
                     val input = openStream(source)
                         ?: throw IllegalArgumentException(context.getString(R.string.backup_read_failed))
                     input.use {
-                        if (pw == null) {
-                            backupManager.previewImport(it, null)
-                        } else {
-                            val file = backupManager.prepareImport(it, pw)
-                            preparedImport = file
-                            file.inputStream().use { source2 -> backupManager.previewImport(source2, null) }
+                        // DeepSeek 官网导出包先转换成备份包再走常规流程；其余文件原样处理。
+                        val adapted = DeepSeekExportConverter.adapt(it, context.cacheDir)
+                        try {
+                            adapted.stream.use { sourceStream ->
+                                if (adapted.converted) {
+                                    preparedImport = adapted.tempFile
+                                    backupManager.previewImport(sourceStream, null)
+                                } else if (pw == null) {
+                                    backupManager.previewImport(sourceStream, null)
+                                } else {
+                                    val file = backupManager.prepareImport(sourceStream, pw)
+                                    preparedImport = file
+                                    file.inputStream().use { source2 -> backupManager.previewImport(source2, null) }
+                                }
+                            }
+                        } finally {
+                            // 原样透传时落盘的 zip 副本没有交给 preparedImport，预览读完即删
+                            if (!adapted.converted) adapted.tempFile?.delete()
                         }
                     }
                 }
