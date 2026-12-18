@@ -297,7 +297,7 @@ class GeneralSettingsRepository @Inject constructor(
 
     /** 粘贴剪贴板图片是否直接加入待发送附件（不弹预览确认）；默认关闭。 */
     val pasteImageDirectUploadFlow: Flow<Boolean> =
-        context.generalDataStore.data.map { it[PASTE_IMAGE_DIRECT_UPLOAD_KEY] ?: false }
+        context.generalDataStore.data.map { it[PASTE_IMAGE_DIRECT_UPLOAD_KEY] ?: true }
 
     suspend fun setPasteImageDirectUpload(enabled: Boolean) {
         context.generalDataStore.edit { it[PASTE_IMAGE_DIRECT_UPLOAD_KEY] = enabled }

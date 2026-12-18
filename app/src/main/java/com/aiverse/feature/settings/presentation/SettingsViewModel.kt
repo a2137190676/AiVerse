@@ -782,7 +782,7 @@ class SettingsViewModel @Inject constructor(
     private val _enterToSend = MutableStateFlow(false)
     val enterToSend: StateFlow<Boolean> = _enterToSend.asStateFlow()
 
-    private val _pasteImageDirectUpload = MutableStateFlow(false)
+    private val _pasteImageDirectUpload = MutableStateFlow(true)
     val pasteImageDirectUpload: StateFlow<Boolean> = _pasteImageDirectUpload.asStateFlow()
 
     private val _autoExpandReasoning = MutableStateFlow(false)

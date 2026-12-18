@@ -61,7 +61,7 @@ Controls whether a model's reasoning (thinking) cards are expanded by default. W
 
 When enabled, the Enter key on the soft keyboard becomes a send key — one tap sends the message; when disabled, Enter inserts a newline and the send button sends the message. For multi-line input, keeping it disabled is recommended.
 
-**Paste images directly** (disabled by default)
+**Paste images directly** (enabled by default)
 
 Controls what happens after you paste an image from the clipboard. When disabled, the pasted image is first saved into the current workspace attachment directory, then a "Send to current chat" sheet opens for you to confirm the preview, and only after confirming does it become a pending attachment; when enabled, the confirmation is skipped and the pasted image shows up as a pending attachment right away. Pasting plain text is unaffected.
 

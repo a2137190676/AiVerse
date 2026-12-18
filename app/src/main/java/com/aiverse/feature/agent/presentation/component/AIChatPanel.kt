@@ -1134,7 +1134,7 @@ fun AIChatPanel(
     val context = LocalContext.current
     // 「粘贴图片直接上传」偏好（issue #432）：关闭时落盘后弹预览确认抽屉，开启时直接进待发送附件。
     val pasteImageDirectUpload =
-        settingsViewModel?.pasteImageDirectUpload?.collectAsStateWithLifecycle()?.value ?: false
+        settingsViewModel?.pasteImageDirectUpload?.collectAsStateWithLifecycle()?.value ?: true
     val clipboardManager = remember(context) {
         context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
     }
