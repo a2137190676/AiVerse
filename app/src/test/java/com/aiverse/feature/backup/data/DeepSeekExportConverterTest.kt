@@ -7,13 +7,13 @@ import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -63,6 +63,7 @@ class DeepSeekExportConverterTest {
 
     private fun convert(bytes: ByteArray): Map<String, String> {
         val adapted = runBlocking { DeepSeekExportConverter.adapt(ByteArrayInputStream(bytes), temp.root) }
+        assertTrue(adapted.converted)
         assertTrue(adapted.tempFile != null)
         val entries = HashMap<String, String>()
         adapted.stream.use { stream ->
@@ -108,10 +109,28 @@ class DeepSeekExportConverterTest {
         assertEquals(first, second)
     }
 
+    /** 清单版本不是 3：确实是官网导出包，给出可读提示，而不是让它掉进「不是有效的备份文件」。 */
     @Test
-    fun adapt_otherZipVersion_passesThroughUnchanged() {
-        val bytes = zipBytes(manifestVersion = 2)
+    fun adapt_otherVersion_failsWithReadableMessage() {
+        val error = runCatching { convert(zipBytes(manifestVersion = 2)) }.exceptionOrNull()
+        assertTrue(error is IllegalStateException)
+        assertTrue(error!!.message!!.contains("版本不支持"))
+    }
+
+    /** 普通 zip（没有任何官网导出标记）原样透传，不能当成转换好的备份包。 */
+    @Test
+    fun adapt_otherZip_passesThroughUnchanged() {
+        val bytes = ByteArrayOutputStream().also { out ->
+            ZipOutputStream(out).use { zip ->
+                zip.putNextEntry(ZipEntry("notes.txt"))
+                zip.write("hello".toByteArray())
+                zip.closeEntry()
+            }
+        }.toByteArray()
         val adapted = runBlocking { DeepSeekExportConverter.adapt(ByteArrayInputStream(bytes), temp.root) }
+        assertFalse(adapted.converted)
+        // 透传时临时文件是原 zip 的副本，内容必须完整（不足 8KB 的尾巴也要落盘）
+        assertArrayEquals(bytes, adapted.tempFile!!.readBytes())
         assertArrayEquals(bytes, adapted.stream.use { it.readBytes() })
         adapted.tempFile?.delete()
     }
@@ -121,13 +140,13 @@ class DeepSeekExportConverterTest {
         val bytes = "not a zip".toByteArray()
         val adapted = runBlocking { DeepSeekExportConverter.adapt(ByteArrayInputStream(bytes), temp.root) }
         assertNull(adapted.tempFile)
+        assertFalse(adapted.converted)
         assertArrayEquals(bytes, adapted.stream.use { it.readBytes() })
     }
 
     @Test
     fun adapt_exportWithoutSessions_fails() {
-        val bytes = zipBytes(includeSession = false)
-        val error = runCatching { convert(bytes) }.exceptionOrNull()
+        val error = runCatching { convert(zipBytes(includeSession = false)) }.exceptionOrNull()
         assertTrue(error is IllegalStateException)
     }
 }

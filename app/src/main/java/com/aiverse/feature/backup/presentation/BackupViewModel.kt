@@ -294,17 +294,22 @@ class BackupViewModel @Inject constructor(
                     input.use {
                         // DeepSeek 官网导出包先转换成备份包再走常规流程；其余文件原样处理。
                         val adapted = DeepSeekExportConverter.adapt(it, context.cacheDir)
-                        adapted.stream.use { sourceStream ->
-                            if (adapted.tempFile != null) {
-                                preparedImport = adapted.tempFile
-                                backupManager.previewImport(sourceStream, null)
-                            } else if (pw == null) {
-                                backupManager.previewImport(sourceStream, null)
-                            } else {
-                                val file = backupManager.prepareImport(sourceStream, pw)
-                                preparedImport = file
-                                file.inputStream().use { source2 -> backupManager.previewImport(source2, null) }
+                        try {
+                            adapted.stream.use { sourceStream ->
+                                if (adapted.converted) {
+                                    preparedImport = adapted.tempFile
+                                    backupManager.previewImport(sourceStream, null)
+                                } else if (pw == null) {
+                                    backupManager.previewImport(sourceStream, null)
+                                } else {
+                                    val file = backupManager.prepareImport(sourceStream, pw)
+                                    preparedImport = file
+                                    file.inputStream().use { source2 -> backupManager.previewImport(source2, null) }
+                                }
                             }
+                        } finally {
+                            // 原样透传时落盘的 zip 副本没有交给 preparedImport，预览读完即删
+                            if (!adapted.converted) adapted.tempFile?.delete()
                         }
                     }
                 }

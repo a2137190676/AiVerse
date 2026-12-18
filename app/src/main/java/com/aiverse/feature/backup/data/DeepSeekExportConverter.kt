@@ -10,6 +10,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.time.Instant
+import java.time.OffsetDateTime
 import java.util.UUID
 import java.util.zip.ZipFile
 import kotlinx.coroutines.currentCoroutineContext
@@ -24,10 +25,16 @@ import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
 import org.apache.commons.compress.compressors.gzip.GzipCompressorOutputStream
 
-/** 导入来源适配后的结果：[stream] 交给常规导入流程读取，[tempFile] 用完由调用方删除。 */
+/**
+ * 导入来源适配后的结果：[stream] 交给常规导入流程读取，[tempFile] 用完由调用方删除。
+ *
+ * [converted] 为 true 表示 [stream] 已经是本应用的备份包；为 false 时 [stream] 是原始输入本身，
+ * 即便 [tempFile] 非空（原始输入是一个落过盘的 zip 副本）也仍按原格式处理。
+ */
 class AdaptedImportSource(
     val stream: InputStream,
-    val tempFile: File?
+    val tempFile: File?,
+    val converted: Boolean = false
 )
 
 /**
@@ -51,45 +58,21 @@ object DeepSeekExportConverter {
      */
     suspend fun adapt(input: InputStream, cacheDir: File): AdaptedImportSource {
         val buffered = BufferedInputStream(input, 32 * 1024)
-        if (!looksLikeZip(buffered)) {
-            return AdaptedImportSource(buffered, null)
-        }
+        if (!looksLikeZip(buffered)) return AdaptedImportSource(buffered, null)
         // zip 的清单不一定排在最前，流式读取拿不到，先落到临时文件再按条目名打开。
         val zip = File.createTempFile("import", ".zip", cacheDir)
         try {
-            buffered.use { it.copyTo(FileOutputStream(zip).buffered()) }
-            if (!isDeepSeekExport(zip)) return AdaptedImportSource(zip.inputStream().buffered(), zip)
+            // 源流与目的流都要关：只关源流的话，目的缓冲里不足 8KB 的尾巴不会落盘，
+            // 复制出来的临时 zip 会缺一段（小文件直接是空的），后面按条目名就什么都读不到。
+            buffered.use { source -> FileOutputStream(zip).buffered().use { source.copyTo(it) } }
+            if (exportVersion(zip) == null) return AdaptedImportSource(zip.inputStream().buffered(), zip)
             val backup = convert(zip, cacheDir)
-            return AdaptedImportSource(backup.inputStream().buffered(), backup)
+            return AdaptedImportSource(backup.inputStream().buffered(), backup, converted = true)
         } catch (e: Exception) {
             zip.delete()
             throw e
         }
     }
-
-    /** 只看文件头是否为 zip；是则把读过的字节退回，交给后面继续读。 */
-    private fun looksLikeZip(input: BufferedInputStream): Boolean {
-        input.mark(4)
-        val head = ByteArray(4)
-        var read = 0
-        while (read < 4) {
-            val count = input.read(head, read, 4 - read)
-            if (count < 0) break
-            read += count
-        }
-        input.reset()
-        return read == 4 && head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte() &&
-            head[2] == 3.toByte() && head[3] == 4.toByte()
-    }
-
-    private fun isDeepSeekExport(zip: File): Boolean = runCatching {
-        ZipFile(zip).use { file ->
-            val manifest = file.getEntry("manifest.json") ?: return false
-            val text = file.getInputStream(manifest).use { it.readBytes().decodeToString() }
-            ((json.parseToJsonElement(text) as? JsonObject)?.get("export_format_version") as? JsonPrimitive)
-                ?.intOrNull == EXPORT_FORMAT_VERSION
-        }
-    }.getOrDefault(false)
 
     /** 逐个会话转换并写入备份包。 */
     suspend fun convert(zipFile: File, cacheDir: File): File {
@@ -98,7 +81,7 @@ object DeepSeekExportConverter {
         var converted = 0
         ZipFile(zipFile).use { zip ->
             val manifest = readObject(zip, "manifest.json")
-            check(version(manifest) == EXPORT_FORMAT_VERSION) { "DeepSeek 导出包版本不受支持" }
+            check(version(manifest) == EXPORT_FORMAT_VERSION) { "DeepSeek 导出包版本不支持：${version(manifest)}" }
             val entries = zip.entries().asSequence().filter {
                 !it.isDirectory && it.name.startsWith(SESSION_DIR) &&
                     it.name.removePrefix(SESSION_DIR).let { name -> name.isNotEmpty() && '/' !in name && name.endsWith(".json") }
@@ -142,6 +125,37 @@ object DeepSeekExportConverter {
         return writeBackup(cacheDir, sessions.toString(), messages.toString())
     }
 
+    /**
+     * 读清单里的导出格式版本；不是 DeepSeek 导出包（没有清单或清单不是本格式）时返回 null。
+     * 版本确实存在但不等于 3 时直接抛出提示语：那确实是官网导出包，只是本应用还不支持。
+     */
+    private fun exportVersion(zip: File): Int? {
+        // 文件头是 zip 却打不开，基本都是没下载完整，直接说清楚，别让用户看到「不是有效的备份文件」
+        val file = runCatching { ZipFile(zip) }.getOrNull()
+            ?: throw IllegalStateException("压缩包打不开，可能没有下载完整")
+        file.use {
+            if (file.getEntry("manifest.json") == null) return null
+            val version = runCatching { version(readObject(file, "manifest.json")) }.getOrNull() ?: return null
+            check(version == EXPORT_FORMAT_VERSION) { "DeepSeek 导出包版本不支持：$version" }
+            return version
+        }
+    }
+
+    /** 只看文件头是否为 zip；是则把读过的字节退回，交给后面继续读。 */
+    private fun looksLikeZip(input: BufferedInputStream): Boolean {
+        input.mark(4)
+        val head = ByteArray(4)
+        var read = 0
+        while (read < 4) {
+            val count = input.read(head, read, 4 - read)
+            if (count < 0) break
+            read += count
+        }
+        input.reset()
+        return read == 4 && head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte() &&
+            head[2] == 3.toByte() && head[3] == 4.toByte()
+    }
+
     /** 沿当前消息的父链取回当前分支，按时间先后排列；没有当前消息时按导出顺序。 */
     private fun currentBranch(messages: Map<String, JsonObject>, currentId: String?): List<String> {
         if (currentId == null || currentId !in messages) return messages.keys.toList()
@@ -173,8 +187,12 @@ object DeepSeekExportConverter {
         (message["fragments"] as? JsonArray)?.forEach { element ->
             val fragment = element as? JsonObject ?: return@forEach
             val text = fragment.text("content")?.takeIf { it.isNotBlank() } ?: return@forEach
-            if (fragment.text("type") == "THINK") reasoning.append(text).append('\n')
-            else content.append(text).append('\n')
+            // 只取提问与回答正文：思考进思考字段，附件、联网搜索、模板提示等片段一律不转换
+            when (fragment.text("type")) {
+                "REQUEST", "RESPONSE" -> content.append(text).append('\n')
+                "THINK" -> reasoning.append(text).append('\n')
+                else -> Unit
+            }
         }
         val reasoningText = reasoning.toString().trim()
         val contentText = content.toString().trim()
@@ -221,7 +239,7 @@ object DeepSeekExportConverter {
         (manifest["export_format_version"] as? JsonPrimitive)?.intOrNull
 
     private fun readObject(zip: ZipFile, path: String): JsonObject {
-        val entry = zip.getEntry(path) ?: throw IllegalArgumentException("DeepSeek 导出包缺少 $path")
+        val entry = zip.getEntry(path) ?: throw IllegalStateException("DeepSeek 导出包缺少 $path")
         val bytes = zip.getInputStream(entry).use { input ->
             val out = ByteArrayOutputStream()
             val buffer = ByteArray(16 * 1024)
@@ -234,7 +252,7 @@ object DeepSeekExportConverter {
             out.toByteArray()
         }
         return json.parseToJsonElement(bytes.decodeToString()) as? JsonObject
-            ?: throw IllegalArgumentException("DeepSeek 导出包里的 $path 格式不对")
+            ?: throw IllegalStateException("DeepSeek 导出包里的 $path 格式不对")
     }
 
     private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
@@ -242,7 +260,7 @@ object DeepSeekExportConverter {
     private fun JsonObject.instant(key: String): Long? =
         text(key)?.let { text ->
             runCatching { Instant.parse(text).toEpochMilli() }
-                .recoverCatching { java.time.OffsetDateTime.parse(text).toInstant().toEpochMilli() }
+                .recoverCatching { OffsetDateTime.parse(text).toInstant().toEpochMilli() }
                 .getOrNull()
         }
 
