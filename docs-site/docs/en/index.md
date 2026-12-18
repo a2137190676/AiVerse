@@ -38,7 +38,7 @@ hero:
 
 features:
   - title: AI Agent
-    details: Supports OpenAI / Anthropic / Gemini compatible protocols, with multiple vendors switchable anytime. Built-in tools cover file read/write, shell execution, background terminal, web search and image recognition, with streaming output and automatic context compression for long conversations.
+    details: Supports OpenAI / Anthropic / Gemini compatible protocols, with multiple vendors switchable anytime. Built-in tools cover file read/write, shell execution, background terminal, web search and image recognition, with streaming output and automatic context compression for long conversations. While scrolling the message list, four navigation buttons appear on the side to jump to the top, previous, next or bottom of the conversation.
   - title: Built-in Terminal & Linux Container
     details: A local container built on Termux components and PRoot, shipping with an Alpine image. Import custom rootfs, mount host directories, and keep terminals running in the background.
   - title: Remote SSH Mode
