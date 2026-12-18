@@ -74,6 +74,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -1061,8 +1062,11 @@ fun AIChatPanel(
     // 与列表滚动状态绑定，不滚动时不挡正文。
     // 计时只从「滚动停下」开始算：滚动期间不能起计时，否则长距离跳转（跳顶部/跳底部）还没停
     // 按钮就自己消失了，用户没法连续点。
+    // 瞬时跳转（跳顶部/跳底部）的滚动状态在一帧内就结束，界面感知不到它在滚动，
+    // 所以每次点按钮都要把计时重新开始，否则连点时按钮会沿用上一次剩下的时间突然消失。
     var messageJumperVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(listState.isScrollInProgress) {
+    var messageJumperPing by remember { mutableIntStateOf(0) }
+    LaunchedEffect(listState.isScrollInProgress, messageJumperPing) {
         if (listState.isScrollInProgress) {
             messageJumperVisible = true
         } else {
@@ -2783,7 +2787,11 @@ fun AIChatPanel(
                         show = messageJumperVisible && showMessageJumper,
                         scope = scope,
                         state = listState,
-                        onJumpStart = { followBottom = false },
+                        onJumpStart = {
+                            followBottom = false
+                            messageJumperVisible = true
+                            messageJumperPing++
+                        },
                         onJumpToBottom = { followBottom = true }
                     )
                 }
