@@ -359,6 +359,7 @@ fun SettingsScreen(
     val pasteImageDirectUpload by viewModel.pasteImageDirectUpload.collectAsStateWithLifecycle()
     val autoExpandReasoning by viewModel.autoExpandReasoning.collectAsStateWithLifecycle()
     val showTurnSpeedStats by viewModel.showTurnSpeedStats.collectAsStateWithLifecycle()
+    val showMessageJumper by viewModel.showMessageJumper.collectAsStateWithLifecycle()
     val compactionThresholdPercent by viewModel.compactionThresholdPercent.collectAsStateWithLifecycle()
     val sendFileMaxSizeMb by viewModel.sendFileMaxSizeMb.collectAsStateWithLifecycle()
     val goalMaxTurns by viewModel.goalMaxTurns.collectAsStateWithLifecycle()
@@ -1713,7 +1714,9 @@ fun SettingsScreen(
                     mcpRequestTimeoutSec = mcpRequestTimeoutSec,
                     onSetMcpRequestTimeoutSec = { viewModel.setMcpRequestTimeoutSec(it) },
                     showTurnSpeedStats = showTurnSpeedStats,
-                    onToggleShowTurnSpeedStats = { viewModel.setShowTurnSpeedStats(it) }
+                    onToggleShowTurnSpeedStats = { viewModel.setShowTurnSpeedStats(it) },
+                    showMessageJumper = showMessageJumper,
+                    onToggleShowMessageJumper = { viewModel.setShowMessageJumper(it) }
                 )
                 SettingsSection.Appearance -> AppearanceSettingsSection(
                     themeMode = themeMode,

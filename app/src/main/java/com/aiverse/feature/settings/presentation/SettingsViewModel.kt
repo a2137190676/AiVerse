@@ -791,6 +791,9 @@ class SettingsViewModel @Inject constructor(
     private val _showTurnSpeedStats = MutableStateFlow(true)
     val showTurnSpeedStats: StateFlow<Boolean> = _showTurnSpeedStats.asStateFlow()
 
+    private val _showMessageJumper = MutableStateFlow(true)
+    val showMessageJumper: StateFlow<Boolean> = _showMessageJumper.asStateFlow()
+
     private val _compactionThresholdPercent = MutableStateFlow(85)
     val compactionThresholdPercent: StateFlow<Int> = _compactionThresholdPercent.asStateFlow()
 
@@ -1415,6 +1418,12 @@ class SettingsViewModel @Inject constructor(
             launch {
                 generalSettingsRepository.showTurnSpeedStatsFlow.collectLatest {
                     _showTurnSpeedStats.value = it
+                }
+            }
+
+            launch {
+                generalSettingsRepository.showMessageJumperFlow.collectLatest {
+                    _showMessageJumper.value = it
                 }
             }
 
@@ -3274,6 +3283,13 @@ class SettingsViewModel @Inject constructor(
     fun setShowTurnSpeedStats(enabled: Boolean) {
         viewModelScope.launch {
             generalSettingsRepository.setShowTurnSpeedStats(enabled)
+        }
+    }
+
+    /** 滚动聊天列表时是否显示消息导航按钮。 */
+    fun setShowMessageJumper(enabled: Boolean) {
+        viewModelScope.launch {
+            generalSettingsRepository.setShowMessageJumper(enabled)
         }
     }
 

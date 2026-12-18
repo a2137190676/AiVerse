@@ -1054,6 +1054,22 @@ fun AIChatPanel(
     var editingMessage by remember { mutableStateOf<AgentUIMessage?>(null) }
     var queuedEditing by remember { mutableStateOf<QueuedRequest?>(null) }
     val listState = rememberLazyListState()
+    //「消息导航按钮」偏好：关闭后列表侧边不再出现上下跳转按钮。
+    val showMessageJumper by
+        (settingsViewModel?.showMessageJumper?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(true) })
+    // 按钮只在「刚滚过列表」的窗口内出现：滚动中常亮，停下后停留一小会儿再淡出，
+    // 与列表滚动状态绑定，不滚动时不挡正文。
+    var messageJumperVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.isScrollInProgress) {
+            messageJumperVisible = true
+            delay(MESSAGE_JUMPER_HIDE_DELAY_MS)
+            messageJumperVisible = false
+        } else {
+            delay(MESSAGE_JUMPER_HIDE_DELAY_MS)
+            messageJumperVisible = false
+        }
+    }
     // 消息时间线浮窗（顶栏 ··· 菜单「消息导航」入口）：显示当前会话各条消息，点某条滚动定位。
     var showMessageTimeline by remember { mutableStateOf(false) }
     // 打开浮窗时加载当前会话的全量消息（见 [AIAgentViewModel.openMessageTimeline]）。
@@ -2759,6 +2775,13 @@ fun AIChatPanel(
                             }
                         }
                     }
+                    // 消息导航按钮：列表侧边一列跳转按钮（最上方 / 上一条 / 下一条 / 最下方），
+                    // 位置与列表同层居中，滚动时才出现，开关在偏好设置里。
+                    ChatMessageJumper(
+                        show = messageJumperVisible && showMessageJumper,
+                        scope = scope,
+                        state = listState
+                    )
                 }
             }
             } // 内容层结束
