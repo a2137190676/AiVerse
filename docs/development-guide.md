@@ -220,7 +220,7 @@ unit-test (Unit tests) ────────┘
 `build` job 的步骤顺序：
 
 1. 完整克隆（`fetch-depth: 0`，因为版本号要数提交数）+ JDK 17 + NDK
-2. `scripts/select-gradle-mirror.sh`：优先实测 AtomGit 自建分发，探测不通过再对华为 / 腾讯 / 官方三个 Gradle 分发镜像各实测下载前 1 MiB，选速度最快且真实可下载的
+2. `scripts/select-gradle-mirror.sh`：按「官方 → GitCode 自建分发 → 腾讯云」顺序实测完整下载分发包，优先使用官方；官方 3 秒内连不上或 60 秒内未完整下载则自动切换下一个源
 3. 从 Secrets 还原签名；没有 Secrets（fork PR）只告警
 4. 六项秒级对账：
    - `check_migrations.py` — Room 迁移编号连续、`SCHEMA_VERSION` 一致、已发布迁移未被篡改
