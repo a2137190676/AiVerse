@@ -33,8 +33,8 @@ enum class StartupSessionMode {
  *
  * 目前九项：拉取模型成功后是否自动移除远端已不存在的本地模型（默认开启）、
  * 启动时进入新会话还是最近会话（默认打开最近会话）、首字 / 数据块间隔超时（秒）、
- * 网络请求的最大重试次数（默认 6）、子代理并发上限（默认 6）、回车发送、自动压缩阈值、
- * sendFile 单个文件大小上限（默认 100MB），
+ * 网络请求的最大重试次数（默认 6）、重试退避基础 / 最大延迟、子代理并发上限（默认 6）、
+ * 回车发送、自动压缩阈值、sendFile 单个文件大小上限（默认 100MB），
  * 以及移除外部本地工作区时是否一并删除其聊天记录（默认关闭）。
  * DataStore 用法与 [KeepaliveSettingsRepository] 一致。
  */
@@ -48,6 +48,8 @@ class GeneralSettingsRepository @Inject constructor(
         val FIRST_BYTE_TIMEOUT_SEC_KEY = intPreferencesKey("first_byte_timeout_sec")
         val STREAM_IDLE_TIMEOUT_SEC_KEY = intPreferencesKey("stream_idle_timeout_sec")
         val MAX_NETWORK_RETRIES_KEY = intPreferencesKey("max_network_retries")
+        val RETRY_BASE_DELAY_MS_KEY = intPreferencesKey("retry_base_delay_ms")
+        val RETRY_MAX_DELAY_MS_KEY = intPreferencesKey("retry_max_delay_ms")
         val MAX_SUBAGENT_RUNNING_KEY = intPreferencesKey("max_subagent_running")
         val ENTER_TO_SEND_KEY = booleanPreferencesKey("enter_to_send")
         /** 「粘贴图片直接上传」：关闭时粘贴剪贴板图片先落盘再弹预览确认（默认关闭）。 */
@@ -89,6 +91,18 @@ class GeneralSettingsRepository @Inject constructor(
 
         /** 网络重试次数默认 6，与原硬编码值一致。 */
         const val DEFAULT_MAX_NETWORK_RETRIES = 6
+
+        /** 重试基础延迟默认 500ms，与原硬编码值一致。 */
+        const val DEFAULT_RETRY_BASE_DELAY_MS = 500
+
+        /** 重试最大延迟默认 10000ms，与原硬编码值一致。 */
+        const val DEFAULT_RETRY_MAX_DELAY_MS = 10_000
+
+        /** 重试基础延迟可调范围 1..60000ms。 */
+        const val MIN_RETRY_DELAY_MS = 1
+
+        /** 重试最大延迟可调范围 1..60000ms。 */
+        const val MAX_RETRY_DELAY_MS = 60_000
 
         /** 每个会话同时运行的子代理上限：默认 20，可调范围 1..100（与上游语义一致）。 */
         const val DEFAULT_MAX_SUBAGENT_RUNNING = 20
@@ -196,6 +210,60 @@ class GeneralSettingsRepository @Inject constructor(
     suspend fun maxNetworkRetriesSnapshot(): Int = maxNetworkRetriesFlow.first()
 
     suspend fun restoreMaxNetworkRetries(count: Int) = setMaxNetworkRetries(count)
+
+    /** 重试基础延迟（毫秒）；未设置时回退到 500ms。 */
+    val retryBaseDelayMsFlow: Flow<Int> = context.generalDataStore.data.map {
+        (it[RETRY_BASE_DELAY_MS_KEY] ?: DEFAULT_RETRY_BASE_DELAY_MS)
+            .coerceIn(MIN_RETRY_DELAY_MS, MAX_RETRY_DELAY_MS)
+    }
+
+    /** 重试最大延迟（毫秒）；未设置时回退到 10s。 */
+    val retryMaxDelayMsFlow: Flow<Int> = context.generalDataStore.data.map {
+        (it[RETRY_MAX_DELAY_MS_KEY] ?: DEFAULT_RETRY_MAX_DELAY_MS)
+            .coerceIn(MIN_RETRY_DELAY_MS, MAX_RETRY_DELAY_MS)
+    }
+
+    suspend fun setRetryBaseDelayMs(ms: Int) {
+        val normalizedBase = ms.coerceIn(MIN_RETRY_DELAY_MS, MAX_RETRY_DELAY_MS)
+        context.generalDataStore.edit { prefs ->
+            prefs[RETRY_BASE_DELAY_MS_KEY] = normalizedBase
+            val currentMax = prefs[RETRY_MAX_DELAY_MS_KEY] ?: DEFAULT_RETRY_MAX_DELAY_MS
+            if (currentMax < normalizedBase) {
+                prefs[RETRY_MAX_DELAY_MS_KEY] = normalizedBase
+            }
+        }
+    }
+
+    suspend fun setRetryMaxDelayMs(ms: Int) {
+        context.generalDataStore.edit {
+            it[RETRY_MAX_DELAY_MS_KEY] = ms.coerceIn(MIN_RETRY_DELAY_MS, MAX_RETRY_DELAY_MS)
+        }
+    }
+
+    /** 装配 provider 前读取一次重试基础延迟（毫秒）。 */
+    suspend fun retryBaseDelayMs(): Int = retryBaseDelayMsFlow.first()
+
+    /** 装配 provider 前读取一次重试最大延迟（毫秒）。 */
+    suspend fun retryMaxDelayMs(): Int = retryMaxDelayMsFlow.first()
+
+    /** 备份快照：重试基础延迟（毫秒）。 */
+    suspend fun retryBaseDelayMsSnapshot(): Int = retryBaseDelayMsFlow.first()
+
+    /** 备份快照：重试最大延迟（毫秒）。 */
+    suspend fun retryMaxDelayMsSnapshot(): Int = retryMaxDelayMsFlow.first()
+
+    suspend fun restoreRetryBaseDelayMs(ms: Int) = setRetryBaseDelayMs(ms)
+
+    suspend fun restoreRetryMaxDelayMs(ms: Int) = setRetryMaxDelayMs(ms)
+
+    /** 备份导入后规范化退避范围，避免旧备份或异常值导致最大延迟小于基础延迟。 */
+    suspend fun normalizeRetryDelays() {
+        val base = retryBaseDelayMsFlow.first()
+        val max = retryMaxDelayMsFlow.first()
+        if (max < base) {
+            context.generalDataStore.edit { it[RETRY_MAX_DELAY_MS_KEY] = base }
+        }
+    }
 
     /** 每个会话同时运行的子代理上限；未设置时回退到默认值，超出范围时收敛到 1..100。 */
     val maxSubagentRunningFlow: Flow<Int> = context.generalDataStore.data.map {

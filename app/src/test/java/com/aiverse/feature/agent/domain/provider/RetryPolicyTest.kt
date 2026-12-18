@@ -141,6 +141,13 @@ class RetryPolicyTest {
         withFirstContentTimeout(0) { delay(1000) }
     }
 
+    @Test
+    fun exponentialDelay_uses_custom_base_and_cap() {
+        assertEquals(250L, exponentialDelayMillis(0, 250L, 1_000L))
+        assertEquals(500L, exponentialDelayMillis(1, 250L, 1_000L))
+        assertEquals(1_000L, exponentialDelayMillis(2, 250L, 1_000L))
+    }
+
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     @Test
     fun user_cancellation_closes_body_without_timeout_conversion() = runTest {

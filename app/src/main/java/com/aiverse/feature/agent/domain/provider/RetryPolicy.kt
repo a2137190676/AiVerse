@@ -168,13 +168,23 @@ private val TRANSIENT_MESSAGES = listOf(
     "socket hang up"
 )
 
+/** 默认基础退避延迟 500ms，与原硬编码值一致。 */
+const val DEFAULT_RETRY_BASE_DELAY_MS = 500L
+
+/** 默认最大退避延迟 10s，与原硬编码值一致。 */
+const val DEFAULT_RETRY_MAX_DELAY_MS = 10_000L
+
 /**
  * 对应 opencode 的 delay=500, factor=2, maxDelay=10000
  */
-fun exponentialDelayMillis(retryIndex: Int): Long {
-    val delay = 500L
+fun exponentialDelayMillis(
+    retryIndex: Int,
+    baseDelayMs: Long = DEFAULT_RETRY_BASE_DELAY_MS,
+    maxDelayMs: Long = DEFAULT_RETRY_MAX_DELAY_MS
+): Long {
+    val delay = baseDelayMs.coerceAtLeast(1L)
+    val maxDelay = maxDelayMs.coerceAtLeast(delay)
     val factor = 2.0
-    val maxDelay = 10000L
     val wait = (delay * factor.pow(retryIndex)).toLong()
     return min(wait, maxDelay)
 }
@@ -435,12 +445,17 @@ fun extractRetryAfterMillis(t: Throwable): Long? {
  *
  * 对 429（速率限制）尤其重要——尊重服务端要求，避免频繁重试加剧限制。
  */
-fun retryDelayMillis(retryIndex: Int, error: Throwable): Long {
+fun retryDelayMillis(
+    retryIndex: Int,
+    error: Throwable,
+    baseDelayMs: Long = DEFAULT_RETRY_BASE_DELAY_MS,
+    maxDelayMs: Long = DEFAULT_RETRY_MAX_DELAY_MS
+): Long {
     val serverDelay = extractRetryAfterMillis(error)
     if (serverDelay != null && serverDelay > 0) {
-        return min(serverDelay, MAX_RETRY_AFTER_MILLIS)
+        return min(serverDelay, maxDelayMs.coerceAtLeast(MAX_RETRY_AFTER_MILLIS))
     }
-    return exponentialDelayMillis(retryIndex)
+    return exponentialDelayMillis(retryIndex, baseDelayMs, maxDelayMs)
 }
 
 /** Retry-After 头部值的上限，防止服务端返回过大的值导致无限等待。 */
@@ -473,6 +488,8 @@ private fun Throwable.describeForRetryLog(): String {
  */
 suspend fun <T> retryStaircase(
     maxRetries: Int = MAX_NETWORK_RETRIES,
+    baseDelayMs: Long = DEFAULT_RETRY_BASE_DELAY_MS,
+    maxDelayMs: Long = DEFAULT_RETRY_MAX_DELAY_MS,
     onKeyFailure: (suspend (Throwable, Boolean) -> Boolean)? = null,
     onRetry: (suspend (attempt: Int, maxRetries: Int, error: RetryErrorInfo) -> Unit)? = null,
     block: suspend () -> T
@@ -495,7 +512,7 @@ suspend fun <T> retryStaircase(
                 if (!isRateLimitError(e) || e.isPermanentQuotaRateLimit()) throw e
             }
             if (attempt >= maxRetries) throw e
-            val wait = retryDelayMillis(attempt, e)
+            val wait = retryDelayMillis(attempt, e, baseDelayMs, maxDelayMs)
             FileLogger.w(TAG, "网络请求失败，第 ${attempt + 1}/$maxRetries 次重试（等待 ${wait}ms）: ${e.describeForRetryLog()}")
             onRetry?.invoke(attempt + 1, maxRetries, e.toRetryErrorInfo())
             awaitNetworkIfOffline()
@@ -520,6 +537,8 @@ suspend fun <T> retryStaircase(
  */
 suspend fun streamWithStaircaseRetry(
     maxRetries: Int = MAX_NETWORK_RETRIES,
+    baseDelayMs: Long = DEFAULT_RETRY_BASE_DELAY_MS,
+    maxDelayMs: Long = DEFAULT_RETRY_MAX_DELAY_MS,
     onKeyFailure: (suspend (Throwable, Boolean) -> Boolean)? = null,
     attemptOnce: suspend (onContent: () -> Unit) -> Unit,
     onRetry: (suspend (attempt: Int, maxRetries: Int, error: RetryErrorInfo) -> Unit)? = null
@@ -544,7 +563,7 @@ suspend fun streamWithStaircaseRetry(
                 if (!(isRateLimitError(e) && !receivedContent) || e.isPermanentQuotaRateLimit()) throw e
             }
             if (attempt >= maxRetries) throw e
-            val wait = retryDelayMillis(attempt, e)
+            val wait = retryDelayMillis(attempt, e, baseDelayMs, maxDelayMs)
             FileLogger.w(TAG, "流式请求失败，第 ${attempt + 1}/$maxRetries 次重试（等待 ${wait}ms）: ${e.describeForRetryLog()}")
             onRetry?.invoke(attempt + 1, maxRetries, e.toRetryErrorInfo())
             awaitNetworkIfOffline()

@@ -770,6 +770,12 @@ class SettingsViewModel @Inject constructor(
     private val _maxNetworkRetries = MutableStateFlow(6)
     val maxNetworkRetries: StateFlow<Int> = _maxNetworkRetries.asStateFlow()
 
+    private val _retryBaseDelayMs = MutableStateFlow(GeneralSettingsRepository.DEFAULT_RETRY_BASE_DELAY_MS)
+    val retryBaseDelayMs: StateFlow<Int> = _retryBaseDelayMs.asStateFlow()
+
+    private val _retryMaxDelayMs = MutableStateFlow(GeneralSettingsRepository.DEFAULT_RETRY_MAX_DELAY_MS)
+    val retryMaxDelayMs: StateFlow<Int> = _retryMaxDelayMs.asStateFlow()
+
     private val _maxSubagentRunning = MutableStateFlow(GeneralSettingsRepository.DEFAULT_MAX_SUBAGENT_RUNNING)
     val maxSubagentRunning: StateFlow<Int> = _maxSubagentRunning.asStateFlow()
 
@@ -1367,6 +1373,18 @@ class SettingsViewModel @Inject constructor(
             launch {
                 generalSettingsRepository.maxNetworkRetriesFlow.collectLatest {
                     _maxNetworkRetries.value = it
+                }
+            }
+
+            launch {
+                generalSettingsRepository.retryBaseDelayMsFlow.collectLatest {
+                    _retryBaseDelayMs.value = it
+                }
+            }
+
+            launch {
+                generalSettingsRepository.retryMaxDelayMsFlow.collectLatest {
+                    _retryMaxDelayMs.value = it
                 }
             }
 
@@ -3207,6 +3225,20 @@ class SettingsViewModel @Inject constructor(
     fun setMaxNetworkRetries(count: Int) {
         viewModelScope.launch {
             generalSettingsRepository.setMaxNetworkRetries(count)
+        }
+    }
+
+    /** 重试基础延迟（毫秒）。 */
+    fun setRetryBaseDelayMs(ms: Int) {
+        viewModelScope.launch {
+            generalSettingsRepository.setRetryBaseDelayMs(ms)
+        }
+    }
+
+    /** 重试最大延迟（毫秒）。 */
+    fun setRetryMaxDelayMs(ms: Int) {
+        viewModelScope.launch {
+            generalSettingsRepository.setRetryMaxDelayMs(ms)
         }
     }
 

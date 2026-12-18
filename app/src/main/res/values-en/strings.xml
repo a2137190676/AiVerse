@@ -291,6 +291,12 @@
     <string name="settings_max_network_retries_desc">Exponential-backoff retries after a network failure</string>
     <string name="settings_retries_count">%1$d</string>
     <string name="settings_retries_input_hint">0 disables retries</string>
+    <string name="settings_retry_base_delay">Base backoff delay</string>
+    <string name="settings_retry_base_delay_desc">Wait before the first retry</string>
+    <string name="settings_retry_max_delay">Max backoff delay</string>
+    <string name="settings_retry_max_delay_desc">Upper bound for one retry wait</string>
+    <string name="settings_retry_delay_ms_value">%1$d ms</string>
+    <string name="settings_retry_delay_input_hint">Milliseconds, 1-60000</string>
     <string name="settings_general_subagent">Subagents</string>
     <string name="settings_subagent_max_running">Concurrency limit</string>
     <string name="settings_subagent_max_running_desc">Max subagents running at the same time</string>

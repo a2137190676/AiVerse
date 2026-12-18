@@ -35,6 +35,7 @@ import com.aiverse.core.theme.Spacing
 import com.aiverse.core.theme.semanticColors
 import com.aiverse.core.ui.AppSwitch
 import com.aiverse.core.ui.AppTextField
+import com.aiverse.feature.settings.data.repository.GeneralSettingsRepository
 import com.aiverse.feature.settings.data.repository.StartupSessionMode
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.Check
@@ -54,6 +55,10 @@ internal fun GeneralSettingsSection(
     onSetStreamIdleTimeoutSec: (Int) -> Unit,
     maxNetworkRetries: Int,
     onSetMaxNetworkRetries: (Int) -> Unit,
+    retryBaseDelayMs: Int,
+    onSetRetryBaseDelayMs: (Int) -> Unit,
+    retryMaxDelayMs: Int,
+    onSetRetryMaxDelayMs: (Int) -> Unit,
     enterToSend: Boolean,
     onToggleEnterToSend: (Boolean) -> Unit,
     pasteImageDirectUpload: Boolean,
@@ -83,6 +88,8 @@ internal fun GeneralSettingsSection(
     var editingFirstByteTimeout by remember { mutableStateOf(false) }
     var editingStreamIdleTimeout by remember { mutableStateOf(false) }
     var editingMaxNetworkRetries by remember { mutableStateOf(false) }
+    var editingRetryBaseDelay by remember { mutableStateOf(false) }
+    var editingRetryMaxDelay by remember { mutableStateOf(false) }
     var editingCompactionThreshold by remember { mutableStateOf(false) }
     var editingSendFileMaxSize by remember { mutableStateOf(false) }
     var editingGoalMaxTurns by remember { mutableStateOf(false) }
@@ -249,6 +256,34 @@ internal fun GeneralSettingsSection(
                     )
                 }
             )
+            SettingsDivider()
+            SettingsRow(
+                icon = null,
+                title = stringResource(R.string.settings_retry_base_delay),
+                subtitle = stringResource(R.string.settings_retry_base_delay_desc),
+                onClick = { editingRetryBaseDelay = true },
+                trailing = {
+                    Text(
+                        text = stringResource(R.string.settings_retry_delay_ms_value, retryBaseDelayMs),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.semanticColors.subtleText
+                    )
+                }
+            )
+            SettingsDivider()
+            SettingsRow(
+                icon = null,
+                title = stringResource(R.string.settings_retry_max_delay),
+                subtitle = stringResource(R.string.settings_retry_max_delay_desc),
+                onClick = { editingRetryMaxDelay = true },
+                trailing = {
+                    Text(
+                        text = stringResource(R.string.settings_retry_delay_ms_value, retryMaxDelayMs),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.semanticColors.subtleText
+                    )
+                }
+            )
         }
 
         SettingsGroupHeader(text = stringResource(R.string.settings_general_tools))
@@ -390,6 +425,36 @@ internal fun GeneralSettingsSection(
                 editingMaxNetworkRetries = false
             },
             onDismiss = { editingMaxNetworkRetries = false }
+        )
+    }
+
+    if (editingRetryBaseDelay) {
+        NumberInputDialog(
+            title = stringResource(R.string.settings_retry_base_delay),
+            initialValue = retryBaseDelayMs,
+            hint = stringResource(R.string.settings_retry_delay_input_hint),
+            minValue = GeneralSettingsRepository.MIN_RETRY_DELAY_MS,
+            maxValue = GeneralSettingsRepository.MAX_RETRY_DELAY_MS,
+            onConfirm = {
+                onSetRetryBaseDelayMs(it)
+                editingRetryBaseDelay = false
+            },
+            onDismiss = { editingRetryBaseDelay = false }
+        )
+    }
+
+    if (editingRetryMaxDelay) {
+        NumberInputDialog(
+            title = stringResource(R.string.settings_retry_max_delay),
+            initialValue = retryMaxDelayMs,
+            hint = stringResource(R.string.settings_retry_delay_input_hint),
+            minValue = GeneralSettingsRepository.MIN_RETRY_DELAY_MS,
+            maxValue = GeneralSettingsRepository.MAX_RETRY_DELAY_MS,
+            onConfirm = {
+                onSetRetryMaxDelayMs(it)
+                editingRetryMaxDelay = false
+            },
+            onDismiss = { editingRetryMaxDelay = false }
         )
     }
 
