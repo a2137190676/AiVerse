@@ -97,7 +97,7 @@ fun PluginPageShell(
     val maxRatio = config?.max ?: PluginSheetHeight.DEFAULT_MAX
     val initialRatio = config?.initial ?: PluginSheetHeight.DEFAULT_INITIAL
     val fixed = config?.mode == PluginSheetHeight.SHEET_MODE_FIXED
-    // content 模式：页面 ready 后经 `aicode.sheet.setHeight` 上报一次内容高度比例；
+    // content 模式：页面 ready 后经 `sheet.setHeight` 上报一次内容高度比例；
     // 未上报前按 max 比例给上限，上报后收敛到上报高度（不超过 max）。
     var reportedRatio by remember(page.cacheKey) { mutableStateOf<Float?>(null) }
     val heightModifier = when {

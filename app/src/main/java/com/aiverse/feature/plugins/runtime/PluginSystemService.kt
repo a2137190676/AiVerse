@@ -185,7 +185,7 @@ class PluginSystemService @Inject constructor(
      * 打开受控登录 WebView 完成第三方网页登录，回传 `{ url, finalUrl, cookies }`；用户取消时抛 `LOGIN_CANCELED`。
      *
      * 为兼容两类调用方，同时接受两套参数风格：
-     * - Nox / 主进程风格：`url`（登录页）、`cookieUrls`（数组，取首个 host 作为登录完成的目标域）、
+     * - 兼容风格：`url`（登录页）、`cookieUrls`（数组，取首个 host 作为登录完成的目标域）、
      *   `title`/`finishText`/`accentColor`/`showClose`（后者在本宿主不支持，忽略）。
      * - AiVerse / 配置页风格：`loginUrl`（登录页）、`targetDomain`（登录完成的目标域）、`cookieName`、`timeoutMs`。
      * - 可选 `localStorageKeys`：字符串数组，点「保存」时在登录页里读取这些键的 localStorage 值一并回传。
@@ -198,7 +198,7 @@ class PluginSystemService @Inject constructor(
         val loginUrl = (params["url"] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
             ?: PluginHostPaths.requireString(params, "loginUrl").trim()
         requireHttpUrl(loginUrl)
-        // 2) 目标域：优先 cookieUrls 首个 host（Nox 风格），否则 targetDomain（AiVerse 风格），
+        // 2) 目标域：优先 cookieUrls 首个 host，否则 targetDomain，
         //    都没有则退回 loginUrl 自身 host。
         val targetDomain = (params["cookieUrls"] as? JsonArray)?.firstOrNull()?.let {
             runCatching { URI((it as? JsonPrimitive)?.contentOrNull.orEmpty()).host?.lowercase() }.getOrNull()
@@ -263,7 +263,7 @@ class PluginSystemService @Inject constructor(
             return when (outcome) {
                 is PluginLoginActivity.Result.Success -> buildJsonObject {
                     put("url", outcome.url)
-                    // finalUrl 别名：Nox 风格调用方读 finalUrl，配置页读 url，两者都拿到。
+                    // finalUrl 别名：调用方读 finalUrl，配置页读 url，两者都拿到。
                     put("finalUrl", outcome.url)
                     put("cookies", outcome.cookies)
                     // 插件声明了 localStorageKeys 时一并回传（同样只在内存里传递）

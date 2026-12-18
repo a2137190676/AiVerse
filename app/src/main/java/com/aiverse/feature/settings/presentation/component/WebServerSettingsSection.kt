@@ -49,7 +49,7 @@ import com.aiverse.R
 /**
  * 网页服务器设置页：端口（默认 7676）、仅本机访问、身份验证（默认关）、访问密码；
  * 运行中展示可复制的访问地址与说明；右下角启动/停止。
- * 照 RikkaHub 的 SettingWebPage 交互，但服务器内嵌本进程（Ktor），无需前台服务与通知/本地网络权限。
+ * 服务器内嵌本进程（Ktor），无需前台服务与通知/本地网络权限。
  */
 @Composable
 internal fun WebServerSettingsSection(viewModel: WebServerViewModel) {

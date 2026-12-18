@@ -14,9 +14,7 @@ import okhttp3.Response
 /**
  * 镜像按 `BASE + 原始 GitHub 地址` 转发。
  *
- * 密钥不再是 so 里一段可读常量：见 [attach] 与 `src/main/cpp/secret.cpp`——
- * native 侧把片段拼回原文密钥，再和「APK 签名证书指纹 + versionCode + 派生标签」
- * 做 HMAC-SHA256 派生出真正用于签名的 key。派生标签必须与 Worker 侧一致。
+ * 命中镜像的请求要带签名头，签名由 [attach] 初始化后提供；签名口径必须与服务端一致。
  */
 object GhProxy {
     /** 默认镜像前缀：末尾斜杠必需，`BASE + url` 才是合法地址。 */
@@ -25,10 +23,7 @@ object GhProxy {
     /** 镜像主机名。地址改写以它为准，用户手填带/不带尾斜杠均能命中。 */
     const val HOST = "gh-proxy.xyz"
 
-    /**
-     * 密钥方案编号：Worker 按它选派生规则与验签密钥（旧包不带这个头，走旧密钥）。
-     * 升级派生方式时递增；老 keyId 在服务端下架即可让旧包失效。
-     */
+    /** 签名方案编号；服务端按它选择验签口径，升级后可让旧版本失效。 */
     const val KEY_ID = 2
 
     private const val TAG = "GhProxy"
@@ -37,13 +32,12 @@ object GhProxy {
 
     private val EMPTY_BODY_DIGEST: String = sha256Hex(ByteArray(0))
 
-    /** 派生后的密钥（64 位十六进制文本）；[attach] 完成前为空，请求自动走直连。 */
+    /** 签名密钥；[attach] 完成前为空，请求自动走直连。 */
     @Volatile
     private var key: String = ""
 
     /**
-     * 请求头里的版本号。必须与派生时喂给 native 的 versionCode 是**同一个值**，
-     * 否则服务端复算的 key 对不上。未 attach（如 JVM 单测）时退回 BuildConfig，
+     * 请求头里的版本号；未 attach（如 JVM 单测）时退回 BuildConfig，
      * 此时 key 为空、不会真的发镜像请求。
      */
     @Volatile
@@ -53,11 +47,9 @@ object GhProxy {
     private var attached = false
 
     /**
-     * 装载 so 并派生密钥，必须在任何镜像请求之前调用（见 [com.aiverse.AIEditorApp.onCreate]）。
+     * 初始化镜像签名，必须在任何镜像请求之前调用（见 [com.aiverse.AIEditorApp.onCreate]）。
      *
-     * 派生输入取**运行期**的包签名证书指纹与 versionCode，不用 BuildConfig：
-     * 重新签名或改版本号重打包都会派生出不同 key，服务端直接 401。
-     * 任一步失败（so 缺失、ABI 不匹配、证书读不到）按未配置处理，安静退回直连。
+     * 初始化失败（依赖缺失、ABI 不匹配、包信息读不到）按未配置处理，安静退回直连。
      */
     fun attach(context: Context) {
         if (attached) return
@@ -82,8 +74,8 @@ object GhProxy {
             FileLogger.w(TAG, "镜像密钥不可用（${it.javaClass.simpleName}）：GitHub 请求将直连")
         }.getOrDefault("")
         key = derived
-        // 诊断用：首次联网前能一眼看出密钥是派生了还是空的，避免把「直连」当「镜像失败」。
-        // 这里只写状态，绝不写密钥内容，连长度也不写：日志会落盘到能直接翻看的目录。
+        // 诊断用：首次联网前能看出签名是否就绪，避免把「直连」当「镜像失败」。
+        // 这里只写状态，不写任何密钥内容：日志会落盘到能直接翻看的目录。
         FileLogger.i(
             TAG,
             if (derived.isBlank()) "镜像密钥未注入：GitHub 请求将直连，镜像域名不可用"

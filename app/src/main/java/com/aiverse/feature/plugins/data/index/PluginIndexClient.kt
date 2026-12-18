@@ -162,14 +162,14 @@ class PluginIndexClient @Inject constructor(
     private val http = client.newBuilder()
         .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
         .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
-        // 与上游 AiCode 一致：单次 API 调用最多 60 秒（慢镜像下一次 release 列表能拉到 50 秒以上）。
+        // 单次 API 调用最多 60 秒（慢镜像下一次 release 列表能拉到 50 秒以上）。
         .callTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
         .cache(null)
         .addNetworkInterceptor(com.aiverse.core.net.GhProxy.networkInterceptor)
         .build()
 
     // 插件包下载单独一份：不设 callTimeout（可到 6MB 以上，慢网下持续有数据就不打断），
-    // 停滞交给 readTimeout。与上游 AiCode 的 downloadHttp 一致。
+    // 停滞交给 readTimeout。
     private val downloadHttp = http.newBuilder()
         .callTimeout(0, java.util.concurrent.TimeUnit.MILLISECONDS)
         .build()
@@ -321,7 +321,7 @@ class PluginIndexClient @Inject constructor(
     /**
      * GitHub API 的候选地址：直连优先、用户镜像兜底。
      *
-     * 和上游 AiCode 一致——官方 API 一直直连 `api.github.com`。镜像转发对 API 只是多一跳，
+     * 官方 API 一直直连 `api.github.com`。镜像转发对 API 只是多一跳，
      * 还可能把大 JSON 截断/返回 HTML 错误页，表现就是「星标 0 能出、下载量却空」。
      */
     private suspend fun apiCandidates(url: String): List<String> =
@@ -353,7 +353,7 @@ class PluginIndexClient @Inject constructor(
      * 解析插件对应的插件包，按三层依次尝试，前一层命中就不再往下走：
      *
      * 1. **直链**（`package_url`）：商店直接把包托管在 raw 地址，跳过所有仓库查询。
-     * 2. **GitHub Releases**：AiCode 插件生态的约定——作者仓库没有 `packages/` 目录，
+     * 2. **GitHub Releases**：插件生态的约定——作者仓库没有 `packages/` 目录，
      *    而是把包作为 release asset 发布，asset 名同样是 `{id}_{version}.zip`。
      *    tag 格式各家不同（`plugin/{id}/{version}`、`v{version}`、`{version}` 都有），
      *    因此**不解析 tag**，只按 asset 文件名匹配，三种格式天然都能命中。
@@ -421,19 +421,19 @@ class PluginIndexClient @Inject constructor(
         val (owner, repo) = parseGitHubRepo(plugin.repository)
             ?: throw NoMatchingReleaseException("不是 GitHub 仓库: ${plugin.repository}")
         val expectedName = plugin.version?.let { assetName(plugin.id, it) }
-        // ② AiCode 生态：包在 GitHub Releases 的 asset 里。
+        // ② 生态约定：包在 GitHub Releases 的 asset 里。
         resolveFromReleases(plugin, owner, repo, expectedName)?.let { return@withContext it }
         // ③ AiVerse 约定：包在仓库 main 分支的 packages/ 目录。
         resolveFromPackages(plugin, owner, repo, expectedName)
     }
 
     /**
-     * 从 GitHub Releases 的 asset 里找插件包（AiCode 插件生态的发布方式）。
+     * 从 GitHub Releases 的 asset 里找插件包（插件生态的发布方式）。
      *
      * 一次拉 `per_page=100` 全量 release 在本地按 asset 名过滤，比逐个 release 查 assets
      * 省掉 N 次请求；找不到返回 null，交给下一层 [resolveFromPackages] 继续尝试。
      *
-     * 下载地址用 asset 自带的 `browser_download_url`，**不能自己拼**：AiCode 的 tag 含斜杠
+     * 下载地址用 asset 自带的 `browser_download_url`，**不能自己拼**：插件 tag 含斜杠
      * （`plugin/vue-language/1.0.0`），实际 URL 是多段路径，`rawUrl()` 那种单段拼接会拼错。
      */
     private suspend fun resolveFromReleases(
@@ -525,7 +525,7 @@ class PluginIndexClient @Inject constructor(
         val key = "$owner/$repo|${plugin.id}"
         val lock = repoStatsLocks.computeIfAbsent(key) { Mutex() }
         lock.withLock {
-            // 内存 → 磁盘：磁盘缓存让「杀掉进程再进详情页」也能秒开，和上游 AiCode 一致。
+            // 内存 → 磁盘：磁盘缓存让「杀掉进程再进详情页」也能秒开。
             val cached = repoStatsCache[key] ?: readRepoStatsCache(key)?.also {
                 repoStatsCache[key] = it
             }
@@ -637,7 +637,7 @@ class PluginIndexClient @Inject constructor(
         }
     }
 
-    /** 逐页拉发布列表（每页 100，最多 3 页），和上游 AiCode 的 fetchAllReleases 一致。 */
+    /** 逐页拉发布列表（每页 100，最多 3 页）。 */
     private suspend fun fetchAllRepoReleases(owner: String, repo: String): List<GitHubRelease> {
         val all = mutableListOf<GitHubRelease>()
         for (page in 1..MAX_RELEASE_PAGES) {
@@ -1019,7 +1019,7 @@ class PluginIndexClient @Inject constructor(
      * GitHub Release（只声明用得到的字段）。
      *
      * `draft` 必须显式读：草稿 release 的 asset 对外不可下载，混进候选会拿到 404。
-     * `prerelease` 不排除：AiCode 生态里有插件只在预发布里发包，排除反而找不到。
+     * `prerelease` 不排除：有插件只在预发布里发包，排除反而找不到。
      */
     @Serializable
     private data class GitHubRelease(
@@ -1326,7 +1326,7 @@ class PluginIndexClient @Inject constructor(
 
         /** Release 回退时一次拉取的 release 数量上限；100 是 GitHub 单页最大允许值。 */
         const val MAX_RELEASES = 100
-        /** 发布列表最多翻 3 页（300 条），与上游一致。 */
+        /** 发布列表最多翻 3 页（300 条）。 */
         const val MAX_RELEASE_PAGES = 3
 
         /** 仓库指标（星标/下载量/更新日志）内存缓存有效期。 */

@@ -132,7 +132,7 @@ fun MarkdownPreviewWebView(
 }
 
 private fun webViewThemeRes(dark: Boolean): Int =
-    if (dark) R.style.Theme_AICode_WebView_Dark else R.style.Theme_AICode_WebView
+    if (dark) R.style.Theme_AiVerse_WebView_Dark else R.style.Theme_AiVerse_WebView
 
 /**
  * 预览 WebView 的请求拦截判定：是否应回 404。

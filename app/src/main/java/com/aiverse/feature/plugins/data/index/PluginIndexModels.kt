@@ -104,7 +104,7 @@ object PluginTags {
 
     val ALL = setOf(PROVIDER, TOOL, SKILL, AGENT, MCP, UI, INTEGRATION, OTHER)
 
-    /** 商店筛选的固定展示顺序：与上游标签行一致，未知标签归入「其他」。 */
+    /** 商店筛选的固定展示顺序：未知标签归入「其他」。 */
     val ORDER = listOf(PROVIDER, TOOL, SKILL, AGENT, MCP, UI, INTEGRATION, OTHER)
 
     /**

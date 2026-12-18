@@ -37,7 +37,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /**
  * 搜索提供商管理页：服务列表（名字靠左 / 拖拽排序 / 左滑删除 / 已选整条高亮）+ 结果数量 +
- * 右上角加号弹窗。模仿 RikkaHub 的搜索服务管理页，去掉 RikkaHub 自带搜索。
+ * 右上角加号弹窗管理搜索服务。
  */
 @OptIn(kotlin.uuid.ExperimentalUuidApi::class)
 @Composable

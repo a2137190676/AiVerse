@@ -68,7 +68,7 @@ data class PluginStoreItem(
     val official: Boolean
 )
 
-/** 指标缓存有效期：1 小时内重复进详情页不重复请求，和上游一致。 */
+/** 指标缓存有效期：1 小时内重复进详情页不重复请求。 */
 private const val REPO_STATS_FRESH_MS = 60L * 60 * 1000
 
 /** 条目的稳定标识：同一插件出现在多个来源时按来源区分。 */

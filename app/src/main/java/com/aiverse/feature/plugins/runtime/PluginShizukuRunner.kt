@@ -55,7 +55,7 @@ class PluginShizukuRunner @Inject constructor(
         }
         val timeoutMs = timeoutSeconds.coerceIn(1L, MAX_TIMEOUT_SECONDS) * 1000L
         return try {
-            // 插件路径不走 AI 工具链的紧凑限幅，只受 Binder 事务上限约束（移植上游 dd29cbec）。
+            // 插件路径不走 AI 工具链的紧凑限幅，只受 Binder 事务上限约束。
             val result = shizukuManager.runCommand(trimmed, timeoutMs, maxOutputChars = PLUGIN_MAX_OUTPUT_CHARS)
             PluginShizukuResult(result.output, result.exitCode, truncated = false)
         } catch (e: PluginShizukuException) {

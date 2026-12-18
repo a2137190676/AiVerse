@@ -358,7 +358,7 @@ class AIEditorApp : Application(), Configuration.Provider {
             return
         }
         super.onCreate()
-        // 镜像签名密钥：装载 libaiverse_secret.so 并用「证书指纹 + versionCode」派生。
+        // 镜像请求签名初始化：装载 native 库并按安装信息派生签名密钥。
         // 只做一次、耗时是一次 HMAC，不联网；失败按未配置处理，镜像请求自动退回直连。
         // 必须早于任何插件商店 / 更新检查的联网动作，所以放在 onCreate 最前。
         com.aiverse.core.net.GhProxy.attach(this)

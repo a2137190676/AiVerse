@@ -23,8 +23,7 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
-// 签名校验：构建期从 keystore 读证书，算 MD5 + SHA-256 指纹，随机拆 16 段（含原索引）注入 BuildConfig。
-// 每版本分片随机（shuffled），源码/BuildConfig 中不出现完整哈希；合并时按索引还原（见 SignatureGuard）。
+// 签名校验：构建期从 keystore 读证书指纹并注入 BuildConfig，运行期在 SignatureGuard 里还原比对。
 fun signatureSegments(): Pair<List<String>, List<String>>? {
     if (!keystorePropertiesFile.exists()) return null
     return try {
@@ -567,7 +566,7 @@ dependencies {
     // Lucide Icons
     implementation("br.com.devsrsouza.compose.icons:feather:1.1.1")
 
-    // Huge Icons（余额/额度图标，与 rikkahub 同款：袋装金钱等）
+    // Huge Icons（余额/额度图标：袋装金钱等）
     implementation("com.github.rikkahub:hugeicons-compose:1.5")
 
     // 可拖拽排序列表（长按拖拽手势，提供商排序用）

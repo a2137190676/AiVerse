@@ -237,7 +237,7 @@ internal fun ReasoningEffortSelector(
 
                 ReasoningHintLines(plan = plan, capability = capability)
 
-                // rikkahub 7 档：关闭/自动/低/中/高/超高/最大。左右拖动选档，松手吸附并生效。
+                // 7 档：关闭/自动/低/中/高/超高/最大。左右拖动选档，松手吸附并生效。
                 ReasoningSlider(
                     levels = sliderLabels,
                     currentIndex = sliderCurrentIndex,

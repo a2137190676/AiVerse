@@ -482,7 +482,7 @@
     <string name="plugins_install_from_repo">From repository</string>
     <string name="plugins_install_from_local">From local</string>
     <string name="plugins_repo_title">Plugin repository</string>
-    <!-- Plugin settings main screen (AiCode port) added keys -->
+    <!-- Plugin settings main screen added keys -->
     <string name="plugins_tab_manage">Management</string>
     <string name="plugins_tab_config">Configuration</string>
     <string name="plugins_tab_installed">Installed</string>
@@ -622,7 +622,7 @@
     <string name="plugins_slot_action_confirm_title">Plugin action</string>
     <string name="plugins_slot_action_confirm_message">Run &quot;%1$s&quot;?</string>
 
-    <!-- Plugin package import: preview & confirm (ported from AiCode) -->
+    <!-- Plugin package import: preview & confirm -->
     <string name="plugins_reading">Reading plugin package…</string>
     <string name="plugins_import_failed_title">Can\'t import this plugin</string>
     <string name="plugins_import_failed_more">%1$d more problems</string>
@@ -639,7 +639,7 @@
     <string name="plugins_install_source_community">Source: %1$s (community index)</string>
     <string name="plugins_install_source_changed">The source has changed. Replacing the plugin revokes its existing Shizuku and overlay permissions and closes any open overlays.</string>
 
-    <!-- Plugin package import: error messages (ported from AiCode) -->
+    <!-- Plugin package import: error messages -->
     <string name="plugins_error_archive_unreadable">This file can\'t be read. It isn\'t a valid ZIP archive.</string>
     <string name="plugins_error_archive_too_large">The archive is too large.</string>
     <string name="plugins_error_archive_too_many">The archive contains too many files.</string>
@@ -662,7 +662,7 @@
     <string name="plugins_error_preview_expired">This import has expired. Please pick the file again.</string>
     <string name="plugins_error_repository_mismatch">The source repository does not match the store listing: package %1$s, store %2$s. Installation was cancelled.</string>
 
-    <!-- Plugin store (ported from AiCode) -->
+    <!-- Plugin store -->
     <string name="plugins_store_empty_title">No plugins available</string>
     <string name="plugins_store_empty_hint">This index has no published plugins yet. Add third-party plugin sources from Plugin settings in the top-right menu.</string>
     <string name="plugins_store_badge_official">Official</string>
@@ -696,7 +696,7 @@
     <string name="plugins_store_trending_empty_title">No trending data yet</string>
     <string name="plugins_store_trending_empty_hint">Pull to refresh, or switch back to All to browse plugins.</string>
 
-    <!-- 非官方插件安装确认（对齐 AiCode 三步提示，第三步改为阅读 3 秒） -->
+    <!-- 非官方插件安装确认（三步提示，第三步改为阅读 3 秒） -->
     <string name="plugins_unofficial_install_title">Install %1$s</string>
     <string name="plugins_unofficial_install_step">Step %1$d of %2$d</string>
     <string name="plugins_unofficial_continue">Continue</string>
@@ -748,7 +748,7 @@
     <string name="plugin_import_download_failed">Failed to download plugin. Check the link and try again.</string>
     <string name="plugin_import_link_invalid">Invalid import link</string>
 
-    <!-- Plugin developer sideload (ported from AiCode) -->
+    <!-- Plugin developer sideload -->
     <string name="plugins_dev_empty_title">No plugins in the dev directory</string>
     <string name="plugins_dev_empty_hint">Put plugin folders under %1$s; each subfolder needs a plugin.json.</string>
     <string name="plugins_dev_invalid">Invalid manifest</string>
@@ -765,7 +765,7 @@
     <string name="plugins_dev_delete_title">Delete development project</string>
     <string name="plugins_dev_delete_message">Delete the development folder and source code of "%1$s"? The installed plugin is unaffected. This cannot be undone.</string>
 
-    <!-- Plugin workspace tool drawer (ported from AiCode) -->
+    <!-- Plugin workspace tool drawer -->
     <string name="plugins_current_project">Current Project</string>
     <string name="plugins_no_project_tools">No tools added to current project</string>
     <string name="plugins_add_tool">Add Tool</string>
@@ -778,7 +778,7 @@
     <string name="plugin_tool_not_found">Tool unavailable</string>
     <string name="plugin_tool_not_found_hint">The plugin may be disabled, uninstalled, or no longer providing this tool.</string>
 
-    <!-- Plugin status labels (ported from AiCode) -->
+    <!-- Plugin status labels -->
     <string name="plugins_status_active">Active</string>
     <string name="plugins_status_disabled">Disabled</string>
     <string name="settings_language">Language</string>

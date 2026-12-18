@@ -55,7 +55,7 @@ internal data class PluginRemoteRunState(
  * 驱动远程执行（executionMode = "remote"）的插件会话：把用户消息交给插件提供商（OpenAI 兼容流），
  * 实时把正文/思考推给聊天页，远端继续负责模型与工具编排；宿主只订阅与展示，不再本地续轮或重放工具。
  *
- * 适配说明：AiCode 用共享的 `ProviderInstanceFactory` 装配 provider；AiVerse 没有这类工厂
+ * 适配说明：本类没有共享的 provider 工厂
  * （各调用点内联装配，见 `StatefulAgentWorkflow.createStandaloneProvider`），此处复用同一批协作者
  * 内联装配，不新建宿主基础设施。
  */

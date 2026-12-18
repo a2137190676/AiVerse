@@ -449,7 +449,7 @@ internal fun MarkdownContent(
 
             // 防护：空白内容、解析出空 AST（顶层无任何块）不进入第三方渲染库——该库 0.41.0
             // 对顶层块列表为空的情况会调 .first() 抛 NoSuchElementException，表现为聊天页绘制
-            // 阶段闪退。流式中间态照常走 Markdown（与上游一致，表格/列表随字出现即时成形），
+            // 阶段闪退。流式中间态照常走 Markdown（表格/列表随字出现即时成形），
             // 由各组件自身兜住不完整结构（表格无数据行时不画表，见 tableComponent）。
             // 兜底守卫：库/解析器对「结构不完整」的 AST 仍可能在测量或绘制期抛
             // NoSuchElementException（List is empty.）等异常，组合期 try/catch 拦不住，

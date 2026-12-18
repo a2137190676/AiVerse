@@ -69,8 +69,6 @@ import kotlinx.serialization.json.put
  * 桥只由宿主注入到已启用插件的页面；消息可能来自 WebMessageListener 回调或兼容回退的
  * JavaBridge 线程，处理统一切到 IO，不能在这里直接操作 UI。
  *
- * 由 AiCode（`com.aicode.feature.plugin.presentation.PluginWebBridge`）移植。
- *
  * 说明：
  * - `overlay.create/update/close/postMessage` 由 [PluginOverlayManager] 提供（悬浮窗基础设施已接入）；
  *   `app.isForeground` 由 [AppForegroundMonitor] 提供。
