@@ -74,7 +74,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -1058,22 +1057,13 @@ fun AIChatPanel(
     //「消息导航按钮」偏好：关闭后列表侧边不再出现上下跳转按钮。
     val showMessageJumper by
         (settingsViewModel?.showMessageJumper?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(true) })
-    // 按钮只在「刚滚过列表」的窗口内出现：滚动中常亮，停下后停留一小会儿再淡出，
-    // 与列表滚动状态绑定，不滚动时不挡正文。
-    // 计时只从「滚动停下」开始算：滚动期间不能起计时，否则长距离跳转（跳顶部/跳底部）还没停
-    // 按钮就自己消失了，用户没法连续点。
-    // 瞬时跳转（跳顶部/跳底部）的滚动状态在一帧内就结束，界面感知不到它在滚动，
-    // 所以每次点按钮都要把计时重新开始，否则连点时按钮会沿用上一次剩下的时间突然消失。
-    var messageJumperVisible by remember { mutableStateOf(false) }
-    var messageJumperPing by remember { mutableIntStateOf(0) }
-    LaunchedEffect(listState.isScrollInProgress, messageJumperPing) {
-        if (listState.isScrollInProgress) {
-            messageJumperVisible = true
-        } else {
-            delay(MESSAGE_JUMPER_HIDE_DELAY_MS)
-            messageJumperVisible = false
-        }
-    }
+    // 跳转保护期：从点下按钮到跳转结束，这段时间内不允许「在底部」监测把 followBottom
+    // 重新打开，否则贴底校准循环（它在 listState.isScrollInProgress 为 true 时就被唤醒）
+    // 会在下一帧把视口拽回底部，表现就是「跳上去又自己回来」或「动画停在一半」。
+    // 按钮的显示窗口（滚动时出现、停下后淡出、连点重新计时）由 ChatMessageJumper 自己管，
+    // 这里不再把 listState.isScrollInProgress 当 effect key——那样每次滚动开始/结束都会
+    // 重组整个 AIChatPanel，是快速滚动掉帧的主要放大器（同下方「加载更多」处的说明）。
+    var messageJumperJumping by remember { mutableStateOf(false) }
     // 消息时间线浮窗（顶栏 ··· 菜单「消息导航」入口）：显示当前会话各条消息，点某条滚动定位。
     var showMessageTimeline by remember { mutableStateOf(false) }
     // 打开浮窗时加载当前会话的全量消息（见 [AIAgentViewModel.openMessageTimeline]）。
@@ -1978,9 +1968,10 @@ fun AIChatPanel(
         }
     }
     LaunchedEffect(listState) {
-        snapshotFlow { latestIsAtBottom.value && !userScrollGesture }.collect { atBottom ->
-            if (atBottom) followBottom = true
-        }
+        snapshotFlow { latestIsAtBottom.value && !userScrollGesture && !messageJumperJumping }
+            .collect { atBottom ->
+                if (atBottom) followBottom = true
+            }
     }
 
     // 贴底定位（发送消息、切换会话）：直接滚到锚点——scrollToItem 的目标 offset 使
@@ -2806,16 +2797,15 @@ fun AIChatPanel(
                         }
                     }
                     ChatMessageJumper(
-                        show = messageJumperVisible && showMessageJumper,
-                        scope = scope,
+                        enabled = showMessageJumper,
                         state = listState,
                         items = chatItems,
                         isAnchor = isMessageAnchor,
                         onJumpStart = {
                             followBottom = false
-                            messageJumperVisible = true
-                            messageJumperPing++
+                            messageJumperJumping = true
                         },
+                        onJumpEnd = { messageJumperJumping = false },
                         onJumpToBottom = { followBottom = true }
                     )
                 }
