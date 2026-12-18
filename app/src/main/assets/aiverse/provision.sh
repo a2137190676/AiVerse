@@ -34,7 +34,7 @@ fi
 
 detect_pmgr
 
-# ── 欢迎字符画：终端启动与 `aiverse` 命令都会展示（与上游 AiCode 的启动页风格一致）──
+# ── 欢迎字符画：仅在首次进入终端初始化与主动执行 `aiverse` 命令时展示 ──
 print_banner() {
     cat <<EOF
 ${C_CYAN}    _    _____     _______ ____  ____  _____ ${C_RESET}
@@ -143,7 +143,6 @@ fi
 
 # ══ 入口 1：首次进入终端的初始化流程 ══
 plog "provision.sh 启动：version=$PROVISION_VERSION HOME=$HOME uid=$(id -u 2>/dev/null) PATH=$PATH"
-print_banner
 
 # ── 宿主 supplementary gid 修复：proot 会把宿主进程的补充组（Android AID 3003 inet、
 # 9997 everybody、App 自身 uid 派生 gid 等）透传进容器，/etc/group 查不到名字会让
@@ -164,6 +163,7 @@ fi
 
 # 首次进入终端：自动配置环境（自动安装常见依赖 common），不弹菜单，用户无需手动选择。
 # 安装完成后列出已安装/未安装运行时，未安装的可输入 aiverse 打开环境安装菜单按场景补装。
+print_banner
 plog "首次进入终端：自动安装常见环境（common）"
 echo ""
 echo "${C_YELLOW}自动配置环境${C_RESET}：正在安装常见依赖（bash/curl/ripgrep/git 等），"
