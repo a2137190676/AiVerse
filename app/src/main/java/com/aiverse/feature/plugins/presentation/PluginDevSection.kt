@@ -163,8 +163,7 @@ internal fun DevPluginsPage(
 /**
  * 单个开发者项目行：图标 + 名称 + 版本/状态徽章 + 启用开关，支持左滑删除。
  *
- * TODO: 原 AiCode 用 `installed.status == PluginStatus.OK` 判断可用；AiVerse 领域层无
- * PluginStatus，改用 [InstalledPlugin.isActive]（enabled && manifest && content 齐全）。
+ * 开关只控制已安装插件的启停；未安装的开发项目必须先点进详情安装 / 重载，不能直接开启。
  */
 @Composable
 private fun DevPluginRow(
@@ -242,7 +241,7 @@ private fun DevPluginRow(
             AppSwitch(
                 checked = installed?.record?.enabled == true,
                 onCheckedChange = onSetEnabled,
-                enabled = project.error == null && (installed == null || installed.isActive)
+                enabled = project.error == null && installed != null && installed.isActive
             )
 
             Spacer(modifier = Modifier.width(Spacing.xs))

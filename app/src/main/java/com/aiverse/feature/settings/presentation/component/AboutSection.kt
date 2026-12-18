@@ -236,7 +236,7 @@ internal fun AboutSection(
                 icon = FeatherIcons.Users,
                 title = stringResource(R.string.about_qq_group),
                 subtitle = QQ_GROUP_ID,
-                onClick = { openUrlInSystemBrowser(context, QQ_GROUP_URL) }
+                onClick = { joinQQGroup(context, QQ_GROUP_KEY, QQ_GROUP_URL) }
             )
         }
 
@@ -526,6 +526,7 @@ private data class AppVersion(val name: String, val code: Long)
 
 private const val GITHUB_REPO_URL = "https://github.com/yhdmgf/AiVerse"
 private const val QQ_GROUP_ID = "1139652342"
+private const val QQ_GROUP_KEY = "t5Gd2WKtYk0EgrJdT1GnQ5qYHMxdYrtg"
 private const val QQ_GROUP_URL = "https://qm.qq.com/q/468hF5S7Ek"
 private const val LICENSE_URL = "https://github.com/yhdmgf/AiVerse/blob/main/LICENSE"
 private const val FEEDBACK_URL = "https://github.com/yhdmgf/AiVerse/issues/new"

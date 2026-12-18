@@ -681,7 +681,7 @@ fun ProviderEditorScreen(
                                 append(stringResource(R.string.provider_subscription_test_notice_middle))
                                 withLink(
                                     LinkAnnotation.Clickable("subscription_qq_group", testNoticeLinkStyles) {
-                                        openUrlInSystemBrowser(context, SUBSCRIPTION_QQ_GROUP_URL)
+                                        joinQQGroup(context, SUBSCRIPTION_QQ_GROUP_KEY, SUBSCRIPTION_QQ_GROUP_URL)
                                     }
                                 ) {
                                     append(stringResource(R.string.provider_subscription_test_notice_qq))
@@ -3804,4 +3804,5 @@ private fun ProviderScriptParamsSheet(
 }
 
 private const val SUBSCRIPTION_FEEDBACK_URL = "https://github.com/yhdmgf/AiVerse/issues/new?template=bug_report.yml"
+private const val SUBSCRIPTION_QQ_GROUP_KEY = "t5Gd2WKtYk0EgrJdT1GnQ5qYHMxdYrtg"
 private const val SUBSCRIPTION_QQ_GROUP_URL = "https://qm.qq.com/q/468hF5S7Ek"

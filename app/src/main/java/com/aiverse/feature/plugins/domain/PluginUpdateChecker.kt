@@ -81,7 +81,7 @@ class PluginUpdateChecker @Inject constructor(
                     installedVersion = installedVersion,
                     repository = plugin.repository,
                     source = source,
-                    official = PluginOfficialRepositories.isOfficialAuthor(plugin.author)
+                    official = PluginOfficialRepositories.isOfficial(plugin.repository)
                 )
             }
         }

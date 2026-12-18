@@ -291,6 +291,7 @@ One image is capped at 1.5 MiB base64 and 2 MiB per result. Images that do not f
 | `MODEL_ERROR` / `ALL_KEYS_FAILED` | The upstream request failed, or every key is unusable |
 | `TOOL_NOT_FOUND` | An `app` tool in `tools` or a `tools.execute` target does not exist |
 | `TOOL_NOT_ALLOWED` | A `plugin__` tool was referenced, or a chat-session-dependent tool was called |
+| `SHIZUKU_NOT_DECLARED` / `SHIZUKU_NOT_AUTHORIZED` | The `Shizuku` tool was invoked without declaring `contributes.shizuku`, or the user has not granted Shizuku on the plugin detail page |
 | `TOOL_DENIED` / `TOOL_USER_REJECTED` | Rejected by policy or by the user |
 | `TOOL_TIMEOUT` / `TOOL_APPROVAL_TIMEOUT` | Execution timed out, or the approval wait timed out |
 | `REQUEST_TOO_LARGE` | The whole `start` `params` exceeds 3 MiB |
