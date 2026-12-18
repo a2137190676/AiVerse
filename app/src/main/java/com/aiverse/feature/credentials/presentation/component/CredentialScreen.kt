@@ -42,7 +42,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -57,7 +56,6 @@ import com.aiverse.core.ui.FloatingTabBar
 import com.aiverse.core.ui.FloatingTabItem
 import com.aiverse.core.ui.SwipeToDeleteRow
 import com.aiverse.core.ui.floatingTabBarContentBottomPadding
-import com.aiverse.feature.credentials.data.remote.GITHUB_APP_INSTALL_URL
 import com.aiverse.feature.credentials.domain.model.GitCredential
 import com.aiverse.feature.credentials.presentation.CredentialViewModel
 import com.aiverse.feature.credentials.presentation.QuickLoginUiState
@@ -66,7 +64,6 @@ import com.aiverse.feature.settings.presentation.component.SettingsDivider
 import com.aiverse.feature.settings.presentation.component.SettingsEmptyState
 import com.aiverse.feature.settings.presentation.component.SettingsGroup
 import com.aiverse.feature.settings.presentation.component.SettingsRow
-import com.aiverse.feature.settings.presentation.component.openUrl
 import com.aiverse.feature.settings.presentation.component.settingsPageBackground
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.ArrowLeft
@@ -87,7 +84,6 @@ fun CredentialScreen(
     onNavigateBack: () -> Unit
 ) {
     val t = LocalUIDensityTokens.current
-    val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -200,18 +196,6 @@ fun CredentialScreen(
                         ) {
                             item(key = "header") {
                                 SectionHeader(stringResource(R.string.git_credentials_count, state.credentials.size))
-                            }
-                            if (state.credentials.any { it.host.equals("github.com", ignoreCase = true) }) {
-                                item(key = "github-repo-auth") {
-                                    SettingsGroup {
-                                        SettingsRow(
-                                            icon = FeatherIcons.Github,
-                                            title = stringResource(R.string.credential_github_repos_title),
-                                            subtitle = stringResource(R.string.credential_github_repos_desc),
-                                            onClick = { openUrl(context, GITHUB_APP_INSTALL_URL) }
-                                        )
-                                    }
-                                }
                             }
                             item(key = "credential-group") {
                                 SettingsGroup {
