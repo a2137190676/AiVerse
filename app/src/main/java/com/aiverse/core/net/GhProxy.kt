@@ -12,8 +12,6 @@ import okhttp3.Interceptor
 import okhttp3.Response
 
 /**
- * 自建 GitHub 加速镜像 `gh-proxy.xyz` 的接入。
- *
  * 镜像按 `BASE + 原始 GitHub 地址` 转发。
  *
  * 密钥不再是 so 里一段可读常量：见 [attach] 与 `src/main/cpp/secret.cpp`——
