@@ -178,21 +178,15 @@ open class ToolPermissionPolicyEngine @Inject constructor(
         }
 
         if (toolSafetySettings.isGlobalAutoApprove()) {
-            if (isShellTool(toolName, args)) {
-                val command = ((args["command"] ?: args["input"]) as? JsonPrimitive)?.content
-                if (command != null) {
-                    val analysis = ShellCommandParser.analyze(command)
-                    checkCatastrophicRm(analysis.segments)?.let { return elevationOrDeny(it, args) }
-                }
+            // 与 AUTO 分支保持一致：仅在 AUTO 模式下且已开启「禁用安全拦截」时才跳过安全拦截；
+            // 其它模式下「禁用安全拦截」不生效，灾难性删除与 Shizuku 仍按原规则拦截/确认。
+            val safetyDisabled = mode == com.aiverse.feature.agent.domain.model.AgentMode.AUTO &&
+                toolSafetySettings.isSafetyInterceptionDisabled()
+            if (!safetyDisabled) {
+                shellSafetyViolation(toolName, args)?.let { return it }
             }
-            if (toolName == SHIZUKU_TOOL) {
-                // 与 AUTO 分支保持一致：仅在 AUTO 模式下且已开启「禁用安全拦截」时放行；
-                // 其它模式下「禁用安全拦截」不生效，仍逐次确认。
-                val safetyDisabled = mode == com.aiverse.feature.agent.domain.model.AgentMode.AUTO &&
-                    toolSafetySettings.isSafetyInterceptionDisabled()
-                if (!safetyDisabled) {
-                    return EvalResult(Verdict.ASK, emptyList(), rememberDisabledReason = appContext.getString(R.string.tool_shizuku_confirmation_reason))
-                }
+            if (toolName == SHIZUKU_TOOL && !safetyDisabled) {
+                return EvalResult(Verdict.ASK, emptyList(), rememberDisabledReason = appContext.getString(R.string.tool_shizuku_confirmation_reason))
             }
             return EvalResult(Verdict.ALLOW, emptyList())
         }
@@ -201,17 +195,8 @@ open class ToolPermissionPolicyEngine @Inject constructor(
             // AUTO 模式放行所有权限；灾难性 rm 防护（根目录/系统目录删除）默认保留，
             // 可在「工具授权」设置中关闭（禁用安全拦截）。遭遇拦截时仍可凭 elevate 参数提权重试。
             val safetyDisabled = toolSafetySettings.isSafetyInterceptionDisabled()
-            if (!safetyDisabled && isShellTool(toolName, args)) {
-                val command = ((args["command"] ?: args["input"]) as? JsonPrimitive)?.content
-                if (command != null) {
-                    val analysis = ShellCommandParser.analyze(command)
-                    checkCatastrophicRm(analysis.segments)?.let { return elevationOrDeny(it, args) }
-                    // 命令替换/子 shell/绝对路径重定向等无法静态判定的构造，删除目标不可知；
-                    // 若同时疑似破坏性，宁可拦下（可提权），避免绕过安全防护。
-                    if (!analysis.analyzable && looksDestructive(command)) {
-                        return elevationOrDeny(unanalyzableReason(analysis), args)
-                    }
-                }
+            if (!safetyDisabled) {
+                shellSafetyViolation(toolName, args)?.let { return it }
             }
             // Shizuku 直接操作宿主系统，AUTO 下也不自动放行，仍需逐次确认（除非已开启「禁用安全拦截」）。
             if (toolName == SHIZUKU_TOOL && !safetyDisabled) {
@@ -398,6 +383,26 @@ open class ToolPermissionPolicyEngine @Inject constructor(
         val path = (args["path"] as? JsonPrimitive)?.content?.trim().orEmpty()
         if (path.isEmpty()) return true
         return fileWhitelistPolicy.isWriteAllowed(path)
+    }
+
+    /**
+     * shell 命令的内置安全拦截：灾难性删除硬拦截，以及命令替换/子 shell/绝对路径重定向等
+     * 无法静态判定的构造若同时疑似破坏性也保守拦截（可提权）。全局放行与 AUTO 分支共用。
+     */
+    private suspend fun shellSafetyViolation(
+        toolName: String,
+        args: Map<String, JsonElement>
+    ): EvalResult? {
+        if (!isShellTool(toolName, args)) return null
+        val command = ((args["command"] ?: args["input"]) as? JsonPrimitive)?.content ?: return null
+        val analysis = ShellCommandParser.analyze(command)
+        checkCatastrophicRm(analysis.segments)?.let { return elevationOrDeny(it, args) }
+        // 命令替换/子 shell/绝对路径重定向等无法静态判定的构造，删除目标不可知；
+        // 若同时疑似破坏性，宁可拦下（可提权），避免绕过安全防护。
+        if (!analysis.analyzable && looksDestructive(command)) {
+            return elevationOrDeny(unanalyzableReason(analysis), args)
+        }
+        return null
     }
 
     /** 是否按 shell 命令前缀匹配：[SHELL_TOOLS] 中的工具，或终端工具的 start/send 动作。 */
