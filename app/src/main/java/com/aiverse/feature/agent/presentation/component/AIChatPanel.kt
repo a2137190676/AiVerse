@@ -19,8 +19,6 @@ import com.aiverse.core.theme.Radius
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -142,7 +140,6 @@ import com.aiverse.core.ui.rememberPdfViewerState
 import com.aiverse.core.ui.AdaptiveModalBottomSheet
 import com.aiverse.core.ui.AppTextField
 import com.aiverse.core.ui.appTextFieldColors
-import com.aiverse.core.ui.PressableSurface
 import com.aiverse.core.ui.readableContentMaxWidth
 import com.aiverse.core.ui.rememberImageViewerState
 import com.aiverse.core.ui.rememberViewerDecodeSpec
@@ -188,7 +185,6 @@ import com.aiverse.feature.settings.domain.model.modelMetadataKey
 import com.aiverse.feature.workspace.domain.WorkspacePathMapper
 import com.aiverse.feature.workspace.presentation.WorkspaceViewModel
 import compose.icons.FeatherIcons
-import compose.icons.feathericons.ArrowDown
 import compose.icons.feathericons.Code
 import compose.icons.feathericons.Download
 import compose.icons.feathericons.MessageCircle
@@ -225,24 +221,14 @@ private const val AUTO_SCROLL_TOLERANCE_PX = 2
 /** AI 收工后继续逐帧校准的时长（ms）：md 异步解析仍可能改高度，不能一停就收手。 */
 private const val CALIBRATE_TAIL_MS = 1_200L
 
-/** 滚动到底部按钮直径（dp 基准，经 UIDensity 档缩放后使用）。 */
-private const val SCROLL_TO_BOTTOM_BTN_SIZE_DP = 34
-
 /** 附件读取失败的日志标签：详细原因只进日志，界面仍给普通错误文案。 */
 private const val ATTACHMENT_LOG_TAG = "AIChatPanelAttachment"
-
-/** 滚动到底部按钮内图标的边长（dp 基准，经 UIDensity 档缩放后使用）。 */
-private const val SCROLL_TO_BOTTOM_ICON_SIZE_DP = 20
-
-/** 滚动到底部按钮描边宽度（dp 基准，经 UIDensity 档缩放后使用）。 */
-private const val SCROLL_TO_BOTTOM_BORDER_DP = 1
 
 /**
  * 会话流末尾恒久挂载的固定尾部 item 的 key。它们与 itemsIndexed(chatItems)、
  * 以及活动尾部 __active__:<tailKind> 一起构成 LazyColumn 的全部 item。
  *
- * 这些 key 同时用于 item(key = …) 与总数校验，新增尾部面板只加这里的常量即可，
- * 不会再出现「列表多了一项、计数没跟上」的回归（#649：加入 __picker__ 后回底按钮失效）。
+ * 这些 key 用于 item(key = …)。
  */
 private const val TRAILING_KEY_ERROR = "__error_trailing__"
 private const val TRAILING_KEY_PERMISSION = "__permission__"
@@ -252,20 +238,6 @@ private const val TRAILING_KEY_PLAN = "__plan__"
 
 /** 活动尾部（按当前 tailKind 变化的那个 item）的 key 前缀。 */
 private const val TRAILING_KEY_ACTIVE_PREFIX = "__active__:"
-
-private val TRAILING_FIXED_KEYS = listOf(
-    TRAILING_KEY_ERROR,
-    TRAILING_KEY_PERMISSION,
-    TRAILING_KEY_QUESTION,
-    TRAILING_KEY_PICKER,
-    TRAILING_KEY_PLAN
-)
-
-/**
- * LazyColumn 里 chatItems 之后的 item 总数（固定尾部 + 活动尾部）。
- * 回底按钮的门槛判定据此校验 totalItemsCount；由上面两张表推导，不再手写数字。
- */
-private val TRAILING_ITEM_COUNT = TRAILING_FIXED_KEYS.size + 1
 
 /** 连续新消息的入场错开间隔（ms）与总上限：一次插入很多卡片时不能让最后一张等好几秒。 */
 private const val MESSAGE_ENTRY_STAGGER_MS = 90L
@@ -1241,8 +1213,8 @@ fun AIChatPanel(
     }
     // 拆块 + 工具分组：超长助手消息展开成多条有界 item（单条滚动轴、外观连续），
     // 连续的工具调用折成一个「N 次工具调用」分组；chatItems 的顺序即 LazyColumn item 顺序。
-    // 提到这里（而不是 LazyColumn 分支内）是因为 isFarFromBottom 的「布局是否对应当前消息」判定
-    // 需要它：分组会让 item 数 ≠ 消息数 + 1，不能再拿消息数当期望值。
+    // 提到这里（而不是 LazyColumn 分支内）是因为分页与「布局是否对应当前消息」的判定要用它：
+    // 分组会让 item 数 ≠ 消息数 + 1，不能再拿消息数当期望值。
     // 末轮且 agent 忙 = 当前正在跑的那一轮：它的折叠头默认展开（显示「执行中」），收工后自动收起。
     val turnKeyHistory = remember(currentSessionId) {
         currentSessionId?.let { viewModel.turnMessageKeys.getOrPut(it) { mutableMapOf() } }
@@ -1924,26 +1896,6 @@ fun AIChatPanel(
             delay(150)
             userScrollGesture = false
             followBottom = isAtBottom
-        }
-    }
-
-    // 回底按钮的显示门槛：只用「不在底部」会让流式增长的那一两帧（校准循环还没把视口拉回）
-    // 也算离底，按钮跟着闪。要求离底超过半个视口，用户真的翻上去看历史时才出现。
-    // messagesReady / messages.isEmpty() 与 totalItemsCount 是同一枚硬币的两面：layoutInfo 是
-    // 「最后一次布局 pass」的产物，LazyColumn 卸载（空会话 WelcomeState、加载占位）后不会自动
-    // 清空——旧会话翻历史后切到空会话，残留布局会让按钮悬在新会话上。totalItemsCount 再拦截
-    // 「新列表尚未按当前消息重测」（layout 开始前 layoutInfo 仍是旧会话的）那一帧。
-    val isFarFromBottom by remember(inputBarReservePx, messagesReady, messages.size, chatItems.size) {
-        derivedStateOf {
-            if (!messagesReady || messages.isEmpty()) return@derivedStateOf false
-            if (!listState.canScrollForward) return@derivedStateOf false
-            val layout = listState.layoutInfo
-            val lastVisible = layout.visibleItemsInfo.lastOrNull()
-                ?: return@derivedStateOf false
-            if (layout.totalItemsCount != chatItems.size + TRAILING_ITEM_COUNT) return@derivedStateOf false
-            if (lastVisible.index < layout.totalItemsCount - 1) return@derivedStateOf true
-            val safeBottom = layout.viewportEndOffset - inputBarReservePx
-            (lastVisible.offset + lastVisible.size) - safeBottom > layout.viewportEndOffset / 2
         }
     }
 
@@ -3103,28 +3055,9 @@ fun AIChatPanel(
 
             // 授权确认面板已内嵌进会话流末尾（见上方 LazyColumn 的 __permission__ item），
             // 不再单独绝对定位悬浮在输入框上方。
-
-            // 滚动到底部按钮：悬浮在输入框右上角上方（避让底栏），离底超过半屏时
-            // 显示，不看滚动方向——往上翻历史后停住恰恰是最需要一键回底的时刻；滚动时跟随输入框淡出。
-            androidx.compose.animation.AnimatedVisibility(
-                visible = isFarFromBottom,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = Spacing.lg)
-                    .padding(bottom = with(LocalDensity.current) {
-                        (floatingLayerHeightPx + LocalUIDensityTokens.current.sm.toPx()).toDp()
-                    })
-                    .graphicsLayer { alpha = if (listState.isScrollInProgress) 0.4f else 1f },
-                enter = fadeIn() + scaleIn(),
-                exit = fadeOut() + scaleOut()
-            ) {
-                ScrollToBottomButton(
-                    onClick = {
-                        followBottom = true
-                        scope.launch { snapToBottom() }
-                    }
-                )
-            }
+            //
+            // 「回到底部」老悬浮按钮已移除：消息导航按钮里的「滚到最下方」已覆盖同一用途，
+            // 两者同时在场会重复占位。
 
             targetRewindMessageId?.let { targetId ->
                 val targetMsg = messages.find { it.id == targetId }
@@ -3408,38 +3341,6 @@ private class MessageEntryScheduler {
             }
         }
         return delays.toMap()
-    }
-}
-
-/** 滚动到底部按钮：圆形，悬浮在输入框右上角，不在底部时显示。 */
-@Composable
-private fun ScrollToBottomButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val t = LocalUIDensityTokens.current
-    Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(t.scale(SCROLL_TO_BOTTOM_BORDER_DP), MaterialTheme.colorScheme.outlineVariant),
-        shadowElevation = t.elevationSm,
-        modifier = modifier.size(t.scale(SCROLL_TO_BOTTOM_BTN_SIZE_DP))
-    ) {
-        // 按压反馈裁剪进圆形，不再方块溢出；点击区铺满整个圆形按钮。
-        PressableSurface(
-            onClick = onClick,
-            shape = CircleShape,
-            modifier = Modifier.fillMaxSize()
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = FeatherIcons.ArrowDown,
-                    contentDescription = stringResource(R.string.common_scroll_to_bottom),
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(t.scale(SCROLL_TO_BOTTOM_ICON_SIZE_DP))
-                )
-            }
-        }
     }
 }
 
