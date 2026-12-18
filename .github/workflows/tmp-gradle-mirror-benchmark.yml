@@ -1,0 +1,61 @@
+name: TMP Gradle Mirror Benchmark
+
+# 临时工作流：实测 gradle-8.14-all.zip 各镜像全程下载速度，结果出来即删。
+on:
+  push:
+    paths:
+      - .github/workflows/tmp-gradle-mirror-benchmark.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Download gradle-8.14-all.zip from each mirror
+        run: |
+          set -uo pipefail
+          declare -A URLS=(
+            [AtomGit]="https://atomgit.com/aiverse/gradle-8.14/releases/download/8.14/gradle-8.14-all.zip"
+            [Huawei]="https://mirrors.huaweicloud.com/gradle/gradle-8.14-all.zip"
+            [Tencent]="https://mirrors.cloud.tencent.com/gradle/gradle-8.14-all.zip"
+            [Aliyun]="https://mirrors.aliyun.com/macports/distfiles/gradle/gradle-8.14-all.zip"
+            [Official]="https://services.gradle.org/distributions/gradle-8.14-all.zip"
+          )
+          ORDER=(AtomGit Huawei Tencent Aliyun Official)
+          EXPECTED=224116304
+
+          {
+            echo "### Gradle 8.14-all.zip 各镜像下载测速"
+            echo ""
+            echo "| 镜像 | HTTP | 下载量 | 耗时 | 平均速度 | 结果 |"
+            echo "|---|---|---|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          for name in "${ORDER[@]}"; do
+            url="${URLS[$name]}"
+            echo "=== $name ==="
+            set +e
+            result=$(curl -sSL --connect-timeout 15 --max-time 180 \
+              -o "/tmp/gradle-$name.zip" \
+              -w '%{http_code} %{size_download} %{time_total} %{speed_download}' "$url" 2>/dev/null)
+            rc=$?
+            set -e
+            read -r code size secs speed <<< "${result:-000 0 0 0}" || true
+            code=${code:-000}; size=${size:-0}; secs=${secs:-0}; speed=${speed:-0}
+            mb=$(awk -v b="$size" 'BEGIN { printf "%.1f", b / 1048576 }')
+            mibps=$(awk -v s="$speed" 'BEGIN { printf "%.2f", s / 1048576 }')
+            if [ "$code" = "200" ] && [ "$size" = "$EXPECTED" ]; then
+              state="OK"
+              sha=$(sha256sum "/tmp/gradle-$name.zip" | awk '{print $1}')
+            else
+              state="失败（curl=$rc，未完整下载）"
+              sha="-"
+            fi
+            rm -f "/tmp/gradle-$name.zip"
+            echo "RESULT|$name|HTTP=$code|size=$size|time=${secs}s|speed=${mibps}MiB/s|$state|sha256=$sha"
+            echo "| $name | $code | ${mb} MiB | ${secs}s | ${mibps} MiB/s | $state |" >> "$GITHUB_STEP_SUMMARY"
+          done
