@@ -285,7 +285,7 @@ object PluginWebViewFactory {
     }
 
     fun webViewThemeRes(dark: Boolean): Int =
-        if (dark) R.style.Theme_AICode_WebView_Dark else R.style.Theme_AICode_WebView
+        if (dark) R.style.Theme_AiVerse_WebView_Dark else R.style.Theme_AiVerse_WebView
 
     /**
      * 内核级暗色设置（照搬内置浏览器）：借算法调暗开关的值变化触发 WebView 重读偏好；
