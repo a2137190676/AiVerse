@@ -220,7 +220,7 @@ unit-test (Unit tests) ────────┘
 Steps of the `build` job:
 
 1. Full clone (`fetch-depth: 0`, because the version needs the commit count), JDK 17 and NDK
-2. `scripts/select-gradle-mirror.sh`: probes Gradle distribution mirrors in the order Huawei → Tencent → official and picks the first that responds
+2. `scripts/select-gradle-mirror.sh`: first tries the self-hosted AtomGit distribution; if that fails, downloads the first 1 MiB from each Gradle distribution mirror (Huawei / Tencent / official) and picks the fastest one that actually transfers data
 3. Restore signing from Secrets; without Secrets (fork PRs) only warn
 4. Six fast consistency checks:
    - `check_migrations.py` — Room migration numbers are contiguous, `SCHEMA_VERSION` matches, published migrations are untouched
