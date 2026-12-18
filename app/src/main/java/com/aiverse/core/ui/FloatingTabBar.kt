@@ -315,9 +315,16 @@ fun FloatingTabBar(
                 )
             }
 
+            // 5 个 tab（Git 页）时固定 84dp 最小宽度会超出窄屏，导致最后一个 PR tab 被裁掉；
+            // 超过 4 个时改为等宽均分整行，其余数量保持原悬浮胶囊宽度。
+            val compactFivePlus = items.size >= 5
             Row(
-                modifier = Modifier,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+                modifier = if (compactFivePlus) Modifier.fillMaxWidth() else Modifier,
+                horizontalArrangement = if (compactFivePlus) {
+                    Arrangement.SpaceEvenly
+                } else {
+                    Arrangement.spacedBy(Spacing.xs)
+                }
             ) {
                 items.forEachIndexed { index, item ->
                     val isSelected = index == pagerState.currentPage
@@ -343,10 +350,14 @@ fun FloatingTabBar(
                         label = "tab-icon-scale"
                     )
 
+                    val tabBaseModifier = if (compactFivePlus) {
+                        Modifier.weight(1f)
+                    } else {
+                        Modifier.widthIn(min = t.scale(84).coerceAtMost(84.dp))
+                    }
                     Column(
-                        modifier = Modifier
+                        modifier = tabBaseModifier
                             .onGloballyPositioned { tabBounds[index] = it.boundsInParent() }
-                            .widthIn(min = t.scale(84).coerceAtMost(84.dp))
                             .graphicsLayer {
                                 scaleX = tabScale
                                 scaleY = tabScale
@@ -364,7 +375,7 @@ fun FloatingTabBar(
                                     }
                                 }
                             )
-                            .padding(horizontal = Spacing.md, vertical = 7.dp),
+                            .padding(horizontal = if (compactFivePlus) Spacing.xs else Spacing.md, vertical = 7.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
