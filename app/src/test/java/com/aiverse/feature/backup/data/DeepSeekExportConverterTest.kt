@@ -46,6 +46,23 @@ class DeepSeekExportConverterTest {
         }
     """.trimIndent()
 
+    /** 官网导出的助手 inserted_at 常比配对的提问早几毫秒（实测每个会话都有，最多早 32ms）。 */
+    private val invertedSessionJson = """
+        {
+          "id": "s2",
+          "title": "时间倒挂",
+          "inserted_at": "2026-12-18T07:19:35.426Z",
+          "updated_at": "2026-12-18T07:19:42.101Z",
+          "current_message_id": 2,
+          "messages": [
+            {"id": 1, "parent_id": null, "role": "USER", "inserted_at": "2026-12-18T07:19:41.736Z",
+             "fragments": [{"type": "REQUEST", "content": "一小时多少秒"}]},
+            {"id": 2, "parent_id": 1, "role": "ASSISTANT", "inserted_at": "2026-12-18T07:19:41.731Z",
+             "fragments": [{"type": "RESPONSE", "content": "一小时有 3600 秒"}]}
+          ]
+        }
+    """.trimIndent()
+
     private fun zipBytes(manifestVersion: Int = 3, includeSession: Boolean = true): ByteArray {
         val bytes = ByteArrayOutputStream()
         ZipOutputStream(bytes).use { zip ->
@@ -57,6 +74,19 @@ class DeepSeekExportConverterTest {
                 zip.write(sessionJson.toByteArray())
                 zip.closeEntry()
             }
+        }
+        return bytes.toByteArray()
+    }
+
+    private fun zipWith(session: String): ByteArray {
+        val bytes = ByteArrayOutputStream()
+        ZipOutputStream(bytes).use { zip ->
+            zip.putNextEntry(ZipEntry("manifest.json"))
+            zip.write("""{"export_format_version": 3}""".toByteArray())
+            zip.closeEntry()
+            zip.putNextEntry(ZipEntry("chat_sessions/s2.json"))
+            zip.write(session.toByteArray())
+            zip.closeEntry()
         }
         return bytes.toByteArray()
     }
@@ -100,6 +130,19 @@ class DeepSeekExportConverterTest {
         assertEquals("思考内容", messages[1]["reasoning"]!!.jsonPrimitive.content)
         assertEquals(session["id"]!!.jsonPrimitive.content, messages[0]["sessionId"]!!.jsonPrimitive.content)
         assertTrue(messages[0]["timestamp"]!!.jsonPrimitive.content.toLong() < messages[1]["timestamp"]!!.jsonPrimitive.content.toLong())
+    }
+
+    /** 消息表按 timestamp 排序：助手时间比提问早时也必须先提问后回答，不能倒过来。 */
+    @Test
+    fun adapt_assistantTimestampEarlier_keepsQuestionFirst() {
+        val messages = convert(zipWith(invertedSessionJson)).getValue("messages.jsonl").trim().lines().map {
+            Json.parseToJsonElement(it).jsonObject
+        }
+        assertEquals(listOf("USER", "ASSISTANT"), messages.map { it["role"]!!.jsonPrimitive.content })
+        assertTrue(
+            messages[1]["timestamp"]!!.jsonPrimitive.content.toLong() >
+                messages[0]["timestamp"]!!.jsonPrimitive.content.toLong()
+        )
     }
 
     @Test

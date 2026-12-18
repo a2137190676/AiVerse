@@ -114,8 +114,12 @@ object DeepSeekExportConverter {
                     )
                 )
                 var order = 0L
+                // 官网导出的 inserted_at 在同一会话内并不单调，要按分支顺序强制递增后再入库
+                var previousTimestamp = Long.MIN_VALUE
                 branch.mapNotNull { byId[it] }.forEach { message ->
-                    val dto = toMessageDto(message, identity, conversationId, createdAt, order++) ?: return@forEach
+                    val dto = toMessageDto(message, identity, conversationId, createdAt, order++, previousTimestamp)
+                        ?: return@forEach
+                    previousTimestamp = dto.timestamp
                     messages.appendLine(encodeJson.encodeToString(AgentMessageDto.serializer(), dto))
                 }
                 converted++
@@ -175,7 +179,8 @@ object DeepSeekExportConverter {
         identity: String,
         conversationId: String,
         sessionCreatedAt: Long,
-        order: Long
+        order: Long,
+        previousTimestamp: Long
     ): AgentMessageDto? {
         val role = when (message.text("role")) {
             "USER" -> "USER"
@@ -198,8 +203,12 @@ object DeepSeekExportConverter {
         val contentText = content.toString().trim()
         if (reasoningText.isEmpty() && contentText.isEmpty()) return null
         val messageId = message.text("id") ?: return null
-        val timestamp = message.instant("inserted_at")
+        val insertedAt = message.instant("inserted_at")
             ?: (sessionCreatedAt.takeIf { it > 0 } ?: System.currentTimeMillis()) + order
+        // 官网导出的助手消息 inserted_at 是开始生成的时间，普遍比配对的提问早几毫秒（实测 100% 的
+        // 会话都存在，最多早 32ms）。消息表按 timestamp 排序，原样入库会变成「先回答后提问」，
+        // 所以沿当前分支把时间改造成严格递增，只补足倒挂的那几毫秒，不动真实时刻。
+        val timestamp = maxOf(insertedAt, previousTimestamp + 1)
         return AgentMessageDto(
             id = stableUuid("$identity:message:$messageId"),
             sessionId = conversationId,
