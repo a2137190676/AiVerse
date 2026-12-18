@@ -23,6 +23,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.aiverse.R
 import com.aiverse.core.theme.AIEditorTheme
 import com.aiverse.core.theme.Spacing
@@ -61,6 +64,12 @@ class PluginImportActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // 本页为独立 Activity 且顶栏未额外让出状态栏高度，右上角「安装」会与状态栏重叠；
+        // 导入确认期间隐藏状态栏，Activity 结束返回主界面后系统栏自动恢复。
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.statusBars())
+        }
         val url = intent?.data?.getQueryParameter("url")?.trim().orEmpty()
         if (url.isEmpty()) {
             FileLogger.w(TAG, "缺少 url 参数")
