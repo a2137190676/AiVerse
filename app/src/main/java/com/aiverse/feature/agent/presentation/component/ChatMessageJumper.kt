@@ -44,12 +44,17 @@ internal const val MESSAGE_JUMPER_HIDE_DELAY_MS = 1500L
  * [onJumpStart] 在每次跳转前调用：调用方要借此退出「贴底跟随」，否则列表的贴底校准
  * 会在下一帧把视口拽回底部，表现为「跳上去又自己回来」。[onJumpToBottom] 在跳到底部
  * 之后调用，用于恢复跟随。
+ *
+ * [items] 是列表的全部渲染项，[isAnchor] 判定其中哪一项是「对话正文」。上一条 / 下一条只在正文项
+ * 之间移动：整轮折叠头、思考块、工具卡片与分组都不是正文，会被略过，不会成为落脚点。
  */
 @Composable
 internal fun BoxScope.ChatMessageJumper(
     show: Boolean,
     scope: CoroutineScope,
     state: LazyListState,
+    items: List<ChatRenderItem>,
+    isAnchor: (ChatRenderItem) -> Boolean,
     onJumpStart: () -> Unit = {},
     onJumpToBottom: () -> Unit = {}
 ) {
@@ -77,13 +82,15 @@ internal fun BoxScope.ChatMessageJumper(
                     modifier = Modifier.padding(4.dp)
                 )
             }
-            // 上一条：视口顶部的上一条消息。
+            // 上一条：视口顶部之前最近的一条正文；前面没有正文时停到列表最上方。
             JumperButton(
                 description = stringResource(R.string.chat_message_jumper_previous),
                 onClick = {
                     onJumpStart()
                     scope.launch {
-                        state.animateScrollToItem((state.firstVisibleItemIndex - 1).coerceAtLeast(0))
+                        var index = minOf(state.firstVisibleItemIndex, items.size) - 1
+                        while (index >= 0 && !isAnchor(items[index])) index--
+                        state.animateScrollToItem(index.coerceAtLeast(0))
                     }
                 }
             ) {
@@ -93,12 +100,24 @@ internal fun BoxScope.ChatMessageJumper(
                     modifier = Modifier.padding(4.dp)
                 )
             }
-            // 下一条：视口顶部的下一条消息。
+            // 下一条：视口顶部之后最近的一条正文；后面没有正文时停到列表最下方。
             JumperButton(
                 description = stringResource(R.string.chat_message_jumper_next),
                 onClick = {
                     onJumpStart()
-                    scope.launch { state.animateScrollToItem(state.firstVisibleItemIndex + 1) }
+                    scope.launch {
+                        var index = state.firstVisibleItemIndex + 1
+                        while (index < items.size && !isAnchor(items[index])) index++
+                        if (index < items.size) {
+                            state.animateScrollToItem(index)
+                        } else {
+                            val lastIndex = state.layoutInfo.totalItemsCount - 1
+                            if (lastIndex >= 0) {
+                                state.scrollToItem(lastIndex, Int.MAX_VALUE)
+                                onJumpToBottom()
+                            }
+                        }
+                    }
                 }
             ) {
                 Icon(

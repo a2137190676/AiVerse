@@ -1334,8 +1334,8 @@ fun AIChatPanel(
     // 朗读按钮口径同 actionableMessageIds：只挂每轮「结论」（最后一条 isResultCandidate 的助手消息），
     // 多步工具调用轮的中间助手正文不再各自挂喇叭。isBusy 期间最新一轮暂不挂，避免生成中途按钮乱跳。
     // leading 段（轮首前散消息，如欢迎语）不挂：保持「只有结论才挂」的一致口径。
-    val speakableMessageIds = remember(messages, isBusy, ttsEnabled) {
-        if (!ttsEnabled) return@remember emptySet<String>()
+    // 每一轮的结论回复（最后一条有可见正文的助手消息）。朗读按钮与消息导航按钮共用这一口径。
+    val resultMessageIds = remember(messages, isBusy) {
         val (_, turns) = splitChatTurns(messages)
         val ids = mutableSetOf<String>()
         for (i in turns.indices) {
@@ -1347,6 +1347,7 @@ fun AIChatPanel(
         }
         ids
     }
+    val speakableMessageIds: Set<String> = if (ttsEnabled) resultMessageIds else emptySet()
     val activeModel = activeProvider?.effectiveModel.orEmpty()
     val activeModelMetadata = activeProvider?.let { modelMetadata[modelMetadataKey(it.id, activeModel)] }
     // 上下文用量明细：点击快捷栏圆环弹出；分类按当前会话消息快照估算。
@@ -2783,10 +2784,33 @@ fun AIChatPanel(
                     // 位置与列表同层居中，滚动时才出现，开关在偏好设置里。
                     // 跳转前必须退出贴底跟随：跟随中的常驻校准循环会在下一帧把视口拉回锚点
                     // （最后一条消息底部），表现为「跳到顶部/上一条后自己弹回底部」。
+                    // 「上一条 / 下一条」只停在对话正文上：你发的消息和结论回复。整轮折叠头、思考块、
+                    // 工具卡片与分组都不是落脚点，即使某一轮处于展开状态也会被略过。结论回复与朗读按钮
+                    // 同一口径（见 resultMessageIds）；超长回复拆成多块时停在首块。
+                    val isMessageAnchor = remember(chatItems, resultMessageIds) {
+                        { item: ChatRenderItem ->
+                            if (item.turnHeader != null || item.toolGroup != null || item.groupMember ||
+                                item.contentType == REASONING_CONTENT_TYPE
+                            ) {
+                                false
+                            } else {
+                                val m = item.message
+                                !m.isBackgroundNotification && !m.isCompactionMarker && !m.isContextSummary &&
+                                    !m.isCompactionFailure && m.resultCard == null &&
+                                    when (m.role) {
+                                        MessageRole.USER -> true
+                                        MessageRole.ASSISTANT -> item.isChunkHeader && m.id in resultMessageIds
+                                        else -> false
+                                    }
+                            }
+                        }
+                    }
                     ChatMessageJumper(
                         show = messageJumperVisible && showMessageJumper,
                         scope = scope,
                         state = listState,
+                        items = chatItems,
+                        isAnchor = isMessageAnchor,
                         onJumpStart = {
                             followBottom = false
                             messageJumperVisible = true

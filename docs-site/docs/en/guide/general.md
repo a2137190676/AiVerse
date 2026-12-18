@@ -43,7 +43,7 @@ Controls whether the `1.4s · 36 t/s` line below each reply is shown. When enabl
 
 **Message navigation buttons** (enabled by default)
 
-Controls whether a column of navigation buttons appears on the side while you scroll the chat list. When enabled, scrolling the message list brings up four round buttons, centered vertically on the right: jump to top, previous message, next message, and scroll to bottom. They slide away about 1.5 seconds after scrolling stops and never cover the content while idle. When disabled the buttons no longer appear; the "Message navigation" timeline in the top-bar "···" menu is unaffected.
+Controls whether a column of navigation buttons appears on the side while you scroll the chat list. When enabled, scrolling the message list brings up four round buttons, centered vertically on the right: jump to top, previous message, next message, and scroll to bottom. Previous and next move only between conversation text — your messages and reply bodies — and skip thinking blocks, tool cards and other process content. They slide away about 1.5 seconds after scrolling stops and never cover the content while idle. When disabled the buttons no longer appear; the "Message navigation" timeline in the top-bar "···" menu is unaffected.
 
 **Delete chat history of external workspaces** (disabled by default)
 
