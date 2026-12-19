@@ -306,6 +306,7 @@ export default function Chat() {
   const bottomRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef(true);
   const taRef = useRef<HTMLTextAreaElement>(null);
+  const streamSyncedRef = useRef(false);
 
   const { data: session } = useQuery({
     queryKey: ["session", id],
@@ -354,13 +355,28 @@ export default function Chat() {
     if (ws) setWebSearchOn(ws.enabled);
   }, [ws]);
 
+  // 发送后用户消息由 App 异步落库，首次 refetch 可能早于写入；等待期间定时补刷，
+  // 即使 SSE 暂时断开也能尽快把刚发送的消息显示出来。
+  useEffect(() => {
+    if (!id || !waiting) return;
+    const timer = window.setInterval(() => {
+      refetch();
+    }, 800);
+    return () => window.clearInterval(timer);
+  }, [id, waiting, refetch]);
+
   useEffect(() => {
     if (!id) return;
+    streamSyncedRef.current = false;
     const unsub = subscribeSessionStream(
       id,
       (event) => {
         if (event.type === "streaming") {
           setWaiting(false);
+          if (!streamSyncedRef.current) {
+            streamSyncedRef.current = true;
+            refetch();
+          }
           setStreaming(String(event.content ?? ""));
           const reasoning = (event.reasoning ?? "").trim();
           setStreamingReasoning(reasoning ? reasoning : null);
@@ -374,7 +390,7 @@ export default function Chat() {
       () => refetch(),
     );
     return unsub;
-  }, [id]);
+  }, [id, refetch]);
 
   const scrollToBottom = useCallback((smooth = true) => {
     bottomRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "end" });
@@ -408,9 +424,11 @@ export default function Chat() {
     setPending(true);
     setWaiting(true);
     stickRef.current = true;
+    streamSyncedRef.current = false;
     try {
       await sendMessage(id, content);
       refetch();
+      window.setTimeout(() => refetch(), 600);
     } catch (e) {
       console.error(e);
       setWaiting(false);

@@ -179,6 +179,8 @@ export function subscribeSessionStream(
         const { done, value } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
+        // 同时兼容 LF 与 CRLF 换行的 SSE 帧（代理或服务端可能输出 \r\n）。
+        buffer = buffer.replace(/\r\n/g, "\n");
         const parts = buffer.split("\n\n");
         buffer = parts.pop() ?? "";
         for (const part of parts) {
