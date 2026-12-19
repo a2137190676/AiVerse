@@ -2750,6 +2750,7 @@ fun AIChatPanel(
                     }
                     ChatMessageJumper(
                         enabled = showMessageJumper,
+                        bottomContentPadding = with(LocalDensity.current) { inputBarReservePx.toDp() },
                         state = listState,
                         items = chatItems,
                         isAnchor = isMessageAnchor,
