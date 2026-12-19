@@ -115,6 +115,10 @@
   }
 
   window.aicode = {
+    // 通用底层调用入口，供没有专属封装的宿主分支（如 webview.login）使用。
+    call: function (method, params) {
+      return call(String(method), params || {});
+    },
     context: function () {
       return call('context');
     },
@@ -140,6 +144,15 @@
         var params = { command: String(command) };
         if (options && options.timeout != null) params.timeout = Number(options.timeout);
         return call('shizuku.exec', params);
+      }
+    },
+    // 通过 SSH 桥在插件声明且使用者已授权的服务器上执行命令。
+    ssh: {
+      list: function () {
+        return call('ssh.list');
+      },
+      exec: function (options) {
+        return call('ssh.exec', options || {});
       }
     },
     ui: {
@@ -175,6 +188,12 @@
           var index = backHandlers.indexOf(handler);
           if (index >= 0) backHandlers.splice(index, 1);
         });
+      }
+    },
+    // 原生底部抽屉（presentation: "sheet"）的内容高度上报。
+    sheet: {
+      setHeight: function (height) {
+        return call('sheet.setHeight', { height: Number(height) });
       }
     },
     // 运行时外观令牌：配置页用滑块改宿主组件「长什么样」（圆角、透明度、颜色、输入框高度与阴影）。
