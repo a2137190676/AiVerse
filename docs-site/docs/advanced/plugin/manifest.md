@@ -60,7 +60,7 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 
 ### 版本范围
 
-`engines.pluginApi` 支持 `^1.1.0`、`~1.1.0`、`>=1.1.0 <2.0.0`、精确版本 `1.1.0`。不支持 `1.x`、`*`、`||` 和区间简写。宿主插件 API 为 `1.1.0`，范围必须包含该版本；旧的 `^1.0.0` 范围仍然有效，使用 `contributes.languages`、`contributes.completions`、`contributes.languageServers` 或 `uiEntries[].when` 的插件应要求 `^1.1.0`。
+`engines.pluginApi` 支持 `^1.1.0`、`~1.1.0`、`>=1.1.0 <2.0.0`、精确版本 `1.1.0`。不支持 `1.x`、`*`、`||` 和区间简写。宿主插件 API 为 `1.1.0`，范围必须包含该版本；旧的 `^1.0.0` 范围仍然有效，使用 `contributes.executionBackends`、`contributes.workflows`、`contributes.languages`、`contributes.completions`、`contributes.languageServers` 或 `uiEntries[].when` 的插件应要求 `^1.1.0`。
 
 ## runtime
 
@@ -87,7 +87,7 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 
 ## contributes
 
-`contributes` 是一个对象，可用键如下。普通数组每类最多 64 项（`languages`、`completions`、`languageServers` 最多 16 项），至少要有其中一项：
+`contributes` 是一个对象，可用键如下。普通数组每类最多 64 项（`executionBackends`、`workflows` 最多 32 项；`languages`、`completions`、`languageServers` 最多 16 项），至少要有其中一项：
 
 | 键 | 类型 | 作用 |
 | --- | --- | --- |
@@ -99,8 +99,8 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 | `hooks` | 数组 | 生命周期 hook |
 | `mcp` | 数组 | MCP 服务器配置 |
 | `sessionSources` | 数组 | 外部会话源 |
-| `executionBackends` | 数组 | 插件执行后端（文件系统、命令执行、终端与工作区） |
-| `workflows` | 数组 | 插件 Agent 工作流（对话回合、取消、压缩与标题） |
+| `executionBackends` | 数组，最多 32 项 | 插件执行后端（文件系统、命令执行、终端与工作区） |
+| `workflows` | 数组，最多 32 项 | 插件 Agent 工作流（对话回合、取消、压缩与标题） |
 | `providers` | 数组 | 插件自带的 OpenAI 兼容上游 |
 | `languages` | 数组 | 编辑器 TextMate 语法，最多 16 项 |
 | `completions` | 数组 | 编辑器补全词表，最多 16 项，不需要 runtime |
@@ -112,6 +112,14 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 | `modelAccess` | 对象 | 声明调用使用者已配置的 AI 供应商 |
 | `styleTokens` | 对象 | 宿主组件纯装饰外观 |
 | `configPage` | 字符串 | 插件详情中的配置页 |
+
+### executionBackends
+
+每项声明一个执行后端：`id`、`title`（兼容 `name`）、`description?`、`capabilities?` 与必填 `handlers`。`capabilities` 支持 `filesystem`（默认 true）、`command`（默认 true）、`terminal`、`fileWatch`、`portForward`、`isRemoteEnvironment`（默认 true）、`workspaceDiscovery`（`scan` / `register` / `hybrid`）和 `projectConfigLocation`（`workspaceDir` / `appPrivateDir`）；启用 `filesystem` / `command` / `terminal` 时必须分别提供 `handlers.fs` / `handlers.exec` / `handlers.terminal`。`handlers` 还支持 `execStream`、`execHealth`、`workspaceList`、`workspaceCreate`、`workspaceDelete`、`workspaceSelect`。
+
+### workflows
+
+每项声明一个插件 Agent 工作流：`id`、`title`、`description?`、`capabilities?` 与必填 `handlers.startTurn` / `handlers.cancelTurn`。`capabilities` 支持 `streaming`（默认 true）、`tools`（默认 true）、`compaction`、`titleGeneration`、`attachments`（按需在 `handlers` 提供 `compact` / `generateTitle`）。
 
 ### completions
 

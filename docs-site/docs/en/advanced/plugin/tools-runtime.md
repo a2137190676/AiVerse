@@ -155,7 +155,7 @@ Session scope, message shapes, run state and approval behavior are in the [page 
 | `host.share.text` | `{text, title?}` | Opens the system share sheet; text up to 100000 characters |
 | `host.ui.openUrl` | `{url}` | http/https only, up to 4096 characters |
 | `host.app.info` | none | Package name, version, SDK, language, foreground state |
-| `host.log` | `{level, message, tag?}` | Writes host logs; body up to 2000 characters |
+| `host.log` / `host.log.write` | `{level, message, tag?}` | Writes host logs; body up to 2000 characters |
 | `host.secrets.get` / `set` / `delete` | `{key}` / `{key, value}` / `{key}` | Encrypted key-value store; values up to 64 KiB |
 | `host.secrets.list` | none | `{keys}` with key names only |
 | `host.http.request` | `{url, method?, headers?, body?, timeout?}` | `{status, headers, body, truncated}`; no redirect following, no credential injection |
