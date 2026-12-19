@@ -411,7 +411,7 @@ class PluginRuntimeManager @Inject constructor(
             }
             "host.webview.login" -> hostCall { systemService.openLoginWebView(pluginId, params) }
             "host.app.info" -> hostCall { systemService.appInfo(pluginId) }
-            "host.log" -> hostCall {
+            "host.log", "host.log.write" -> hostCall {
                 systemService.log(
                     pluginId,
                     PluginHostPaths.requireString(params, "level"),

@@ -45,6 +45,7 @@ import com.aiverse.feature.agent.domain.tool.mode.PlanApprovalManager
 import com.aiverse.feature.agent.domain.tool.question.AskUserQuestionManager
 import com.aiverse.feature.agent.domain.workflow.AgentEvent
 import com.aiverse.feature.agent.domain.workflow.AgentWorkflow
+import com.aiverse.feature.agent.domain.workflow.AgentWorkflowRegistry
 import com.aiverse.feature.agent.presentation.AgentAttachment
 import com.aiverse.feature.agent.presentation.AgentUIState
 import com.aiverse.feature.agent.presentation.BACKGROUND_NOTIFICATION_PREFIX
@@ -127,7 +128,7 @@ data class ModelCallTimingEvent(
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 @Singleton
 class AgentRunManager @Inject constructor(
-    private val agentWorkflow: AgentWorkflow,
+    private val workflowRegistry: AgentWorkflowRegistry,
     private val toolRegistry: ToolRegistry,
     private val agentMessageDao: AgentMessageDao,
     private val chatSessionDao: ChatSessionDao,
@@ -162,6 +163,12 @@ class AgentRunManager @Inject constructor(
     private val sessionJobs = mutableMapOf<String, Job>()
     private val chatRequestConsumerId = UUID.randomUUID().toString()
     private val goalEmptyTurnCounts = ConcurrentHashMap<String, Int>()
+
+    /** 按会话当前绑定的 workflowId 解析工作流；插件停用或找不到时回退内置工作流。 */
+    private suspend fun workflowForSession(sessionId: String): AgentWorkflow {
+        val workflowId = runCatching { sessionUseCase.getSessionById(sessionId)?.workflowId }.getOrNull()
+        return runCatching { workflowRegistry.resolve(workflowId) }.getOrDefault(workflowRegistry.resolve(null))
+    }
 
     /** 工具调用传入参数（argsPreview）按落库消息 id 暂存。 */
     private val toolArgsByMsgId = ConcurrentHashMap<String, String>()
@@ -743,7 +750,8 @@ class AgentRunManager @Inject constructor(
             setCompacting(sessionId, true)
             var failed = false
             try {
-                val changed = agentWorkflow.compactSession(sessionId) { event ->
+                val workflow = workflowForSession(sessionId)
+                val changed = workflow.compactSession(sessionId) { event ->
                     when (event) {
                         is AgentEvent.CompactionStarted -> setCompacting(sessionId, true)
                         AgentEvent.CompactionFinished -> {
@@ -1310,7 +1318,7 @@ class AgentRunManager @Inject constructor(
                     sessionUseCase.updateTitle(sessionId, sessionUseCase.deriveTitle(request))
                     pendingTitleRequest = {
                         scope.launch {
-                            agentWorkflow.generateTitle(sessionId, request)?.let {
+                            workflowForSession(sessionId).generateTitle(sessionId, request)?.let {
                                 sessionUseCase.updateTitle(sessionId, it)
                             }
                         }
@@ -1394,7 +1402,9 @@ class AgentRunManager @Inject constructor(
                     }
                 }
             }
-            agentWorkflow.executeEvents(
+            val activeWorkflow = runCatching { workflowRegistry.resolve(currentSession?.workflowId) }
+                .getOrDefault(workflowRegistry.resolve(null))
+            activeWorkflow.executeEvents(
                 userRequest = modelRequest,
                 context = agentContext,
                 tools = tools

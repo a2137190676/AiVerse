@@ -115,6 +115,10 @@ interface ChatSessionDao {
     @Query("UPDATE chat_sessions SET roleId = :roleId WHERE id = :id")
     suspend fun updateRoleId(id: String, roleId: String?)
 
+    /** 绑定/切换会话 Agent 工作流；workflowId 为 null 表示回到内置工作流。 */
+    @Query("UPDATE chat_sessions SET workflowId = :workflowId, workflowState = :workflowState WHERE id = :id")
+    suspend fun updateWorkflow(id: String, workflowId: String?, workflowState: String? = null)
+
     /** 设定/覆盖 goal：同时重置轮次计数与 token 快照。goal 为 null 表示清除。 */
     @Query("UPDATE chat_sessions SET goal = :goal, goalStatus = :status, goalTurnCount = 0, goalStartInputTokens = :startInput, goalStartOutputTokens = :startOutput WHERE id = :id")
     suspend fun updateGoal(id: String, goal: String?, status: String?, startInput: Int, startOutput: Int)

@@ -550,7 +550,7 @@ class PluginWebBridge(
         )
         "webview.login" -> webviewLogin(params)
         "app.info" -> systemService.appInfo(page.pluginId)
-        "log.write" -> systemService.log(
+        "log", "log.write" -> systemService.log(
             page.pluginId,
             PluginHostPaths.requireString(params, "level"),
             PluginHostPaths.requireString(params, "message"),

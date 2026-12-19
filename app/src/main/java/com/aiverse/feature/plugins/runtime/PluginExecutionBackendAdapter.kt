@@ -12,6 +12,8 @@ import com.aiverse.feature.plugins.domain.PluginHostException
 import com.aiverse.feature.plugins.domain.PluginBackendConfigLocations
 import com.aiverse.feature.plugins.domain.PluginBackendDiscoveryModes
 import com.aiverse.feature.plugins.domain.newmodel.PluginExecutionBackendDefinition
+import com.aiverse.feature.terminal.domain.TabFinishedEvent
+import com.aiverse.feature.terminal.domain.TabInfo
 import com.aiverse.feature.terminal.domain.TerminalSessionProvider
 import com.aiverse.feature.workspace.domain.FileAccessProvider
 import com.aiverse.feature.workspace.domain.FileEntry
@@ -25,8 +27,12 @@ import java.io.InputStream
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -72,7 +78,8 @@ class PluginExecutionBackendAdapter(
 
     override val commandEngine: CommandEngine = PluginCommandEngine()
     override val fileAccess: FileAccessProvider = PluginFileAccessProvider()
-    override val terminalSessionProvider: TerminalSessionProvider? = null
+    override val terminalSessionProvider: TerminalSessionProvider? =
+        if (caps.terminal && definition.handlers.terminal != null) PluginTerminalSessionProvider() else null
 
     override fun environmentDescription(): String = "$displayName（插件：${definition.pluginId}）"
     override fun environmentCacheKey(): String = "plugin:${definition.pluginId}:${definition.localId}:${definition.pluginVersion}"
@@ -202,6 +209,112 @@ class PluginExecutionBackendAdapter(
         override fun isProvisioned(): Boolean = true
         override fun defaultShell(): String = "/bin/sh"
         override suspend fun ensureInstalled() = Unit
+    }
+
+
+    /** 基于插件 `terminal` handler 的终端会话实现。 */
+    internal inner class PluginTerminalSessionProvider : TerminalSessionProvider {
+        private val _tabFinishedEvents = MutableSharedFlow<TabFinishedEvent>(extraBufferCapacity = 16)
+        override val tabFinishedEvents: SharedFlow<TabFinishedEvent> = _tabFinishedEvents.asSharedFlow()
+
+        private fun terminalHandler(): String =
+            definition.handlers.terminal ?: throw IllegalStateException("执行后端缺少 terminal handler: $id")
+
+        override suspend fun startBackgroundCommand(
+            command: String, title: String?, notify: Boolean, sourceSessionId: String?
+        ): String {
+            val meta = call(terminalHandler(), buildJsonObject {
+                put("backendId", id)
+                put("op", "start")
+                put("command", command)
+                if (title != null) put("title", title)
+                put("notify", notify)
+                if (sourceSessionId != null) put("sourceSessionId", sourceSessionId)
+            })
+            return meta.str("tabId")?.takeIf { it.isNotBlank() }
+                ?: throw IllegalStateException("插件 terminal.start 未返回有效的 tabId")
+        }
+
+        override fun sendInput(id: String, input: String, appendNewline: Boolean): Boolean =
+            runBlocking(Dispatchers.IO) {
+                runCatching {
+                    call(terminalHandler(), buildJsonObject {
+                        put("backendId", this@PluginExecutionBackendAdapter.id)
+                        put("op", "send")
+                        put("tabId", id)
+                        put("input", input)
+                        put("appendNewline", appendNewline)
+                    }).bool("ok") ?: true
+                }.getOrDefault(false)
+            }
+
+        override fun writeToTab(id: String, text: String): Boolean =
+            runBlocking(Dispatchers.IO) {
+                runCatching {
+                    call(terminalHandler(), buildJsonObject {
+                        put("backendId", this@PluginExecutionBackendAdapter.id)
+                        put("op", "write")
+                        put("tabId", id)
+                        put("text", text)
+                    }).bool("ok") ?: true
+                }.getOrDefault(false)
+            }
+
+        override fun writeBytesToTab(id: String, vararg bytes: Int): Boolean =
+            runBlocking(Dispatchers.IO) {
+                runCatching {
+                    val raw = ByteArray(bytes.size) { bytes[it].toByte() }
+                    call(terminalHandler(), buildJsonObject {
+                        put("backendId", this@PluginExecutionBackendAdapter.id)
+                        put("op", "writeBytes")
+                        put("tabId", id)
+                        put("payloadBase64", java.util.Base64.getEncoder().encodeToString(raw))
+                    }).bool("ok") ?: true
+                }.getOrDefault(false)
+            }
+
+        override fun getTabOutput(id: String): String? = runBlocking(Dispatchers.IO) {
+            runCatching {
+                val meta = call(terminalHandler(), buildJsonObject {
+                    put("backendId", this@PluginExecutionBackendAdapter.id)
+                    put("op", "read")
+                    put("tabId", id)
+                })
+                if (meta.bool("exists") == false) return@runCatching null
+                meta.str("output") ?: meta.str("text") ?: meta.str("content")
+            }.getOrNull()
+        }
+
+        override fun listTabs(): List<TabInfo> = runBlocking(Dispatchers.IO) {
+            runCatching {
+                val arr = call(terminalHandler(), buildJsonObject {
+                    put("backendId", this@PluginExecutionBackendAdapter.id)
+                    put("op", "list")
+                })["tabs"] as? JsonArray ?: return@runCatching emptyList()
+                arr.mapNotNull { el ->
+                    val item = el as? JsonObject ?: return@mapNotNull null
+                    if (item.str("ownerPluginId") != null) return@mapNotNull null
+                    val tabId = item.str("id") ?: return@mapNotNull null
+                    TabInfo(
+                        id = tabId,
+                        title = item.str("title") ?: tabId,
+                        isBackground = item.bool("isBackground") ?: true,
+                        running = item.bool("running") ?: false,
+                        command = item.str("command")
+                    )
+                }
+            }.getOrDefault(emptyList())
+        }
+
+        override fun closeTab(id: String): Boolean = runBlocking(Dispatchers.IO) {
+            runCatching {
+                call(terminalHandler(), buildJsonObject {
+                    put("backendId", this@PluginExecutionBackendAdapter.id)
+                    put("op", "close")
+                    put("tabId", id)
+                }).bool("ok") ?: true
+            }.getOrDefault(false)
+        }
     }
 
     internal inner class PluginFileAccessProvider : FileAccessProvider {
