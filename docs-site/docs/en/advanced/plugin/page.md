@@ -4,7 +4,7 @@ description: "AiVerse Docs — Page Bridge & Slot Entries: Plugin pages (slot pa
 
 # Page Bridge & Slot Entries
 
-## Page bridge (91 branches)
+## Page bridge (100 host branches)
 
 Plugin pages (slot `page`, `workspaceTools.pageFile`, `configPage`, overlay `page`) are loaded by the host WebView; assets are served only through the virtual domain:
 
@@ -23,7 +23,7 @@ Page CSP: scripts only from the package or inline; styles, images and fonts may 
 <link rel="stylesheet" href="/__aicode/ui.css">
 ```
 
-The host exposes `window.aicode`, and `window.aiverse` as an alias pointing at the same object — either name works. Every method returns a Promise; the low-level entry is `window.aicode.call(method, params)`. Rejections carry an Error with a `code` identical to the process-side codes.
+The host exposes `window.aicode`, and `window.aiverse` as an alias pointing at the same object — either name works. Bridge calls return a Promise (except subscription APIs that return an unsubscribe/subscription function such as `events.on`, `ui.onBack`, and `fs.watch`, and the synchronous `applyTheme`); the low-level entry is `window.aicode.call(method, params)`, which also reaches branches without a dedicated wrapper such as `webview.login`. Rejections carry an Error with a `code` identical to the process-side codes.
 
 ```js
 const ctx = await window.aicode.context();
@@ -86,7 +86,7 @@ Colors, spacing, radii and fonts all come from `/__aicode/theme.css`, which the 
 
 Use `var(--aiverse-space-md)` and `var(--aiverse-radius-lg)` instead of hard-coded pixels so the page follows the app's theme and density; only write literal numbers where a fixed value is genuinely intended (like `gap: 12px` in the sample).
 
-### Page-only branches (7)
+### Page-only branches (8)
 
 | Call | Notes |
 | --- | --- |
@@ -97,9 +97,9 @@ Use `var(--aiverse-space-md)` and `var(--aiverse-radius-lg)` instead of hard-cod
 | `aicode.ui.setOverlay(visible, rect)` | in-page fullscreen panel |
 | `aicode.invoke(handler, args)` | calls a handler of the same plugin's process (`ui.invoke`); no cross-plugin calls |
 | `aicode.sheet.setHeight(height)` | only for `presentation: "sheet"` drawers: reports content height as a 0.1–1 fraction of screen height; values below 0.1 are clamped to 0.1; the host sizes the drawer to it, overflow scrolls inside the WebView |
-| `aicode.fs.watch(path, recursive, handler)` / `aicode.fs.unwatch(id)` | subscribes to file changes inside the workspace; cancelled automatically when the page closes |
+| `aicode.fs.watch(path, options?, handler)` | subscribes to file source changes; `options` may include `{ recursive: true, contextKey? }`, and `watch(path, handler)` is also supported; the promise resolves to an unsubscribe function and is cancelled automatically when the page closes |
 
-### The 84 capabilities shared with the process
+### Page capabilities shared with the process
 
 Page namespaces map one-to-one to process methods with the same params, returns and limits. Under the `window.aicode` / `window.aiverse` object:
 

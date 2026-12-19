@@ -809,6 +809,9 @@ export interface PluginStyleTokens {
 
 /** 宿主注入的页面桥；页面脚本加载 `/__aicode/aicode.js` 后可用。 */
 export interface AicodeBridge {
+  /** 通用底层调用入口，供没有专属封装的宿主分支（如 `webview.login`）使用。 */
+  call<T = unknown>(method: string, params?: Record<string, unknown>): Promise<T>;
+
   /** 读取当前页面上下文；未使用的字段不出现。 */
   context(): Promise<AicodeContext>;
 
@@ -841,6 +844,11 @@ export interface AicodeBridge {
      * 解析为注销函数。
      */
     onBack(handler: () => boolean): Promise<() => void>;
+  };
+
+  /** 仅 `presentation: "sheet"` 抽屉：上报内容高度（相对屏幕高度 0.1–1 比例）。 */
+  sheet: {
+    setHeight(height: number): Promise<{ ok: boolean; height: number }>;
   };
 
   /** 订阅宿主与插件进程事件，返回取消订阅函数。 */
@@ -890,6 +898,12 @@ export interface AicodeBridge {
   /** 通过 Shizuku 在 Android 系统执行命令；需插件声明范围且使用者已单独授权。 */
   shizuku: {
     exec(command: string, options?: { timeout?: number }): Promise<BashResult>;
+  };
+
+  /** 通过 SSH 桥在声明且已授权的服务器上执行命令。 */
+  ssh: {
+    list(): Promise<{ servers: Array<{ id: string; name: string }> }>;
+    exec(options: { serverId: string; command: string; timeout?: number }): Promise<BashResult>;
   };
 
   terminal: {

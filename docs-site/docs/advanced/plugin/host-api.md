@@ -1,10 +1,10 @@
 ---
-description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程可调用的 104 个宿主方法，涵盖文件、终端、会话、网络与通知等能力及错误码。"
+description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程可调用的 105 个宿主方法，涵盖文件、终端、会话、网络与通知等能力及错误码。"
 ---
 
 # 进程侧 host.* 接口
 
-## 进程侧 host.* 方法表（104 个）
+## 进程侧 host.* 方法表（105 个）
 
 进程用 `{"jsonrpc":"2.0","id":"...","method":"host.xxx","params":{...}}` 调用，宿主回 `result` 或 `error`（`error.code` 是稳定错误码，如 `PARAM_MISSING`、`PATH_DENIED`、`TOO_LARGE`、`PLUGIN_INACTIVE`）。方法名与 SDK `HostMethodMap` 一一对应，由 `scripts/check-host-methods.mjs` 校验。
 
@@ -43,7 +43,7 @@ description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程�
 
 | 方法 | 入参 | 返回 |
 | --- | --- | --- |
-| `host.ssh.list` | — | 使用者已配置的服务器 `[{ id, name }]` |
+| `host.ssh.list` | — | `{ servers: [{ id, name }] }`，只列出使用者已配置且位于插件声明范围内的服务器 |
 | `host.ssh.exec` | `serverId`, `command`, `timeout`（秒，默认 120） | `{ output, exitCode, truncated }`；独立连接，用完即关 |
 
 ### 端口映射（3）
@@ -138,7 +138,7 @@ description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程�
 
 `host.sessions.upsert`、`host.sessions.replaceAll`（都等价于 `setSessions`）、`host.sessions.remove`、`host.sessions.setLoading`、`host.sessions.setError`、`host.sessions.setThinking`。
 
-### 系统能力（13）
+### 系统能力（14）
 
 | 方法 | 入参 | 说明 |
 | --- | --- | --- |
@@ -275,7 +275,7 @@ await host.call('host.secrets.delete', { key: 'example_cookies' });
 
 浮层页面的消息会以 `overlay.message` handler 回到进程。
 
-### 原生授权卡片 `host.permissions.*`（2）
+### 宿主权限与其他交互（`host.permissions.*`、工作区与问答卡）
 
 | 方法 | 入参 | 返回 |
 | --- | --- | --- |
@@ -291,7 +291,7 @@ await host.call('host.secrets.delete', { key: 'example_cookies' });
 
 卡片由 App 显示并标注来源插件，只对本次有效，不产生永久授权，也不能覆盖宿主工具的 DENY / PLAN；工作区切换、会话移除或插件停用时自动取消。
 
-### MCP 与诊断（2）
+### MCP 与诊断（1）
 
 | 方法 | 说明 |
 | --- | --- |

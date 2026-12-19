@@ -741,6 +741,8 @@ if (result.decision === 'allow') {
 | `hooks` | 数组 ≤ 64 | 生命周期 hook | 是 |
 | `mcp` | 数组 ≤ 64 | MCP 服务器配置文件 | 否 |
 | `sessionSources` | 数组 ≤ 64 | 外部会话源 | 是 |
+| `executionBackends` | 数组 ≤ 32 | 插件执行后端（文件系统、命令执行、终端与工作区） | 是 |
+| `workflows` | 数组 ≤ 32 | 插件 Agent 工作流（对话回合、取消、压缩与标题） | 是 |
 | `providers` | 数组 ≤ 64 | 插件自带的 OpenAI 兼容上游 | 是 |
 | `languages` | 数组 ≤ 16 | 编辑器 TextMate 语法 | 否 |
 | `completions` | 数组 ≤ 16 | 编辑器补全词表 | 否 |

@@ -369,6 +369,7 @@ export interface WorkspaceItem {
   id: string;
   name: string;
   path: string;
+  type?: 'internal' | 'external_local' | 'remote';
   group?: string;
   available?: boolean;
   capabilities?: {
@@ -377,6 +378,11 @@ export interface WorkspaceItem {
     git?: boolean;
   };
 }
+
+export type WorkspaceSetParams = { backendId: string } & (
+  | { items: WorkspaceItem[]; workspaces?: WorkspaceItem[] }
+  | { workspaces: WorkspaceItem[]; items?: WorkspaceItem[] }
+);
 
 /** 问答卡选项：label 在同一题内唯一，description 可选。 */
 export interface PluginQuestionOption {
@@ -1062,25 +1068,22 @@ export interface HostMethodMap {
     params: { sessionId: string; title?: string; options: PickerOption[]; version?: number };
     result: PickerAnswer;
   };
-  /**
-   * 上游存在、AiVerse 尚未移植对应子系统的方法：名字保留，调用时抛 `UNSUPPORTED`，
-   * 让插件能编译并走自己的降级分支，而不是撞上「方法不存在」。
-   */
+  /** 分块读取本轮暂存附件；句柄失效时抛 `ATTACHMENT_EXPIRED`。 */
   'host.workflows.readAttachment': {
     params: { attachmentId: string; turnId: string; offset?: number; maxBytes?: number };
     result: WorkflowAttachmentChunk;
   };
   'host.workspaces.set': {
-    params: { backendId: string; workspaces: WorkspaceItem[] };
-    result: OkResult;
+    params: WorkspaceSetParams;
+    result: { ok: boolean; count: number };
   };
   'host.workspaces.upsert': {
-    params: { backendId: string; workspaces: WorkspaceItem[] };
-    result: OkResult;
+    params: WorkspaceSetParams;
+    result: { ok: boolean; count: number };
   };
   'host.workspaces.remove': {
     params: { backendId: string; workspaceIds: string[] };
-    result: OkResult;
+    result: { ok: boolean; count: number };
   };
   /** 上游外部会话方法名，与 `host.sessionSource.*` 同义（保留别名以兼容按上游文档写的插件）。 */
   'host.sessions.upsert': {

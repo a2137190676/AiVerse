@@ -4,7 +4,7 @@ description: "AiVerse 文档「页面桥与槽位入口」：插件页面（槽�
 
 # 页面桥与槽位入口
 
-## 页面桥（91 个分支）
+## 页面桥（宿主 100 个分支）
 
 插件页面（槽位 `page`、`workspaceTools.pageFile`、`configPage`、overlay `page`）由宿主 WebView 加载，资源只经虚拟域提供：
 
@@ -23,7 +23,7 @@ description: "AiVerse 文档「页面桥与槽位入口」：插件页面（槽�
 <link rel="stylesheet" href="/__aicode/ui.css">
 ```
 
-宿主统一暴露 `window.aicode`，并提供同对象别名 `window.aiverse`（两条名字指向同一个对象，写哪个都能用）。所有方法返回 Promise；底层入口是 `window.aicode.call(method, params)`。失败时 reject 的 Error 带 `code`（与进程侧错误码一致）。
+宿主统一暴露 `window.aicode`，并提供同对象别名 `window.aiverse`（两条名字指向同一个对象，写哪个都能用）。桥调用返回 Promise（`events.on`、`ui.onBack`、`fs.watch` 等返回注销函数或订阅函数的 API，以及同步的 `applyTheme` 除外）；底层入口是 `window.aicode.call(method, params)`，没有专属封装的分支（如 `webview.login`）也通过它调用。失败时 reject 的 Error 带 `code`（与进程侧错误码一致）。
 
 ```js
 const ctx = await window.aicode.context();
@@ -86,7 +86,7 @@ main {
 
 写样式时用 `var(--aiverse-space-md)`、`var(--aiverse-radius-lg)` 这类变量，而不是写死像素值，这样页面会随 App 的主题与密度一起变化；只有确实需要固定值的地方（如示例里的 `gap: 12px`）才直接写数字。
 
-### 页面专属分支（7）
+### 页面专属分支（8）
 
 | 调用 | 说明 |
 | --- | --- |
@@ -97,9 +97,9 @@ main {
 | `aicode.ui.setOverlay(visible, rect)` | 页面内全屏弹层 |
 | `aicode.invoke(handler, args)` | 调用同一插件进程的 handler（`ui.invoke`）；不支持跨插件 |
 | `aicode.sheet.setHeight(height)` | 仅 `presentation: "sheet"` 抽屉：上报内容高度（相对屏幕高度 0.1–1 比例），低于 0.1 会被钳到 0.1，宿主据此收敛抽屉高度；超 `max` 部分交 WebView 内部滚动 |
-| `aicode.fs.watch(path, recursive, handler)` / `aicode.fs.unwatch(id)` | 订阅工作区内文件变更；页面关闭自动取消 |
+| `aicode.fs.watch(path, options?, handler)` | 订阅文件来源变化；`options` 可含 `{ recursive: true, contextKey? }`，也支持 `watch(path, handler)` 重载；Promise 解析为取消订阅函数，页面关闭自动取消 |
 
-### 与进程同名的 84 个能力
+### 与进程同名的页面能力
 
 页面命名空间与进程方法一一对应，入参、返回值与限制相同，只是前缀换成 `aicode.`：
 

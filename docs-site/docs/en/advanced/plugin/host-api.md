@@ -1,10 +1,10 @@
 ---
-description: "AiVerse Docs — Process-side host.* API: reference for the 104 host methods available to plugin processes, covering files, terminal, sessions, network, notifications and error codes."
+description: "AiVerse Docs — Process-side host.* API: reference for the 105 host methods available to plugin processes, covering files, terminal, sessions, network, notifications and error codes."
 ---
 
 # Process-side host.* API
 
-## Process-side host.* methods (104)
+## Process-side host.* methods (105)
 
 The process calls `{"jsonrpc":"2.0","id":"...","method":"host.xxx","params":{...}}`; the host replies with `result` or `error` (`error.code` is a stable code such as `PARAM_MISSING`, `PATH_DENIED`, `TOO_LARGE`, `PLUGIN_INACTIVE`). Method names correspond one-to-one with the SDK `HostMethodMap`, verified by `scripts/check-host-methods.mjs`.
 
@@ -43,7 +43,7 @@ Paths are real absolute paths of the current execution environment: container pa
 
 | Method | Params | Returns |
 | --- | --- | --- |
-| `host.ssh.list` | — | servers the user configured: `[{ id, name }]` |
+| `host.ssh.list` | — | `{ servers: [{ id, name }] }` for the servers the user configured within the plugin declaration |
 | `host.ssh.exec` | `serverId`, `command`, `timeout` (seconds, default 120) | `{ output, exitCode, truncated }`; dedicated connection, closed afterwards |
 
 ### Port mappings (3)
@@ -136,7 +136,7 @@ Older upstream names map one-to-one onto these and behave identically, so plugin
 
 Full protocol: [Session source protocol](./session#session-source-protocol).
 
-### System capabilities (13)
+### System capabilities (14)
 
 | Method | Params | Notes |
 | --- | --- | --- |
@@ -267,7 +267,7 @@ Encrypted per-plugin key/value store, isolated by plugin ID.
 
 Messages from an overlay page come back to the process as the `overlay.message` handler.
 
-### Native permission card `host.permissions.*` (2)
+### Host permissions and other interactions (`host.permissions.*`, workspaces, question cards)
 
 | Method | Params | Returns |
 | --- | --- | --- |
@@ -275,7 +275,7 @@ Messages from an overlay page come back to the process as the `overlay.message` 
 | `host.permissions.cancel` | `requestId` | cancels |
 | `host.askUser.pick` | `sessionId`, `title?`, `options: [{ id, label, description? }]`, `version?` | host-rendered single-select picker; returns `{ selected }` (option id) or `{ canceled: true }`; `{ status: "UNSUPPORTED" }` when the protocol version is unsupported |
 | `host.sessions.upsert` / `replaceAll` / `remove` / `setLoading` / `setError` / `setThinking` | same fields as `host.sessionSource.set*` | upstream naming, kept as aliases of `host.sessionSource.*` so plugins written against the upstream docs run unchanged |
-| `host.workspaces.set` / `upsert` | `backendId`, `items` (or `workspaces`): `[{ id, name, path, type?, available?, group?, capabilities? }]`, up to 500 items | `set` replaces and `upsert` merges by `id` the plugin execution backend's workspaces; `backendId` must be declared in this plugin's `executionBackends`; returns `{ ok, count }` |
+| `host.workspaces.set` / `host.workspaces.upsert` | `backendId`, `items` (or `workspaces`): `[{ id, name, path, type?, available?, group?, capabilities? }]`, up to 500 items | `set` replaces and `upsert` merges by `id` the plugin execution backend's workspaces; `backendId` must be declared in this plugin's `executionBackends`; returns `{ ok, count }` |
 | `host.workspaces.remove` | `backendId`, `workspaceIds`: `string[]`, up to 500 items | Deletes workspaces by `id` and syncs the sidebar; returns `{ ok, count }` |
 | `host.workflows.readAttachment` | `attachmentId`, `turnId`, `offset?` (default 0), `maxBytes?` (default and max 256 KiB) | Reads a staged turn attachment in chunks; returns `{ data, offset, size, eof, name, mimeType }` with Base64 `data`; throws `ATTACHMENT_EXPIRED` when the handle is invalid |
 | `host.sessions.requestQuestion` | `sessionId`, `requestId`, `questions: [{ question, header?, options: [{ label, description? }], multiSelect? }]`, `timeoutMs?` | shows question cards in the session (same UI the model uses); each question takes 2–4 options and the host appends an "Other" free-text choice. Returns `{ requestId, sessionId, status, answers?, reason? }` with `status` being `answered` / `dismissed` / `cancelled` / `timeout`; a duplicate in-flight `requestId` throws `REQUEST_EXISTS`, and at most 3 requests may wait per session |
@@ -283,7 +283,7 @@ Messages from an overlay page come back to the process as the `overlay.message` 
 
 The app renders the card with the plugin's name on it; it is valid once, creates no permanent grant and cannot override DENY / PLAN for host tools; it is cancelled on workspace switch, session removal or plugin disable.
 
-### MCP and diagnostics (2)
+### MCP and diagnostics (1)
 
 | Method | Notes |
 | --- | --- |

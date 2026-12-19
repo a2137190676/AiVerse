@@ -44,7 +44,7 @@ description: "AiVerse Docs — Manifest Fields & Contribution Types: complete pl
 | `license` | yes | ≤ 100 characters |
 | `icon` | no | Built-in icon name, or an in-package `.png` / `.webp` path |
 | `engines` | yes | Must be `{ "pluginApi": "range" }` |
-| `runtime` | conditional | Required when `tools` / `hooks` / `sessionSources` are non-empty, or any `uiEntries` item has a `handler` |
+| `runtime` | conditional | Required when `tools` / `hooks` / `sessionSources` / `executionBackends` / `workflows` are non-empty, or any `uiEntries` item has a `handler` |
 | `contributes` | no | The contribution set; **may be omitted entirely** (e.g. a pure-appearance plugin that only uses top-level `styleTokens`) |
 | `configPage` | no | Config page HTML path; may also be written as `contributes.configPage` |
 | `styleTokens` | no | Style tokens; may also be written as `contributes.styleTokens` (when both exist, `contributes` wins) |
