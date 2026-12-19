@@ -236,6 +236,7 @@ internal fun BoxScope.ChatMessageJumper(
                         modifier = Modifier.padding(4.dp)
                     )
                 }
+            }
         }
     }
 }
