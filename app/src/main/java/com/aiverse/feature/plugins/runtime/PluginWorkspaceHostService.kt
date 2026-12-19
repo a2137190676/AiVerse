@@ -50,7 +50,7 @@ class PluginWorkspaceHostService @Inject constructor(
             ?: throw PluginHostException("PLUGIN_INACTIVE", "plugin is not active: $pluginId")
         val backendId = PluginHostPaths.requireString(params, "backendId").trim()
         if (backendId.isEmpty()) throw PluginHostException("PARAM_INVALID", "backendId must not be empty")
-        return plugin.content.executionBackends.firstOrNull { it.key == backendId }
+        return plugin.content?.executionBackends.orEmpty().firstOrNull { it.key == backendId }
             ?: throw PluginHostException("FORBIDDEN", "backendId does not belong to plugin $pluginId: $backendId")
     }
 
