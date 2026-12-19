@@ -206,7 +206,7 @@ TypeScript SDK 负责消息收发；使用其他语言或自行接入协议时�
 | `host.sessionSource.setError` | `{sourceId, error}` | 显示或清除分组错误；传 `null` 清除 |
 | `host.sessionSource.setThinking` | `{sourceId, sessionId, visible, text?}` | 控制会话等待思考气泡展示与文案 |
 
-上游别名 `host.sessions.upsert` / `replaceAll` 等价于 `setSessions`；`host.sessions.remove`、`setLoading`、`setError`、`setThinking` 分别等价于对应 `host.sessionSource.*` 方法。`host.workspaces.*` 与 `host.workflows.readAttachment` 仅保留上游方法名占位，调用返回 `METHOD_UNSUPPORTED`。
+上游别名 `host.sessions.upsert` / `replaceAll` 等价于 `setSessions`；`host.sessions.remove`、`setLoading`、`setError`、`setThinking` 分别等价于对应 `host.sessionSource.*` 方法。`host.workspaces.*` 与 `host.workflows.readAttachment` 已接入插件执行后端与工作流附件子系统。
 
 清单 handler 的参数、返回结构与会话字段见[外部会话源协议](/advanced/plugin/session#会话源协议)。
 

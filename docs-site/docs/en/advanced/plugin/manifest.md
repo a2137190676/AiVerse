@@ -103,11 +103,11 @@ If `icon` ends with `.png` / `.webp` it is treated as an in-package bitmap (must
 | `dependencies` | no | `tool` is `npm` (`file` must be `.json`) or `pip` (`file` must be `.txt`) |
 | `resident` | no | When `true` the process is exempt from idle recycling; it is still closed on disable, uninstall, version replacement or app exit |
 
-Only these 5 keys are allowed inside `runtime`. `runtime` is mandatory when: `contributes.tools` is non-empty, `contributes.hooks` is non-empty, `contributes.sessionSources` is non-empty, or any `uiEntries` item has a `handler`.
+Only these 5 keys are allowed inside `runtime`. `runtime` is mandatory when: `contributes.tools`, `contributes.hooks`, `contributes.sessionSources`, `contributes.executionBackends`, or `contributes.workflows` is non-empty, or any `uiEntries` item has a `handler`.
 
 ## Contribution types
 
-`contributes` is an object whose allowed keys are **exactly these 19**; any other key is rejected with `UNSUPPORTED_CONTRIBUTION`. Writing `contributes` with all items empty is also invalid.
+`contributes` is an object whose allowed keys are **exactly these 21**; any other key is rejected with `UNSUPPORTED_CONTRIBUTION`. Writing `contributes` with all items empty is also invalid.
 
 | Key | Shape | Purpose | Needs runtime |
 | --- | --- | --- | --- |
@@ -119,6 +119,8 @@ Only these 5 keys are allowed inside `runtime`. `runtime` is mandatory when: `co
 | `hooks` | array ≤ 64 | Lifecycle hooks | yes |
 | `mcp` | array ≤ 64 | MCP server config files | no |
 | `sessionSources` | array ≤ 64 | External session sources | yes |
+| `executionBackends` | array ≤ 64 | Plugin execution backends (filesystem, command, terminal, workspace) | yes |
+| `workflows` | array ≤ 64 | Plugin agent workflows (turns, cancel, compaction, titles) | yes |
 | `providers` | array ≤ 64 | OpenAI-compatible upstreams bundled by the plugin | no |
 | `languages` | array ≤ 16 | TextMate grammars for the editor | no |
 | `completions` | array ≤ 16 | Editor completion word lists | no |

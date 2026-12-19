@@ -20,6 +20,7 @@ import com.aiverse.feature.settings.data.repository.ExecutionModeHolder
 import com.aiverse.feature.settings.data.repository.GeneralSettingsRepository
 import com.aiverse.feature.workspace.domain.PathHomeResolver
 import com.aiverse.feature.workspace.domain.UriPathResolver
+import com.aiverse.feature.plugins.runtime.PluginWorkspaceRegistry
 import com.aiverse.feature.workspace.domain.model.Workspace
 import com.aiverse.feature.workspace.domain.model.WorkspaceType
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -64,7 +65,8 @@ class WorkspaceRepository @Inject constructor(
     private val roleDao: RoleDao,
     private val generalSettingsRepository: GeneralSettingsRepository,
     private val credentialInjectSettings: CredentialInjectSettingsRepository,
-    private val credentialRepository: CredentialRepository
+    private val credentialRepository: CredentialRepository,
+    private val pluginWorkspaceRegistry: PluginWorkspaceRegistry
 ) {
     /** 校验失败时给 UI 的提示文案（如目录不可写/无法解析），消费后置 null。 */
     private val _addError = MutableStateFlow<String?>(null)
@@ -250,7 +252,10 @@ class WorkspaceRepository @Inject constructor(
 
     /** 重新读取工作区目录列表。本地扫 projectsRoot + 外部本地工作区，远程 exec ls remoteWorkspacePath。 */
     private suspend fun refreshWorkspaces() {
-        _workspaces.value = if (isLocal()) refreshLocalWorkspaces() else refreshRemoteWorkspaces()
+        val base = if (isLocal()) refreshLocalWorkspaces() else refreshRemoteWorkspaces()
+        val baseNames = base.map { it.name }.toSet()
+        val pluginWorkspaces = pluginWorkspaceRegistry.allWorkspaces().filter { it.name !in baseNames }
+        _workspaces.value = base + pluginWorkspaces
         ensureCurrentReachable()
     }
 

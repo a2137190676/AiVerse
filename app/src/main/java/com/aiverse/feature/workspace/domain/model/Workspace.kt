@@ -27,7 +27,17 @@ data class Workspace(
     /** 工作区当前是否可用（外部本地目录被移动/删除时为 false），默认可用。 */
     val available: Boolean = true,
     /** 显示名（别名）：仅影响 UI 展示，不改磁盘目录、会话与 AI 侧路径，默认 null 退回 [name]。 */
-    val displayName: String? = null
+    val displayName: String? = null,
+    /** 工作区在后端内的稳定 ID；内置工作区沿用 [name]。 */
+    val id: String = name,
+    /** 所属执行后端 ID；插件后端格式为 `<pluginId>:<localId>`。 */
+    val backendId: String = "",
+    /** 后端实例标识，默认与 [backendId] 相同。 */
+    val instanceId: String = backendId,
+    /** 列表分组标签。 */
+    val group: String = "",
+    val canCreateChild: Boolean = true,
+    val canDelete: Boolean = true
 ) {
     /** 列表/顶栏展示用的名字：有非空别名用别名，否则退回目录名 [name]。逻辑（选中/删除/键）仍用 [name]。 */
     val displayLabel: String

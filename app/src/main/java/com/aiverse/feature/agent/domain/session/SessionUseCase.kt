@@ -253,6 +253,11 @@ class SessionUseCase @Inject constructor(
         chatSessionDao.updateRoleId(sessionId, roleId)
     }
 
+    /** 绑定/切换会话 Agent 工作流；[workflowId] 为 null 表示回到内置工作流。 */
+    suspend fun updateWorkflow(sessionId: String, workflowId: String?, workflowState: String? = null) {
+        chatSessionDao.updateWorkflow(sessionId, workflowId, workflowState)
+    }
+
     /**
      * 设定/覆盖会话 goal：重置轮次计数，并记录当前累计 token 作为消耗基线，状态置 ACTIVE。
      * [goal] 为 null/空白则清除目标。

@@ -87,7 +87,10 @@ class PluginRuntimeManager @Inject constructor(
     private val appForegroundMonitor: AppForegroundMonitor,
     private val overlayManager: PluginOverlayManager,
     private val providerService: PluginProviderService,
-    private val permissionService: PluginPermissionService
+    private val permissionService: PluginPermissionService,
+    private val workflowAttachmentRegistry: PluginWorkflowAttachmentRegistry,
+    private val workflowEventBus: PluginWorkflowEventBus,
+    private val workspaceHostService: PluginWorkspaceHostService
 ) {
 
     private class Entry(
@@ -369,17 +372,13 @@ class PluginRuntimeManager @Inject constructor(
             // 上游存在但我们尚未移植对应子系统的能力：方法名先占位，调用时给明确错误码，
             // 而不是让插件撞上「方法不存在」。等子系统落地再换成真实实现。
             "host.workflows.readAttachment" -> hostCall {
-                throw PluginHostException("METHOD_UNSUPPORTED", "workflow attachments are not supported yet")
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    workflowAttachmentRegistry.read(pluginId, params)
+                }
             }
-            "host.workspaces.set" -> hostCall {
-                throw PluginHostException("METHOD_UNSUPPORTED", "plugin workspace backends are not supported yet")
-            }
-            "host.workspaces.upsert" -> hostCall {
-                throw PluginHostException("METHOD_UNSUPPORTED", "plugin workspace backends are not supported yet")
-            }
-            "host.workspaces.remove" -> hostCall {
-                throw PluginHostException("METHOD_UNSUPPORTED", "plugin workspace backends are not supported yet")
-            }
+            "host.workspaces.set" -> hostCall { workspaceHostService.set(pluginId, params) }
+            "host.workspaces.upsert" -> hostCall { workspaceHostService.upsert(pluginId, params) }
+            "host.workspaces.remove" -> hostCall { workspaceHostService.remove(pluginId, params) }
             "host.sessions.requestQuestion" -> hostCall { chatService.requestQuestion(pluginId, params) }
             "host.sessions.cancelQuestion" -> hostCall { chatService.cancelQuestion(pluginId, params) }
             "host.clipboard.read" -> hostCall { systemService.clipboardRead(pluginId) }
@@ -413,6 +412,14 @@ class PluginRuntimeManager @Inject constructor(
             "host.webview.login" -> hostCall { systemService.openLoginWebView(pluginId, params) }
             "host.app.info" -> hostCall { systemService.appInfo(pluginId) }
             "host.log" -> hostCall {
+                systemService.log(
+                    pluginId,
+                    PluginHostPaths.requireString(params, "level"),
+                    PluginHostPaths.requireString(params, "message"),
+                    (params["tag"] as? JsonPrimitive)?.contentOrNull
+                )
+            }
+            "host.log.write" -> hostCall {
                 systemService.log(
                     pluginId,
                     PluginHostPaths.requireString(params, "level"),
@@ -634,6 +641,7 @@ class PluginRuntimeManager @Inject constructor(
     }
 
     private fun handleNotification(pluginId: String, method: String, params: JsonObject) {
+        if (workflowEventBus.publishNotification(pluginId, method, params)) return
         if (method != "plugin.event") {
             FileLogger.d(TAG, "[$pluginId] 忽略插件通知: $method")
             return
