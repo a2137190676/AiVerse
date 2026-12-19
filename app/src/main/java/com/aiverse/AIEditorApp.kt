@@ -341,6 +341,14 @@ class AIEditorApp : Application(), Configuration.Provider {
     @Inject
     lateinit var pluginHookDispatcher: com.aiverse.feature.plugins.runtime.PluginHookDispatcher
 
+    /** 插件执行后端注册器：监听已启用插件，把 executionBackends 注册到全局后端表。 */
+    @Inject
+    lateinit var pluginExecutionBackendRegistrar: com.aiverse.feature.plugins.runtime.PluginExecutionBackendRegistrar
+
+    /** 插件工作流注册器：监听已启用插件，把 workflows 注册到工作流表并在停用时撤销附件句柄。 */
+    @Inject
+    lateinit var pluginWorkflowRegistrar: com.aiverse.feature.plugins.runtime.PluginWorkflowRegistrar
+
     /** 长驻作用域：持续把持久化的日志等级同步到 FileLogger。 */
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -421,6 +429,9 @@ class AIEditorApp : Application(), Configuration.Provider {
         pluginToolManager.start(appScope)
         // 插件提供商：启动即监听 plugins 流，全量校正插件声明的提供商（启动自愈、启停跟随流）。
         pluginProviderRegistrar.start(appScope)
+        // 插件执行后端与工作流：同样跟随 plugins 流注册，插件停用时自动清理。
+        pluginExecutionBackendRegistrar.start(appScope)
+        pluginWorkflowRegistrar.start(appScope)
         // 插件启动事件：声明 app.started 的插件在此拉起进程；runtime.resident 的进程不参与空闲回收。
         appScope.launch {
             val appVersion = runCatching {
