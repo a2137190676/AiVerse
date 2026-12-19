@@ -206,7 +206,7 @@ After declaring `sessionSources`, the plugin process maintains the sidebar sessi
 | `host.sessionSource.setError` | `{sourceId, error}` | Shows or clears the group error; pass `null` to clear |
 | `host.sessionSource.setThinking` | `{sourceId, sessionId, visible, text?}` | Controls the waiting bubble and text |
 
-The upstream aliases `host.sessions.upsert` / `replaceAll` map to `setSessions`; `host.sessions.remove`, `setLoading`, `setError` and `setThinking` map to the corresponding `host.sessionSource.*` methods. `host.workspaces.*` and `host.workflows.readAttachment` keep upstream names only as placeholders; their calls return `METHOD_UNSUPPORTED`.
+The upstream aliases `host.sessions.upsert` / `replaceAll` map to `setSessions`; `host.sessions.remove`, `setLoading`, `setError` and `setThinking` map to the corresponding `host.sessionSource.*` methods. `host.workspaces.*` and `host.workflows.readAttachment` are backed by the plugin execution backend and workflow attachment subsystems.
 
 Handler parameters, return shapes and session fields are in the [external session source protocol](/en/advanced/plugin/session#session-source-protocol).
 
