@@ -278,7 +278,7 @@ class PluginExecutionBackendAdapter(
         override fun listFilesRecursive(path: String, maxDepth: Int): List<String> {
             val obj = runCatching { fsCall("listFilesRecursive", path, buildJsonObject { put("maxDepth", maxDepth) }) }.getOrNull()
             val arr = (obj?.get("paths") ?: obj?.get("files")) as? JsonArray
-            if (arr != null && obj.bool("unsupported") != true) return arr.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+            if (arr != null && obj?.bool("unsupported") != true) return arr.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
             val collected = mutableListOf<String>()
             fun walk(dir: String, rel: String, depth: Int) {
                 if (depth > maxDepth) return
