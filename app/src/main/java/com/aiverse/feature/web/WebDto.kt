@@ -3,7 +3,10 @@ package com.aiverse.feature.web
 import com.aiverse.feature.agent.data.local.entity.AgentMessageEntity
 import com.aiverse.feature.agent.data.local.entity.ChatSessionEntity
 import com.aiverse.feature.agent.data.repository.FavoriteItem
+import com.aiverse.feature.agent.presentation.AgentAttachment
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
 
 /** 网页端 API 返回的会话 DTO（与 ChatSessionEntity 字段对应）。 */
 @Serializable
@@ -51,6 +54,28 @@ data class SessionDto(
     }
 }
 
+/** 网页端附件条目：只暴露展示与下载所需字段，不带宿主本地路径/容器路径。 */
+@Serializable
+data class AttachmentDto(
+    val fileName: String,
+    val mimeType: String = "application/octet-stream",
+    val sizeBytes: Long = 0,
+    val isImage: Boolean = false,
+    /** 在消息 attachmentsJson 中的下标，下载路由据此定位附件。 */
+    val index: Int = 0,
+    /** 下载地址（同源 /api 路径）。 */
+    val url: String = ""
+)
+
+private val webAttachmentJson = Json { ignoreUnknownKeys = true }
+
+/** 解析消息的 attachmentsJson；历史脏数据/截断内容按无附件处理，不影响整页消息加载。 */
+private fun decodeWebAttachments(raw: String?): List<AgentAttachment> {
+    if (raw.isNullOrBlank()) return emptyList()
+    return runCatching { webAttachmentJson.decodeFromString<List<AgentAttachment>>(raw) }
+        .getOrDefault(emptyList())
+}
+
 /** 网页端 API 返回的消息 DTO（与 AgentMessageEntity 字段对应）。 */
 @Serializable
 data class MessageDto(
@@ -72,30 +97,45 @@ data class MessageDto(
     val inputTokens: Int = 0,
     val outputTokens: Int = 0,
     val cachedInputTokens: Int = 0,
-    val isContextExcluded: Boolean = false
+    val isContextExcluded: Boolean = false,
+    /** 已解码的附件列表（展示 + 下载地址），避免网页端再解析 attachmentsJson。 */
+    val attachments: List<AttachmentDto> = emptyList()
 ) {
     companion object {
-        fun from(e: AgentMessageEntity) = MessageDto(
-            id = e.id,
-            sessionId = e.sessionId,
-            role = e.role,
-            content = e.content,
-            timestamp = e.timestamp,
-            toolCallsJson = e.toolCallsJson,
-            toolCallId = e.toolCallId,
-            toolName = e.toolName,
-            toolArgs = e.toolArgs,
-            isError = e.isError,
-            reasoning = e.reasoning,
-            attachmentsJson = e.attachmentsJson,
-            isCompacted = e.isCompacted,
-            isContextSummary = e.isContextSummary,
-            isCompactionMarker = e.isCompactionMarker,
-            inputTokens = e.inputTokens,
-            outputTokens = e.outputTokens,
-            cachedInputTokens = e.cachedInputTokens,
-            isContextExcluded = e.isContextExcluded
-        )
+        fun from(e: AgentMessageEntity): MessageDto {
+            val attachments = decodeWebAttachments(e.attachmentsJson).mapIndexed { index, attachment ->
+                AttachmentDto(
+                    fileName = attachment.fileName,
+                    mimeType = attachment.mimeType.ifBlank { "application/octet-stream" },
+                    sizeBytes = attachment.sizeBytes,
+                    isImage = attachment.isImage,
+                    index = index,
+                    url = "/api/messages/${e.id}/attachments/$index"
+                )
+            }
+            return MessageDto(
+                id = e.id,
+                sessionId = e.sessionId,
+                role = e.role,
+                content = e.content,
+                timestamp = e.timestamp,
+                toolCallsJson = e.toolCallsJson,
+                toolCallId = e.toolCallId,
+                toolName = e.toolName,
+                toolArgs = e.toolArgs,
+                isError = e.isError,
+                reasoning = e.reasoning,
+                attachmentsJson = e.attachmentsJson,
+                isCompacted = e.isCompacted,
+                isContextSummary = e.isContextSummary,
+                isCompactionMarker = e.isCompactionMarker,
+                inputTokens = e.inputTokens,
+                outputTokens = e.outputTokens,
+                cachedInputTokens = e.cachedInputTokens,
+                isContextExcluded = e.isContextExcluded,
+                attachments = attachments
+            )
+        }
     }
 }
 
@@ -276,5 +316,7 @@ data class StreamingEventDto(
     val content: String = "",
     val reasoning: String = "",
     val settled: Boolean = false,
-    val message: String = ""
+    val message: String = "",
+    /** 当前流式助手消息落库后的 id，网页端据此对消息列表中的同一行去重。 */
+    val messageId: String = ""
 )
