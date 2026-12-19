@@ -8,6 +8,7 @@ import {
   ChevronRight,
   CircleAlert,
   Globe,
+  Loader2,
   Sparkles,
   UserRound,
   Wrench,
@@ -34,6 +35,10 @@ import { Shell } from "~/components/Shell";
 import { Dropdown, DropdownItem } from "~/components/Dropdown";
 import { McpMenu } from "~/components/McpMenu";
 import { Markdown, CopyButton } from "~/components/Markdown";
+import { AttachmentList } from "~/components/Attachments";
+
+/** 后台任务完成通知的前缀（与 App 端 BACKGROUND_NOTIFICATION_PREFIX 一致）：不算用户发言，不作为轮首。 */
+const BG_NOTIFICATION_PREFIX = "[系统通知 - 非用户输入]";
 
 function Avatar() {
   return (
@@ -43,18 +48,18 @@ function Avatar() {
   );
 }
 
-function Reasoning({ text }: { text: string }) {
+/** 思考过程块：不再各自折叠——整轮过程已经由轮头的开关统一收起/展开。 */
+function ReasoningBlock({ text }: { text: string }) {
   return (
-    <details className="group mb-2 rounded-xl border border-line bg-surface2/60 text-xs text-muted">
-      <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3 py-2 select-none [&::-webkit-details-marker]:hidden">
+    <div className="rounded-xl border border-line bg-surface2/60 text-xs text-muted">
+      <div className="flex items-center gap-1.5 px-3 py-2 text-faint">
         <Brain className="h-3.5 w-3.5" />
         思考过程
-        <ChevronRight className="ml-auto h-3.5 w-3.5 transition-transform group-open:rotate-90" />
-      </summary>
-      <div className="max-h-64 overflow-auto whitespace-pre-wrap break-words border-t border-line px-3 py-2 leading-relaxed">
+      </div>
+      <div className="max-h-72 overflow-auto whitespace-pre-wrap break-words border-t border-line px-3 py-2 leading-relaxed">
         {text}
       </div>
-    </details>
+    </div>
   );
 }
 
@@ -86,16 +91,47 @@ function ToolCard({ m }: { m: MessageDto }) {
   );
 }
 
-function MessageItem({ m }: { m: MessageDto }) {
-  if (m.role === "TOOL") return <ToolCard m={m} />;
+/** 带附件的工具消息（sendFile / generateImage / editImage）：文件就是结果本身，常显在整轮折叠之外。 */
+function ToolAttachmentsCard({ m }: { m: MessageDto }) {
+  return (
+    <div className="anim-in ml-11 max-w-[min(100%,46rem)] rounded-xl border border-line bg-surface text-xs">
+      <div className="flex items-center gap-2 px-3 py-2">
+        <span
+          className={`flex h-5 w-5 items-center justify-center rounded-md ${
+            m.isError ? "bg-danger/15 text-danger" : "bg-accent-soft text-accent"
+          }`}
+        >
+          {m.isError ? <CircleAlert className="h-3 w-3" /> : <Wrench className="h-3 w-3" />}
+        </span>
+        <span className="min-w-0 flex-1 truncate font-medium">
+          {m.toolName ?? "文件"}
+          {m.isError ? "（失败）" : ""}
+        </span>
+      </div>
+      <div className="px-3 pb-2">
+        <AttachmentList attachments={m.attachments ?? []} />
+      </div>
+    </div>
+  );
+}
+
+function MessageItem({ m, hideReasoning = false }: { m: MessageDto; hideReasoning?: boolean }) {
+  if (m.role === "TOOL") {
+    if (m.attachments?.length) return <ToolAttachmentsCard m={m} />;
+    return <ToolCard m={m} />;
+  }
 
   if (m.role === "USER") {
+    const attachments = m.attachments ?? [];
     return (
       <div className="anim-in group flex flex-col items-end">
         <div className="max-w-[85%] md:max-w-[75%]">
-          <div className="whitespace-pre-wrap break-words rounded-2xl rounded-br-md border border-line bg-surface2 px-4 py-2.5 text-[15px] leading-relaxed text-fg">
-            {m.content}
-          </div>
+          {(m.content || attachments.length === 0) && (
+            <div className="whitespace-pre-wrap break-words rounded-2xl rounded-br-md border border-line bg-surface2 px-4 py-2.5 text-[15px] leading-relaxed text-fg">
+              {m.content}
+            </div>
+          )}
+          {attachments.length > 0 && <AttachmentList attachments={attachments} alignEnd />}
           <div className="mt-1 flex items-center justify-end gap-2 pr-1 text-[11px] text-faint">
             <CopyButton text={m.content} className="md:opacity-0 md:transition-opacity md:group-hover:opacity-100" />
             <span>{dayjs(m.timestamp).format("HH:mm")}</span>
@@ -106,20 +142,22 @@ function MessageItem({ m }: { m: MessageDto }) {
   }
 
   // ASSISTANT / SYSTEM：仅带工具调用的空消息不再渲染成「（空）」
-  if (!m.content && !m.reasoning) {
+  if (!m.content && !m.reasoning && !(m.attachments?.length)) {
     if (m.toolCallsJson) return null;
   }
 
+  const attachments = m.attachments ?? [];
   return (
     <div className="anim-in group flex gap-3">
       <Avatar />
       <div className="min-w-0 flex-1">
-        {m.reasoning && <Reasoning text={m.reasoning} />}
+        {!hideReasoning && m.reasoning?.trim() && <ReasoningBlock text={m.reasoning} />}
         {m.content ? (
           <Markdown>{m.content}</Markdown>
         ) : (
-          !m.reasoning && <span className="text-sm text-faint">（空）</span>
+          !m.reasoning && attachments.length === 0 && <span className="text-sm text-faint">（空）</span>
         )}
+        {attachments.length > 0 && <AttachmentList attachments={attachments} />}
         {m.content && (
           <div className="mt-1.5 flex items-center gap-2 text-[11px] text-faint opacity-100 md:opacity-0 md:transition-opacity md:group-hover:opacity-100">
             <span>{dayjs(m.timestamp).format("HH:mm")}</span>
@@ -127,6 +165,149 @@ function MessageItem({ m }: { m: MessageDto }) {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/** 一轮任务：轮首用户消息 + 其后的全部消息（助手 / 工具 / 压缩卡片等）。 */
+interface Turn {
+  key: string;
+  user: MessageDto | null;
+  messages: MessageDto[];
+}
+
+type ProcessItem =
+  | { kind: "message"; message: MessageDto }
+  | { kind: "reasoning"; id: string; text: string };
+
+/** 按用户消息切轮；后台通知与压缩标记不算用户发言，归入当前轮。 */
+function splitTurns(messages: MessageDto[]): { leading: MessageDto[]; turns: Turn[] } {
+  const leading: MessageDto[] = [];
+  const turns: Turn[] = [];
+  let cur: Turn | null = null;
+  for (const m of messages) {
+    const isTurnStart =
+      m.role === "USER" && !(m.content ?? "").startsWith(BG_NOTIFICATION_PREFIX) && !m.isCompactionMarker;
+    if (isTurnStart) {
+      if (cur) turns.push(cur);
+      cur = { key: `turn:${m.id}`, user: m, messages: [] };
+    } else if (cur) {
+      cur.messages.push(m);
+    } else {
+      leading.push(m);
+    }
+  }
+  if (cur) turns.push(cur);
+  return { leading, turns };
+}
+
+function isSystemCard(m: MessageDto): boolean {
+  return !!m.isCompactionMarker || !!m.isContextSummary;
+}
+
+/**
+ * 一轮的呈现口径与 App 端一致：
+ * - result：轮内最后一条有正文的普通助手消息，常显；
+ * - process：其余过程项（思考、工具行、中间正文、压缩卡片），收进轮头一个总开关；
+ * - persistent：带附件的工具行（结果正文/生成文件），不参与折叠，始终可见。
+ */
+function buildTurnView(turn: Turn): {
+  result: MessageDto | null;
+  process: ProcessItem[];
+  persistent: MessageDto[];
+} {
+  const body = turn.messages;
+  let result: MessageDto | null = null;
+  for (let i = body.length - 1; i >= 0; i--) {
+    const m = body[i];
+    if (m.role === "ASSISTANT" && !isSystemCard(m) && (m.content ?? "").trim().length > 0) {
+      result = m;
+      break;
+    }
+  }
+  const process: ProcessItem[] = [];
+  const persistent: MessageDto[] = [];
+  for (const m of body) {
+    if (result && m.id === result.id) {
+      if (m.reasoning?.trim()) process.push({ kind: "reasoning", id: m.id, text: m.reasoning });
+      continue;
+    }
+    const hasAttachments = (m.attachments?.length ?? 0) > 0;
+    if (m.role === "TOOL" && hasAttachments) {
+      persistent.push(m);
+      continue;
+    }
+    if (m.role === "ASSISTANT") {
+      const hasText = !!(m.content ?? "").trim();
+      const hasReasoning = !!(m.reasoning ?? "").trim();
+      if (!hasText && !hasReasoning && !hasAttachments) continue; // 只有 toolCallsJson 的空壳
+      if (!hasText && !hasReasoning && hasAttachments) {
+        persistent.push(m);
+        continue;
+      }
+    }
+    process.push({ kind: "message", message: m });
+  }
+  return { result, process, persistent };
+}
+
+function TurnBlock({ turn, active }: { turn: Turn; active: boolean }) {
+  // 默认：执行中的轮展开、已完成的轮收起；用户点过开关后以手动选择为准。
+  const [manualOpen, setManualOpen] = useState<boolean | null>(null);
+  const open = manualOpen ?? active;
+  const view = useMemo(() => buildTurnView(turn), [turn]);
+  const hasProcess = view.process.length > 0;
+
+  return (
+    <div className="space-y-3">
+      {turn.user && <MessageItem m={turn.user} />}
+
+      {hasProcess && (
+        <div className="anim-in">
+          <button
+            type="button"
+            onClick={() => setManualOpen(!open)}
+            aria-expanded={open}
+            className="flex w-full items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-left text-xs transition-colors hover:bg-surface2"
+          >
+            {active ? (
+              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-accent" />
+            ) : (
+              <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[9px] text-accent">
+                ✓
+              </span>
+            )}
+            <span className="font-medium text-fg/90">{active ? "执行中" : "已完成"}</span>
+            <span className="text-faint">· {view.process.length} 个过程</span>
+            <ChevronRight
+              className={`ml-auto h-3.5 w-3.5 shrink-0 text-faint transition-transform ${open ? "rotate-90" : ""}`}
+            />
+          </button>
+          {open && (
+            <div className="mt-2 ml-2 space-y-3 border-l-2 border-line pl-3">
+              {view.process.map((item) =>
+                item.kind === "reasoning" ? (
+                  <ReasoningBlock key={`${item.id}#reasoning`} text={item.text} />
+                ) : item.message.role === "TOOL" ? (
+                  <ToolCard key={item.message.id} m={item.message} />
+                ) : (
+                  <MessageItem key={item.message.id} m={item.message} />
+                ),
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {view.persistent.map((m) =>
+        m.role === "TOOL" ? (
+          <ToolAttachmentsCard key={m.id} m={m} />
+        ) : (
+          <MessageItem key={m.id} m={m} />
+        ),
+      )}
+
+      {view.result && <MessageItem key={view.result.id} m={view.result} hideReasoning />}
     </div>
   );
 }
@@ -296,6 +477,8 @@ export default function Chat() {
   const queryClient = useQueryClient();
   const [streaming, setStreaming] = useState<string | null>(null);
   const [streamingReasoning, setStreamingReasoning] = useState<string | null>(null);
+  // 当前流式助手消息落库后的 id：消息列表里同一 id 的行先隐藏，避免「DB 一份 + 流式一份」显示成两份
+  const [streamingId, setStreamingId] = useState<string | null>(null);
   const [waiting, setWaiting] = useState(false);
   const [input, setInput] = useState("");
   const [pending, setPending] = useState(false);
@@ -306,7 +489,6 @@ export default function Chat() {
   const bottomRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef(true);
   const taRef = useRef<HTMLTextAreaElement>(null);
-  const streamSyncedRef = useRef(false);
 
   const { data: session } = useQuery({
     queryKey: ["session", id],
@@ -355,36 +537,50 @@ export default function Chat() {
     if (ws) setWebSearchOn(ws.enabled);
   }, [ws]);
 
-  // 发送后用户消息由 App 异步落库，首次 refetch 可能早于写入；等待期间定时补刷，
-  // 即使 SSE 暂时断开也能尽快把刚发送的消息显示出来。
+  // 发送后用户消息由 App 异步落库，首次 refetch 可能早于写入；等待/运行期间定时补刷，
+  // 即使 SSE 暂时断开也能尽快把刚发送的消息、工具行与最终回复显示出来。
+  const busy = waiting || streaming !== null;
   useEffect(() => {
-    if (!id || !waiting) return;
+    if (!id || !busy) return;
     const timer = window.setInterval(() => {
       refetch();
-    }, 800);
+    }, 1000);
     return () => window.clearInterval(timer);
-  }, [id, waiting, refetch]);
+  }, [id, busy, refetch]);
 
   useEffect(() => {
     if (!id) return;
-    streamSyncedRef.current = false;
+    // 切换会话时清掉上一个会话残留的流式/等待状态
+    setStreaming(null);
+    setStreamingReasoning(null);
+    setStreamingId(null);
+    setWaiting(false);
     const unsub = subscribeSessionStream(
       id,
       (event) => {
         if (event.type === "streaming") {
           setWaiting(false);
-          if (!streamSyncedRef.current) {
-            streamSyncedRef.current = true;
-            refetch();
-          }
+          if (event.messageId) setStreamingId(event.messageId);
           setStreaming(String(event.content ?? ""));
           const reasoning = (event.reasoning ?? "").trim();
           setStreamingReasoning(reasoning ? reasoning : null);
         } else if (event.type === "message" || event.type === "completed" || event.type === "error") {
-          refetch();
-          setStreaming(null);
-          setStreamingReasoning(null);
           if (event.type !== "message") setWaiting(false);
+          if (event.type === "completed") {
+            // completed 可能略早于消息落库：先刷一轮再撤流式气泡，随后补刷一次兜底，
+            // 期间同一 messageId 的 DB 行仍被过滤，不会出现两份。
+            refetch().finally(() => {
+              setStreaming(null);
+              setStreamingReasoning(null);
+              setStreamingId(null);
+              window.setTimeout(() => refetch(), 500);
+            });
+          } else {
+            refetch();
+            setStreaming(null);
+            setStreamingReasoning(null);
+            setStreamingId(null);
+          }
         }
       },
       () => refetch(),
@@ -423,8 +619,10 @@ export default function Chat() {
     setInput("");
     setPending(true);
     setWaiting(true);
+    setStreaming(null);
+    setStreamingReasoning(null);
+    setStreamingId(null);
     stickRef.current = true;
-    streamSyncedRef.current = false;
     try {
       await sendMessage(id, content);
       refetch();
@@ -477,6 +675,19 @@ export default function Chat() {
       .slice(0, 30);
   }, [files, fileMenuOpen, input]);
 
+  // 流式气泡已展示的助手消息，从历史列表里隐藏（按 messageId 去重）
+  const visibleMessages = useMemo(
+    () => (messages ?? []).filter((m) => !(streamingId && m.id === streamingId)),
+    [messages, streamingId],
+  );
+  const { leading, turns } = useMemo(() => splitTurns(visibleMessages), [visibleMessages]);
+  const lastTurnKey = turns.length
+    ? turns[turns.length - 1].key
+    : leading.length
+      ? "__leading__"
+      : null;
+  const streamingVisible = streaming !== null;
+
   const isTouch =
     typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
 
@@ -523,15 +734,28 @@ export default function Chat() {
               </div>
             )}
 
-            {messages && messages.length === 0 && streaming === null && <EmptyChat />}
+            {messages && messages.length === 0 && streaming === null && !waiting && <EmptyChat />}
 
-            {messages?.map((m) => <MessageItem key={m.id} m={m} />)}
+            {leading.length > 0 && (
+              <TurnBlock
+                turn={{ key: "__leading__", user: null, messages: leading }}
+                active={lastTurnKey === "__leading__" && streamingVisible}
+              />
+            )}
+
+            {turns.map((turn) => (
+              <TurnBlock
+                key={turn.key}
+                turn={turn}
+                active={turn.key === lastTurnKey && streamingVisible}
+              />
+            ))}
 
             {streaming !== null && (
-              <div className="flex gap-3">
+              <div className="anim-in flex gap-3">
                 <Avatar />
                 <div className="min-w-0 flex-1">
-                  {streamingReasoning && <Reasoning text={streamingReasoning} />}
+                  {streamingReasoning && <ReasoningBlock text={streamingReasoning} />}
                   {streaming ? (
                     <div className="caret">
                       <Markdown>{streaming}</Markdown>
