@@ -1243,6 +1243,10 @@ export interface HostMethodMap {
     params: { level: LogLevel; message: string; tag?: string };
     result: OkResult;
   };
+  'host.log.write': {
+    params: { level: LogLevel; message: string; tag?: string };
+    result: OkResult;
+  };
 
   // 私有加密键值存储；值上限 64 KiB
   'host.secrets.get': { params: { key: string }; result: { value: string } };

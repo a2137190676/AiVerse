@@ -419,6 +419,14 @@ class PluginRuntimeManager @Inject constructor(
                     (params["tag"] as? JsonPrimitive)?.contentOrNull
                 )
             }
+            "host.log.write" -> hostCall {
+                systemService.log(
+                    pluginId,
+                    PluginHostPaths.requireString(params, "level"),
+                    PluginHostPaths.requireString(params, "message"),
+                    (params["tag"] as? JsonPrimitive)?.contentOrNull
+                )
+            }
             "host.secrets.get" -> hostCall {
                 secretStore.get(pluginId, PluginHostPaths.requireString(params, "key"))
             }

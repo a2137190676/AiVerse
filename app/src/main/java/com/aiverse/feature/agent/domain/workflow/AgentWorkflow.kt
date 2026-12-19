@@ -98,6 +98,9 @@ sealed class AgentEvent {
 
     data class ContextUsage(val inputTokens: Int, val inputBudget: Int, val estimated: Boolean) : AgentEvent()
 
+    /** 插件工作流要求持久化的会话状态；随 chat_sessions.workflowState 落库，下一轮原样回传。 */
+    data class WorkflowStateChanged(val state: String?) : AgentEvent()
+
     /** 上下文压缩失败（如压缩模型不可用）。携带失败原因，UI 展示为可展开的失败卡片；不落库。 */
     data class CompactionFailed(val reason: String) : AgentEvent()
 
