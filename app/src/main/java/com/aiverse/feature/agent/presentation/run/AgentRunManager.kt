@@ -1364,7 +1364,8 @@ class AgentRunManager @Inject constructor(
                 reasoningEffort = sessionDomain?.reasoningEffort?.apiValue,
                 serviceTier = sessionDomain?.serviceTier?.wireValue,
                 agentDefinition = agentDefinition,
-                roleIdentity = roleIdentity
+                roleIdentity = roleIdentity,
+                workflowState = sessionDomain?.workflowState
             )
 
             val allTools = toolRegistry.getAvailableTools()
@@ -1659,6 +1660,9 @@ class AgentRunManager @Inject constructor(
                         }
                     }
                     is AgentEvent.ModeChanged -> {
+                    }
+                    is AgentEvent.WorkflowStateChanged -> {
+                        runCatching { sessionUseCase.updateWorkflow(sessionId, currentSession?.workflowId, event.state) }
                     }
                 }
             }

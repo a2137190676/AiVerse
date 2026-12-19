@@ -92,7 +92,9 @@ data class AgentContext(
      * 当前会话绑定角色的身份正文（已去前导注释）；注入到系统提示词最前，顶替原 00 号片段位置。
      * null 或空表示不额外注入身份（默认角色未写入身份或未绑定角色）。
      */
-    val roleIdentity: String? = null
+    val roleIdentity: String? = null,
+    /** 会话绑定的插件工作流持久化状态（JSON 文本）；null 表示无状态。 */
+    val workflowState: String? = null
 ) {
     /**
      * 工具授权判定用的有效模式：goal 自主循环激活期间按 AUTO 放行（保留灾难性安全防护），

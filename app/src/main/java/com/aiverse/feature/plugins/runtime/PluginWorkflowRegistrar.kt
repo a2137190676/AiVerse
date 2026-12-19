@@ -21,7 +21,8 @@ class PluginWorkflowRegistrar @Inject constructor(
     private val runtimeManager: PluginRuntimeManager,
     private val workflowRegistry: AgentWorkflowRegistry,
     private val attachmentRegistry: PluginWorkflowAttachmentRegistry,
-    private val workflowEventBus: PluginWorkflowEventBus
+    private val workflowEventBus: PluginWorkflowEventBus,
+    private val hookDispatcher: PluginHookDispatcher
 ) {
     private val started = AtomicBoolean(false)
 
@@ -60,7 +61,7 @@ class PluginWorkflowRegistrar @Inject constructor(
                     attachments = def.capabilities.attachments
                 )
             )
-            descriptor to PluginAgentWorkflowAdapter(def, runtimeManager, attachmentRegistry, workflowEventBus)
+            descriptor to PluginAgentWorkflowAdapter(def, runtimeManager, attachmentRegistry, workflowEventBus, hookDispatcher)
         }
         workflowRegistry.syncPluginWorkflows(pluginId, entries)
     }
