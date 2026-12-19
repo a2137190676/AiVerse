@@ -7,9 +7,6 @@ name: Android Release
 #   prepare —— 解析公告/版本号 + 还原签名 + 迁移对账（只跑一次），产出 version/prerelease 供下游复用
 #   build   —— matrix 三个 APK（universal / armsolo / x86solo）并行构建，各自 upload-artifact
 #   release —— needs: [prepare, build]，等三个产物全部就绪后 download-artifact 汇总、拼正文、发布
-env:
-  GH_PROXY_SECRET: ${{ secrets.GH_PROXY_SECRET }}
-
 on:
   workflow_dispatch:
     inputs:
@@ -71,7 +68,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # native 密钥库要编 so：镜像自带就跳过，缺了现装（版本与 app/build.gradle.kts 的 ndkVersion 对齐）。
+      # 预编译 native 库剥离：镜像自带就跳过，缺了现装（版本与 app/build.gradle.kts 的 ndkVersion 对齐）。
       - name: 确保 NDK 可用
         run: |
           SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
@@ -146,7 +143,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # native 密钥库要编 so：镜像自带就跳过，缺了现装（版本与 app/build.gradle.kts 的 ndkVersion 对齐）。
+      # 预编译 native 库剥离：镜像自带就跳过，缺了现装（版本与 app/build.gradle.kts 的 ndkVersion 对齐）。
       - name: 确保 NDK 可用
         run: |
           SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"

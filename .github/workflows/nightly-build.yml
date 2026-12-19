@@ -10,9 +10,6 @@ name: Nightly Build
 #   prepare —— 计算版本号 + 早退检测 + JDK + 迁移/插件对账（只跑一次），产出 ver/tag/sha/skip/prev_sha 供下游复用
 #   build   —— matrix 三个 beta 包（universal / armsolo / x86solo）并行构建，各自 upload-artifact
 #   release —— needs: [prepare, build]，等三个产物全部就绪后 download-artifact 汇总、拼 README、发布到测试版仓库
-env:
-  GH_PROXY_SECRET: ${{ secrets.GH_PROXY_SECRET }}
-
 on:
   schedule:
     # 北京时间 6:00 / 12:00 / 18:00（= UTC 前一天22:00 / 当天4:00 / 10:00）
@@ -113,7 +110,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # native 密钥库要编 so：镜像自带就跳过，缺了现装（版本与 app/build.gradle.kts 的 ndkVersion 对齐）。
+      # 预编译 native 库剥离：镜像自带就跳过，缺了现装（版本与 app/build.gradle.kts 的 ndkVersion 对齐）。
       - name: 确保 NDK 可用
         run: |
           SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
@@ -172,7 +169,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # native 密钥库要编 so：镜像自带就跳过，缺了现装（版本与 app/build.gradle.kts 的 ndkVersion 对齐）。
+      # 预编译 native 库剥离：镜像自带就跳过，缺了现装（版本与 app/build.gradle.kts 的 ndkVersion 对齐）。
       - name: 确保 NDK 可用
         run: |
           SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"

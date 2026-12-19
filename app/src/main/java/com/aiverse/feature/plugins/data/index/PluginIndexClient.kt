@@ -150,7 +150,7 @@ class NoMatchingReleaseException(message: String) : IOException(message)
  * 此处再克隆一份独立超时与关闭缓存，避免互相影响。
  *
  * 索引、包下载与仓库查询的镜像前缀都从 [PluginStoreSettingsRepository] 读取（与插件商店设置一致）：
- * 用户填了镜像就走镜像、失败再直连；没填就直连。
+ * 默认直连；用户填了镜像就先走镜像、失败再直连。
  * 索引也走镜像，但代理常把错误页以 200 返回，因此每个候选地址都要解析成功才算命中。
  */
 @Singleton
@@ -165,7 +165,6 @@ class PluginIndexClient @Inject constructor(
         // 单次 API 调用最多 60 秒（慢镜像下一次 release 列表能拉到 50 秒以上）。
         .callTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
         .cache(null)
-        .addNetworkInterceptor(com.aiverse.core.net.GhProxy.networkInterceptor)
         .build()
 
     // 插件包下载单独一份：不设 callTimeout（可到 6MB 以上，慢网下持续有数据就不打断），
@@ -328,18 +327,13 @@ class PluginIndexClient @Inject constructor(
         listOf(url) + mirrorCandidates(url).filter { it != url }
 
     private suspend fun mirrorCandidates(url: String): List<String> {
-        // 默认走内置公共镜像，填了先走用户的镜像、失败再直连；
-        // 不再内置第二备用镜像——多一次转发就多 1–2 秒，还会盖掉用户自己的选择。
+        // 默认直连；用户填了镜像就先走用户镜像、失败再直连。
+        // 不内置公共镜像——多一次转发就多 1–2 秒，还会盖掉用户自己的选择。
         // 镜像只代理 GitHub 托管的地址：自建来源（任意域名）原样直连，避免无意义的一次 403。
         if (!isGitHubHosted(url)) return listOf(url)
         val mirror = storeSettingsRepository.downloadMirror.first()
         val prefix = PluginStoreSettingsRepository.mirrorPrefix(mirror) ?: run {
             FileLogger.i(TAG, "通道=直连（未配置镜像）: $url")
-            return listOf(url)
-        }
-        // 自建镜像对 raw/api/Release 校验签名：没注入密钥（本地构建、fork PR）时直接跳过一次注定 401 的请求。
-        if (prefix.contains(com.aiverse.core.net.GhProxy.HOST) && !com.aiverse.core.net.GhProxy.enabled) {
-            FileLogger.w(TAG, "通道=直连（镜像密钥未注入，跳过 $prefix）: $url")
             return listOf(url)
         }
         FileLogger.i(TAG, "通道=镜像优先（失败再直连）: $prefix/$url")

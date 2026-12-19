@@ -21,15 +21,15 @@ private val Context.pluginStoreSettingsDataStore by preferencesDataStore(
 /**
  * 插件商店的通用设置。
  * 镜像加速地址是 URL 前缀，只作用于 GitHub 托管的索引与插件包；
- * 默认走 [DEFAULT_DOWNLOAD_MIRROR]，留空同样回落默认。
+ * 默认直连（空串），用户填了自己的镜像前缀才优先走镜像。
  */
 @Singleton
 class PluginStoreSettingsRepository @Inject constructor(
     @param:ApplicationContext private val context: Context
 ) {
-    /** 默认走内置公共镜像；留空或没填过都回落默认，填了才用用户自己的镜像。 */
+    /** 默认直连；填了才用用户自己的镜像。旧版内置的 gh-proxy.xyz 地址自动忽略。 */
     val downloadMirror: Flow<String> = context.pluginStoreSettingsDataStore.data.map {
-        it[KEY]?.trim()?.takeIf { value -> value.isNotEmpty() } ?: DEFAULT_DOWNLOAD_MIRROR
+        sanitizeMirror(it[KEY])
     }
 
     /** 是否在启动时检查插件更新并在会话页展示提示条；默认开启。 */
@@ -41,11 +41,11 @@ class PluginStoreSettingsRepository @Inject constructor(
         context.pluginStoreSettingsDataStore.edit { it[UPDATE_NOTIFY_KEY] = enabled }
     }
 
-    /** 只接受 http(s) 前缀；空白表示关闭加速，非法输入直接忽略。 */
+    /** 只接受 http(s) 前缀；空白表示直连，非法输入直接忽略。 */
     suspend fun setDownloadMirror(url: String) {
         val text = url.trim()
         if (text.isNotEmpty() && !isValidMirror(text)) return
-        context.pluginStoreSettingsDataStore.edit { it[KEY] = text }
+        context.pluginStoreSettingsDataStore.edit { it[KEY] = sanitizeMirror(text) }
     }
 
     /** 只接受 http(s) 前缀；空白表示关闭加速。供 UI 侧校验输入。 */
@@ -55,8 +55,20 @@ class PluginStoreSettingsRepository @Inject constructor(
     }
 
     companion object {
-        /** 内置公共镜像：没填过或留空都走它，用户填了自己的前缀则覆盖。 */
-        const val DEFAULT_DOWNLOAD_MIRROR = "https://gh-proxy.xyz/"
+        /** 默认值：空串，直连 GitHub。 */
+        const val DEFAULT_DOWNLOAD_MIRROR = ""
+
+        /** 旧版内置镜像主机，已下线；历史设置里若仍残留该地址则按直连处理。 */
+        private const val RETIRED_MIRROR_HOST = "gh-proxy.xyz"
+
+        /** 过滤已下线的内置镜像地址，其余内容原样保留。 */
+        private fun sanitizeMirror(value: String?): String {
+            val text = value?.trim().orEmpty()
+            if (text.isEmpty()) return ""
+            val host = runCatching { URI(text).host }.getOrNull()?.lowercase().orEmpty()
+            if (host == RETIRED_MIRROR_HOST || host.endsWith(".$RETIRED_MIRROR_HOST")) return ""
+            return text
+        }
 
         private val KEY = stringPreferencesKey("download_mirror")
         private val UPDATE_NOTIFY_KEY = booleanPreferencesKey("plugin_update_notify_enabled")

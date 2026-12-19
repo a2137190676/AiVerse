@@ -164,22 +164,11 @@ Location: repository **Settings → Secrets and variables → Actions**.
 | `ANDROID_KEYSTORE_PASSWORD` | same | Keystore password | Set when the keystore was created |
 | `ANDROID_KEY_ALIAS` | same | Key alias | Same |
 | `ANDROID_KEY_PASSWORD` | same | Key password | Same |
-| `GH_PROXY_SECRET` | same | Request-signing key for the self-hosted mirror `gh-proxy.xyz` | Any random string; configure the same value on the Worker |
 | `BETA_RELEASE_TOKEN` | `nightly-build` | PAT used to read and write releases on the beta repository `yhdmgf/aiverse-beta` | GitHub personal access token with Contents read/write on `aiverse-beta` |
 | `GITEE_TOKEN` | `sync-mirror` | Push code and releases to the Gitee mirror | Gitee personal access token with repository access to `aiverse-app/aiverse` |
 | `GITCODE_TOKEN` | `sync-mirror` | Push code and releases to the GitCode mirror | GitCode personal access token with repository access to `aiverse/aiverse` |
 
 There is also `secrets.GITHUB_TOKEN`, which needs no setup: GitHub injects it automatically. It is used to list releases, delete an old release and trigger other workflows.
-
-**About `GH_PROXY_SECRET`**: it is split into fragments and compiled into the native library `libaiverse_secret.so`, fetched at runtime through JNI and used to sign requests to the mirror. When it is empty the app connects to GitHub directly; nothing breaks, it just skips the accelerator. To test the mirror locally:
-
-```bash
-GH_PROXY_SECRET=<key> ./gradlew :app:assembleUniversalDebug
-# or
-./gradlew :app:assembleUniversalDebug -PghproxySecret=<key> -PghproxyDecoyKb=48
-```
-
-`ghproxyDecoyKb` controls the amount of pseudo-random padding embedded in the `.so`; the default is 48 KB.
 
 **PRs from forks cannot read these Secrets.** CI sees empty values for them and every workflow has a fallback (see section 11).
 
@@ -324,7 +313,7 @@ The mapping must come from the **same build**; mappings from different builds ca
 
 ## 11. Notes for fork contributors
 
-- **No Secrets are needed to open a PR.** Build locally with the default debug certificate; with an empty `GH_PROXY_SECRET` the app connects directly.
+- **No Secrets are needed to open a PR.** Build locally with the default debug certificate; the app connects to GitHub directly by default.
 - PRs opened from forks cannot read repository Secrets in CI. `pr-check` keeps the raw AGP output and emits a warning instead of failing. That debug build is signed differently from the official one, so installing it over an official build conflicts; uninstall first.
 - The commit count in the version number and the attribution in announcements belong to the account that pushes; check your git author identity before committing.
 - The JDK, NDK and Gradle versions used by CI are those in the workflow files. Match them locally to avoid "builds on my machine, fails in CI".

@@ -164,22 +164,11 @@ base64 -w0 app/AiVerse.jks      # 这段输出填进 ANDROID_KEYSTORE_BASE64
 | `ANDROID_KEYSTORE_PASSWORD` | 同上 | keystore 密码 | 生成 keystore 时设定 |
 | `ANDROID_KEY_ALIAS` | 同上 | 密钥别名 | 同上 |
 | `ANDROID_KEY_PASSWORD` | 同上 | 密钥密码 | 同上 |
-| `GH_PROXY_SECRET` | 同上 | 自建镜像 `gh-proxy.xyz` 的请求签名密钥 | 自行设定一串随机字符串，并同步配置到 Worker |
 | `BETA_RELEASE_TOKEN` | `nightly-build` | 向测试版仓库 `yhdmgf/aiverse-beta` 读写 Release 的 PAT | GitHub 个人令牌，需对 `aiverse-beta` 有 Contents 读写权限 |
 | `GITEE_TOKEN` | `sync-mirror` | 推送代码与 Release 到 Gitee 镜像 | Gitee 个人令牌，需对 `aiverse-app/aiverse` 有仓库权限 |
 | `GITCODE_TOKEN` | `sync-mirror` | 推送代码与 Release 到 GitCode 镜像 | GitCode 个人令牌，需对 `aiverse/aiverse` 有仓库权限 |
 
 另外有一个不用配置的 `secrets.GITHUB_TOKEN`，GitHub 自动注入，用于读 Release 列表、删旧 Release、触发其他工作流。
-
-**关于 `GH_PROXY_SECRET`**：它会被拆成若干片段编进 native 库 `libaiverse_secret.so`，运行时经 JNI 取出，用于给镜像站请求签名。为空时应用自动直连 GitHub，功能不受影响，只是不走加速。本地需要测试镜像功能时可以临时传入：
-
-```bash
-GH_PROXY_SECRET=<密钥> ./gradlew :app:assembleUniversalDebug
-# 或
-./gradlew :app:assembleUniversalDebug -PghproxySecret=<密钥> -PghproxyDecoyKb=48
-```
-
-`ghproxyDecoyKb` 控制 so 内嵌的伪随机噪声体积，默认 48 KB。
 
 **Fork PR 拿不到这些 Secrets。** 从 fork 发起的 PR 在 CI 里读到的是空值，工作流对此都有降级处理（见第 11 节）。
 
@@ -324,7 +313,7 @@ mapping 必须是**同一次构建**的，不同构建之间不能混用。
 
 ## 11. Fork 贡献者须知
 
-- **不需要任何 Secrets 就能提 PR。** 本地构建用默认 debug 证书即可，`GH_PROXY_SECRET` 为空时应用直连。
+- **不需要任何 Secrets 就能提 PR。** 本地构建用默认 debug 证书即可，应用默认直连 GitHub。
 - fork 发起的 PR 在 CI 里读不到仓库 Secrets，`pr-check` 会保留 AGP 原始产物、只打一条告警，不会失败；但这样产出的 debug 包签名与官方不同，覆盖安装会冲突，需要先卸载。
 - PR 从哪个账号提交，版本号里的提交数、公告里的署名就归谁；提交前确认 git 作者信息正确。
 - CI 构建用的 JDK / NDK / Gradle 版本以工作流文件为准，本地请对齐，避免「本地能编、CI 编不过」。

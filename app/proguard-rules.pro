@@ -13,7 +13,6 @@
 -keepclasseswithmembernames,includedescriptorclasses class * {
     native <methods>;
 }
--keep class com.aiverse.core.net.GhProxy { *; }
 
 # ---- Retrofit + OkHttp ----
 # Retrofit 通过反射读取 API 接口方法的注解，必须保留接口与签名。
