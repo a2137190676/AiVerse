@@ -120,4 +120,29 @@ class ParseFetchedMetadataTest {
         assertEquals(0, m.contextTokens) // 未提供总窗口，留空回退目录/默认
         assertEquals(64_000, m.inputTokens) // 输入窗口独立解析
     }
+
+    @Test
+    fun nullCapabilities_doesNotThrowAndFallsBackToDefaults() {
+        // issue #730：部分网关返回 capabilities: null，不能把它当 JsonObject 解析导致拉取模型失败
+        val raw = """[{"id": "m", "capabilities": null}]"""
+
+        val result = parse(raw, ProviderType.OPENAI)
+
+        val model = result["m"]!!
+        assertEquals(0, model.contextTokens)
+        assertEquals(false, model.supportsTools)
+        assertEquals(false, model.supportsVision)
+    }
+
+    @Test
+    fun nonObjectCapabilities_isIgnoredAsUnsupportedMetadata() {
+        // capabilities 不是对象时同样按未提供处理，不抛异常
+        val raw = """[{"id": "m", "capabilities": ["vision"]}]"""
+
+        val result = parse(raw, ProviderType.OPENAI)
+
+        val model = result["m"]!!
+        assertEquals(false, model.supportsTools)
+        assertEquals(false, model.supportsVision)
+    }
 }
