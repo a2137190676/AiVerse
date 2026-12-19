@@ -151,7 +151,7 @@ description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程�
 | `host.webview.login` | `loginUrl`, `targetDomain` / `cookieName` / `timeoutMs` / `localStorageKeys`（或 `url` + `cookieUrls`） | 应用内打开登录页并取该域 Cookie（含 HttpOnly）；需使用者确认且校验域名白名单；Cookie 只在内存传递、不落盘，登录页关闭后按目标域及其子域逐个 host 清理；取消抛 `LOGIN_CANCELED`；返回 `{ url, finalUrl, cookies }` |
 | `host.app.info` | — | `{ packageName, versionName, versionCode, sdkInt, languageTag }` |
 | `host.app.isForeground` | — | 布尔 |
-| `host.log` | `level`, `message`, `tag?` | 写应用日志 |
+| `host.log` / `host.log.write` | `level`, `message`, `tag?` | 写应用日志；`host.log.write` 为同义别名 |
 | `host.notify` | `title`, `body`, `key?` | 系统通知；每个插件独立 tag，不覆盖他人通知 |
 | `host.tip` | `text`, `title?`, `action?: { label, handler }` | 聊天内提示条；队列有界，同一插件只留最新一条；点击按钮时以 `tool.invoke` 调用 `handler` |
 | `host.http.request` | `url`, `method`（默认 GET）, `headers?`, `body?`, `timeout`（秒） | 宿主代理的 HTTP；不跟随重定向、不注入宿主凭据；响应体最多 1 MiB；有 body 未设 Content-Type 时按 `application/json`；返回 `{ status, headers, body, truncated }` |
@@ -283,8 +283,9 @@ await host.call('host.secrets.delete', { key: 'example_cookies' });
 | `host.permissions.cancel` | `requestId` | 取消 |
 | `host.askUser.pick` | `sessionId`, `title?`, `options: [{ id, label, description? }]`, `version?` | 宿主渲染单选选择器；返回 `{ selected }`（选项 id）或 `{ canceled: true }`；协议版本不支持时返回 `{ status: "UNSUPPORTED" }` |
 | `host.sessions.upsert` / `replaceAll` / `remove` / `setLoading` / `setError` / `setThinking` | 与 `host.sessionSource.set*` 同字段 | 上游命名，当前版本作为 `host.sessionSource.*` 的别名保留：按上游文档写的插件可直接调用，宿主行为完全一致 |
-| `host.workspaces.set` / `host.workspaces.upsert` / `host.workspaces.remove` | `backendId`, `workspaces` / `items`, `id` 等（与上游同字段） | 更新该插件执行后端的工作区列表，写入宿主工作区仓库并同步侧栏；`remove` 按工作区 `id` 删除 |
-| `host.workflows.readAttachment` | 与上游同字段 | 读取由插件工作流暂存的附件内容，返回附件数据或句柄 |
+| `host.workspaces.set` / `host.workspaces.upsert` | `backendId`, `items`（或 `workspaces`）: `[{ id, name, path, type?, available?, group?, capabilities? }]`，最多 500 项 | `set` 整体替换、`upsert` 按 `id` 合并该插件执行后端的工作区；`backendId` 必须是本插件 `executionBackends` 声明的 id；返回 `{ ok, count }` |
+| `host.workspaces.remove` | `backendId`, `workspaceIds`: `string[]`，最多 500 项 | 按工作区 `id` 删除并同步侧栏；返回 `{ ok, count }` |
+| `host.workflows.readAttachment` | `attachmentId`, `turnId`, `offset?`（默认 0）, `maxBytes?`（默认且最大 256 KiB） | 分块读取本轮暂存附件；返回 `{ data, offset, size, eof, name, mimeType }`，`data` 为 Base64；句柄失效抛 `ATTACHMENT_EXPIRED` |
 | `host.sessions.requestQuestion` | `sessionId`, `requestId`, `questions: [{ question, header?, options: [{ label, description? }], multiSelect? }]`, `timeoutMs?` | 在会话里插问答卡（与模型侧同一套 UI）；每题 2–4 个选项、宿主再追加「其他」自由输入。返回 `{ requestId, sessionId, status, answers?, reason? }`，`status` 为 `answered` / `dismissed` / `cancelled` / `timeout`；同一 `requestId` 在途时抛 `REQUEST_EXISTS`，同会话最多 3 个在途 |
 | `host.sessions.cancelQuestion` | `sessionId`, `requestId` | 撤回自己尚未回答的提问；返回 `{ requestId, sessionId, status, cancelled }`，未找到时 `status: "not_found"` |
 

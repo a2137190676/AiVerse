@@ -155,7 +155,7 @@ TypeScript SDK 负责消息收发；使用其他语言或自行接入协议时�
 | `host.share.text` | `{text, title?}` | 拉起系统分享；文本最多 100000 字符 |
 | `host.ui.openUrl` | `{url}` | 仅 http/https，最长 4096 字符 |
 | `host.app.info` | 无 | 包名、版本、SDK、语言、前后台 |
-| `host.log` | `{level, message, tag?}` | 写宿主日志；正文最多 2000 字符 |
+| `host.log` / `host.log.write` | `{level, message, tag?}` | 写宿主日志；正文最多 2000 字符 |
 | `host.secrets.get` / `set` / `delete` | `{key}` / `{key, value}` / `{key}` | 加密键值；值最多 64 KiB |
 | `host.secrets.list` | 无 | `{keys}`，只返回键名 |
 | `host.http.request` | `{url, method?, headers?, body?, timeout?}` | `{status, headers, body, truncated}`；不跟随重定向、不注入凭据 |

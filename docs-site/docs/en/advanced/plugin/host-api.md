@@ -149,7 +149,7 @@ Full protocol: [Session source protocol](./session#session-source-protocol).
 | `host.webview.login` | `loginUrl`, `targetDomain` / `cookieName` / `timeoutMs` / `localStorageKeys` (or `url` + `cookieUrls`) | opens the login page in-app and captures that domain's cookies (incl. HttpOnly); requires user confirmation and a domain allowlist; cookies live in memory only and, once the login page closes, are cleared host by host under the target domain and its subdomains; cancel throws `LOGIN_CANCELED`; returns `{ url, finalUrl, cookies }` |
 | `host.app.info` | — | `{ packageName, versionName, versionCode, sdkInt, languageTag }` |
 | `host.app.isForeground` | — | boolean |
-| `host.log` | `level`, `message`, `tag?` | writes to the app log |
+| `host.log` / `host.log.write` | `level`, `message`, `tag?` | writes to the app log; `host.log.write` is an alias |
 | `host.notify` | `title`, `body`, `key?` | system notification; each plugin has its own tag and never overrides others |
 | `host.tip` | `text`, `title?`, `action?: { label, handler }` | in-chat tip banner; bounded queue, one per plugin; the button invokes `handler` via `tool.invoke` |
 | `host.http.request` | `url`, `method` (default GET), `headers?`, `body?`, `timeout` (seconds) | host-proxied HTTP; no redirects, no host credentials injected; response body capped at 1 MiB; a body without Content-Type is sent as `application/json`; returns `{ status, headers, body, truncated }` |
@@ -275,8 +275,9 @@ Messages from an overlay page come back to the process as the `overlay.message` 
 | `host.permissions.cancel` | `requestId` | cancels |
 | `host.askUser.pick` | `sessionId`, `title?`, `options: [{ id, label, description? }]`, `version?` | host-rendered single-select picker; returns `{ selected }` (option id) or `{ canceled: true }`; `{ status: "UNSUPPORTED" }` when the protocol version is unsupported |
 | `host.sessions.upsert` / `replaceAll` / `remove` / `setLoading` / `setError` / `setThinking` | same fields as `host.sessionSource.set*` | upstream naming, kept as aliases of `host.sessionSource.*` so plugins written against the upstream docs run unchanged |
-| `host.workspaces.set` / `upsert` / `remove` | `backendId`, `workspaces` / `items`, `id`, etc. (same fields as upstream) | Updates the plugin execution backend's workspace list in the host workspace repository and sidebar; `remove` deletes by workspace `id` |
-| `host.workflows.readAttachment` | same fields as upstream | Reads an attachment staged by the plugin workflow and returns its content or handle |
+| `host.workspaces.set` / `upsert` | `backendId`, `items` (or `workspaces`): `[{ id, name, path, type?, available?, group?, capabilities? }]`, up to 500 items | `set` replaces and `upsert` merges by `id` the plugin execution backend's workspaces; `backendId` must be declared in this plugin's `executionBackends`; returns `{ ok, count }` |
+| `host.workspaces.remove` | `backendId`, `workspaceIds`: `string[]`, up to 500 items | Deletes workspaces by `id` and syncs the sidebar; returns `{ ok, count }` |
+| `host.workflows.readAttachment` | `attachmentId`, `turnId`, `offset?` (default 0), `maxBytes?` (default and max 256 KiB) | Reads a staged turn attachment in chunks; returns `{ data, offset, size, eof, name, mimeType }` with Base64 `data`; throws `ATTACHMENT_EXPIRED` when the handle is invalid |
 | `host.sessions.requestQuestion` | `sessionId`, `requestId`, `questions: [{ question, header?, options: [{ label, description? }], multiSelect? }]`, `timeoutMs?` | shows question cards in the session (same UI the model uses); each question takes 2–4 options and the host appends an "Other" free-text choice. Returns `{ requestId, sessionId, status, answers?, reason? }` with `status` being `answered` / `dismissed` / `cancelled` / `timeout`; a duplicate in-flight `requestId` throws `REQUEST_EXISTS`, and at most 3 requests may wait per session |
 | `host.sessions.cancelQuestion` | `sessionId`, `requestId` | withdraws your own unanswered request; returns `{ requestId, sessionId, status, cancelled }`, with `status: "not_found"` when there is nothing to cancel |
 

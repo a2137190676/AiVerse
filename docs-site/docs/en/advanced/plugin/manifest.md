@@ -75,7 +75,7 @@ Lookup order: full tag (`zh-CN`) → language part (`zh`) → `default` → `en`
 ### version and engines.pluginApi
 
 - `version` must be `major.minor.patch`, optionally with `-prerelease` and `+build` (the latter is dropped when parsed); no leading zeros.
-- `pluginApi` is one or more whitespace-separated comparators; all must match: `^1.1.0`, `~1.1.0`, `>=1.1.0`, `>1.1.0`, `<=2.0.0`, `<2.0.0`, `=1.1.0`, or a bare `1.1.0` (exact). `1.x`, `*`, `||` and hyphen ranges are not supported. The host's plugin API is `1.1.0`; a range that does not include it is rejected with `API_INCOMPATIBLE`.
+- `pluginApi` is one or more whitespace-separated comparators; all must match: `^1.1.0`, `~1.1.0`, `>=1.1.0`, `>1.1.0`, `<=2.0.0`, `<2.0.0`, `=1.1.0`, or a bare `1.1.0` (exact). `1.x`, `*`, `||` and hyphen ranges are not supported. The host's plugin API is `1.1.0`; a range that does not include it is rejected with `API_INCOMPATIBLE`. Plugins using `contributes.executionBackends`, `contributes.workflows`, `contributes.languages`, `contributes.completions`, `contributes.languageServers`, or `uiEntries[].when` should require `^1.1.0`.
 
 ### Icon
 
@@ -119,8 +119,8 @@ Only these 5 keys are allowed inside `runtime`. `runtime` is mandatory when: `co
 | `hooks` | array ≤ 64 | Lifecycle hooks | yes |
 | `mcp` | array ≤ 64 | MCP server config files | no |
 | `sessionSources` | array ≤ 64 | External session sources | yes |
-| `executionBackends` | array ≤ 64 | Plugin execution backends (filesystem, command, terminal, workspace) | yes |
-| `workflows` | array ≤ 64 | Plugin agent workflows (turns, cancel, compaction, titles) | yes |
+| `executionBackends` | array ≤ 32 | Plugin execution backends (filesystem, command, terminal, workspace) | yes |
+| `workflows` | array ≤ 32 | Plugin agent workflows (turns, cancel, compaction, titles) | yes |
 | `providers` | array ≤ 64 | OpenAI-compatible upstreams bundled by the plugin | no |
 | `languages` | array ≤ 16 | TextMate grammars for the editor | no |
 | `completions` | array ≤ 16 | Editor completion word lists | no |
@@ -134,3 +134,7 @@ Only these 5 keys are allowed inside `runtime`. `runtime` is mandatory when: `co
 | `configPage` | string | Config page inside the plugin detail | no |
 
 Every `id` inside an array is a local ID: regex `^[A-Za-z][A-Za-z0-9_-]{0,63}$`, unique within its array (`DUPLICATE_ID`).
+
+`executionBackends` items take `id`, `title` (or legacy `name`), `description?`, `capabilities?` and required `handlers`. Capabilities: `filesystem` (default true), `command` (default true), `terminal`, `fileWatch`, `portForward`, `isRemoteEnvironment` (default true), `workspaceDiscovery` (`scan` / `register` / `hybrid`), `projectConfigLocation` (`workspaceDir` / `appPrivateDir`). Enabling `filesystem`, `command` or `terminal` requires `handlers.fs`, `handlers.exec` or `handlers.terminal` respectively; optional handlers include `execStream`, `execHealth`, `workspaceList`, `workspaceCreate`, `workspaceDelete`, `workspaceSelect`.
+
+`workflows` items take `id`, `title`, `description?`, `capabilities?` and required `handlers.startTurn` / `handlers.cancelTurn`. Capabilities: `streaming` (default true), `tools` (default true), `compaction`, `titleGeneration`, `attachments`; optional handlers are `compact` and `generateTitle`.
