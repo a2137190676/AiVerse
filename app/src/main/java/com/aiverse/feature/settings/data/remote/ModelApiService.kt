@@ -13,6 +13,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -158,8 +159,8 @@ class ModelApiService @Inject constructor(
                     throw FetchModelsException(context.getString(R.string.provider_fetch_missing_fields), debug)
                 }
 
-                val modelList = data.mapNotNull { 
-                        it.jsonObject[if (type == ProviderType.GEMINI) "name" else "id"]?.jsonPrimitive?.contentOrNull 
+                val modelList = data.mapNotNull {
+                        ((it as? JsonObject)?.get(if (type == ProviderType.GEMINI) "name" else "id") as? JsonPrimitive)?.contentOrNull
                     }
                     .map { if (type == ProviderType.GEMINI) it.removePrefix("models/") else it }
                     .filter { it.isNotBlank() }
@@ -599,7 +600,7 @@ class ModelApiService @Inject constructor(
         val result = LinkedHashMap<String, ModelMetadata>()
         for (element in data) {
             val obj = runCatching { element.jsonObject }.getOrNull() ?: continue
-            val rawId = obj[idField]?.jsonPrimitive?.contentOrNull ?: continue
+            val rawId = (obj[idField] as? JsonPrimitive)?.contentOrNull ?: continue
             val id = if (type == ProviderType.GEMINI) rawId.removePrefix("models/") else rawId
             if (id.isBlank()) continue
 
@@ -624,8 +625,8 @@ class ModelApiService @Inject constructor(
                 id = id,
                 // display 字段按 provider 选：Gemini 用驼峰 displayName（其 name 是 models/ 前缀的 id），
                 // 其余用 snake_case display_name；顶层 name 作为非 Gemini 的回退，仍不带 models/ 前缀。
-                displayName = obj[if (type == ProviderType.GEMINI) "displayName" else "display_name"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
-                    ?: obj["name"]?.jsonPrimitive?.contentOrNull?.takeIf { type != ProviderType.GEMINI && it.isNotBlank() }
+                displayName = (obj[if (type == ProviderType.GEMINI) "displayName" else "display_name"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+                    ?: (obj["name"] as? JsonPrimitive)?.contentOrNull?.takeIf { type != ProviderType.GEMINI && it.isNotBlank() }
                     ?: id,
                 contextTokens = contextTokens ?: 0,
                 inputTokens = inputTokens ?: 0,
@@ -641,7 +642,7 @@ class ModelApiService @Inject constructor(
         /** 取第一个存在的长整型字段（兼容 double 形式的整数，如 1000000.0）；均缺失返回 null。 */
         private fun longField(obj: kotlinx.serialization.json.JsonObject, vararg keys: String): Long? {
             for (key in keys) {
-                val primitive = obj[key]?.jsonPrimitive ?: continue
+                val primitive = obj[key] as? JsonPrimitive ?: continue
                 val value = primitive.longOrNull ?: primitive.doubleOrNull?.toLong() ?: continue
                 if (value > 0) return value
             }
@@ -651,7 +652,7 @@ class ModelApiService @Inject constructor(
         /** 取第一个存在的布尔字段；均缺失（含 null 字面量）返回 null。 */
         private fun boolField(obj: kotlinx.serialization.json.JsonObject, vararg keys: String): Boolean? {
             for (key in keys) {
-                val primitive = obj[key]?.jsonPrimitive ?: continue
+                val primitive = obj[key] as? JsonPrimitive ?: continue
                 val value = primitive.booleanOrNull ?: continue
                 return value
             }
@@ -659,15 +660,15 @@ class ModelApiService @Inject constructor(
         }
 
         /** 从嵌套 `capabilities` 对象里取能力标志；无该对象或字段缺失返回 null。 */
-        private fun capabilityFlag(obj: kotlinx.serialization.json.JsonObject, vararg keys: String): Boolean? {
-            val capabilities = obj["capabilities"]?.jsonObject ?: return null
+        private fun capabilityFlag(obj: JsonObject, vararg keys: String): Boolean? {
+            val capabilities = obj["capabilities"] as? JsonObject ?: return null
             return boolField(capabilities, *keys)
         }
 
         /** Gemini 用 `supportedGenerationMethods` 数组声明能力，含 `tools` 即支持工具调用。 */
-        private fun geminiSupportsTools(obj: kotlinx.serialization.json.JsonObject): Boolean? {
-            val methods = obj["supportedGenerationMethods"]?.jsonArray ?: return null
-            return methods.any { it.jsonPrimitive.contentOrNull.equals("tools", ignoreCase = true) }
+        private fun geminiSupportsTools(obj: JsonObject): Boolean? {
+            val methods = obj["supportedGenerationMethods"] as? JsonArray ?: return null
+            return methods.any { (it as? JsonPrimitive)?.contentOrNull.equals("tools", ignoreCase = true) }
         }
     }
 }
