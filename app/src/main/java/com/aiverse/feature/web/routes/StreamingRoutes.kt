@@ -23,6 +23,12 @@ private val streamingJson = Json { encodeDefaults = true }
  *
  * 网页端只解析 `data:` 行里的 JSON，并按 `payload.type` 分支，所以类型必须写在 data 里，
  * 不能只依赖 SSE 的 `event:` 字段。心跳每 15 秒一次，避免移动网络/代理把空闲连接掐掉。
+ *
+ * 收尾语义：`completed` 只在整轮运行真正结束（状态回到 Result/Idle）时发一次。
+ * 工具循环里每条 assistant 消息落库后 `msg.settled` 也会变 true，但此时运行还在继续，
+ * 不能发 completed，否则网页端会提前收掉流式气泡并停止等待；更不能再在 Result 状态把
+ * 保留的 settled 快照重发一遍 streaming——那会让气泡重新冒出来且永远等不到收尾，
+ * 页面上就出现「同一条回答显示两份」。
  */
 fun Route.streamingRoutes(agentRunManager: AgentRunManager) {
     sse("/api/sessions/{id}/stream") {
@@ -45,77 +51,81 @@ fun Route.streamingRoutes(agentRunManager: AgentRunManager) {
         var errorSent = false
         var sawRun = false
 
+        fun isActive(state: AgentUIState?): Boolean =
+            state is AgentUIState.Loading || state is AgentUIState.Streaming
+
         fun streamingPayload(msg: StreamingAssistantMessage): String =
             streamingJson.encodeToString(
                 StreamingEventDto(
                     type = "streaming",
                     content = msg.content,
                     reasoning = msg.reasoning,
-                    settled = msg.settled
+                    settled = msg.settled,
+                    messageId = msg.messageId
                 )
             )
 
         fun completedPayload(): String =
             streamingJson.encodeToString(StreamingEventDto(type = "completed", settled = true))
 
-        // 先推当前快照，让「迟连接」的客户端立即拿到状态；已结束则补 completed。
+        fun errorPayload(message: String): String =
+            streamingJson.encodeToString(
+                StreamingEventDto(type = "error", settled = true, message = message)
+            )
+
+        // 先按当前状态回执一次，让「迟连接」的客户端立刻对齐：
+        // - 运行中：补发当前流式快照；
+        // - 失败态：补发错误；
+        // - 空闲/已结束：补发 completed，网页端据此清掉残留的流式气泡并刷新消息。
         val snapshot = agentRunManager.streamingAssistants.value[sessionId]
         val initialState = agentRunManager.agentStates.value[sessionId]
-        if (initialState is AgentUIState.Loading || initialState is AgentUIState.Streaming) {
-            sawRun = true
-        }
-        if (snapshot != null) {
-            sawRun = true
-            send(event = "streaming", data = streamingPayload(snapshot))
-            if (snapshot.settled) {
+        when {
+            isActive(initialState) -> {
+                sawRun = true
+                if (snapshot != null) {
+                    send(event = "streaming", data = streamingPayload(snapshot))
+                }
+            }
+            initialState is AgentUIState.Error -> {
+                errorSent = true
+                send(event = "error", data = errorPayload(initialState.message))
+            }
+            else -> {
                 completedSent = true
                 send(event = "completed", data = completedPayload())
             }
         }
-        if (initialState is AgentUIState.Error) {
-            errorSent = true
-            send(
-                event = "error",
-                data = streamingJson.encodeToString(
-                    StreamingEventDto(type = "error", settled = true, message = initialState.message)
-                )
-            )
-        }
 
-        // 同时监听流式正文与运行状态。正文为 null 时不一定结束（可能正在准备工具），
-        // 必须等运行状态落到 Result/Idle，或收到 Error，才能给网页端一个明确收尾。
+        // 同时监听流式正文与运行状态：正文只在运行中推送，收尾只看运行状态。
         combine(
             agentRunManager.streamingAssistants.map { it[sessionId] }.distinctUntilChanged(),
             agentRunManager.agentStates.map { it[sessionId] }.distinctUntilChanged()
         ) { msg, state -> msg to state }
             .distinctUntilChanged()
             .collect { (msg, state) ->
-                if (state is AgentUIState.Loading || state is AgentUIState.Streaming) {
-                    // 新一轮开始：旧一轮的快照/错误标记不能继续压住这一轮的收尾事件。
+                val active = isActive(state)
+                if (active) {
+                    // 新一轮开始（或仍在同一轮工具循环里）：旧一轮的收尾标记清掉。
                     sawRun = true
                     completedSent = false
                     errorSent = false
                 }
+
                 if (state is AgentUIState.Error && !errorSent) {
                     errorSent = true
-                    send(
-                        event = "error",
-                        data = streamingJson.encodeToString(
-                            StreamingEventDto(type = "error", settled = true, message = state.message)
-                        )
-                    )
+                    send(event = "error", data = errorPayload(state.message))
                     return@collect
                 }
 
-                if (msg != null) {
-                    send(event = "streaming", data = streamingPayload(msg))
-                    if (msg.settled && !completedSent) {
-                        completedSent = true
-                        send(event = "completed", data = completedPayload())
+                if (active) {
+                    if (msg != null) {
+                        send(event = "streaming", data = streamingPayload(msg))
                     }
+                    return@collect
                 }
 
-                if (!completedSent && !errorSent && sawRun && msg == null &&
+                // 非运行态：本轮确实跑过（sawRun）才补收尾，避免页面刚连上就绪态时误发多余事件。
+                if (sawRun && !completedSent && !errorSent &&
                     (state is AgentUIState.Result || state is AgentUIState.Idle)
                 ) {
                     completedSent = true

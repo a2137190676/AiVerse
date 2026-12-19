@@ -19,6 +19,8 @@ export interface StreamEvent {
   reasoning?: string;
   settled?: boolean;
   message?: string;
+  /** 当前流式助手消息落库后的 id；用于和消息列表中的同一行去重。 */
+  messageId?: string;
   data?: unknown;
 }
 
@@ -154,7 +156,17 @@ export async function deleteFavorite(id: string): Promise<void> {
   await api.delete(`favorites/${id}`);
 }
 
-/** SSE 订阅会话流式事件。返回取消函数。 */
+/** 带鉴权头拉取附件二进制（<img>/<a> 直接访问不会带 Bearer token）。 */
+export async function fetchAttachmentBlob(url: string): Promise<Blob> {
+  const token = getToken();
+  const response = await fetch(url, {
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+  });
+  if (!response.ok) throw new Error(`附件请求失败（${response.status}）`);
+  return response.blob();
+}
+
+/** SSE 订阅会话流式事件：断线自动重连。返回取消函数。 */
 export function subscribeSessionStream(
   sessionId: string,
   onEvent: (event: StreamEvent) => void,
@@ -163,39 +175,49 @@ export function subscribeSessionStream(
   const controller = new AbortController();
   let closed = false;
   const url = `/api/sessions/${sessionId}/stream`;
+  const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
   (async () => {
-    try {
-      const token = getToken();
-      const response = await fetch(url, {
-        signal: controller.signal,
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-      });
-      if (!response.ok) throw new Error(`SSE ${response.status}`);
-      const reader = response.body!.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      while (!closed) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const parts = buffer.split("\n\n");
-        buffer = parts.pop() ?? "";
-        for (const part of parts) {
-          const dataLines = part
-            .split("\n")
-            .filter((l) => l.startsWith("data:"));
-          if (dataLines.length === 0) continue;
-          const data = dataLines.map((l) => l.slice(5).trim()).join("\n");
-          try {
-            onEvent(JSON.parse(data));
-          } catch {
-            onEvent({ type: "raw", data });
+    while (!closed) {
+      try {
+        const token = getToken();
+        const response = await fetch(url, {
+          signal: controller.signal,
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        });
+        if (!response.ok) throw new Error(`SSE ${response.status}`);
+        const reader = response.body!.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        while (!closed) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          // 同时兼容 LF 与 CRLF 换行的 SSE 帧（代理或服务端可能输出 \r\n）。
+          buffer = buffer.replace(/\r\n/g, "\n");
+          const parts = buffer.split("\n\n");
+          buffer = parts.pop() ?? "";
+          for (const part of parts) {
+            const dataLines = part
+              .split("\n")
+              .filter((l) => l.startsWith("data:"));
+            if (dataLines.length === 0) continue;
+            const data = dataLines.map((l) => l.slice(5).trim()).join("\n");
+            try {
+              onEvent(JSON.parse(data));
+            } catch {
+              onEvent({ type: "raw", data });
+            }
           }
         }
+      } catch {
+        if (closed) return;
       }
-    } catch (e) {
-      if (!closed) onError(e instanceof Error ? e : new Error(String(e)));
+      if (closed) return;
+      // 断线（切后台、代理掐连接、App 端 SSE 重启）后提示一次并退避重连；
+      // 重连成功时服务端会按当前运行状态回执 completed/streaming，页面能自动对齐。
+      onError(new Error("SSE disconnected"));
+      await sleep(1500);
     }
   })();
 

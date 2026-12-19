@@ -12,6 +12,7 @@ import com.aiverse.feature.agent.presentation.run.AgentRunManager
 import com.aiverse.feature.settings.domain.repository.AIProviderRepository
 import com.aiverse.feature.settings.data.repository.InputBarSettingsRepository
 import com.aiverse.feature.web.data.WebServerSettingsRepository
+import com.aiverse.feature.web.routes.attachmentRoutes
 import com.aiverse.feature.web.routes.authRoutes
 import com.aiverse.feature.web.routes.fileRoutes
 import com.aiverse.feature.web.routes.favoriteRoutes
@@ -24,6 +25,7 @@ import com.aiverse.feature.web.routes.settingsRoutes
 import com.aiverse.feature.web.routes.streamingRoutes
 import com.aiverse.feature.web.routes.workspaceRoutes
 import com.aiverse.feature.workspace.data.repository.WorkspaceRepository
+import com.aiverse.feature.workspace.domain.FileAccessProvider
 import io.ktor.http.HttpHeaders
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.install
@@ -80,6 +82,7 @@ class WebServerManager @Inject constructor(
     private val providerRepository: AIProviderRepository,
     private val fileMentionRepository: FileMentionRepository,
     private val workspaceRepository: WorkspaceRepository,
+    private val fileAccess: FileAccessProvider,
     private val agentRunManager: AgentRunManager,
     private val mcpManager: McpManager,
     private val roleDao: RoleDao,
@@ -156,6 +159,7 @@ class WebServerManager @Inject constructor(
                             favoriteRoutes(favoriteRepository)
                             modelRoutes(providerRepository)
                             fileRoutes(fileMentionRepository, workspaceRepository)
+                            attachmentRoutes(messageDao, fileAccess)
                         }
                     })
                     Log.i(TAG, "embeddedServer created, calling start(wait=false)...")

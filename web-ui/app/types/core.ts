@@ -31,6 +31,16 @@ export interface SessionDto {
   subagentType?: string | null;
 }
 
+export interface AttachmentDto {
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  isImage: boolean;
+  index: number;
+  /** 同源下载地址（/api/messages/{id}/attachments/{index}）。 */
+  url: string;
+}
+
 export interface MessageDto {
   id: string;
   sessionId: string;
@@ -51,6 +61,7 @@ export interface MessageDto {
   outputTokens?: number;
   cachedInputTokens?: number;
   isContextExcluded?: boolean;
+  attachments?: AttachmentDto[];
 }
 
 export interface FavoriteDto {

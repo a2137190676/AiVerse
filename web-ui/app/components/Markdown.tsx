@@ -68,7 +68,7 @@ function CodeBlock({ code, lang }: { code: string; lang: string }) {
 
 /* ───────── 行内 ───────── */
 const INLINE =
-  /(`[^`\n]+`)|(\*\*[^*\n]+\*\*|__[^_\n]+__)|(~~[^~\n]+~~)|(\*[^*\s][^*\n]*\*)|(\[[^\]\n]+\]\((?:https?:\/\/|\/)[^)\s]+\))/g;
+  /(!\[[^\]\n]*\]\(https?:\/\/[^)\s]+\))|(`[^`\n]+`)|(\*\*[^*\n]+\*\*|__[^_\n]+__)|(~~[^~\n]+~~)|(\*[^*\s][^*\n]*\*)|(\[[^\]\n]+\]\((?:https?:\/\/|\/)[^)\s]+\))/g;
 
 function inline(text: string, key: string): ReactNode[] {
   const out: ReactNode[] = [];
@@ -80,14 +80,28 @@ function inline(text: string, key: string): ReactNode[] {
     const tok = m[0];
     const k = `${key}-${i++}`;
     if (m[1]) {
-      out.push(<code key={k}>{tok.slice(1, -1)}</code>);
+      const mm = /^!\[([^\]]*)\]\(([^)]+)\)$/.exec(tok);
+      if (mm) {
+        out.push(
+          <a key={k} href={mm[2]} target="_blank" rel="noreferrer noopener" title="点击查看原图">
+            <img
+              src={mm[2]}
+              alt={mm[1]}
+              loading="lazy"
+              className="my-2 max-h-80 max-w-full cursor-zoom-in rounded-xl border border-line"
+            />
+          </a>,
+        );
+      }
     } else if (m[2]) {
-      out.push(<strong key={k}>{inline(tok.slice(2, -2), k)}</strong>);
+      out.push(<code key={k}>{tok.slice(1, -1)}</code>);
     } else if (m[3]) {
-      out.push(<del key={k}>{inline(tok.slice(2, -2), k)}</del>);
+      out.push(<strong key={k}>{inline(tok.slice(2, -2), k)}</strong>);
     } else if (m[4]) {
-      out.push(<em key={k}>{inline(tok.slice(1, -1), k)}</em>);
+      out.push(<del key={k}>{inline(tok.slice(2, -2), k)}</del>);
     } else if (m[5]) {
+      out.push(<em key={k}>{inline(tok.slice(1, -1), k)}</em>);
+    } else if (m[6]) {
       const mm = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(tok);
       if (mm) {
         out.push(
