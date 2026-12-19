@@ -14,6 +14,10 @@ import com.aiverse.feature.plugins.domain.PluginErrorCode
 import com.aiverse.feature.plugins.domain.PluginHookModes
 import com.aiverse.feature.plugins.domain.PluginHookRef
 import com.aiverse.feature.plugins.domain.PluginManifest
+import com.aiverse.feature.plugins.domain.PluginExecutionBackendCapabilitiesRef
+import com.aiverse.feature.plugins.domain.PluginExecutionBackendHandlersRef
+import com.aiverse.feature.plugins.domain.PluginWorkflowCapabilitiesRef
+import com.aiverse.feature.plugins.domain.PluginWorkflowHandlersRef
 import com.aiverse.feature.plugins.domain.PluginCompletionRef
 import com.aiverse.feature.plugins.domain.PluginLanguageRef
 import com.aiverse.feature.plugins.domain.PluginUiEntryWhenRef
@@ -189,6 +193,35 @@ data class PluginSessionSourceDefinition(
     val key: String get() = pluginContributionName(pluginId, localId)
 }
 
+
+/** 已解析的插件执行后端定义；由适配器转成 ExecutionBackend。 */
+data class PluginExecutionBackendDefinition(
+    val pluginId: String,
+    val localId: String,
+    val name: LocalizedText,
+    val description: LocalizedText,
+    val capabilities: PluginExecutionBackendCapabilitiesRef,
+    val handlers: PluginExecutionBackendHandlersRef,
+    val runtime: PluginRuntime,
+    val pluginVersion: String
+) {
+    val key: String get() = pluginContributionName(pluginId, localId)
+}
+
+/** 已解析的插件 Agent 工作流定义；由适配器转成 AgentWorkflow。 */
+data class PluginWorkflowDefinition(
+    val pluginId: String,
+    val localId: String,
+    val title: LocalizedText,
+    val description: LocalizedText,
+    val capabilities: PluginWorkflowCapabilitiesRef,
+    val handlers: PluginWorkflowHandlersRef,
+    val runtime: PluginRuntime,
+    val pluginVersion: String
+) {
+    val key: String get() = pluginContributionName(pluginId, localId)
+}
+
 /** 已解析的 Shizuku 声明：仅用途说明，授权后可直接执行任意命令。 */
 data class PluginShizukuDefinition(
     val pluginId: String,
@@ -323,6 +356,8 @@ data class PluginContent(
     val hooks: List<PluginHook> = emptyList(),
     val mcp: List<PluginMcpServer> = emptyList(),
     val sessionSources: List<PluginSessionSourceDefinition> = emptyList(),
+    val executionBackends: List<PluginExecutionBackendDefinition> = emptyList(),
+    val workflows: List<PluginWorkflowDefinition> = emptyList(),
     val shizuku: PluginShizukuDefinition? = null,
     val ssh: PluginSshDefinition? = null,
     val overlay: PluginOverlayDefinition? = null,
@@ -371,7 +406,7 @@ object PluginContentLoader {
             loadUiEntry(dir, manifest.id, manifest.version.toString(), it, errors)
         }
         val runtime = manifest.runtime?.let { loadRuntime(dir, manifest.id, it, errors) }
-        if ((manifest.tools.isNotEmpty() || manifest.hooks.isNotEmpty() || manifest.sessionSources.isNotEmpty()) && runtime == null) {
+        if ((manifest.tools.isNotEmpty() || manifest.hooks.isNotEmpty() || manifest.sessionSources.isNotEmpty() || manifest.executionBackends.isNotEmpty() || manifest.workflows.isNotEmpty()) && runtime == null) {
             errors += PluginError(PluginErrorCode.CONTENT_INVALID, "runtime")
         }
         val tools = manifest.tools.mapNotNull { loadTool(dir, manifest.id, it, runtime, errors) }
@@ -385,6 +420,38 @@ object PluginContentLoader {
                 handlers = source.handlers,
                 pluginVersion = manifest.version.toString()
             )
+        }
+        val executionBackends = if (runtime != null) {
+            manifest.executionBackends.map { backend ->
+                PluginExecutionBackendDefinition(
+                    pluginId = manifest.id,
+                    localId = backend.id,
+                    name = backend.name,
+                    description = backend.description,
+                    capabilities = backend.capabilities,
+                    handlers = backend.handlers,
+                    runtime = runtime,
+                    pluginVersion = manifest.version.toString()
+                )
+            }
+        } else {
+            emptyList()
+        }
+        val workflows = if (runtime != null) {
+            manifest.workflows.map { workflow ->
+                PluginWorkflowDefinition(
+                    pluginId = manifest.id,
+                    localId = workflow.id,
+                    title = workflow.title,
+                    description = workflow.description,
+                    capabilities = workflow.capabilities,
+                    handlers = workflow.handlers,
+                    runtime = runtime,
+                    pluginVersion = manifest.version.toString()
+                )
+            }
+        } else {
+            emptyList()
         }
         val languages = manifest.languages.mapNotNull { language ->
             loadLanguage(dir, manifest.id, language, errors)
@@ -472,6 +539,8 @@ object PluginContentLoader {
                     hooks = hooks,
                     mcp = mcp,
                     sessionSources = sessionSources,
+                    executionBackends = executionBackends,
+                    workflows = workflows,
                     shizuku = shizuku,
                     ssh = ssh,
                     overlay = overlay,

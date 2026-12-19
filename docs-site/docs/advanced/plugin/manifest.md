@@ -83,7 +83,7 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 | `dependencies` | 否 | 依赖输入：`tool` 为 `npm` 或 `pip`，`file` 分别为 `.json`（如 `package.json`）或 `.txt`（如 `requirements.txt`） |
 | `resident` | 否 | 为 `true` 时进程不参与 10 分钟空闲回收，首次启动后常驻；停用、卸载、版本替换或 App 进程结束仍会关闭 |
 
-存在 `contributes.tools`、`contributes.hooks`、`contributes.sessionSources` 或使用 `handler` 的 `uiEntries` 时必须提供 `runtime`。TypeScript 源码构建见[运行时与 SDK](/advanced/plugin/source-build#运行时与-sdk)。
+存在 `contributes.tools`、`contributes.hooks`、`contributes.sessionSources`、`contributes.executionBackends`、`contributes.workflows` 或使用 `handler` 的 `uiEntries` 时必须提供 `runtime`。TypeScript 源码构建见[运行时与 SDK](/advanced/plugin/source-build#运行时与-sdk)。
 
 ## contributes
 
@@ -99,6 +99,8 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 | `hooks` | 数组 | 生命周期 hook |
 | `mcp` | 数组 | MCP 服务器配置 |
 | `sessionSources` | 数组 | 外部会话源 |
+| `executionBackends` | 数组 | 插件执行后端（文件系统、命令执行、终端与工作区） |
+| `workflows` | 数组 | 插件 Agent 工作流（对话回合、取消、压缩与标题） |
 | `providers` | 数组 | 插件自带的 OpenAI 兼容上游 |
 | `languages` | 数组 | 编辑器 TextMate 语法，最多 16 项 |
 | `completions` | 数组 | 编辑器补全词表，最多 16 项，不需要 runtime |
@@ -656,7 +658,7 @@ if (result.decision === 'allow') {
 | `license` | 是 | ≤ 100 字符 |
 | `icon` | 否 | 内置图标名，或包内 `.png` / `.webp` 相对路径 |
 | `engines` | 是 | 只能是 `{ "pluginApi": "范围" }` |
-| `runtime` | 条件必填 | 有 `tools` / `hooks` / `sessionSources`，或 `uiEntries` 里有带 `handler` 的入口时必填 |
+| `runtime` | 条件必填 | 有 `tools` / `hooks` / `sessionSources` / `executionBackends` / `workflows`，或 `uiEntries` 里有带 `handler` 的入口时必填 |
 | `contributes` | 否 | 贡献集合；**可以整体省略**（例如只靠顶层 `styleTokens` 做纯外观插件） |
 | `configPage` | 否 | 配置页 HTML 路径；也可写在 `contributes.configPage` |
 | `styleTokens` | 否 | 样式令牌；也可写在 `contributes.styleTokens`（两处都写时以 `contributes` 为准） |
@@ -719,7 +721,7 @@ if (result.decision === 'allow') {
 
 ## 贡献类型总表
 
-`contributes` 是一个对象，允许的键**恰好 19 个**，其它键以 `UNSUPPORTED_CONTRIBUTION` 拒绝。写了 `contributes` 但所有项都为空，也视为无效。
+`contributes` 是一个对象，允许的键**恰好 21 个**，其它键以 `UNSUPPORTED_CONTRIBUTION` 拒绝。写了 `contributes` 但所有项都为空，也视为无效。
 
 | 键 | 形态 | 作用 | 需要 runtime |
 | --- | --- | --- | --- |

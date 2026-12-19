@@ -128,6 +128,8 @@ object PluginManifestParser {
     private const val MAX_BACKUP_PURPOSE = 200
     private const val MAX_MODEL_ACCESS_PURPOSE = 200
     private const val MAX_PROVIDERS = 64
+    private const val MAX_EXECUTION_BACKENDS = 32
+    private const val MAX_WORKFLOWS = 32
     private const val MAX_PROVIDER_BASE_URL = 2048
     private const val MAX_OVERLAY_PURPOSE = 200
     private const val MAX_WORKSPACE_TOOL_ICON = 32
@@ -208,6 +210,7 @@ object PluginManifestParser {
             val needsRuntime = parsedContributes != null && (
                 parsedContributes.tools.isNotEmpty() || parsedContributes.hooks.isNotEmpty() ||
                     parsedContributes.sessionSources.isNotEmpty() ||
+                    parsedContributes.executionBackends.isNotEmpty() || parsedContributes.workflows.isNotEmpty() ||
                     parsedContributes.uiEntries.any { it.handler != null }
                 )
             if (needsRuntime && runtime == null) missing("runtime")
@@ -237,6 +240,8 @@ object PluginManifestParser {
                     hooks = contributes.hooks,
                     mcp = contributes.mcp,
                     sessionSources = contributes.sessionSources,
+                    executionBackends = contributes.executionBackends,
+                    workflows = contributes.workflows,
                     shizuku = contributes.shizuku,
                     ssh = contributes.ssh,
                     overlay = contributes.overlay,
@@ -483,6 +488,8 @@ object PluginManifestParser {
             val hooks: List<PluginHookRef>,
             val mcp: List<PluginMcpRef>,
             val sessionSources: List<PluginSessionSourceRef>,
+            val executionBackends: List<PluginExecutionBackendRef>,
+            val workflows: List<PluginWorkflowRef>,
             val shizuku: PluginShizukuRef?,
             val ssh: PluginSshRef?,
             val overlay: PluginOverlayRef?,
@@ -508,6 +515,8 @@ object PluginManifestParser {
                 hooks = emptyList(),
                 mcp = emptyList(),
                 sessionSources = emptyList(),
+                executionBackends = emptyList(),
+                workflows = emptyList(),
                 shizuku = null,
                 ssh = null,
                 overlay = null,
@@ -525,7 +534,7 @@ object PluginManifestParser {
             contributes.keys.filter {
                 it != "skills" && it != "agents" && it != "workspaceTools" && it != "uiEntries" &&
                     it != "tools" && it != "hooks" && it != "mcp" &&
-                    it != "sessionSources" && it != "shizuku" && it != "ssh" && it != "overlay" && it != "backup" &&
+                    it != "sessionSources" && it != "executionBackends" && it != "workflows" && it != "shizuku" && it != "ssh" && it != "overlay" && it != "backup" &&
                     it != "modelAccess" && it != "providers" && it != "configPage" && it != "styleTokens" && it != "languages" &&
                     it != "completions" && it != "languageServers"
             }.forEach {
@@ -543,6 +552,10 @@ object PluginManifestParser {
                 ?: run { ok = false; emptyList() }
             val mcp = mcpRefs.map { PluginMcpRef(it.id, it.file) }
             val sessionSources = readSessionSources(contributes["sessionSources"], "contributes.sessionSources")
+                ?: run { ok = false; emptyList() }
+            val executionBackends = readExecutionBackends(contributes["executionBackends"], "contributes.executionBackends")
+                ?: run { ok = false; emptyList() }
+            val workflows = readWorkflows(contributes["workflows"], "contributes.workflows")
                 ?: run { ok = false; emptyList() }
             val shizuku = readShizuku(contributes["shizuku"], "contributes.shizuku")
                 ?: run {
@@ -599,7 +612,7 @@ object PluginManifestParser {
                     null
                 }
             if (ok && skills.isEmpty() && agents.isEmpty() && workspaceTools.isEmpty() && uiEntries.isEmpty() &&
-                tools.isEmpty() && hooks.isEmpty() && mcp.isEmpty() && sessionSources.isEmpty() &&
+                tools.isEmpty() && hooks.isEmpty() && mcp.isEmpty() && sessionSources.isEmpty() && executionBackends.isEmpty() && workflows.isEmpty() &&
                 shizuku == null && ssh == null && overlay == null && backup == null && modelAccess == null &&
                 providers.isEmpty() &&
                 configPage == null && styleTokens == null && languages.isEmpty() && completions.isEmpty() &&
@@ -610,6 +623,7 @@ object PluginManifestParser {
             }
             return if (ok) Contributes(
                 skills, agents, workspaceTools, uiEntries, tools, hooks, mcp, sessionSources,
+                executionBackends, workflows,
                 shizuku, ssh, overlay, backup, modelAccess, providers, configPage, styleTokens, languages,
                 completions, languageServers
             ) else null
@@ -975,6 +989,172 @@ object PluginManifestParser {
                 }
             }
             return result
+        }
+
+
+        private fun readExecutionBackends(raw: JsonElement?, path: String): List<PluginExecutionBackendRef>? {
+            if (raw == null) return emptyList()
+            val array = raw as? JsonArray ?: return null.also { invalid(path) }
+            if (array.size > MAX_EXECUTION_BACKENDS) return null.also { invalid(path) }
+            val result = mutableListOf<PluginExecutionBackendRef>()
+            var ok = true
+            array.forEachIndexed { index, element ->
+                val itemPath = "$path[$index]"
+                val item = element as? JsonObject
+                if (item == null) { invalid(itemPath); ok = false; return@forEachIndexed }
+                val id = item["id"]?.stringOrNull()?.takeIf { LOCAL_ID.matches(it) }
+                val titleRaw = item["title"] ?: item["name"]
+                val title = titleRaw?.let { parseLocalized(it, "$itemPath.title", MAX_NAME) }
+                val description = item["description"]?.let {
+                    parseLocalized(it, "$itemPath.description", MAX_DESCRIPTION) ?: run { ok = false; null }
+                } ?: LocalizedText.single("")
+                if (id == null) { invalid("$itemPath.id"); ok = false }
+                if (title == null) { missing("$itemPath.title"); ok = false }
+                val caps = readExecutionBackendCapabilities(item["capabilities"], "$itemPath.capabilities")
+                if (caps == null) ok = false
+                val handlers = readExecutionBackendHandlers(item["handlers"], "$itemPath.handlers")
+                if (handlers == null) ok = false
+                if (caps != null && handlers != null) {
+                    if (caps.filesystem && handlers.fs == null) { missing("$itemPath.handlers.fs"); ok = false }
+                    if (caps.command && handlers.exec == null) { missing("$itemPath.handlers.exec"); ok = false }
+                    if (caps.terminal && handlers.terminal == null) { missing("$itemPath.handlers.terminal"); ok = false }
+                }
+                if (ok && id != null && title != null && caps != null && handlers != null) {
+                    if (result.any { it.id == id }) {
+                        err(PluginErrorCode.DUPLICATE_ID, "$path.$id"); ok = false
+                    } else result += PluginExecutionBackendRef(id, title, description, caps, handlers)
+                }
+            }
+            return if (ok) result else null
+        }
+
+        private fun readExecutionBackendCapabilities(raw: JsonElement?, path: String): PluginExecutionBackendCapabilitiesRef? {
+            if (raw == null) return PluginExecutionBackendCapabilitiesRef()
+            val obj = raw as? JsonObject ?: return null.also { invalid(path) }
+            var ok = true
+            fun readBool(key: String, default: Boolean): Boolean {
+                val elem = obj[key] ?: return default
+                val value = (elem as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
+                if (value == null) { invalid("$path.$key"); ok = false; return false }
+                return value
+            }
+            val filesystem = readBool("filesystem", true)
+            val command = readBool("command", true)
+            val terminal = readBool("terminal", false)
+            val fileWatch = readBool("fileWatch", false)
+            val portForward = readBool("portForward", false)
+            val isRemoteEnvironment = readBool("isRemoteEnvironment", true)
+            val discovery = when (val elem = obj["workspaceDiscovery"]) {
+                null -> PluginBackendDiscoveryModes.SCAN
+                else -> elem.stringOrNull()?.takeIf { it in PluginBackendDiscoveryModes.ALL }
+                    ?: run { invalid("$path.workspaceDiscovery"); ok = false; PluginBackendDiscoveryModes.SCAN }
+            }
+            val configLocation = when (val elem = obj["projectConfigLocation"]) {
+                null -> PluginBackendConfigLocations.APP_PRIVATE_DIR
+                else -> elem.stringOrNull()?.takeIf { it in PluginBackendConfigLocations.ALL }
+                    ?: run { invalid("$path.projectConfigLocation"); ok = false; PluginBackendConfigLocations.APP_PRIVATE_DIR }
+            }
+            return if (ok) PluginExecutionBackendCapabilitiesRef(
+                filesystem, command, terminal, fileWatch, portForward, isRemoteEnvironment, discovery, configLocation
+            ) else null
+        }
+
+        private fun readExecutionBackendHandlers(raw: JsonElement?, path: String): PluginExecutionBackendHandlersRef? {
+            if (raw == null) { missing(path); return null }
+            val obj = raw as? JsonObject ?: return null.also { invalid(path) }
+            var ok = true
+            fun readHandler(key: String): String? {
+                val elem = obj[key] ?: return null
+                val value = elem.stringOrNull()?.trim()?.takeIf { HANDLER_NAME.matches(it) }
+                if (value == null) { invalid("$path.$key"); ok = false }
+                return value
+            }
+            val fs = readHandler("fs")
+            val exec = readHandler("exec")
+            val execStream = readHandler("execStream")
+            val execHealth = readHandler("execHealth")
+            val terminal = readHandler("terminal")
+            val workspaceList = readHandler("workspaceList")
+            val workspaceCreate = readHandler("workspaceCreate")
+            val workspaceDelete = readHandler("workspaceDelete")
+            val workspaceSelect = readHandler("workspaceSelect")
+            return if (ok) PluginExecutionBackendHandlersRef(
+                fs, exec, execStream, execHealth, terminal, workspaceList, workspaceCreate, workspaceDelete, workspaceSelect
+            ) else null
+        }
+
+        private fun readWorkflows(raw: JsonElement?, path: String): List<PluginWorkflowRef>? {
+            if (raw == null) return emptyList()
+            val array = raw as? JsonArray ?: return null.also { invalid(path) }
+            if (array.size > MAX_WORKFLOWS) return null.also { invalid(path) }
+            val result = mutableListOf<PluginWorkflowRef>()
+            var ok = true
+            array.forEachIndexed { index, element ->
+                val itemPath = "$path[$index]"
+                val item = element as? JsonObject
+                if (item == null) { invalid(itemPath); ok = false; return@forEachIndexed }
+                val id = item["id"]?.stringOrNull()?.takeIf { LOCAL_ID.matches(it) }
+                if (item["id"] == null) missing("$itemPath.id") else if (id == null) invalid("$itemPath.id")
+                if (id == null) ok = false
+                val titleRaw = item["title"]
+                val title = if (titleRaw == null) { missing("$itemPath.title"); ok = false; null }
+                    else parseLocalized(titleRaw, "$itemPath.title", MAX_NAME) ?: run { ok = false; null }
+                val description = item["description"]?.let {
+                    parseLocalized(it, "$itemPath.description", MAX_DESCRIPTION) ?: run { ok = false; null }
+                } ?: LocalizedText.single("")
+                val caps = readWorkflowCapabilities(item["capabilities"], "$itemPath.capabilities")
+                if (caps == null) ok = false
+                val handlers = readWorkflowHandlers(item["handlers"], "$itemPath.handlers")
+                if (handlers == null) ok = false
+                if (ok && id != null && title != null && caps != null && handlers != null) {
+                    if (result.any { it.id == id }) {
+                        err(PluginErrorCode.DUPLICATE_ID, "$path.$id"); ok = false
+                    } else result += PluginWorkflowRef(id, title, description, caps, handlers)
+                }
+            }
+            return if (ok) result else null
+        }
+
+        private fun readWorkflowCapabilities(raw: JsonElement?, path: String): PluginWorkflowCapabilitiesRef? {
+            if (raw == null) return PluginWorkflowCapabilitiesRef()
+            val obj = raw as? JsonObject ?: return null.also { invalid(path) }
+            var ok = true
+            fun readBool(key: String, default: Boolean): Boolean {
+                val elem = obj[key] ?: return default
+                val value = (elem as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
+                if (value == null) { invalid("$path.$key"); ok = false; return default }
+                return value
+            }
+            val streaming = readBool("streaming", true)
+            val tools = readBool("tools", true)
+            val compaction = readBool("compaction", false)
+            val titleGeneration = readBool("titleGeneration", false)
+            val attachments = readBool("attachments", false)
+            return if (ok) PluginWorkflowCapabilitiesRef(streaming, tools, compaction, titleGeneration, attachments) else null
+        }
+
+        private fun readWorkflowHandlers(raw: JsonElement?, path: String): PluginWorkflowHandlersRef? {
+            if (raw == null) { missing(path); return null }
+            val obj = raw as? JsonObject ?: return null.also { invalid(path) }
+            var ok = true
+            fun readRequired(key: String): String? {
+                val elem = obj[key]
+                if (elem == null) { missing("$path.$key"); ok = false; return null }
+                val value = elem.stringOrNull()?.trim()?.takeIf { HANDLER_NAME.matches(it) }
+                if (value == null) { invalid("$path.$key"); ok = false }
+                return value
+            }
+            fun readOptional(key: String): String? {
+                val elem = obj[key] ?: return null
+                val value = elem.stringOrNull()?.trim()?.takeIf { HANDLER_NAME.matches(it) }
+                if (value == null) { invalid("$path.$key"); ok = false }
+                return value
+            }
+            val startTurn = readRequired("startTurn")
+            val cancelTurn = readRequired("cancelTurn")
+            val compact = readOptional("compact")
+            val generateTitle = readOptional("generateTitle")
+            return if (ok && startTurn != null && cancelTurn != null) PluginWorkflowHandlersRef(startTurn, cancelTurn, compact, generateTitle) else null
         }
 
         /** 缺省视为空列表；每项声明一个外部会话源与五个可选 handler。 */
