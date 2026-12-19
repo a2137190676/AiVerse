@@ -14,6 +14,7 @@ import {
   Wrench,
 } from "lucide-react";
 import dayjs from "dayjs";
+import { toast } from "sonner";
 import {
   activateSession,
   getSession,
@@ -361,6 +362,7 @@ function ModelMenu({ sessionId, current }: { sessionId: string; current?: string
       queryClient.invalidateQueries({ queryKey: ["session", sessionId] });
     } catch (e) {
       console.error(e);
+      toast.error("切换模型失败");
     }
   }
 
@@ -409,6 +411,7 @@ function ReasoningMenu({
       queryClient.invalidateQueries({ queryKey: ["session", sessionId] });
     } catch (e) {
       console.error(e);
+      toast.error("设置思考强度失败");
     }
   }
 
@@ -446,6 +449,7 @@ function RoleMenu({ sessionId }: { sessionId: string }) {
       queryClient.invalidateQueries({ queryKey: ["session", sessionId] });
     } catch (e) {
       console.error(e);
+      toast.error("切换角色失败");
     }
   }
 
@@ -479,6 +483,16 @@ export default function Chat() {
   const [streamingReasoning, setStreamingReasoning] = useState<string | null>(null);
   // 当前流式助手消息落库后的 id：消息列表里同一 id 的行先隐藏，避免「DB 一份 + 流式一份」显示成两份
   const [streamingId, setStreamingId] = useState<string | null>(null);
+  // 发送新消息时，上一条助手回复可能还只在流式气泡里、尚未进消息缓存：
+  // 先把它暂存为普通消息，避免清掉气泡后旧回答短暂消失、新消息插到上一条提问下面再跳回去。
+  const [carryOver, setCarryOver] = useState<MessageDto[]>([]);
+  // 刚发出的用户消息先乐观展示在最底部，服务端列表出现后自动撤掉，避免位置来回跳。
+  const [pendingUser, setPendingUser] = useState<{
+    id: string;
+    content: string;
+    timestamp: number;
+    afterCount: number;
+  } | null>(null);
   const [waiting, setWaiting] = useState(false);
   const [input, setInput] = useState("");
   const [pending, setPending] = useState(false);
@@ -489,6 +503,7 @@ export default function Chat() {
   const bottomRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef(true);
   const taRef = useRef<HTMLTextAreaElement>(null);
+  const streamingIdRef = useRef<string | null>(null);
 
   const { data: session } = useQuery({
     queryKey: ["session", id],
@@ -548,19 +563,42 @@ export default function Chat() {
     return () => window.clearInterval(timer);
   }, [id, busy, refetch]);
 
+  // 服务端消息列表已经包含同 id 的正式消息后，撤掉暂存的旧流式回复
+  useEffect(() => {
+    if (carryOver.length === 0) return;
+    const ids = new Set((messages ?? []).map((m) => m.id));
+    const remain = carryOver.filter((m) => !ids.has(m.id));
+    if (remain.length !== carryOver.length) setCarryOver(remain);
+  }, [messages, carryOver]);
+
+  // 服务端列表出现刚发出的用户消息后，撤掉本地乐观消息
+  useEffect(() => {
+    if (!pendingUser || !messages) return;
+    const confirmed = messages
+      .slice(pendingUser.afterCount)
+      .some((m) => m.role === "USER" && m.content === pendingUser.content);
+    if (confirmed) setPendingUser(null);
+  }, [messages, pendingUser]);
+
   useEffect(() => {
     if (!id) return;
-    // 切换会话时清掉上一个会话残留的流式/等待状态
+    // 切换会话时清掉上一个会话残留的流式/等待/乐观状态
     setStreaming(null);
     setStreamingReasoning(null);
     setStreamingId(null);
+    streamingIdRef.current = null;
+    setCarryOver([]);
+    setPendingUser(null);
     setWaiting(false);
     const unsub = subscribeSessionStream(
       id,
       (event) => {
         if (event.type === "streaming") {
           setWaiting(false);
-          if (event.messageId) setStreamingId(event.messageId);
+          if (event.messageId) {
+            streamingIdRef.current = event.messageId;
+            setStreamingId(event.messageId);
+          }
           setStreaming(String(event.content ?? ""));
           const reasoning = (event.reasoning ?? "").trim();
           setStreamingReasoning(reasoning ? reasoning : null);
@@ -569,14 +607,20 @@ export default function Chat() {
           if (event.type === "completed") {
             // completed 可能略早于消息落库：先刷一轮再撤流式气泡，随后补刷一次兜底，
             // 期间同一 messageId 的 DB 行仍被过滤，不会出现两份。
+            const finishedId = streamingIdRef.current;
             refetch().finally(() => {
-              setStreaming(null);
-              setStreamingReasoning(null);
-              setStreamingId(null);
+              // 如果这期间用户已经发了新消息，不要把新一轮的流式状态清掉
+              if (streamingIdRef.current === finishedId) {
+                streamingIdRef.current = null;
+                setStreaming(null);
+                setStreamingReasoning(null);
+                setStreamingId(null);
+              }
               window.setTimeout(() => refetch(), 500);
             });
           } else {
             refetch();
+            streamingIdRef.current = null;
             setStreaming(null);
             setStreamingReasoning(null);
             setStreamingId(null);
@@ -595,7 +639,7 @@ export default function Chat() {
   // 仅当用户本来就在底部附近时才自动跟随，避免阅读历史时被拉走
   useEffect(() => {
     if (stickRef.current) scrollToBottom(streaming === null);
-  }, [messages, streaming, waiting, scrollToBottom]);
+  }, [messages, streaming, waiting, pendingUser, scrollToBottom]);
 
   function onScroll() {
     const el = scrollRef.current;
@@ -616,9 +660,35 @@ export default function Chat() {
   async function onSend() {
     const content = input.trim();
     if (!content || !id || pending) return;
+    const now = Date.now();
+    const baseMessages = queryClient.getQueryData<MessageDto[]>(["messages", id]) ?? messages ?? [];
+    // 上一条回复若还只在流式气泡里（尚未轮询进消息列表），先固化下来放在新消息前面，
+    // 否则气泡一清，旧回答会短暂消失，新消息就临时排到了上一条提问下面。
+    if (streaming && streamingId) {
+      const exists = baseMessages.some((m) => m.id === streamingId);
+      const alreadyCarried = carryOver.some((m) => m.id === streamingId);
+      if (!exists && !alreadyCarried) {
+        const carried: MessageDto = {
+          id: streamingId,
+          sessionId: id,
+          role: "ASSISTANT",
+          content: streaming,
+          reasoning: streamingReasoning ?? undefined,
+          timestamp: now,
+        };
+        setCarryOver((prev) => [...prev, carried]);
+      }
+    }
+    setPendingUser({
+      id: `pending:${now}`,
+      content,
+      timestamp: now,
+      afterCount: baseMessages.length,
+    });
     setInput("");
     setPending(true);
     setWaiting(true);
+    streamingIdRef.current = null;
     setStreaming(null);
     setStreamingReasoning(null);
     setStreamingId(null);
@@ -629,7 +699,10 @@ export default function Chat() {
       window.setTimeout(() => refetch(), 600);
     } catch (e) {
       console.error(e);
+      setPendingUser(null);
       setWaiting(false);
+      setInput((cur) => cur || content);
+      toast.error("发送失败，请检查与 App 的连接后重试");
     } finally {
       setPending(false);
     }
@@ -643,6 +716,7 @@ export default function Chat() {
     } catch (e) {
       console.error(e);
       setWebSearchOn(!next);
+      toast.error("联网搜索开关设置失败");
     }
   }
 
@@ -675,11 +749,34 @@ export default function Chat() {
       .slice(0, 30);
   }, [files, fileMenuOpen, input]);
 
-  // 流式气泡已展示的助手消息，从历史列表里隐藏（按 messageId 去重）
-  const visibleMessages = useMemo(
-    () => (messages ?? []).filter((m) => !(streamingId && m.id === streamingId)),
-    [messages, streamingId],
-  );
+  // 流式气泡已展示的助手消息从历史列表隐藏（按 messageId 去重）；
+  // 再补上暂存的旧回复与刚发出的乐观用户消息，保证新消息始终排在上一条回答下面。
+  const visibleMessages = useMemo(() => {
+    const base = (messages ?? []).filter((m) => !(streamingId && m.id === streamingId));
+    const seen = new Set(base.map((m) => m.id));
+    const list = base.slice();
+    for (const m of carryOver) {
+      if (!seen.has(m.id)) {
+        list.push(m);
+        seen.add(m.id);
+      }
+    }
+    if (pendingUser) {
+      const confirmedByServer = (messages ?? [])
+        .slice(pendingUser.afterCount)
+        .some((m) => m.role === "USER" && m.content === pendingUser.content);
+      if (!confirmedByServer) {
+        list.push({
+          id: pendingUser.id,
+          sessionId: id ?? "",
+          role: "USER",
+          content: pendingUser.content,
+          timestamp: pendingUser.timestamp,
+        });
+      }
+    }
+    return list;
+  }, [messages, streamingId, carryOver, pendingUser, id]);
   const { leading, turns } = useMemo(() => splitTurns(visibleMessages), [visibleMessages]);
   const lastTurnKey = turns.length
     ? turns[turns.length - 1].key
@@ -734,7 +831,7 @@ export default function Chat() {
               </div>
             )}
 
-            {messages && messages.length === 0 && streaming === null && !waiting && <EmptyChat />}
+            {messages && messages.length === 0 && visibleMessages.length === 0 && streaming === null && !waiting && <EmptyChat />}
 
             {leading.length > 0 && (
               <TurnBlock

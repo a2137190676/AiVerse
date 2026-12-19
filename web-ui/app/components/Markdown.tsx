@@ -83,13 +83,14 @@ function inline(text: string, key: string): ReactNode[] {
       const mm = /^!\[([^\]]*)\]\(([^)]+)\)$/.exec(tok);
       if (mm) {
         out.push(
-          <img
-            key={k}
-            src={mm[2]}
-            alt={mm[1]}
-            loading="lazy"
-            className="my-2 max-h-80 max-w-full rounded-xl border border-line"
-          />,
+          <a key={k} href={mm[2]} target="_blank" rel="noreferrer noopener" title="点击查看原图">
+            <img
+              src={mm[2]}
+              alt={mm[1]}
+              loading="lazy"
+              className="my-2 max-h-80 max-w-full cursor-zoom-in rounded-xl border border-line"
+            />
+          </a>,
         );
       }
     } else if (m[2]) {
