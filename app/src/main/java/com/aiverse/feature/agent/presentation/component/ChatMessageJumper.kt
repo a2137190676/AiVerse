@@ -5,8 +5,11 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -27,9 +30,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.aiverse.R
 import compose.icons.FeatherIcons
@@ -67,6 +73,7 @@ private const val MESSAGE_JUMPER_MAX_ATTEMPTS = 2
 @Composable
 internal fun BoxScope.ChatMessageJumper(
     enabled: Boolean,
+    bottomContentPadding: Dp,
     state: LazyListState,
     items: List<ChatRenderItem>,
     isAnchor: (ChatRenderItem) -> Boolean,
@@ -148,78 +155,87 @@ internal fun BoxScope.ChatMessageJumper(
         }
     }
 
-    AnimatedVisibility(
-        visible = enabled && visible,
-        modifier = Modifier.align(Alignment.CenterEnd),
-        enter = slideInHorizontally(initialOffsetX = { it * 2 }),
-        exit = slideOutHorizontally(targetOffsetX = { it * 2 })
-    ) {
-        Column(
-            modifier = Modifier.padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        var jumperHeightPx by remember { mutableIntStateOf(0) }
+        AnimatedVisibility(
+            visible = enabled && visible,
+            modifier = Modifier
+                .onSizeChanged { jumperHeightPx = it.height }
+                .align(Alignment.CenterEnd)
+                .offset {
+                    val maxOffset = ((constraints.maxHeight - jumperHeightPx) / 2).coerceAtLeast(0)
+                    IntOffset(0, -minOf(bottomContentPadding.roundToPx() / 2, maxOffset))
+                },
+            enter = slideInHorizontally(initialOffsetX = { it * 2 }),
+            exit = slideOutHorizontally(targetOffsetX = { it * 2 })
         ) {
-            // 跳到最上方：首条消息。下标 0 不会被插入的项挪走，直接用。
-            JumperButton(
-                description = stringResource(R.string.chat_message_jumper_top),
-                onClick = { startJump { state.scrollToItem(0) } }
+            Column(
+                modifier = Modifier.padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(
-                    imageVector = FeatherIcons.ChevronsUp,
-                    contentDescription = null,
-                    modifier = Modifier.padding(4.dp)
-                )
-            }
-            // 上一条：先退回「当前视口顶部所属的那条消息」的开头，再往前找上一条正文。
-            // 必须先归位到所属消息再往前一步，才能和「下一条」对称：否则超长回复被拆成
-            // 多个 chunk 时，上一条只是在同一段回复的 chunk 之间来回（视口几乎不动，
-            // 看起来像「已经是这条了，再点没反应」）。
-            JumperButton(
-                description = stringResource(R.string.chat_message_jumper_previous),
-                onClick = {
-                    startJump { list ->
-                        if (list.isEmpty()) return@startJump
-                        val anchorOf = latestIsAnchor.value
-                        val top = state.firstVisibleItemIndex.coerceIn(0, list.lastIndex)
-                        var index = ownerAnchorIndex(list, top, anchorOf) - 1
-                        while (index >= 0 && !anchorOf(list[index])) index--
-                        if (index >= 0) scrollToKey(list[index].key) else state.scrollToItem(0)
-                    }
+                // 跳到最上方：首条消息。下标 0 不会被插入的项挪走，直接用。
+                JumperButton(
+                    description = stringResource(R.string.chat_message_jumper_top),
+                    onClick = { startJump { state.scrollToItem(0) } }
+                ) {
+                    Icon(
+                        imageVector = FeatherIcons.ChevronsUp,
+                        contentDescription = null,
+                        modifier = Modifier.padding(4.dp)
+                    )
                 }
-            ) {
-                Icon(
-                    imageVector = FeatherIcons.ChevronUp,
-                    contentDescription = null,
-                    modifier = Modifier.padding(4.dp)
-                )
-            }
-            // 下一条：视口顶部之后最近的一条正文；后面没有正文时停到列表最下方。
-            JumperButton(
-                description = stringResource(R.string.chat_message_jumper_next),
-                onClick = {
-                    startJump { list ->
-                        val anchorOf = latestIsAnchor.value
-                        var index = state.firstVisibleItemIndex + 1
-                        while (index < list.size && !anchorOf(list[index])) index++
-                        if (index < list.size) scrollToKey(list[index].key) else scrollToBottom()
+                // 上一条：先退回「当前视口顶部所属的那条消息」的开头，再往前找上一条正文。
+                // 必须先归位到所属消息再往前一步，才能和「下一条」对称：否则超长回复被拆成
+                // 多个 chunk 时，上一条只是在同一段回复的 chunk 之间来回（视口几乎不动，
+                // 看起来像「已经是这条了，再点没反应」）。
+                JumperButton(
+                    description = stringResource(R.string.chat_message_jumper_previous),
+                    onClick = {
+                        startJump { list ->
+                            if (list.isEmpty()) return@startJump
+                            val anchorOf = latestIsAnchor.value
+                            val top = state.firstVisibleItemIndex.coerceIn(0, list.lastIndex)
+                            var index = ownerAnchorIndex(list, top, anchorOf) - 1
+                            while (index >= 0 && !anchorOf(list[index])) index--
+                            if (index >= 0) scrollToKey(list[index].key) else state.scrollToItem(0)
+                        }
                     }
+                ) {
+                    Icon(
+                        imageVector = FeatherIcons.ChevronUp,
+                        contentDescription = null,
+                        modifier = Modifier.padding(4.dp)
+                    )
                 }
-            ) {
-                Icon(
-                    imageVector = FeatherIcons.ChevronDown,
-                    contentDescription = null,
-                    modifier = Modifier.padding(4.dp)
-                )
-            }
-            // 滚到最下方：最后一项贴底（Int.MAX_VALUE 让 LazyColumn 自己刹到底部）。
-            JumperButton(
-                description = stringResource(R.string.chat_message_jumper_bottom),
-                onClick = { startJump { scrollToBottom() } }
-            ) {
-                Icon(
-                    imageVector = FeatherIcons.ChevronsDown,
-                    contentDescription = null,
-                    modifier = Modifier.padding(4.dp)
-                )
+                // 下一条：视口顶部之后最近的一条正文；后面没有正文时停到列表最下方。
+                JumperButton(
+                    description = stringResource(R.string.chat_message_jumper_next),
+                    onClick = {
+                        startJump { list ->
+                            val anchorOf = latestIsAnchor.value
+                            var index = state.firstVisibleItemIndex + 1
+                            while (index < list.size && !anchorOf(list[index])) index++
+                            if (index < list.size) scrollToKey(list[index].key) else scrollToBottom()
+                        }
+                    }
+                ) {
+                    Icon(
+                        imageVector = FeatherIcons.ChevronDown,
+                        contentDescription = null,
+                        modifier = Modifier.padding(4.dp)
+                    )
+                }
+                // 滚到最下方：最后一项贴底（Int.MAX_VALUE 让 LazyColumn 自己刹到底部）。
+                JumperButton(
+                    description = stringResource(R.string.chat_message_jumper_bottom),
+                    onClick = { startJump { scrollToBottom() } }
+                ) {
+                    Icon(
+                        imageVector = FeatherIcons.ChevronsDown,
+                        contentDescription = null,
+                        modifier = Modifier.padding(4.dp)
+                    )
+                }
             }
         }
     }
@@ -256,7 +272,8 @@ private fun JumperButton(
             .semantics { contentDescription = description },
         shape = CircleShape,
         tonalElevation = 4.dp,
-        color = MaterialTheme.colorScheme.surfaceColorAtElevation(4.dp).copy(alpha = 0.65f)
+        color = MaterialTheme.colorScheme.surfaceColorAtElevation(4.dp).copy(alpha = 0.65f),
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
     ) {
         // contentDescription 挂在按钮语义上，四个方向在无障碍读屏里能区分开。
         content()
