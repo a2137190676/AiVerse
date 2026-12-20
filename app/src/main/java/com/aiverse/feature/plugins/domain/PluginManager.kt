@@ -544,7 +544,7 @@ class PluginManager internal constructor(
             }
         }
 
-    private fun commitInstall(token: String, pending: StagedPackage, origin: PluginInstallOrigin) {
+    private suspend fun commitInstall(token: String, pending: StagedPackage, origin: PluginInstallOrigin) {
         val manifest = pending.manifest
         if (!recoverInterruptedInstall(_plugins.value.map { it.record })) {
             throw IOException("上次安装事务尚未恢复")
@@ -780,14 +780,15 @@ class PluginManager internal constructor(
             prepared?.let { ref.id to it }
         }.toMap()
         // 兼容本次更新前已安装的主题包插件：旧记录没有主题预处理目录，首次加载时按原始资源补做一次规范化。
-        if (manifest.themes.isNotEmpty() && resolvedThemes.size < manifest.themes.size && themePackRepository != null) {
+        val themeRepository = themePackRepository
+        if (manifest.themes.isNotEmpty() && resolvedThemes.size < manifest.themes.size && themeRepository != null) {
             val revision = record.installRevision
             if (revision != null) {
                 val specs = manifest.themes.mapNotNull { ref ->
                     runCatching { ThemePackAssetReader.read(dir, ref.file) }.getOrNull()?.let { ref.id to it }
                 }.toMap()
                 if (specs.size == manifest.themes.size) {
-                    val migrated = runCatching { themePackRepository.prepare(record.id, revision, dir, specs) }.getOrNull()
+                    val migrated = runCatching { themeRepository.prepare(record.id, revision, dir, specs) }.getOrNull()
                     if (migrated != null) {
                         resolvedThemes = migrated
                         if (!effectiveRecord.hasThemes) effectiveRecord = effectiveRecord.copy(hasThemes = true)
