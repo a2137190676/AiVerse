@@ -35,3 +35,12 @@ body:
       options:
         - label: 我已搜索现有 Issues，确认没有重复的功能请求
           required: true
+
+  - type: checkboxes
+    id: main_app_scope
+    attributes:
+      label: 主程序范围确认
+      description: AiVerse 优先通过插件扩展能力；提交前请确认该需求不属于插件可实现的范围。
+      options:
+        - label: 我已确认该功能无法或大部分无法通过插件形式实现，需要由 AiVerse 主程序支持
+          required: true
