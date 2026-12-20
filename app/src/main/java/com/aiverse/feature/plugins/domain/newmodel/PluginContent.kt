@@ -365,7 +365,8 @@ data class PluginTheme(
     val pluginId: String,
     val localId: String,
     val spec: ThemePackSpec,
-    val installRevision: String?
+    val installRevision: String?,
+    val assetDir: File = File(".")
 ) {
     val key: String get() = pluginContributionName(pluginId, localId)
 }
@@ -449,7 +450,7 @@ object PluginContentLoader {
                 errors += PluginError(PluginErrorCode.CONTENT_INVALID, ref.file)
                 null
             } else {
-                PluginTheme(manifest.id, ref.id, spec, installRevision)
+                PluginTheme(manifest.id, ref.id, spec, installRevision, dir)
             }
         }
         val sessionSources = manifest.sessionSources.map { source ->

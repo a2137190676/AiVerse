@@ -553,6 +553,7 @@ fun AIEditorTheme(
 
     CompositionLocalProvider(
         LocalAppSemanticColors provides themeColors.semanticColors,
+        LocalActiveThemePack provides themePack,
         LocalHyperOSStyle provides isHyperOS,
         LocalSurfaceGlassStyle provides isGlass,
         LocalIconColorful provides iconColorful,

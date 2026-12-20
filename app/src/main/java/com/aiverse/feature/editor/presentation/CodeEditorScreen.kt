@@ -114,6 +114,8 @@ import io.github.rosemoe.sora.text.UndoManager
 import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.component.EditorAutoCompletion
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
+import com.aiverse.core.theme.LocalActiveThemePack
+import com.aiverse.core.theme.ThemePackEditorColors
 import kotlin.math.abs
 
 /**
@@ -822,6 +824,7 @@ private fun EditorSurface(
     // 与实际渲染出的 Compose 主题保持一致，而非跟随系统设置——应用内可单独切换主题。
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val themeSurface = MaterialTheme.colorScheme.surface
+    val pluginEditorTheme = LocalActiveThemePack.current?.editor
     // sora 的语法分析在后台线程跑，首帧必然还没上色。用一次渐显护住这段窗口，
     // 把「先纯文本后突然上色」的跳变变成内容渐现。
     var revealed by remember(state.content) { mutableStateOf(false) }
@@ -882,6 +885,7 @@ private fun EditorSurface(
                 nonPrintablePaintingFlags =
                     nonPrintableFlags(settings.showWhitespace, settings.showWrapArrow)
                 colorScheme = TextMateColorScheme.create(ThemeRegistry.getInstance())
+                applyPluginEditorColors(this, pluginEditorTheme?.let { if (dark) it.dark else it.light })
                 applyThemedBackground(this, themeSurface)
                 applyLineNumberBackground(this, dark)
                 state.scopeName?.let { scope ->
@@ -985,10 +989,11 @@ private fun EditorSurface(
         editor ?: return@LaunchedEffect
         editor.getComponent(EditorAutoCompletion::class.java).isEnabled = settings.completionEnabled
     }
-    LaunchedEffect(dark, themeSurface, editor) {
+    LaunchedEffect(dark, themeSurface, pluginEditorTheme, editor) {
         editor ?: return@LaunchedEffect
         TextMateSetup.applyTheme(dark)
         editor.colorScheme = TextMateColorScheme.create(ThemeRegistry.getInstance())
+        applyPluginEditorColors(editor, pluginEditorTheme?.let { if (dark) it.dark else it.light })
         applyThemedBackground(editor, themeSurface)
         applyLineNumberBackground(editor, dark)
         editor.invalidate()
@@ -1146,6 +1151,25 @@ private fun HintText(text: String) {
  * TextMate 主题的背景（Dark+ 的 #1E1E1E、Light+ 的纯白）是照 VSCode 的中性色调的，
  * 原样使用会让编辑器在带色温的主题下明显脱离其余界面。保留一成原色以维持编辑区的基调。
  */
+private fun applyPluginEditorColors(editor: CodeEditor, colors: ThemePackEditorColors?) {
+    colors ?: return
+    fun argb(hex: String): Int = (0xFF000000L or hex.trim().removePrefix("#").toLong(16)).toInt()
+    val scheme = editor.colorScheme
+    fun set(index: Int, hex: String) { scheme.setColor(index, argb(hex)) }
+    set(EditorColorScheme.WHOLE_BACKGROUND, colors.background)
+    set(EditorColorScheme.TEXT_NORMAL, colors.foreground)
+    set(EditorColorScheme.COMMENT, colors.comment)
+    set(EditorColorScheme.STRING, colors.string)
+    set(EditorColorScheme.KEYWORD, colors.keyword)
+    set(EditorColorScheme.NUMBER, colors.number)
+    set(EditorColorScheme.FUNCTION_NAME, colors.function)
+    set(EditorColorScheme.TYPE_NAME, colors.type)
+    set(EditorColorScheme.VARIABLE_NAME, colors.variable)
+    set(EditorColorScheme.CONSTANT, colors.constant)
+    set(EditorColorScheme.OPERATION, colors.operator)
+    colors.selection?.let { set(EditorColorScheme.SELECTION_BACKGROUND, it) }
+}
+
 private fun applyThemedBackground(editor: CodeEditor, themeSurface: Color) {
     val scheme = editor.colorScheme
     val base = Color(scheme.getColor(EditorColorScheme.WHOLE_BACKGROUND))

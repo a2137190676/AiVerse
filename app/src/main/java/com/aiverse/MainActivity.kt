@@ -1281,6 +1281,10 @@ fun AppNavigation(
                             // 先声明即在下层，且 bgPath 为 null 时 ChatBackground 不绘制任何东西。
                             // 注意：navBody 在顶层 AppNavigation 内，只能用 settingsViewModel，拿不到 Activity 的 repository 成员。
                             val chatBgPath by settingsViewModel.backgroundImagePath.collectAsStateWithLifecycle()
+                            val selectedPluginThemeForBg by pluginThemeRepository.selected.collectAsStateWithLifecycle(initialValue = null)
+                            val pluginBgPath = selectedPluginThemeForBg?.let { theme ->
+                                theme.spec.background?.file?.let { java.io.File(theme.assetDir, it).takeIf(java.io.File::isFile)?.absolutePath }
+                            }
                             val chatBgMask by settingsViewModel.backgroundAlpha.collectAsStateWithLifecycle()
                             val chatBgMode by settingsViewModel.backgroundMode.collectAsStateWithLifecycle()
                             val chatBgPortraitHeight by settingsViewModel.backgroundPortraitHeight.collectAsStateWithLifecycle()
@@ -1291,7 +1295,7 @@ fun AppNavigation(
                                 AppThemeMode.LIGHT -> false
                             }
                             ChatBackground(
-                                backgroundPath = chatBgPath,
+                                backgroundPath = pluginBgPath ?: chatBgPath,
                                 mask = chatBgMask,
                                 mode = chatBgMode,
                                 portraitHeight = chatBgPortraitHeight,
