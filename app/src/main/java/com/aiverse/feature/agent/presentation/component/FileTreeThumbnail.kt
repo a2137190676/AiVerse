@@ -27,7 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * 文件树里本地图片的小缩略图（占用 20dp 类型图标位，见 ChatDrawer.FileTreeIcon）。
+ * 文件树里本地图片的小缩略图（占用 20dp 类型图标位，见 ChatFileBrowserTab.FileTreeIcon）。
  *
  * 仅本地工作区 / 本机文件夹的 [FileEntry.localFile] 非 null；远程工作区恒为 null，由调用方直接
  * 回退类型图标，不发起任何网络请求。是否值得出图走 [shouldThumbnail]：非目录 + 扩展名是图片 +

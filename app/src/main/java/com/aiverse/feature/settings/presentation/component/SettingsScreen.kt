@@ -6,23 +6,15 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.border
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,11 +28,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -57,17 +46,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import com.aiverse.core.theme.LocalSurfaceGlassStyle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -76,11 +61,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.aiverse.core.theme.AppThemePreset
-import com.aiverse.core.theme.ChatBubbleStyle
 import com.aiverse.core.theme.LocalUIDensityTokens
-import com.aiverse.core.theme.Spacing
-import com.aiverse.feature.plugins.domain.PluginUiSlots
 import com.aiverse.feature.plugins.domain.newmodel.PluginPage
 import com.aiverse.feature.plugins.presentation.PluginPageHost
 import com.aiverse.feature.plugins.presentation.PluginRuntimeStatusAction
@@ -88,13 +69,9 @@ import com.aiverse.feature.plugins.presentation.PluginSettingsSection
 import com.aiverse.feature.plugins.presentation.PluginsViewModel
 import com.aiverse.feature.plugins.presentation.currentLanguageTag
 import com.aiverse.feature.plugins.presentation.displayName
-import com.aiverse.feature.plugins.presentation.pluginPageIcon
-import com.aiverse.core.theme.isDynamicColorSupported
 import com.aiverse.core.theme.semanticColors
 import com.aiverse.core.ui.AppDropdownMenu
 import com.aiverse.core.ui.AppMenuItem
-import com.aiverse.core.ui.AppSwitch
-import com.aiverse.core.ui.AppTextField
 import com.aiverse.core.ui.ListSelectionState
 import com.aiverse.core.ui.SelectionToggleAction
 import com.aiverse.core.ui.glassTopBarContainer
@@ -105,11 +82,9 @@ import com.aiverse.feature.agent.presentation.component.GlassBarBackdrop
 import com.aiverse.feature.agent.presentation.component.rememberChatBackgroundBitmap
 import com.aiverse.core.ui.pageEnter
 import com.aiverse.core.ui.pageExit
-import com.aiverse.core.util.LogLevel
 import com.aiverse.R
 import com.aiverse.feature.agent.domain.mcp.McpScope
 import com.aiverse.feature.agent.domain.mcp.McpServerEntry
-import com.aiverse.feature.agent.domain.mcp.McpServerConfig
 import com.aiverse.feature.agent.domain.prompt.PromptFragment
 import com.aiverse.feature.agent.domain.prompt.PromptFragmentSource
 import com.aiverse.feature.agent.domain.model.Role
@@ -119,10 +94,7 @@ import com.aiverse.feature.agent.presentation.component.MarkdownRenderCache
 import com.aiverse.feature.backup.presentation.BackupScreen
 import androidx.compose.foundation.isSystemInDarkTheme
 import com.aiverse.feature.settings.data.repository.AppThemeMode
-import com.aiverse.feature.settings.data.repository.BackgroundSettingsRepository
 import com.aiverse.feature.settings.domain.model.AIProviderConfig
-import com.aiverse.feature.settings.domain.model.ModelMetadata
-import com.aiverse.feature.settings.domain.model.WelcomeEntry
 import com.aiverse.feature.settings.presentation.SettingsViewModel
 import com.aiverse.feature.settings.presentation.ShizukuViewModel
 import com.aiverse.feature.settings.presentation.AboutViewModel
@@ -131,175 +103,31 @@ import com.aiverse.feature.phonecontrol.presentation.AppRulesScreen
 import com.aiverse.feature.phonecontrol.presentation.PhoneControlScreen
 import com.aiverse.feature.phonecontrol.presentation.PhoneControlViewModel
 import com.aiverse.feature.phonecontrol.presentation.UnlockScreen
-import com.aiverse.feature.settings.presentation.SkillImportState
 import com.aiverse.feature.settings.presentation.SkillUiEntry
-import com.aiverse.feature.agent.domain.skill.SkillImportError
 import com.aiverse.feature.agent.domain.skill.SkillScope
 import com.aiverse.feature.settings.presentation.SubAgentUiEntry
 import compose.icons.FeatherIcons
-import compose.icons.feathericons.ArrowLeft
-import compose.icons.feathericons.BarChart2
-import compose.icons.feathericons.Book
-import compose.icons.feathericons.Database
-import compose.icons.feathericons.BookOpen
 import compose.icons.feathericons.Box
-import compose.icons.feathericons.Volume2
-import compose.icons.feathericons.Cloud
-import compose.icons.feathericons.Cpu
 import compose.icons.feathericons.Download
 import compose.icons.feathericons.Upload
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import compose.icons.feathericons.FileText
 import compose.icons.feathericons.Globe
-import compose.icons.feathericons.HardDrive
-import compose.icons.feathericons.Image
 import compose.icons.feathericons.Info
-import compose.icons.feathericons.Lock
-import compose.icons.feathericons.Moon
-import compose.icons.feathericons.MessageSquare
 import compose.icons.feathericons.Edit2
 import compose.icons.feathericons.MoreHorizontal
 import compose.icons.feathericons.Share2
-import compose.icons.feathericons.PieChart
 import compose.icons.feathericons.Plus
 import compose.icons.feathericons.Settings
 import compose.icons.feathericons.RefreshCw
 import compose.icons.feathericons.RotateCcw
-import compose.icons.feathericons.Save
-import compose.icons.feathericons.Server
-import compose.icons.feathericons.Shield
-import compose.icons.feathericons.Sliders
-import compose.icons.feathericons.Terminal
 import compose.icons.feathericons.Trash2
-import compose.icons.feathericons.Clock
-import compose.icons.feathericons.Users
-import compose.icons.feathericons.User
-import compose.icons.feathericons.Wifi
-import compose.icons.feathericons.Zap
 import com.aiverse.feature.onboarding.domain.OnboardingStep
 import com.aiverse.feature.onboarding.presentation.onboardingTarget
 import com.aiverse.feature.settings.data.local.ProviderPreset
-import com.aiverse.feature.settings.domain.model.ProviderType
 import com.aiverse.feature.settings.domain.model.defaultSubscriptionBaseUrl
-import com.aiverse.feature.terminal.data.repository.TerminalSettings
 import com.aiverse.feature.terminal.presentation.component.TerminalSettingsSheet
-import dagger.hilt.EntryPoint
-import dagger.hilt.InstallIn
-import dagger.hilt.android.EntryPointAccessors
-import dagger.hilt.components.SingletonComponent
-
-/** 官网地址。 */
-private const val OFFICIAL_WEBSITE_URL = "https://www.aivapp.cn"
-
-/** 大屏设置页左侧常驻菜单宽度。 */
-private val SettingsMenuWidth = 320.dp
-
-/**
- * 设置页走双栏所需的**自身**最小宽度。
- *
- * 不能直接拿窗口宽度判定：大屏下设置页左边还有常驻会话侧栏，按窗口算的话
- * 小平板（约 840dp）上扇出三栏，详情区只剩 200dp 不到，根本没法用。
- */
-private val SettingsTwoPaneMinWidth = 840.dp
-
-/** 设置页内部二级菜单分区。Menu 为首页菜单，其余为各自的二级页。 */
-internal enum class SettingsSection(@param:StringRes val titleRes: Int) {
-    Menu(R.string.settings_title),
-    General(R.string.settings_general),
-    Providers(R.string.settings_providers),
-    ProviderEditor(R.string.settings_provider_editor),
-    DefaultModels(R.string.settings_default_models),
-    Mcp(R.string.settings_mcp),
-    Skills(R.string.settings_skills),
-    Prompts(R.string.prompts_title),
-    Roles(R.string.settings_roles),
-    Memory(R.string.settings_memory),
-    PromptDetail(R.string.prompts_title),
-    PromptEditor(R.string.prompts_title),
-    RoleDetail(R.string.settings_roles),
-    RoleEditor(R.string.settings_roles),
-    SkillDetail(R.string.settings_skills),
-    SkillEditor(R.string.settings_skills),
-    SubAgents(R.string.settings_subagents),
-    ScheduledTasks(R.string.settings_scheduled_tasks),
-    SubAgentDetail(R.string.settings_subagents),
-    SubAgentEditor(R.string.settings_subagents),
-    Container(R.string.settings_container),
-    ContainerDownloads(R.string.container_download_image),
-    Proxy(R.string.proxy_title),
-    Log(R.string.settings_log),
-    Permissions(R.string.settings_permissions),
-    AppPermissions(R.string.settings_app_permissions),
-    BackgroundRun(R.string.settings_category_background),
-    RemoteServers(R.string.settings_remote_servers),
-    WebServer(R.string.settings_web_server),
-    Storage(R.string.settings_storage),
-    TokenStats(R.string.settings_token_stats_title),
-    Backup(R.string.settings_backup),
-    SessionManagement(R.string.settings_session_management_title),
-    SessionDetail(R.string.settings_session_management_title),
-    About(R.string.settings_about),
-    Appearance(R.string.settings_appearance),
-    AppearanceDensity(R.string.settings_appearance_density_title),
-    AppearanceFont(R.string.settings_appearance_ui_font_title),
-    Plugins(R.string.settings_plugins),
-    Tts(R.string.settings_tts),
-    PluginRepo(R.string.plugins_repo_title),
-    PluginPage(R.string.settings_title),
-    SearchProvider(R.string.settings_search_provider),
-    SearchProviderDetail(R.string.settings_search_provider),
-    PhoneControl(R.string.phone_control_title),
-    PhoneControlAccessibilityGrant(R.string.a11y_grant_title),
-    PhoneControlUnlock(R.string.phone_unlock),
-    PhoneControlAppRules(R.string.phone_app_rules),
-}
-
-/** 路由参数 → 初始分区；空串或未知值落回设置主菜单。 */
-private fun String.toInitialSettingsSection(): SettingsSection? = when (this) {
-    "providers" -> SettingsSection.Providers
-    "plugins" -> SettingsSection.Plugins
-    "mcp" -> SettingsSection.Mcp
-    "skills" -> SettingsSection.Skills
-    "phoneControl" -> SettingsSection.PhoneControl
-    "search_provider" -> SettingsSection.SearchProvider
-    "default_models" -> SettingsSection.DefaultModels
-    "roles" -> SettingsSection.Roles
-    else -> null
-}
-
-/**
- * 分区层级：0 首页菜单，1 一级分区，2 分区里再翻一层的详情 / 编辑页，3 详情页之上的编辑页。
- *
- * 只用于判定切换方向（变浅算返回）。[SettingsSection.Log] 的上一层是动态的（见 logReturnSection），
- * 统一当二级算：从菜单直接进它仍是 0 → 2 的「前进」，方向不会反。
- */
-private fun SettingsSection.depth(): Int = when (this) {
-    SettingsSection.Menu -> 0
-    // 技能/子代理编辑页既可从列表(1) 进也可从详情页(2) 进，必须比详情页更深：
-    // 同深度会让「编辑 → 详情」也被当成前进，返回时页面从右侧滑入，方向是反的。
-    SettingsSection.SkillEditor,
-    SettingsSection.SubAgentEditor,
-    SettingsSection.PromptEditor,
-    SettingsSection.RoleEditor -> 3
-    SettingsSection.ProviderEditor,
-    SettingsSection.PromptDetail,
-    SettingsSection.RoleDetail,
-    SettingsSection.SkillDetail,
-    SettingsSection.SubAgentDetail,
-    SettingsSection.ContainerDownloads,
-    SettingsSection.Log,
-    SettingsSection.PluginRepo,
-    SettingsSection.SearchProvider,
-    SettingsSection.AppearanceDensity,
-    SettingsSection.AppearanceFont -> 2
-    SettingsSection.SearchProviderDetail -> 3
-    SettingsSection.PhoneControl -> 2
-    SettingsSection.PhoneControlAccessibilityGrant,
-    SettingsSection.PhoneControlUnlock,
-    SettingsSection.PhoneControlAppRules -> 3
-    else -> 1
-}
 
 @OptIn(ExperimentalMaterial3Api::class, kotlin.uuid.ExperimentalUuidApi::class)
 @Composable
@@ -2797,498 +2625,4 @@ fun SettingsScreen(
         }
     }
     } // BoxWithConstraints 结束
-}
-
-/** 大屏右栏未选中分区时的占位提示。 */
-@Composable
-private fun SettingsDetailPlaceholder() {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = stringResource(R.string.settings_select_section_hint),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.semanticColors.subtleText
-        )
-    }
-}
-
-/** 设置首页：每个分区一个可点击的二级菜单入口。 */
-@Composable
-internal fun SettingsMenu(
-    scrollState: ScrollState,
-    // 玻璃档顶栏要浮在内容上，列表顶部让出这条内边距，滚动内容才会从顶栏下面穿过。
-    topInset: Dp = 0.dp,
-    themeMode: AppThemeMode,
-    terminalSettings: TerminalSettings,
-    memoryEnabled: Boolean?,
-    onToggleMemory: (Boolean) -> Unit,
-    ttsEnabled: Boolean?,
-    schedulerEnabled: Boolean?,
-    currentLanguageDisplayName: String,
-    welcomeEntries: List<WelcomeEntry>,
-    onOpenWelcomeEntriesSheet: () -> Unit,
-    onOpenTerminalSettingsSheet: () -> Unit,
-    onOpenLanguageSheet: () -> Unit,
-    onOpenManual: () -> Unit,
-    onRerunOnboarding: () -> Unit,
-    pluginPages: List<PluginPage>,
-    onOpenPluginPage: (PluginPage) -> Unit,
-    onOpen: (SettingsSection) -> Unit
-) {
-    val pluginLanguageTag = currentLanguageTag()
-    val t = LocalUIDensityTokens.current
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(scrollState)
-            .padding(top = topInset)
-            .padding(horizontal = t.md)
-            .padding(bottom = t.xl),
-        verticalArrangement = Arrangement.spacedBy(t.sm)
-    ) {
-        // ── 通用设置 ──
-        SettingsGroupHeader(text = stringResource(R.string.settings_category_general))
-        SettingsGroup {
-            SettingsRow(
-                icon = FeatherIcons.Sliders,
-                iconKey = "settings.general",
-                title = stringResource(SettingsSection.General.titleRes),
-                onClick = { onOpen(SettingsSection.General) }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.MessageSquare,
-                title = stringResource(R.string.settings_welcome_entries),
-                subtitle = stringResource(
-                    R.string.settings_welcome_entries_count,
-                    welcomeEntries.size,
-                    WELCOME_ENTRIES_MAX
-                ),
-                onClick = onOpenWelcomeEntriesSheet
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Sliders,
-                iconKey = "settings.appearance",
-                title = stringResource(R.string.settings_appearance),
-                onClick = { onOpen(SettingsSection.Appearance) },
-                trailing = {
-                    Text(
-                        text = stringResource(themeMode.labelRes),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.semanticColors.subtleText
-                    )
-                }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Terminal,
-                iconKey = "settings.terminal",
-                title = stringResource(R.string.terminal_settings_title),
-                onClick = onOpenTerminalSettingsSheet,
-                trailing = {
-                    Text(
-                        text = stringResource(terminalSettings.theme.nameRes),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.semanticColors.subtleText
-                    )
-                }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Globe,
-                iconKey = "settings.language",
-                title = stringResource(R.string.settings_language),
-                onClick = onOpenLanguageSheet,
-                trailing = {
-                    Text(
-                        text = currentLanguageDisplayName,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.semanticColors.subtleText
-                    )
-                }
-            )
-            PluginSettingsRows(pluginPages, PluginUiSlots.SETTINGS_GENERAL, pluginLanguageTag, onOpenPluginPage)
-        }
-
-        // ── AI 配置 ──
-        SettingsGroupHeader(text = stringResource(R.string.settings_category_ai))
-        SettingsGroup {
-            SettingsRow(
-                icon = FeatherIcons.Cloud,
-                iconKey = "settings.providers",
-                title = stringResource(SettingsSection.Providers.titleRes),
-                onClick = { onOpen(SettingsSection.Providers) },
-                modifier = Modifier.onboardingTarget(OnboardingStep.CONFIG_PROVIDER)
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Cpu,
-                iconKey = "settings.defaultModels",
-                title = stringResource(SettingsSection.DefaultModels.titleRes),
-                onClick = { onOpen(SettingsSection.DefaultModels) }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Box,
-                iconKey = "settings.mcp",
-                title = stringResource(SettingsSection.Mcp.titleRes),
-                onClick = { onOpen(SettingsSection.Mcp) }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Book,
-                iconKey = "settings.skills",
-                title = stringResource(SettingsSection.Skills.titleRes),
-                onClick = { onOpen(SettingsSection.Skills) }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Box,
-                iconKey = "settings.plugins",
-                title = stringResource(SettingsSection.Plugins.titleRes),
-                onClick = { onOpen(SettingsSection.Plugins) }
-            )
-            if (ttsEnabled == true) {
-                SettingsDivider()
-                SettingsRow(
-                    icon = FeatherIcons.Volume2,
-                    title = stringResource(SettingsSection.Tts.titleRes),
-                    onClick = { onOpen(SettingsSection.Tts) }
-                )
-            }
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Users,
-                iconKey = "settings.subAgents",
-                title = stringResource(SettingsSection.SubAgents.titleRes),
-                onClick = { onOpen(SettingsSection.SubAgents) }
-            )
-            if (schedulerEnabled == true) {
-                SettingsDivider()
-                SettingsRow(
-                    icon = FeatherIcons.Clock,
-                    title = stringResource(SettingsSection.ScheduledTasks.titleRes),
-                    onClick = { onOpen(SettingsSection.ScheduledTasks) }
-                )
-            }
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.MessageSquare,
-                iconKey = "settings.prompts",
-                title = stringResource(SettingsSection.Prompts.titleRes),
-                onClick = { onOpen(SettingsSection.Prompts) }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.User,
-                title = stringResource(SettingsSection.Roles.titleRes),
-                onClick = { onOpen(SettingsSection.Roles) }
-            )
-            // 记忆开启时显示此入口行（右侧 chevron，纯导航进管理页）；关闭后整行隐藏。启/停开关只在插件页记忆卡片。
-            if (memoryEnabled == true) {
-                SettingsDivider()
-                SettingsRow(
-                    icon = FeatherIcons.Database,
-                    title = stringResource(SettingsSection.Memory.titleRes),
-                    onClick = { onOpen(SettingsSection.Memory) }
-                )
-            }
-            PluginSettingsRows(pluginPages, PluginUiSlots.SETTINGS_AI, pluginLanguageTag, onOpenPluginPage)
-        }
-
-        // ── 运行环境 ──
-        SettingsGroupHeader(text = stringResource(R.string.settings_category_environment))
-        SettingsGroup {
-            SettingsRow(
-                icon = FeatherIcons.HardDrive,
-                iconKey = "settings.container",
-                title = stringResource(SettingsSection.Container.titleRes),
-                onClick = { onOpen(SettingsSection.Container) }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Globe,
-                iconKey = "settings.proxy",
-                title = stringResource(SettingsSection.Proxy.titleRes),
-                onClick = { onOpen(SettingsSection.Proxy) }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Server,
-                iconKey = "settings.remoteServers",
-                title = stringResource(SettingsSection.RemoteServers.titleRes),
-                onClick = { onOpen(SettingsSection.RemoteServers) }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Wifi,
-                title = stringResource(SettingsSection.WebServer.titleRes),
-                onClick = { onOpen(SettingsSection.WebServer) }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Globe,
-                title = stringResource(SettingsSection.SearchProvider.titleRes),
-                onClick = { onOpen(SettingsSection.SearchProvider) }
-            )
-            PluginSettingsRows(pluginPages, PluginUiSlots.SETTINGS_ENVIRONMENT, pluginLanguageTag, onOpenPluginPage)
-        }
-
-        // ── 权限与后台 ──
-        SettingsGroupHeader(text = stringResource(R.string.settings_category_permissions))
-        SettingsGroup {
-            SettingsRow(
-                icon = FeatherIcons.Lock,
-                iconKey = "settings.permissions",
-                title = stringResource(SettingsSection.Permissions.titleRes),
-                onClick = { onOpen(SettingsSection.Permissions) }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Shield,
-                iconKey = "settings.appPermissions",
-                title = stringResource(SettingsSection.AppPermissions.titleRes),
-                onClick = { onOpen(SettingsSection.AppPermissions) }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.RefreshCw,
-                iconKey = "settings.backgroundRun",
-                title = stringResource(SettingsSection.BackgroundRun.titleRes),
-                onClick = { onOpen(SettingsSection.BackgroundRun) }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Zap,
-                title = stringResource(R.string.phone_control_title),
-                onClick = { onOpen(SettingsSection.PhoneControl) }
-            )
-            PluginSettingsRows(pluginPages, PluginUiSlots.SETTINGS_PERMISSIONS, pluginLanguageTag, onOpenPluginPage)
-        }
-
-        // ── 数据与诊断 ──
-        SettingsGroupHeader(text = stringResource(R.string.settings_category_data))
-        SettingsGroup {
-            SettingsRow(
-                icon = FeatherIcons.BarChart2,
-                iconKey = "settings.tokenStats",
-                title = stringResource(SettingsSection.TokenStats.titleRes),
-                onClick = { onOpen(SettingsSection.TokenStats) }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.PieChart,
-                iconKey = "settings.storage",
-                title = stringResource(SettingsSection.Storage.titleRes),
-                onClick = { onOpen(SettingsSection.Storage) }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Save,
-                iconKey = "settings.backup",
-                title = stringResource(SettingsSection.Backup.titleRes),
-                onClick = { onOpen(SettingsSection.Backup) }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.MessageSquare,
-                iconKey = "settings.sessionManagement",
-                title = stringResource(SettingsSection.SessionManagement.titleRes),
-                onClick = { onOpen(SettingsSection.SessionManagement) }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.FileText,
-                iconKey = "settings.log",
-                title = stringResource(SettingsSection.Log.titleRes),
-                onClick = { onOpen(SettingsSection.Log) }
-            )
-            PluginSettingsRows(pluginPages, PluginUiSlots.SETTINGS_DATA, pluginLanguageTag, onOpenPluginPage)
-        }
-
-        // ── 帮助与关于 ──
-        SettingsGroupHeader(text = stringResource(R.string.settings_category_help))
-        SettingsGroup {
-            SettingsRow(
-                icon = FeatherIcons.BookOpen,
-                iconKey = "settings.userGuide",
-                title = stringResource(R.string.settings_user_guide),
-                onClick = onOpenManual
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Zap,
-                iconKey = "settings.onboarding",
-                title = stringResource(R.string.settings_rerun_onboarding),
-                onClick = onRerunOnboarding
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Info,
-                iconKey = "settings.about",
-                title = stringResource(SettingsSection.About.titleRes),
-                onClick = { onOpen(SettingsSection.About) }
-            )
-            PluginSettingsRows(pluginPages, PluginUiSlots.SETTINGS_HELP, pluginLanguageTag, onOpenPluginPage)
-        }
-    }
-
-}
-
-/** 插件槽位入口行：按槽位追加到对应分组末尾，只留图标 + 入口标题（#484）。 */
-@Composable
-private fun PluginSettingsRows(
-    pages: List<PluginPage>,
-    slot: String,
-    languageTag: String,
-    onOpen: (PluginPage) -> Unit
-) {
-    pages.filter { it.slot == slot }.forEach { page ->
-        SettingsDivider()
-        SettingsRow(
-            icon = pluginPageIcon(page.icon),
-            title = page.title.resolve(languageTag).ifBlank { page.pluginId },
-            onClick = { onOpen(page) }
-        )
-    }
-}
-
-/** 导入结果弹窗：导入中显示转圈；完成时展示成功数量与逐个跳过原因（整体失败则直接报错误）。 */
-@Composable
-private fun SkillImportResultDialog(state: SkillImportState, onDismiss: () -> Unit) {
-    val t = LocalUIDensityTokens.current
-    when (state) {
-        SkillImportState.Idle -> Unit
-        SkillImportState.Running -> AlertDialog(
-            onDismissRequest = {},
-            title = { Text(stringResource(R.string.skills_import_running)) },
-            text = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                }
-            },
-            confirmButton = {}
-        )
-        is SkillImportState.Done -> {
-            val report = state.report
-            AlertDialog(
-                onDismissRequest = onDismiss,
-                title = { Text(stringResource(R.string.skills_import_result_title)) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(t.xs)) {
-                        val fatal = report.fatal
-                        if (fatal != null) {
-                            Text(stringResource(fatal.messageRes()))
-                        } else {
-                            Text(
-                                stringResource(
-                                    if (report.failures.isEmpty()) R.string.skills_import_success
-                                    else R.string.skills_import_partial,
-                                    report.imported.size,
-                                    report.failures.size
-                                )
-                            )
-                            report.failures.forEach { failure ->
-                                Text(
-                                    text = stringResource(
-                                        R.string.skills_import_failure_line,
-                                        failure.name,
-                                        stringResource(failure.error.messageRes())
-                                    ),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_got_it)) }
-                }
-            )
-        }
-    }
-}
-
-/** 「从 GitHub 拉取」对话框：输入仓库地址，确认后交给 ViewModel 下载源码 zip 并导入技能。 */
-@Composable
-private fun GithubSkillImportDialog(
-    onConfirm: (String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val t = LocalUIDensityTokens.current
-    var url by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.skills_import_github_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(t.sm)) {
-                Text(
-                    text = stringResource(R.string.skills_import_github_desc),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                AppTextField(
-                    value = url,
-                    onValueChange = { url = it },
-                    placeholder = stringResource(R.string.skills_import_github_placeholder),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(url.trim()) }, enabled = url.isNotBlank()) {
-                Text(stringResource(R.string.common_confirm))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
-        }
-    )
-}
-
-private fun SkillImportError.messageRes(): Int = when (this) {
-    SkillImportError.INVALID_NAME -> R.string.skills_import_error_invalid_name
-    SkillImportError.NAME_CONFLICT -> R.string.skills_import_error_name_conflict
-    SkillImportError.EMPTY_CONTENT -> R.string.skills_import_error_empty_content
-    SkillImportError.NO_SKILL_FOUND -> R.string.skills_import_error_no_skill
-    SkillImportError.INVALID_ARCHIVE -> R.string.skills_import_error_invalid_archive
-    SkillImportError.UNSUPPORTED_FILE -> R.string.skills_import_error_unsupported_file
-    SkillImportError.INVALID_URL -> R.string.skills_import_error_invalid_url
-    SkillImportError.NETWORK_ERROR -> R.string.skills_import_error_network
-    SkillImportError.IO_FAILED -> R.string.skills_import_error_io
-}
-
-/** 顶栏返回键：玻璃档做成 iOS/ETA 那种圆形毛玻璃按钮，其它档沿用原来的无底色图标按钮。 */
-@Composable
-private fun GlassBackIconButton(onClick: () -> Unit) {
-    val desc = stringResource(R.string.common_back)
-    if (!LocalSurfaceGlassStyle.current) {
-        IconButton(onClick = onClick) {
-            Icon(FeatherIcons.ArrowLeft, contentDescription = desc)
-        }
-        return
-    }
-    Box(
-        modifier = Modifier
-            .padding(start = 6.dp)
-            .size(38.dp)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.20f))
-            .border(1.dp, Color.White.copy(alpha = 0.32f), CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            FeatherIcons.ArrowLeft,
-            contentDescription = desc,
-            tint = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.size(19.dp)
-        )
-    }
 }
