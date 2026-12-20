@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +48,7 @@ import com.aiverse.core.theme.ThemePackSlot
 import com.aiverse.core.theme.isDynamicColorSupported
 import com.aiverse.core.theme.semanticColors
 import com.aiverse.core.theme.themePackColor
+import com.aiverse.core.ui.AppDropdownMenu
 import com.aiverse.feature.plugins.domain.newmodel.PluginTheme
 import com.aiverse.feature.settings.data.repository.AppearanceConfiguration
 import com.aiverse.feature.terminal.domain.model.TerminalThemePreset
@@ -360,7 +360,7 @@ private fun ThemePackDropdown(
                 )
             }
         )
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        AppDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             options.forEach { option ->
                 DropdownMenuItem(
                     text = {
