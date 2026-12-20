@@ -4,7 +4,22 @@ description: "AiVerse Docs — Appearance and Language: On the \"Settings\" page
 
 # Appearance and Language
 
-On the "Settings" page, tap "Appearance" to enter the appearance settings page, which is grouped into General (theme, chat bubbles, background image), Font (chat / input box font size, code font size, UI scale), Interface density, Corner radius, Code display, input box quick bar, new conversation entries, and so on. Changes take effect immediately and are remembered; tapping "Language" pops up the language selection window. The whole set of appearance settings can be exported / imported as a "Theme Pack" for one-tap restyling.
+On the "Settings" page, tap "Appearance" to enter the appearance settings page. At the top is the per-slot selector for plugin theme packs, followed by General (theme, chat bubbles, background image), Font (chat / input box font size, code font size, UI scale), Interface density, Corner radius, Code display, input box quick bar, new conversation entries, theme pack export/import, and so on. Changes take effect immediately and are remembered; tapping "Language" pops up the language selection window.
+
+## Plugin Theme Packs
+
+After installing and enabling a pure-resource theme pack plugin with `themes` in **Settings → Plugins**, the **Theme pack** group at the top of **Settings → Appearance** can use its colors, icons, terminal colors, editor colors or background. Enabling the plugin does not change the current appearance automatically; theme resources stay on the device and need no network, SSH or container.
+
+- **Switch the whole set**: tap the first **Theme pack** dropdown and choose a theme pack. The parts it provides take effect immediately; parts it does not provide stay as they are. The first row shows the theme pack name when all five slots use the same pack, **Custom** when sources are mixed or a built-in source is used, and **Default** when everything uses the default built-in appearance.
+- **Switch one slot at a time**: each of the five slots has its own dropdown so its source can be changed independently:
+  - **App colors**: choose a built-in color scheme, Dynamic color (Android 12+), or the App colors from a theme pack. Choosing a theme pack's App colors turns Dynamic color off; choosing a built-in scheme returns this slot to built-in.
+  - **Icons**: choose **Built-in icons** or the icons and icon role colors from a theme pack. A theme pack only overrides icons wired into the host; icons it omits, plus brand and warning icons, stay built-in.
+  - **Terminal colors**: choose a built-in terminal preset or a terminal palette from a theme pack; choosing a built-in preset leaves the theme pack for this slot.
+  - **Editor colors**: choose **Built-in (editor settings)** or an editor palette from a theme pack; when a theme pack only provides a light or dark side, the other side falls back to the built-in preset.
+  - **Background**: choose **No background**, the saved **Custom background**, or a theme pack background. A theme pack background uses the opacity declared in the pack and is displayed with fill-and-crop.
+- **Current appearance preview**: below the group, the live preview shows the active App palette, common home icons, terminal palette, editor palette (when the editor colors come from a theme pack), and a thumbnail when a background is visible, making mixed setups easy to check.
+- **Restore defaults**: tapping **Restore Defaults** at the bottom of the Appearance page clears all theme pack slot selections, restores the default color scheme, built-in icons, Follow app terminal colors, built-in editor colors and no background, and turns off Dynamic color. Your light/dark mode, installed theme packs and saved personal background image are kept; pick the personal background again in the **Background** slot if needed.
+- **Plugin lifecycle**: disabling or uninstalling a theme pack only removes selections that came from that pack and leaves other sources untouched. When a theme pack is updated, appearance parts it still provides stay selected at the new version, and parts it no longer provides are removed automatically.
 
 ## Appearance Theme
 
@@ -125,9 +140,9 @@ In "Appearance → New conversation entries" you can add, remove, reorder, enabl
 
 Background files live in the app's private directory and are **not exported with backups**, so a new device needs them set again.
 
-## Theme Pack
+## Theme Pack Export and Import
 
-"Appearance → Theme pack" (**since 1.0.3**) bundles the whole set of appearance settings for export, or imports from a file to apply in one tap:
+"Appearance → Export Theme Package / Import Theme Package" (**since 1.0.3**) bundles the whole set of appearance settings for export, or imports from a file to apply in one tap:
 
 -   **Export theme pack**: bundles the current appearance settings as JSON to share or back up.
 -   **Import theme pack**: reads JSON from a file and applies it in one tap; if applying fails it shows "The theme pack may be invalid".

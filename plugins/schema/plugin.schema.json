@@ -14,8 +14,7 @@
     "repository",
     "description",
     "license",
-    "engines",
-    "contributes"
+    "engines"
   ],
   "properties": {
     "$schema": {
@@ -274,6 +273,132 @@
                   "refresh": { "$ref": "#/$defs/handlerName" }
                 }
               }
+            }
+          }
+        },
+        "sessions": {
+          "type": "array",
+          "maxItems": 32,
+          "description": "新版外部会话源（sessions.invoke 协议）；需要 runtime。",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title", "handlers"],
+            "properties": {
+              "id": { "$ref": "#/$defs/localId" },
+              "title": { "$ref": "#/$defs/localizedText80" },
+              "description": { "type": "string", "maxLength": 600 },
+              "handlers": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["readMessages"],
+                "properties": {
+                  "readMessages": { "$ref": "#/$defs/handlerName" },
+                  "refresh": { "$ref": "#/$defs/handlerName" },
+                  "watchMessages": { "$ref": "#/$defs/handlerName" },
+                  "readAttachment": { "$ref": "#/$defs/handlerName" },
+                  "createSession": { "$ref": "#/$defs/handlerName" },
+                  "deleteSession": { "$ref": "#/$defs/handlerName" },
+                  "renameSession": { "$ref": "#/$defs/handlerName" },
+                  "pinSession": { "$ref": "#/$defs/handlerName" }
+                }
+              }
+            }
+          }
+        },
+        "executionBackends": {
+          "type": "array",
+          "maxItems": 32,
+          "description": "插件执行后端（backend.invoke 协议）；需要 runtime。",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": ["id", "title", "handlers"],
+            "properties": {
+              "id": { "$ref": "#/$defs/localId" },
+              "title": { "$ref": "#/$defs/localizedText80" },
+              "name": { "$ref": "#/$defs/localizedText80" },
+              "description": { "type": "string", "maxLength": 600 },
+              "capabilities": {
+                "type": "object",
+                "additionalProperties": true,
+                "properties": {
+                  "filesystem": { "type": "boolean", "default": true },
+                  "command": { "type": "boolean", "default": true },
+                  "terminal": { "type": "boolean", "default": false },
+                  "fileWatch": { "type": "boolean", "default": false },
+                  "portForward": { "type": "boolean", "default": false },
+                  "isRemoteEnvironment": { "type": "boolean", "default": true },
+                  "workspaceDiscovery": { "enum": ["scan", "register", "hybrid"], "default": "scan" },
+                  "projectConfigLocation": { "enum": ["workspaceDir", "appPrivateDir"], "default": "appPrivateDir" }
+                }
+              },
+              "handlers": {
+                "type": "object",
+                "additionalProperties": true,
+                "properties": {
+                  "fs": { "$ref": "#/$defs/handlerName" },
+                  "exec": { "$ref": "#/$defs/handlerName" },
+                  "execStream": { "$ref": "#/$defs/handlerName" },
+                  "execHealth": { "$ref": "#/$defs/handlerName" },
+                  "terminal": { "$ref": "#/$defs/handlerName" },
+                  "workspaceList": { "$ref": "#/$defs/handlerName" },
+                  "workspaceCreate": { "$ref": "#/$defs/handlerName" },
+                  "workspaceDelete": { "$ref": "#/$defs/handlerName" },
+                  "workspaceSelect": { "$ref": "#/$defs/handlerName" }
+                }
+              }
+            }
+          }
+        },
+        "workflows": {
+          "type": "array",
+          "maxItems": 32,
+          "description": "插件 Agent 工作流（workflow.invoke 协议）；需要 runtime。",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": ["id", "title", "handlers"],
+            "properties": {
+              "id": { "$ref": "#/$defs/localId" },
+              "title": { "$ref": "#/$defs/localizedText80" },
+              "description": { "type": "string", "maxLength": 600 },
+              "capabilities": {
+                "type": "object",
+                "additionalProperties": true,
+                "properties": {
+                  "streaming": { "type": "boolean", "default": true },
+                  "tools": { "type": "boolean", "default": true },
+                  "compaction": { "type": "boolean", "default": false },
+                  "titleGeneration": { "type": "boolean", "default": false },
+                  "attachments": { "type": "boolean", "default": false }
+                }
+              },
+              "handlers": {
+                "type": "object",
+                "additionalProperties": true,
+                "required": ["startTurn", "cancelTurn"],
+                "properties": {
+                  "startTurn": { "$ref": "#/$defs/handlerName" },
+                  "cancelTurn": { "$ref": "#/$defs/handlerName" },
+                  "compact": { "$ref": "#/$defs/handlerName" },
+                  "generateTitle": { "$ref": "#/$defs/handlerName" }
+                }
+              }
+            }
+          }
+        },
+        "themes": {
+          "type": "array",
+          "maxItems": 64,
+          "description": "主题包引用（schemaVersion: 1 的 JSON）；纯资源主题包不需要 runtime。",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "file"],
+            "properties": {
+              "id": { "$ref": "#/$defs/localId" },
+              "file": { "type": "string", "pattern": "^[^\\].*\\.json$" }
             }
           }
         },
@@ -581,7 +706,16 @@
         "plugin.enabled",
         "plugin.disabled",
         "backup.export.before",
-        "backup.import.finished"
+        "backup.import.finished",
+        "app.foreground.changed",
+        "workspace.changed",
+        "chat.session.created",
+        "chat.session.selected",
+        "chat.model.changed",
+        "chat.mode.changed",
+        "chat.messages.changed",
+        "chat.approval.changed",
+        "chat.message.display"
       ],
       "description": "生命周期事件，取值见 PluginHookEvents。backup.* 事件必须同时声明 contributes.backup。"
     },

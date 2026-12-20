@@ -8,7 +8,7 @@ description: "AiVerse Docs — Lifecycle Hooks: Common payload fields for all ho
 
 Common payload fields for all hooks: `runId`, `sessionId`, `mode`, `scope`, `agentName` (may be null). Only the four `plugin.*` events carry `{ pluginId, version, ... }` and are **dispatched only to the plugin the event is about**.
 
-### observe (23, default mode)
+### observe (22, default mode)
 
 Dispatched asynchronously; the return value is only used for logging and never affects the main flow. Per-hook timeout 30 seconds.
 
@@ -32,8 +32,8 @@ Dispatched asynchronously; the return value is only used for logging and never a
 | `workspace.changed` | active workspace changed | `previousWorkspaceKey`, `workspaceKey`, `backendId` |
 | `chat.session.created` | a chat session was created | `sessionId` |
 | `chat.session.selected` | the active chat session changed | `sessionId` |
-| `chat.model.changed` | the active model changed | `providerId`, `model` |
-| `chat.mode.changed` | the active chat mode changed | `mode` |
+| `chat.model.changed` | the active model changed | `sessionId`, `providerId`, `model` |
+| `chat.mode.changed` | the active chat mode changed | `sessionId`, `mode` |
 | `chat.messages.changed` | the session message list changed | `sessionId`, `messageCount` |
 | `chat.approval.changed` | an approval state changed | `callId`, `status` |
 
@@ -48,11 +48,30 @@ The host waits at the interception point; multiple hooks run sequentially and ea
 | `agent.tool.before` | `callId`, `toolName`, `arguments` | `{ decision: "allow" \| "deny", reason?, arguments?, delegate?: { handler } }` | 10 s each, 20 s total |
 | `agent.tool.after` | `callId`, `toolName`, `status: "success"`, `data` | `{ data }` | 10 s each, 20 s total |
 | `agent.http.before` | `url`, `method`, `headers`, `body` | `{ url?, headers?, body? }` | 3 s each, 5 s total |
-| `chat.message.display` | `sessionId`, `messageId`, `text` | `{ text }` or `{ replacements }`; changes UI rendering only, never the stored message | 2 s each |
+| `chat.message.display` | `sessionId`, `messageId`, `text` | `{ replacements: [{ token, text }] }` (≤ 32 KiB, replacing only this plugin's placeholders; `{ text }` full display text also accepted); changes UI rendering only, never the stored message | 2 s each, 3 s total |
 
 - `agent.tool.before`: `deny` blocks execution; `arguments` rewrites the arguments (the full permission check runs again afterwards); `delegate` hands execution to the plugin (next section). `reason` ≤ 500 characters.
-- `agent.http.before` fires on every actual send (retries and key switches may repeat it); keep it idempotent. Sensitive headers appear only as the placeholder `{{Token}}`; the host restores the real value only if the plugin returns the placeholder untouched and the URL still targets the original origin. Returned `url` ≤ 4096, `headers` ≤ 64 entries with values ≤ 8192, `body` ≤ 4 MiB.
+- `agent.http.before` fires on every actual send (retries and key switches may repeat it); keep it idempotent. Sensitive headers appear only as the placeholder <code v-pre>{{Token}}</code>; the host restores the real value only if the plugin returns the placeholder untouched and the URL still targets the original origin. Returned `url` ≤ 4096, `headers` ≤ 64 entries with values ≤ 8192, `body` ≤ 4 MiB.
 - The returned JSON as a whole is ≤ 256 KiB and only whitelisted fields are accepted.
+
+> Payloads above follow the host's actual dispatch (`PluginObservationEvents.kt` / `PluginHookDispatcher.kt`). The SDK `types/host.d.ts` `PluginObservationPayloads` currently declares extra fields that the host does not send, such as `source`, `previousProviderId`, `previousModel`, `previousMode`, `requestId`, and `kind`; obtain those from other host APIs if needed.
+
+### `chat.message.display` authorization and protocol
+
+`mode: "transform"` replaces **rendered text of local native chat assistant messages only**; it never changes the database, context, title, or model input, and does not apply to user messages or external-session messages. To receive events a plugin must satisfy both:
+
+1. Declare a hook with `event: "chat.message.display"`, `mode: "transform"`, and be enabled;
+2. The user explicitly turns on **Chat display authorization** in the plugin detail. Authorization is recorded per `pluginId` + `pluginVersion` + `installRevision` (legacy data falls back to `installedAt` + `archiveSha256`); when version or generation mismatches after upgrade/reinstall the hook is skipped and authorization must be granted again.
+
+Protocol:
+
+- The display transform service only handles assistant messages ≤ 200,000 chars, and skips empty text or text > 32 KiB (`MAX_CHAT_DISPLAY_CHARS = 32 * 1024`) before dispatch. Every declared, authorized plugin receives the **same original** `{sessionId, messageId, text}`, not the previous plugin's output.
+- Return <code v-pre>{ "replacements": [{ "token": "{{AICODE_REDACT:&lt;pluginId&gt;:&lt;id&gt;}}", "text": "text to show" }] }</code> (at most **256** replacements; both `token` and `text` must be strings).
+- Only placeholders in the plugin's own namespace may be replaced: the token must match `^\{\{AICODE_REDACT:([^:}]+):([^}]+)\}\}$` and capture group 1 must equal this plugin's `pluginId`. Other plugins' placeholders stay untouched; tokens not present in the original text are ignored.
+- The sum of replacement `text` values and the final output both must stay ≤ 32 KiB, otherwise the whole result is discarded. Malformed structure or format counts as no replacement. Plugins are applied to the original in order; the projected display text is used only if it differs from the original. At most 200 transformed results are cached per session; failures fall back to the original text.
+- No permission dialog is shown; unauthorized plugins never receive the event.
+- Timeout: 2 seconds per plugin, 3 seconds total for all plugins; timed-out or failing plugins are skipped without affecting others or the original display.
+- Typical use: a plugin writes <code v-pre>{{AICODE_REDACT:&lt;pluginId&gt;:xxx}}</code> placeholders in place of sensitive content in `agent.tool.after` or other hooks, then `chat.message.display` swaps them for safe display text.
 
 ### review (1, must be `mode: "review"`)
 

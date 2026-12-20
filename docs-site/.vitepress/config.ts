@@ -356,6 +356,22 @@ const siteData = {
                       "link": "/advanced/plugin/hooks"
                     },
                     {
+                      "text": "插件主题包",
+                      "link": "/advanced/plugin/themes"
+                    },
+                    {
+                      "text": "插件执行后端",
+                      "link": "/advanced/plugin/execution-backends"
+                    },
+                    {
+                      "text": "插件 Agent 工作流",
+                      "link": "/advanced/plugin/workflows"
+                    },
+                    {
+                      "text": "二进制 IPC 与流式传输",
+                      "link": "/advanced/plugin/binary-ipc"
+                    },
+                    {
                       "text": "系统浮层",
                       "link": "/advanced/plugin/overlay"
                     },
@@ -712,6 +728,22 @@ const siteData = {
                     {
                       "text": "Lifecycle Hooks",
                       "link": "/en/advanced/plugin/hooks"
+                    },
+                    {
+                      "text": "Theme Pack Plugins",
+                      "link": "/en/advanced/plugin/themes"
+                    },
+                    {
+                      "text": "Plugin Execution Backends",
+                      "link": "/en/advanced/plugin/execution-backends"
+                    },
+                    {
+                      "text": "Plugin Agent Workflows",
+                      "link": "/en/advanced/plugin/workflows"
+                    },
+                    {
+                      "text": "Binary IPC and Streaming",
+                      "link": "/en/advanced/plugin/binary-ipc"
                     },
                     {
                       "text": "System Overlays",
@@ -1168,6 +1200,22 @@ const siteData = {
                     {
                       "text": "Lifecycle Hooks",
                       "link": "/en/advanced/plugin/hooks"
+                    },
+                    {
+                      "text": "Theme Pack Plugins",
+                      "link": "/en/advanced/plugin/themes"
+                    },
+                    {
+                      "text": "Plugin Execution Backends",
+                      "link": "/en/advanced/plugin/execution-backends"
+                    },
+                    {
+                      "text": "Plugin Agent Workflows",
+                      "link": "/en/advanced/plugin/workflows"
+                    },
+                    {
+                      "text": "Binary IPC and Streaming",
+                      "link": "/en/advanced/plugin/binary-ipc"
                     },
                     {
                       "text": "System Overlays",

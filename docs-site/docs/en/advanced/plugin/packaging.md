@@ -30,6 +30,16 @@ Add directories according to the manifest:
 
 `plugin.json` must sit directly at the archive root, never `my-plugin/plugin.json`. Page assets must ship too, never the HTML alone.
 
+### Pure-resource theme pack
+
+Write `plugin.json` and the theme JSON according to the [theme manifest](/en/advanced/plugin/manifest#theme-packs), then put the referenced images in the ZIP. For example, with themes under `themes/` and images under `images/`:
+
+```bash
+zip -r ../paper-theme-1.0.0.zip plugin.json themes images
+```
+
+Omit `images` when you only provide colors. Theme packs need no build and do not support developer sideload; import them as a ZIP or publish them through the plugin store like any other plugin. After confirming the install, enable the plugin, then open the **Theme pack** group in **Settings → Appearance** to pick the whole theme or per-slot sources; enabling does not change the current appearance automatically. On update, selected themes continue by the same local ID and only the appearance parts still provided by the new version are kept. Disabling or uninstalling the pack revokes only selections that came from it, without changing sources from other places.
+
 Word-list completion plugins are pure resource packages as well: declare `contributes.completions` and drop the JSON word list into the ZIP; no `runtime`, no build. See `plugins/samples/editor-completions/`.
 
 Local LSP server declarations (`contributes.languageServers`) also need no `runtime` or build; never bundle the server binary into the ZIP, install it on the using side into the container `PATH` instead. A plugin may declare an install command via `install` so the user can one-tap install from the plugin detail or the editor status bar. See `plugins/samples/lsp-gopls/`.
@@ -71,6 +81,7 @@ Declared files have their own per-file caps:
 | MCP configuration | 256 KiB |
 | Theme JSON | 128 KiB |
 | Theme icon image | 256 KiB |
+| Theme background image | 4 MiB |
 
 ## Import and update
 
