@@ -22,6 +22,16 @@ package com.aiverse.feature.agent.domain.permission
 object ShellCommandParser {
 
     /**
+     * 触发「不可静态判定」的构造标识：解析结果与测试断言依赖这些稳定字符串，
+     * 展示时由 ToolPermissionPolicyEngine 映射为当前语言的文案。
+     */
+    const val BLOCK_REDIRECT_ABSOLUTE_PREFIX = "输出重定向到绝对路径 "
+    const val BLOCK_BACKTICK = "反引号命令替换"
+    const val BLOCK_COMMAND_SUBSTITUTION = "命令替换 \$(...)"
+    const val BLOCK_SUBSHELL_GROUP = "子 shell 或分组括号"
+    const val BLOCK_UNCLOSED_QUOTE = "未闭合的引号"
+
+    /**
      * @param segments 顶层每一段的 token 列表（已去引号、按空白分词；重定向算子不入 token）。
      * @param analyzable 是否可静态判定；false 表示永不自动放行/记忆，只能单次放行。
      * @param blockers 触发「不可静态判定」的具体构造（如 `命令替换 $(...)`、`子 shell 括号`）。
@@ -68,7 +78,7 @@ object ShellCommandParser {
                     if (t.startsWith("/")) {
                         // /tmp/ 下不含 `..` 目标是全局可写临时区，写入不构成越界
                         if (!(t.startsWith(SCRATCH_REDIRECT_PREFIX) && ".." !in t.split('/'))) {
-                            block("输出重定向到绝对路径 $t")
+                            block("$BLOCK_REDIRECT_ABSOLUTE_PREFIX$t")
                         }
                     }
                     expectRedirectTarget = false
@@ -97,9 +107,9 @@ object ShellCommandParser {
                     when {
                         c == '"' -> { quote = NONE; tokenStarted = true; i++ }
                         // 双引号内命令替换/反引号仍会执行 → 不可静态判定。
-                        c == '`' -> { block("反引号命令替换"); token.append(c); tokenStarted = true; i++ }
+                        c == '`' -> { block(BLOCK_BACKTICK); token.append(c); tokenStarted = true; i++ }
                         c == '$' && i + 1 < n && command[i + 1] == '(' -> {
-                            block("命令替换 \$(...)"); substitutionDepth++
+                            block(BLOCK_COMMAND_SUBSTITUTION); substitutionDepth++
                             token.append('$'); token.append('('); tokenStarted = true; i += 2
                         }
                         // 引号内的括号是字面量，只用于维护命令替换的配对深度。
@@ -125,10 +135,10 @@ object ShellCommandParser {
                             } else i++
                         }
                         c == '$' && i + 1 < n && command[i + 1] == '(' -> {
-                            block("命令替换 \$(...)"); substitutionDepth++
+                            block(BLOCK_COMMAND_SUBSTITUTION); substitutionDepth++
                             token.append('$'); token.append('('); tokenStarted = true; i += 2
                         }
-                        c == '`' -> { block("反引号命令替换"); token.append(c); tokenStarted = true; i++ }
+                        c == '`' -> { block(BLOCK_BACKTICK); token.append(c); tokenStarted = true; i++ }
                         // 分组括号 / 子 shell / 进程替换 `<( >(`（均含裸 `(`）→ 不可静态判定。
                         c == '(' && substitutionDepth > 0 -> {
                             substitutionDepth++; token.append(c); tokenStarted = true; i++
@@ -137,7 +147,7 @@ object ShellCommandParser {
                             substitutionDepth--; token.append(c); tokenStarted = true; i++
                         }
                         c == '(' || c == ')' -> {
-                            block("子 shell 或分组括号"); token.append(c); tokenStarted = true; i++
+                            block(BLOCK_SUBSHELL_GROUP); token.append(c); tokenStarted = true; i++
                         }
                         // 顶层段分隔符。
                         c == '\n' || c == ';' -> { flushSegment(); i++ }
@@ -152,7 +162,7 @@ object ShellCommandParser {
                 }
             }
         }
-        if (quote != NONE) block("未闭合的引号") // 未闭合引号：不可信
+        if (quote != NONE) block(BLOCK_UNCLOSED_QUOTE) // 未闭合引号：不可信
         flushSegment()
         return Analysis(segments, blockers.isEmpty(), blockers)
     }
