@@ -3,6 +3,7 @@ package com.aiverse.feature.web.routes
 import com.aiverse.feature.agent.data.local.dao.RoleDao
 import com.aiverse.feature.agent.domain.model.ReasoningEffort
 import com.aiverse.feature.agent.domain.session.SessionUseCase
+import com.aiverse.feature.settings.data.repository.GeneralSettingsRepository
 import com.aiverse.feature.web.ApiResponse
 import com.aiverse.feature.web.CreateSessionRequest
 import com.aiverse.feature.web.RenameSessionRequest
@@ -27,7 +28,8 @@ import io.ktor.server.routing.route
 fun Route.sessionManageRoutes(
     sessionUseCase: SessionUseCase,
     workspaceRepository: WorkspaceRepository,
-    roleDao: RoleDao
+    roleDao: RoleDao,
+    generalSettingsRepository: GeneralSettingsRepository
 ) {
     route("/api/sessions") {
         // 新建会话：workspaceName 绑定指定项目；也兼容旧的 workspacePath。
@@ -71,7 +73,8 @@ fun Route.sessionManageRoutes(
                 providerId = req.providerId,
                 model = req.model,
                 reasoningEffort = effort ?: ReasoningEffort.MEDIUM.name,
-                roleId = roleId
+                roleId = roleId,
+                mode = generalSettingsRepository.newSessionMode()
             )
             sessionUseCase.upsertSession(entity)
             call.respond(SessionDto.from(entity))
