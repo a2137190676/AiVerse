@@ -102,10 +102,13 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
 /** 导入插件包的界面状态。 */
@@ -1130,11 +1133,12 @@ class PluginsViewModel @Inject constructor(
     fun runUiAction(
         entry: PluginUiEntry,
         entryContext: PluginEntryContext,
-        onMessage: (String?) -> Unit
+        onMessage: (String?) -> Unit,
+        onEdits: ((List<PluginTextEdit>) -> Boolean)? = null
     ) {
         val handler = entry.handler ?: return
         viewModelScope.launch {
-            val message = try {
+            val resultAction = try {
                 val plugin = manager.plugins.value.firstOrNull { it.id == entry.pluginId && it.isActive }
                     ?: throw IllegalStateException(context.getString(R.string.plugin_tool_not_authorized))
                 val runtime = plugin.content?.runtime
@@ -1172,12 +1176,34 @@ class PluginsViewModel @Inject constructor(
                             entryContext.language?.let { put("language", it) }
                             entryContext.lineStart?.let { put("lineStart", it) }
                             entryContext.lineEnd?.let { put("lineEnd", it) }
+                            entryContext.editorSessionId?.let { put("editorSessionId", it) }
+                            entryContext.documentVersion?.let { put("documentVersion", it) }
+                            entryContext.startColumn?.let { put("startColumn", it) }
+                            entryContext.endColumn?.let { put("endColumn", it) }
+                            entryContext.selectionTruncated.takeIf { it }?.let { put("selectionTruncated", true) }
+                            entryContext.documentText?.let { put("documentText", it) }
+                            entryContext.documentTruncated.takeIf { it }?.let { put("documentTruncated", true) }
+                            entryContext.lineCount?.let { put("lineCount", it) }
+                            entryContext.dirty.takeIf { it }?.let { put("dirty", true) }
                         },
                         method = "ui.invoke",
                         timeoutMs = ACTION_TIMEOUT_MS
                     )
                 }
-                (result as? JsonObject)?.get("message")?.let { (it as? JsonPrimitive)?.contentOrNull }
+                val obj = result as? JsonObject
+                val message = (obj?.get("message") as? JsonPrimitive)?.contentOrNull
+                val edits = parsePluginUiEdits(obj)
+                if (edits == null) {
+                    PluginUiActionResult(message = context.getString(R.string.plugin_runtime_failed))
+                } else if (edits.isNotEmpty()) {
+                    val applied = onEdits?.invoke(edits) ?: false
+                    PluginUiActionResult(
+                        message = if (applied) message else context.getString(R.string.plugin_runtime_failed),
+                        edits = edits
+                    )
+                } else {
+                    PluginUiActionResult(message = message)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1187,9 +1213,9 @@ class PluginsViewModel @Inject constructor(
                     askPickerManager.cancelForPlugin(entry.pluginId)
                 }
                 FileLogger.w(TAG, "插件槽位动作失败: ${entry.pluginId}/${entry.localId}", e)
-                e.message ?: context.getString(R.string.plugin_runtime_failed)
+                PluginUiActionResult(message = e.message ?: context.getString(R.string.plugin_runtime_failed))
             }
-            onMessage(message)
+            onMessage(resultAction.message)
         }
     }
 
@@ -1264,3 +1290,37 @@ class PluginsViewModel @Inject constructor(
         val DEV_IGNORED_NAMES = setOf(".git", "node_modules", ".venv", "__pycache__", ".idea")
     }
 }
+
+
+/** 返回 null 表示声明了 edits 但结构不合法；字段缺失视为没有修改。 */
+internal fun parsePluginUiEdits(result: JsonObject?): List<PluginTextEdit>? {
+    val obj = result ?: return emptyList()
+    val raw = obj["edits"] ?: return emptyList()
+    if (raw is JsonNull) return emptyList()
+    val array = raw as? JsonArray ?: return null
+    if (array.size > MAX_PLUGIN_EDITS) return null
+    var totalChars = 0
+    val edits = ArrayList<PluginTextEdit>(array.size)
+    for (element in array) {
+        val item = element as? JsonObject ?: return null
+        val startLine = item.intValue("startLine") ?: return null
+        val startColumn = item.intValue("startColumn") ?: return null
+        val endLine = item.intValue("endLine") ?: return null
+        val endColumn = item.intValue("endColumn") ?: return null
+        val newText = (item["newText"] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull ?: return null
+        if (startLine < 1 || startColumn < 1 || endLine < 1 || endColumn < 1) return null
+        if (endLine < startLine || (endLine == startLine && endColumn < startColumn)) return null
+        if (newText.length > MAX_PLUGIN_EDIT_CHARS) return null
+        totalChars += newText.length
+        if (totalChars > MAX_PLUGIN_EDIT_TOTAL_CHARS) return null
+        edits += PluginTextEdit(startLine, startColumn, endLine, endColumn, newText)
+    }
+    return edits
+}
+
+private fun JsonObject.intValue(key: String): Int? =
+    (this[key] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull
+
+private const val MAX_PLUGIN_EDITS = 100
+private const val MAX_PLUGIN_EDIT_CHARS = 1024 * 1024
+private const val MAX_PLUGIN_EDIT_TOTAL_CHARS = 2 * 1024 * 1024

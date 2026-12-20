@@ -1,5 +1,8 @@
 package com.aiverse.feature.editor.presentation
 
+import androidx.compose.runtime.mutableLongStateOf
+import java.util.UUID
+import com.aiverse.feature.plugins.presentation.PluginTextEdit
 import android.graphics.Typeface
 import android.view.ViewGroup
 import android.util.TypedValue
@@ -141,6 +144,8 @@ fun CodeEditorScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     val editorRef = remember { mutableStateOf<CodeEditor?>(null) }
+    val editSessionId = remember { UUID.randomUUID().toString() }
+    var documentVersion by remember { mutableLongStateOf(0L) }
     var canUndo by remember { mutableStateOf(false) }
     var canRedo by remember { mutableStateOf(false) }
     // 脏标记的 State 单独留一份引用：注册给宿主的回调要读「调用时」的值，不能捕获布尔快照。
@@ -178,6 +183,8 @@ fun CodeEditorScreen(
     var selectionText by remember { mutableStateOf("") }
     var selectionLineStart by remember { mutableStateOf(0) }
     var selectionLineEnd by remember { mutableStateOf(0) }
+    var selectionStartColumn by remember { mutableStateOf(0) }
+    var selectionEndColumn by remember { mutableStateOf(0) }
 
     // 切换文件时重置编辑态，避免旧文件的撤销/脏标记残留到新文件。
     LaunchedEffect(path) {
@@ -227,22 +234,51 @@ fun CodeEditorScreen(
             .filter { it.matchesFile(path) }
     }
     var pendingPluginAction by remember { mutableStateOf<PluginUiEntry?>(null) }
+    DisposableEffect(editorRef.value, path, editSessionId) {
+        val editor = editorRef.value
+        if (editor != null) {
+            viewModel.editSessionRegistry.register(
+                editSessionId,
+                EditorEditSessionRegistry.Session(
+                    currentVersion = { documentVersion },
+                    apply = { edits -> applyPluginEdits(editor, edits) }
+                )
+            )
+        }
+        onDispose { viewModel.editSessionRegistry.unregister(editSessionId) }
+    }
     val runPluginSelectionAction: (PluginUiEntry) -> Unit = { entry ->
         if (entry.confirm) {
             pendingPluginAction = entry
         } else {
+            val editor = editorRef.value
+            val fullText = editor?.text?.toString()
+            val truncated = fullText != null && fullText.length > MAX_PLUGIN_DOCUMENT_CHARS
             pluginsViewModel.runUiAction(
                 entry = entry,
                 entryContext = PluginEntryContext(
                     path = path,
                     selection = selectionText,
                     lineStart = selectionLineStart,
-                    lineEnd = selectionLineEnd
+                    lineEnd = selectionLineEnd,
+                    editorSessionId = editSessionId,
+                    documentVersion = documentVersion,
+                    startColumn = selectionStartColumn.takeIf { it > 0 },
+                    endColumn = selectionEndColumn.takeIf { it > 0 },
+                    selectionTruncated = selectionText.length > MAX_PLUGIN_SELECTION_CHARS,
+                    documentText = fullText?.takeIf { it.length <= MAX_PLUGIN_DOCUMENT_CHARS },
+                    documentTruncated = truncated,
+                    lineCount = editor?.text?.lineCount,
+                    dirty = dirty
                 ),
                 onMessage = { message ->
                     if (!message.isNullOrBlank()) {
                         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                     }
+                },
+                onEdits = { edits ->
+                    viewModel.editSessionRegistry.apply(editSessionId, documentVersion, edits) ==
+                        EditorEditSessionRegistry.ApplyResult.APPLIED
                 }
             )
         }
@@ -472,15 +508,18 @@ fun CodeEditorScreen(
                             cursorLine = l
                             cursorColumn = c
                         },
-                        onSelectionChanged = { text, lineStart, lineEnd ->
+                        onSelectionChanged = { text, lineStart, lineEnd, startColumn, endColumn ->
                             selectionText = text
                             selectionLineStart = lineStart
                             selectionLineEnd = lineEnd
+                            selectionStartColumn = startColumn
+                            selectionEndColumn = endColumn
                         },
                         onContentChanged = { undo, redo, changed ->
                             canUndo = undo
                             canRedo = redo
                             dirty = changed
+                            documentVersion += 1
                         },
                         onEditorTextChanged = viewModel::onEditorTextChanged,
                         lspSessionRef = viewModel.lspSessionRef,
@@ -773,7 +812,7 @@ private fun EditorSurface(
     initialLine: Int = 0,
     onBackgroundResolved: (Color) -> Unit,
     onCursorChanged: (line: Int, column: Int) -> Unit,
-    onSelectionChanged: (text: String, lineStart: Int, lineEnd: Int) -> Unit,
+    onSelectionChanged: (text: String, lineStart: Int, lineEnd: Int, startColumn: Int, endColumn: Int) -> Unit,
     onContentChanged: (canUndo: Boolean, canRedo: Boolean, dirty: Boolean) -> Unit,
     onEditorTextChanged: (String) -> Unit,
     lspSessionRef: LspSessionRef?,
@@ -890,9 +929,19 @@ private fun EditorSurface(
                     // 选区变化同步给 Compose：有选区时取选中文本与行号范围（1 基），供 editor.selection.menu 插件入口。
                     if (cursor.isSelected) {
                         val selected = editorView.text.substring(cursor.left, cursor.right)
-                        onSelectionChanged(selected, cursor.leftLine + 1, cursor.rightLine + 1)
+                        val backward = cursor.leftLine > cursor.rightLine ||
+                            (cursor.leftLine == cursor.rightLine && cursor.leftColumn > cursor.rightColumn)
+                        val startColumn = (if (backward) cursor.rightColumn else cursor.leftColumn) + 1
+                        val endColumn = (if (backward) cursor.leftColumn else cursor.rightColumn) + 1
+                        onSelectionChanged(
+                            selected,
+                            cursor.leftLine + 1,
+                            cursor.rightLine + 1,
+                            startColumn,
+                            endColumn
+                        )
                     } else {
-                        onSelectionChanged("", 0, 0)
+                        onSelectionChanged("", 0, 0, 0, 0)
                     }
                     onCursorChanged(cursor.leftLine + 1, cursor.leftColumn + 1)
                 }
@@ -1210,3 +1259,43 @@ private fun scrollVerticallyTo(editor: CodeEditor, offsetY: Int) {
     scroller.abortAnimation()
     editor.invalidate()
 }
+/** 传给插件动作/页面的选中文本上限，避免大型选区撑爆 JSON 与页面桥。 */
+private const val MAX_PLUGIN_SELECTION_CHARS = 16_000
+
+/** 传给插件动作的编辑器全文上限；超过时只给 documentTruncated 标记。 */
+private const val MAX_PLUGIN_DOCUMENT_CHARS = 1024 * 1024
+
+/**
+ * 把插件返回的替换区间应用到编辑器。行列由插件按 1 基、end 半开给出；
+ * 任一区间越界或彼此重叠时整批放弃，不做部分写入。
+ */
+private fun applyPluginEdits(editor: CodeEditor?, edits: List<PluginTextEdit>): Boolean {
+    editor ?: return false
+    if (edits.isEmpty()) return true
+    val text = editor.text
+    val resolved = ArrayList<Triple<Int, Int, String>>(edits.size)
+    for (edit in edits) {
+        val startLine = edit.startLine - 1
+        val endLine = edit.endLine - 1
+        if (startLine !in 0 until text.lineCount || endLine !in 0 until text.lineCount) return false
+        if (edit.startColumn - 1 > text.getLine(startLine).length) return false
+        if (edit.endColumn - 1 > text.getLine(endLine).length) return false
+        val start = text.getCharIndex(startLine, edit.startColumn - 1)
+        val end = text.getCharIndex(endLine, edit.endColumn - 1)
+        if (start > end) return false
+        resolved += Triple(start, end, edit.newText)
+    }
+    resolved.sortByDescending { it.first }
+    for (index in 1 until resolved.size) {
+        if (resolved[index].second > resolved[index - 1].first) return false
+    }
+    text.beginBatchEdit()
+    try {
+        resolved.forEach { (start, end, newText) -> text.replace(start, end, newText) }
+    } finally {
+        text.endBatchEdit()
+    }
+    return true
+}
+
+

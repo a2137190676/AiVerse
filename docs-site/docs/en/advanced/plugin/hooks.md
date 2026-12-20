@@ -4,11 +4,11 @@ description: "AiVerse Docs — Lifecycle Hooks: Common payload fields for all ho
 
 # Lifecycle Hooks
 
-## hooks: 18 events
+## hooks: 27 events
 
 Common payload fields for all hooks: `runId`, `sessionId`, `mode`, `scope`, `agentName` (may be null). Only the four `plugin.*` events carry `{ pluginId, version, ... }` and are **dispatched only to the plugin the event is about**.
 
-### observe (14, default mode)
+### observe (23, default mode)
 
 Dispatched asynchronously; the return value is only used for logging and never affects the main flow. Per-hook timeout 30 seconds.
 
@@ -28,10 +28,18 @@ Dispatched asynchronously; the return value is only used for logging and never a
 | `plugin.uninstalled` | before uninstalling; install and data directories still accessible; awaited synchronously (≤ 10 s) | `pluginId`, `version` |
 | `backup.export.before` | before a full backup is written to the archive (requires `backup`, granted) | `dir` (`data://` path of the staging directory; write files to export there) |
 | `backup.import.finished` | after a successful restore (requires `backup`, granted, and a non-empty section for this plugin) | `dir` (`data://` path of the staging directory), `files` (count), `stats` |
+| `app.foreground.changed` | app foreground/background state changed | `isForeground` |
+| `workspace.changed` | active workspace changed | `previousWorkspaceKey`, `workspaceKey`, `backendId` |
+| `chat.session.created` | a chat session was created | `sessionId` |
+| `chat.session.selected` | the active chat session changed | `sessionId` |
+| `chat.model.changed` | the active model changed | `providerId`, `model` |
+| `chat.mode.changed` | the active chat mode changed | `mode` |
+| `chat.messages.changed` | the session message list changed | `sessionId`, `messageCount` |
+| `chat.approval.changed` | an approval state changed | `callId`, `status` |
 
 At most 8 hook RPCs run concurrently; a hook that fails 3 times in a row is circuit-broken for 60 seconds.
 
-### transform (3, must declare `mode: "transform"` explicitly)
+### transform (4, must declare `mode: "transform"` explicitly)
 
 The host waits at the interception point; multiple hooks run sequentially and each receives the value rewritten by the previous one; malformed returns, timeouts or exceptions keep the current value.
 
@@ -40,6 +48,7 @@ The host waits at the interception point; multiple hooks run sequentially and ea
 | `agent.tool.before` | `callId`, `toolName`, `arguments` | `{ decision: "allow" \| "deny", reason?, arguments?, delegate?: { handler } }` | 10 s each, 20 s total |
 | `agent.tool.after` | `callId`, `toolName`, `status: "success"`, `data` | `{ data }` | 10 s each, 20 s total |
 | `agent.http.before` | `url`, `method`, `headers`, `body` | `{ url?, headers?, body? }` | 3 s each, 5 s total |
+| `chat.message.display` | `sessionId`, `messageId`, `text` | `{ text }` or `{ replacements }`; changes UI rendering only, never the stored message | 2 s each |
 
 - `agent.tool.before`: `deny` blocks execution; `arguments` rewrites the arguments (the full permission check runs again afterwards); `delegate` hands execution to the plugin (next section). `reason` ≤ 500 characters.
 - `agent.http.before` fires on every actual send (retries and key switches may repeat it); keep it idempotent. Sensitive headers appear only as the placeholder `{{Token}}`; the host restores the real value only if the plugin returns the placeholder untouched and the URL still targets the original origin. Returned `url` ≤ 4096, `headers` ≤ 64 entries with values ≤ 8192, `body` ≤ 4 MiB.

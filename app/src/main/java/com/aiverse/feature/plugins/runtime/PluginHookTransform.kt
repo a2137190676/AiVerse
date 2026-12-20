@@ -2,6 +2,7 @@ package com.aiverse.feature.plugins.runtime
 
 import com.aiverse.feature.plugins.domain.newmodel.PluginHook
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -56,11 +57,39 @@ object PluginHookTransform {
     const val MAX_HTTP_HEADERS = 64
     const val MAX_HTTP_HEADER_VALUE_CHARS = 8192
     const val MAX_HTTP_BODY_BYTES = 4 * 1024 * 1024
+    const val MAX_CHAT_DISPLAY_CHARS = 32 * 1024
+    const val MAX_CHAT_DISPLAY_REPLACEMENTS = 256
+    private val CHAT_DISPLAY_TOKEN = Regex("^\\{\\{AICODE_REDACT:([^:}]+):([^}]+)\\}\\}$")
 
     private val HEADER_NAME = Regex("^[!#$%&'*+.^_`|~0-9A-Za-z-]+$")
     private val FORBIDDEN_HEADERS = setOf(
         "host", "content-length", "transfer-encoding", "connection", "expect", "upgrade"
     )
+
+    fun parseChatDisplay(result: JsonElement, pluginId: String, text: String): String? {
+        val obj = result as? JsonObject ?: return null
+        val replacements = obj["replacements"] ?: return null
+        val array = replacements as? JsonArray ?: return null
+        if (array.size > MAX_CHAT_DISPLAY_REPLACEMENTS) return null
+        var output = text
+        var totalChars = 0
+        val allowedTokens = HashSet<String>()
+        for (match in CHAT_DISPLAY_TOKEN.findAll(text)) {
+            if (match.groupValues[1] == pluginId) allowedTokens += match.value
+        }
+        if (allowedTokens.isEmpty()) return null
+        for (el in array) {
+            val item = el as? JsonObject ?: return null
+            val token = item.stringField("token") ?: return null
+            val replacement = item.stringField("text") ?: return null
+            if (token !in allowedTokens) continue
+            totalChars += replacement.length
+            if (totalChars > MAX_CHAT_DISPLAY_CHARS) return null
+            output = output.replace(token, replacement)
+            if (output.length > MAX_CHAT_DISPLAY_CHARS) return null
+        }
+        return output.takeIf { it != text }
+    }
 
     fun parseBefore(result: JsonElement): ToolBeforeHookResult? {
         val obj = result as? JsonObject ?: return null

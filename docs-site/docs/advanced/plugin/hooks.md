@@ -274,11 +274,11 @@ Transform Hook 不批准工具或绕过模式限制，改写参数后仍由宿�
 
 ## 附录：本实现的事件速查
 
-## hooks：18 个事件
+## hooks：27 个事件
 
 所有 hook 共用的载荷字段：`runId`、`sessionId`、`mode`、`scope`、`agentName`（可为 null）。仅 `plugin.*` 四个事件的载荷是 `{ pluginId, version, ... }`，且**只派发给事件对应的插件自身**。
 
-### observe（14 个，默认模式）
+### observe（23 个，默认模式）
 
 异步派发，返回值只用于日志，不影响主流程。单个 hook 超时 30 秒。
 
@@ -298,10 +298,18 @@ Transform Hook 不批准工具或绕过模式限制，改写参数后仍由宿�
 | `plugin.uninstalled` | 卸载生效前，安装与数据目录仍可访问，同步等待（≤ 10 秒） | `pluginId`, `version` |
 | `backup.export.before` | 完整备份写入归档前（需 `backup` 且已授权） | `dir`（暂存目录的 `data://` 路径，插件把要随备份导出的文件写进去） |
 | `backup.import.finished` | 还原成功后（需 `backup` 且已授权，且该插件区段非空） | `dir`（暂存目录的 `data://` 路径）、`files`（文件数）、`stats` |
+| `app.foreground.changed` | App 前后台状态变化 | `isForeground` |
+| `workspace.changed` | 当前工作区切换 | `previousWorkspaceKey`, `workspaceKey`, `backendId` |
+| `chat.session.created` | 新会话创建 | `sessionId` |
+| `chat.session.selected` | 当前会话切换 | `sessionId` |
+| `chat.model.changed` | 当前模型变化 | `providerId`, `model` |
+| `chat.mode.changed` | 当前对话模式变化 | `mode` |
+| `chat.messages.changed` | 会话消息列表变化 | `sessionId`, `messageCount` |
+| `chat.approval.changed` | 审批状态变化 | `callId`, `status` |
 
 同时运行的 hook RPC 上限 8；同一 hook 连续失败 3 次后熔断 60 秒。
 
-### transform（3 个，必须显式 `mode: "transform"`）
+### transform（4 个，必须显式 `mode: "transform"`）
 
 宿主在拦截点等待结果；多个 hook 按顺序串行，每个拿到前一个改写后的值；返回格式错误、超时或异常时保持原值继续。
 
@@ -310,9 +318,11 @@ Transform Hook 不批准工具或绕过模式限制，改写参数后仍由宿�
 | `agent.tool.before` | `callId`, `toolName`, `arguments` | `{ decision: "allow" \| "deny", reason?, arguments?, delegate?: { handler } }` | 单个 10 秒，总计 20 秒 |
 | `agent.tool.after` | `callId`, `toolName`, `status: "success"`, `data` | `{ data }` | 单个 10 秒，总计 20 秒 |
 | `agent.http.before` | `url`, `method`, `headers`, `body` | `{ url?, headers?, body? }` | 单个 3 秒，总计 5 秒 |
+| `chat.message.display` | `sessionId`, `messageId`, `text` | `{ text }` 或 `{ replacements }`，仅改变 UI 展示，不改消息原文 | 单个 2 秒 |
 
 - `agent.tool.before` 返回 `deny` 阻止执行；返回 `arguments` 改写参数（改写后重新走完整权限判断）；`delegate` 选择由插件代为执行（见下节）。`reason` ≤ 500 字符。
 - `agent.http.before` 每次实际发送都触发（重试、换 Key 可能重复），插件应保持幂等。敏感请求头在载荷里只以占位符 `{{Token}}` 出现；插件原样回传占位符且 URL 仍指向原 origin 时，宿主才恢复真实值。返回的 `url` ≤ 4096、`headers` ≤ 64 项且单值 ≤ 8192、`body` ≤ 4 MiB。
+- `chat.message.display` 的展示文本有长度上限与替换数量上限；超限或格式错误时回退原文，且不会写回数据库。
 - 返回 JSON 整体 ≤ 256 KiB，只接受白名单字段。
 
 ### review（1 个，必须 `mode: "review"`）

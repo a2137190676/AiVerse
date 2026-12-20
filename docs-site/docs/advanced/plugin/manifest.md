@@ -117,13 +117,13 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 
 每项声明一个执行后端：`id`、`title`（兼容 `name`）、`description?`、`capabilities?` 与必填 `handlers`。`capabilities` 支持 `filesystem`（默认 true）、`command`（默认 true）、`terminal`、`fileWatch`、`portForward`、`isRemoteEnvironment`（默认 true）、`workspaceDiscovery`（`scan` / `register` / `hybrid`）和 `projectConfigLocation`（`workspaceDir` / `appPrivateDir`）；启用 `filesystem` / `command` / `terminal` 时必须分别提供 `handlers.fs` / `handlers.exec` / `handlers.terminal`。`handlers` 还支持 `execStream`、`execHealth`、`workspaceList`、`workspaceCreate`、`workspaceDelete`、`workspaceSelect`。
 
-> **当前支持范围**：`fileWatch` / `portForward` 即使声明为 `true`，宿主适配器也不会启用；`execStream` / `execHealth` 以及 `workspaceCreate` / `workspaceDelete` / `workspaceSelect` 会被清单解析，但宿主暂未调用。另外 `@jieapi/plugin-sdk` 0.2.0 的 `definePlugin()` 暂不路由 `backend.invoke`，实现执行后端插件需自行处理 stdin JSON-RPC。
+> **当前支持范围**：`execStream` / `execHealth`、`workspaceList` / `workspaceCreate` / `workspaceDelete` / `workspaceSelect` 已接入宿主执行后端与工作区生命周期；`fileWatch` / `portForward` 仍会解析能力位但暂不启用对应后台服务。
 
 ### workflows
 
 每项声明一个插件 Agent 工作流：`id`、`title`、`description?`、`capabilities?` 与必填 `handlers.startTurn` / `handlers.cancelTurn`。`capabilities` 支持 `streaming`（默认 true）、`tools`（默认 true）、`compaction`、`titleGeneration`、`attachments`（按需在 `handlers` 提供 `compact` / `generateTitle`）。
 
-> **当前支持范围**：`@jieapi/plugin-sdk` 0.2.0 的 `definePlugin()` 暂不路由 `workflow.invoke`，实现工作流插件需自行处理 stdin JSON-RPC。附件暂存目前只收集本轮用户输入的图片（`inputImages`），不收集普通文件附件；`startTurn` 返回并结束本轮后附件句柄即失效，再读取会抛 `ATTACHMENT_EXPIRED`。
+> **当前支持范围**：`workflow.invoke` 已由 SDK 的 `definePlugin()` 路由，并支持二进制 IPC 流式事件；`startTurn` 会收到本轮普通附件、模型与供应商信息以及最近历史消息。附件句柄仍只在当前轮次有效，`startTurn` 返回并结束本轮后读取会抛 `ATTACHMENT_EXPIRED`。
 
 ### completions
 

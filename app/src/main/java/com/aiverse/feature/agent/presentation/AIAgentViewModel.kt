@@ -69,6 +69,7 @@ import com.aiverse.core.watch.FileChangeHub
 import com.aiverse.core.watch.asDirtySignal
 import com.aiverse.feature.agent.domain.subagent.SubAgentDigester
 import com.aiverse.feature.agent.domain.workflow.AgentWorkflow
+import com.aiverse.feature.plugins.runtime.PluginChatDisplayService
 import com.aiverse.feature.terminal.domain.TabFinishedEvent
 import com.aiverse.feature.terminal.domain.TerminalKeepaliveService
 import com.aiverse.feature.terminal.domain.TerminalSessionManager
@@ -283,6 +284,7 @@ class AIAgentViewModel @Inject constructor(
     private val containerSettingsRepository: ContainerSettingsRepository,
     private val containerOsDetector: ContainerOsDetector,
     private val generalSettingsRepository: GeneralSettingsRepository,
+    private val pluginChatDisplayService: PluginChatDisplayService,
     private val keepaliveSettings: KeepaliveSettingsRepository,
     private val liveNotificationSettings: LiveNotificationSettingsRepository,
     private val agentLiveNotificationManager: AgentLiveNotificationManager,
@@ -1687,6 +1689,25 @@ class AIAgentViewModel @Inject constructor(
                     )
                 }.flowOn(Dispatchers.Default)
                     .onEach { loadedMessageLimits[id] = limit }
+            }
+        }.combine(pluginChatDisplayService.displays) { state, displays ->
+            if (displays.isEmpty()) state else state.copy(
+                messages = state.messages.map { message ->
+                    val display = displays[message.id]
+                    if (message.role == MessageRole.ASSISTANT && display != null) message.copy(displayContent = display) else message
+                }
+            )
+        }.onEach { state ->
+            pluginChatDisplayService.setSession(state.sessionId)
+            state.messages.forEach { message ->
+                if (message.role == MessageRole.ASSISTANT && message.content.isNotBlank()) {
+                    pluginChatDisplayService.request(
+                        sessionId = state.sessionId,
+                        messageId = message.id,
+                        text = message.content,
+                        active = state.sessionId != null && state.loaded
+                    )
+                }
             }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, ChatMessagesState(null, emptyList(), loaded = false))
 

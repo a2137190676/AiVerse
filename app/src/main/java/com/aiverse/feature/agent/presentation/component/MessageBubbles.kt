@@ -349,8 +349,13 @@ internal fun AgentMessageItem(
         return
     }
 
+    val displayText = if (message.role == MessageRole.ASSISTANT) {
+        message.displayContent?.takeIf { it.isNotEmpty() } ?: message.content
+    } else {
+        message.content
+    }
     val hasReasoning = message.role == MessageRole.ASSISTANT && !message.reasoning.isNullOrEmpty()
-    val hasContent = message.content.hasVisibleContent()
+    val hasContent = displayText.hasVisibleContent()
     val hasAttachments = message.attachments.isNotEmpty()
     // 模型直出的图片走附件落库，纯图消息没有正文与思考，同样要展示（不能提前 return）。
     if (message.role == MessageRole.ASSISTANT && !hasContent && !hasReasoning && !hasAttachments) return
@@ -527,7 +532,7 @@ internal fun AgentMessageItem(
                                         // 渲染出约一整行的高度，比气泡顶部内边距多出空白。这里在渲染前只剥离尾部空白字符，
                                         // 不动正文内部段落结构，也不改 MarkdownContent 组件自身的行为。
                                         MarkdownContent(
-                                            text = (contentSlice ?: message.content).trimEnd(),
+                                            text = (contentSlice ?: displayText).trimEnd(),
                                             color = chatBubbleTextColor(ChatBubbleRole.ASSISTANT),
                                             modifier = Modifier
                                                 .fillMaxWidth()
