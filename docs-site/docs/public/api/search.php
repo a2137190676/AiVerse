@@ -3,9 +3,9 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 header('Expires: 0');
 /**
- * AI 抓取用文档搜索接口。
- * GET /api/search/关键词[&limit=N]（兼容旧 /api/search.php?wd=关键词）
- * 返回结构化 JSON：{ query, count, total, results: [{url,title,snippet}] }
+ * AI 抓取用文档搜索接口（供 App `/help` 等调用）。
+ * GET /api/search/关键词[&limit=N] 返回 JSON 数组：[{url,title,snippet}]（与 App `/help` 指令约定一致）
+ * 兼容旧 /api/search.php?wd=关键词[&limit=N] 返回对象：{query,count,total,results}
  * 与搜索页共用同一份 search-index.json。
  */
 
@@ -17,8 +17,10 @@ $indexFile = dirname(__DIR__) . ($lang === 'en' ? '/search-index-en.json' : '/se
 
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: '';
 $pathQ = '';
-if (preg_match('#^/api/search/(.*)$#', $path, $m)) {
-    $pathQ = rawurldecode($m[1]);
+$isCleanPath = false;
+if (preg_match('#^/api/search(?:/(.*))?$#', $path, $m)) {
+    $isCleanPath = true;
+    $pathQ = rawurldecode($m[1] ?? '');
 }
 $raw = $pathQ !== '' ? $pathQ : (isset($_GET['wd']) ? $_GET['wd'] : (isset($_GET['q']) ? $_GET['q'] : ''));
 $q = trim(strip_tags((string) $raw));
@@ -71,7 +73,11 @@ if ($q !== '' && is_file($indexFile)) {
     unset($r);
 }
 
-echo json_encode(
-    ['query' => $q, 'count' => count($results), 'total' => $total, 'results' => $results],
-    JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
-);
+if ($isCleanPath) {
+    echo json_encode($results, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+} else {
+    echo json_encode(
+        ['query' => $q, 'count' => count($results), 'total' => $total, 'results' => $results],
+        JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+    );
+}
