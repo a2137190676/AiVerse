@@ -20,12 +20,7 @@
 // 基础类型
 // ---------------------------------------------------------------------------
 
-export type JsonPrimitive = string | number | boolean | null;
-
-/** 可 JSON 序列化的值，对应宿主与插件进程之间的数据。 */
-export type JsonValue = JsonPrimitive | JsonValue[] | { [key: string]: JsonValue };
-
-export type JsonObject = { [key: string]: JsonValue };
+export type { JsonObject, JsonPrimitive, JsonValue } from './common';
 
 export interface ToolBeforeHookResult {
   decision?: 'allow' | 'deny';
@@ -89,8 +84,6 @@ export type AicodeErrorCode =
   | 'MODE_UNSUPPORTED'
   | 'APPROVAL_NOT_FOUND'
   | 'NOT_REMEMBERABLE'
-  | 'SESSION_SOURCE_NOT_FOUND'
-  | 'SESSION_SOURCE_INVALID'
   // 模型
   | 'MODEL_ACCESS_NOT_DECLARED'
   | 'MODEL_NOT_AVAILABLE'
@@ -114,6 +107,7 @@ export type AicodeErrorCode =
   | 'IMAGE_TYPE_UNSUPPORTED'
   | 'ALL_KEYS_FAILED'
   // 终端与端口
+  | 'CONTAINER_NOT_INITIALIZED'
   | 'TERMINAL_NOT_FOUND'
   | 'TERMINAL_LIMIT'
   | 'PORT_INVALID'
@@ -136,7 +130,16 @@ export type AicodeErrorCode =
   | 'OVERLAY_DENIED'
   | 'OVERLAY_LIMIT'
   | 'OVERLAY_SERVICE_FAILED'
-  | 'SURFACE_NOT_FOUND';
+  | 'SURFACE_NOT_FOUND'
+  // 执行后端与工作区
+  | 'BACKEND_NOT_FOUND'
+  | 'WORKSPACE_INVALID'
+  // 工作流
+  | 'WORKFLOW_NOT_FOUND'
+  | 'WORKFLOW_FAILED'
+  // 外部会话源
+  | 'SESSION_SOURCE_NOT_FOUND'
+  | 'SESSION_SOURCE_INVALID';
 
 /** 宿主确认类方法的统一返回。 */
 export interface OkResult {
@@ -155,6 +158,87 @@ export type PlanApprovalChoice = 'approve' | 'refine';
 /** 新建会话可用的模式。 */
 export type ChatMode = 'build' | 'plan';
 
+export type ObservedChatMode = 'BUILD' | 'PLAN' | 'AUTO';
+
+/** 用于 observe Hook，也可由可见的插件页面通过 events.on 接收。 */
+export interface PluginObservationPayloads {
+  'app.foreground.changed': { isForeground: boolean };
+  'workspace.changed': { previousWorkspaceKey: string | null; workspaceKey: string | null; backendId: string | null };
+  'chat.session.created': { sessionId: string; source: 'user' | 'plugin' };
+  'chat.session.selected': { sessionId: string };
+  'chat.model.changed': {
+    sessionId: string;
+    previousProviderId: string | null;
+    previousModel: string | null;
+    providerId: string;
+    model: string;
+  };
+  'chat.mode.changed': { sessionId: string; previousMode: ObservedChatMode; mode: ObservedChatMode; source: 'user' | 'agent' | 'goal' };
+  'chat.messages.changed': { sessionId: string };
+  'chat.approval.changed': {
+    sessionId: string;
+    requestId: string;
+    kind: 'tool' | 'question' | 'plan';
+    status: 'pending' | 'resolved' | 'cancelled';
+  };
+}
+
+/**
+ * `chat.message.display` transform hook 的输入：只包含本机原生聊天中已完成、可读的助手消息。
+ * 不包含流式 token、思考、工具结果、用户消息或外部会话内容。只有原文出现该插件命名空间
+ * 占位符时宿主才会调用它；每个插件收到的都是同一份原始 `text`，不会拿到前一个插件的输出。
+ */
+export interface ChatMessageDisplayHookPayload {
+  sessionId: string;
+  messageId: string;
+  text: string;
+}
+
+/**
+ * 结构化还原的一条：`token` 必须是原文中实际出现的完整占位符
+ * `{{AICODE_REDACT:<pluginId>:<opaqueId>}}`，且 owner 必须是返回它的插件。
+ * `text` 是纯显示文本，可为空；宿主只替换原文中的这个 token，替换结果不会再次展开。
+ */
+export interface ChatMessageDisplayReplacement {
+  token: string;
+  text: string;
+}
+
+/**
+ * `chat.message.display` 的返回值。
+ *
+ * 只接受 `replacements`：每条 `token` 必须是原文中实际出现的完整占位符
+ * `{{AICODE_REDACT:<pluginId>:<opaqueId>}}`，且 owner 必须是返回它的插件。
+ * 宿主只替换原文中的这些 token，替换结果不会再次展开，也不会写回消息、上下文、日志或导出。
+ * `logs` 会被宿主忽略。
+ */
+export interface ChatMessageDisplayHookResult {
+  /** 单个插件最多 256 条，所有替换文本合计不超过 32 KiB 字符。 */
+  replacements?: ChatMessageDisplayReplacement[];
+  logs?: string[];
+}
+
+/**
+ * `agent.http.before` transform hook 的输入。
+ *
+ * `runId` / `sessionId` / `scope` / `agentName` / `mode` / `requestId` 只在内置对话生成请求上有值；
+ * 标题生成、上下文压缩、测试、图片、插件模型句柄等辅助请求没有可信生成上下文，这些字段均为 `null`。
+ * 同一次逻辑请求的网络重试或切换 Key 会再次触发 hook，但 `requestId` 保持不变。
+ * `headers` 是敏感头脱敏后的增量表（真实值以 `{{Token}}` 占位），`body` 为原始 JSON 文本。
+ */
+export interface AgentHttpBeforePayload {
+  runId: string | null;
+  sessionId: string | null;
+  scope: 'main' | 'subagent' | null;
+  agentName: string | null;
+  mode: ObservedChatMode | null;
+  requestId: string | null;
+  url: string;
+  method: string;
+  headers: Record<string, string>;
+  body: string;
+}
+
 /** 终端标签状态。 */
 export type TerminalState = 'running' | 'finished' | 'cancelled';
 
@@ -167,12 +251,7 @@ export type ToolResultStatus = 'success' | 'error' | 'partial';
 
 export interface FsReadResult {
   content: string;
-  /** 文件总字节数，不受 `offset` / `limit` 影响。 */
   size: number;
-  /** 本次 `content` 的字节数。 */
-  returned: number;
-  /** 下一个窗口的字节起点；读到文件尾时等于 `size`。 */
-  nextOffset: number;
 }
 
 export interface FsBinaryResult {
@@ -343,110 +422,6 @@ export interface UserQuestionOption {
   description: string;
 }
 
-export interface PickerOption {
-  id: string;
-  label: string;
-  description?: string;
-}
-
-export type PickerAnswer =
-  | { selected: string }
-  | { canceled: true }
-  | { status: 'UNSUPPORTED' };
-
-/** 工作流附件分块（上游形状；AiVerse 暂不支持，调用会抛 `UNSUPPORTED`）。 */
-export interface WorkflowAttachmentChunk {
-  data: string;
-  offset: number;
-  size: number;
-  eof: boolean;
-  name?: string;
-  mimeType?: string;
-}
-
-/** 插件提供的工作区条目（上游形状；AiVerse 暂不支持后端工作区）。 */
-export interface WorkspaceItem {
-  id: string;
-  name: string;
-  path: string;
-  type?: 'internal' | 'external_local' | 'remote';
-  group?: string;
-  available?: boolean;
-  capabilities?: {
-    createChild?: boolean;
-    delete?: boolean;
-    git?: boolean;
-  };
-}
-
-export type WorkspaceSetParams = { backendId: string } & (
-  | { items: WorkspaceItem[]; workspaces?: WorkspaceItem[] }
-  | { workspaces: WorkspaceItem[]; items?: WorkspaceItem[] }
-);
-
-/** 问答卡选项：label 在同一题内唯一，description 可选。 */
-export interface PluginQuestionOption {
-  label: string;
-  description?: string;
-}
-
-/** 单个问题：每题 2-4 个选项，宿主会再追加一个「其他」自由输入。 */
-export interface PluginQuestionItem {
-  question: string;
-  header?: string;
-  options: PluginQuestionOption[];
-  multiSelect?: boolean;
-}
-
-export interface PluginQuestionAnswer {
-  question: string;
-  selected: string[];
-  customText?: string;
-}
-
-export type PluginQuestionStatus = 'answered' | 'dismissed' | 'cancelled' | 'timeout';
-
-export interface PluginQuestionRequestParams {
-  sessionId: string;
-  /** 幂等键：同一请求 id 在途时宿主返回 `REQUEST_EXISTS`。 */
-  requestId: string;
-  /** 1-4 个问题，每题 2-4 个选项。 */
-  questions: PluginQuestionItem[];
-  /** 等待上限，宿主收紧到 5s-10min，默认 5min。 */
-  timeoutMs?: number;
-}
-
-export interface PluginQuestionResult {
-  requestId: string;
-  sessionId: string;
-  status: PluginQuestionStatus;
-  /** 仅 `status === 'answered'` 时返回。 */
-  answers?: PluginQuestionAnswer[];
-  /** 仅 `status === 'cancelled'` 时返回，例如 `request_cancelled`。 */
-  reason?: string;
-}
-
-/** 同一 `requestId` 已完成后的幂等回执：不重发答案，也不再弹卡。 */
-export interface PluginQuestionReplayResult {
-  requestId: string;
-  sessionId: string;
-  status: 'already_resolved';
-  previousStatus: PluginQuestionStatus;
-  reason?: string;
-}
-
-export interface PluginQuestionCancelParams {
-  sessionId: string;
-  requestId: string;
-}
-
-export interface PluginQuestionCancelResult {
-  requestId: string;
-  sessionId: string;
-  status: PluginQuestionStatus | 'not_found';
-  cancelled: boolean;
-}
-
 export interface UserQuestionItem {
   question: string;
   header: string;
@@ -493,53 +468,6 @@ export interface ChatDraftAcceptedResult {
   accepted: boolean;
 }
 
-/** 插件会话源推送给宿主的会话摘要；sessionId 由插件生成，宿主只保存与回传。 */
-export interface SessionSourceSession {
-  sessionId: string;
-  title?: string;
-  status?: string;
-  running?: boolean;
-  updatedAt?: number | null;
-  hostName?: string;
-  workspaceTitle?: string;
-  group?: string;
-  capabilities?: string[];
-  /** 本插件声明的提供商局部 ID。 */
-  providerId?: string;
-  model?: string;
-  executionMode?: 'remote';
-}
-
-export interface SessionSourceMessage {
-  id: string;
-  role: 'user' | 'assistant' | 'tool';
-  createdAt?: number;
-  status?: string;
-  blocks: Array<Record<string, unknown> & {type: string}>;
-}
-
-export interface SessionSourcePage {
-  sessionId?: string;
-  title?: string;
-  status?: string;
-  messages: SessionSourceMessage[];
-  hasMore?: boolean;
-  nextCursor?: unknown;
-}
-
-export interface SessionSourceEvent {
-  sourceId: string;
-  sessionId: string;
-  type: 'tool-start' | 'tool-output' | 'tool-end' | 'message' | 'turn-end';
-  callId?: string;
-  name?: string;
-  input?: unknown;
-  output?: unknown;
-  isError?: boolean;
-  message?: SessionSourceMessage;
-  revision?: number;
-}
-
 // ---------------------------------------------------------------------------
 // 模型句柄
 // ---------------------------------------------------------------------------
@@ -553,14 +481,13 @@ export interface ProviderModelsResult {
   selectedModel: string;
 }
 
-/** `host.providers.register` 的返回：落库后的最终路由配置。 */
+/** `host.providers.register` 的返回。 */
 export interface ProviderRegisterResult {
   providerId: string;
   format: 'openai' | 'anthropic' | 'gemini';
   baseUrl: string;
   useResponseApi: boolean;
   useResponseWebSocket: boolean;
-  /** 首次注册为 true，同 ID 再次注册（只刷新路由字段）为 false。 */
   created: boolean;
 }
 
@@ -794,6 +721,15 @@ export interface McpStatusResult {
   servers: Array<{ name: string; state: string; toolCount: number; error: string | null }>;
 }
 
+export interface HttpRequestOptions {
+  url: string;
+  method?: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | (string & {});
+  headers?: Record<string, string>;
+  body?: string;
+  /** 单位秒，默认 60。 */
+  timeout?: number;
+}
+
 export interface PermissionRequest {
   sessionId: string;
   requestId: string;
@@ -806,15 +742,6 @@ export interface PermissionRequest {
 export interface PermissionDecision {
   decision: 'allow' | 'deny' | 'cancel';
   reason?: 'timeout';
-}
-
-export interface HttpRequestOptions {
-  url: string;
-  method?: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | (string & {});
-  headers?: Record<string, string>;
-  body?: string;
-  /** 单位秒，默认 60。 */
-  timeout?: number;
 }
 
 export interface HttpResponse {
@@ -926,6 +853,415 @@ export interface PortForwardOptions {
 }
 
 // ---------------------------------------------------------------------------
+// 执行后端与工作区
+// ---------------------------------------------------------------------------
+
+export interface WorkspaceItem {
+  id: string;
+  name: string;
+  path: string;
+  group?: string;
+  available?: boolean;
+  capabilities?: {
+    createChild?: boolean;
+    delete?: boolean;
+    git?: boolean;
+  };
+}
+
+export type ExecutionBackendFsOp =
+  | 'readFile'
+  | 'writeFile'
+  | 'readBytes'
+  | 'writeBytes'
+  | 'listFiles'
+  | 'listFilesRecursive'
+  | 'stat'
+  | 'fingerprint'
+  | 'permissions'
+  | 'resolvePath'
+  | 'delete'
+  | 'deleteRecursively'
+  | 'rename'
+  | 'copy'
+  | 'move'
+  | 'mkdirs';
+
+/** 写入内容通过 IPC 二进制 payload 传输，不放在参数对象中。 */
+export type ExecutionBackendFsParams = { backendId: string; path: string } & (
+  | { op: 'readFile' | 'listFiles' | 'stat' | 'fingerprint' | 'permissions' | 'delete' | 'deleteRecursively' | 'mkdirs' }
+  | { op: 'readBytes'; maxBytes?: number }
+  | { op: 'writeFile'; overwrite: boolean; encoding: string }
+  | { op: 'writeBytes'; overwrite: boolean }
+  | { op: 'listFilesRecursive'; maxDepth: number }
+  | { op: 'resolvePath'; followFinalLink: boolean }
+  | { op: 'rename'; newPath: string }
+  | { op: 'copy' | 'move'; newPath: string; overwrite: boolean }
+);
+
+export interface ExecutionBackendExecParams {
+  backendId: string;
+  command: string;
+  projectPath?: string;
+  timeoutMs: number;
+  unbounded?: boolean;
+}
+
+export type ExecutionBackendTerminalOp =
+  | 'start'
+  | 'status'
+  | 'send'
+  | 'write'
+  | 'writeBytes'
+  | 'read'
+  | 'stream'
+  | 'list'
+  | 'close';
+
+export type ExecutionBackendTerminalParams = { backendId: string } & (
+  | { op: 'start'; command: string; title?: string; notify?: boolean; sourceSessionId?: string; ownerPluginId?: string }
+  | { op: 'status' | 'writeBytes' | 'read' | 'stream' | 'close'; tabId: string }
+  | { op: 'send'; tabId: string; input: string; appendNewline: boolean }
+  | { op: 'write'; tabId: string; text: string }
+  | { op: 'list' }
+);
+
+export interface ExecutionBackendWorkspaceParams {
+  backendId?: string;
+  workspaceId?: string;
+  name?: string;
+  path?: string;
+  group?: string;
+  parentId?: string;
+  [key: string]: JsonValue | undefined;
+}
+
+export interface ExecutionBackendHealthResult {
+  ok: boolean;
+  message?: string;
+  latencyMs?: number;
+  details?: JsonObject;
+}
+
+export interface ExecutionBackendInvokeParams<TArgs = JsonObject> {
+  backendId?: string;
+  handler?: string;
+  capability?: string;
+  args?: TArgs;
+}
+
+// ---------------------------------------------------------------------------
+// 工作流
+// ---------------------------------------------------------------------------
+
+export interface WorkflowCapabilities {
+  streaming?: boolean;
+  tools?: boolean;
+  compaction?: boolean;
+  titleGeneration?: boolean;
+  /** 声明后宿主会在 `startTurn.attachments` 传入本轮附件描述，并允许调用 `host.workflows.readAttachment`。 */
+  attachments?: boolean;
+}
+
+/** `startTurn` 收到的单个附件描述；`id` 仅用于本轮经 `host.workflows.readAttachment` 分块读取。 */
+export interface WorkflowTurnAttachment {
+  id: string;
+  name: string;
+  mimeType: string;
+  /** 实际可读字节数。 */
+  size: number;
+  isImage?: boolean;
+}
+
+/** `host.workflows.readAttachment` 的单块返回。 */
+export interface WorkflowAttachmentChunk {
+  /** 本块 Base64；`eof` 为 true 时可能为空。 */
+  data: string;
+  /** 本块起始偏移。 */
+  offset: number;
+  /** 附件总字节数。 */
+  size: number;
+  eof: boolean;
+  name?: string;
+  mimeType?: string;
+}
+
+export interface WorkflowHistoryMessage {
+  id?: string;
+  role: 'user' | 'assistant' | 'tool' | 'system' | (string & {});
+  content: string;
+  timestamp?: number;
+  toolName?: string;
+  toolCallId?: string;
+  toolCalls?: ChatToolCall[];
+  reasoning?: string;
+  isError?: boolean;
+}
+
+export interface WorkflowTurnRequest {
+  sessionId: string;
+  turnId: string;
+  userRequest: string;
+  mode: ChatMode | (string & {});
+  workspacePath: string;
+  providerId?: string;
+  model?: string;
+  reasoningEffort?: string;
+  workflowState?: JsonObject;
+  recentMessages?: WorkflowHistoryMessage[];
+  /** 仅工作流声明 `capabilities.attachments: true` 时出现；不含真实路径。 */
+  attachments?: WorkflowTurnAttachment[];
+}
+
+export interface WorkflowTurnCancelParams {
+  sessionId: string;
+  turnId: string;
+  reason?: string;
+}
+
+export interface WorkflowCompactParams {
+  sessionId: string;
+  workspacePath?: string;
+  providerId?: string;
+  model?: string;
+  workflowState?: JsonObject;
+  messages?: WorkflowHistoryMessage[];
+  targetTokens?: number;
+  reason?: string;
+}
+
+export interface WorkflowGenerateTitleParams {
+  sessionId: string;
+  userRequest?: string;
+  messages?: WorkflowHistoryMessage[];
+  providerId?: string;
+  model?: string;
+  workspacePath?: string;
+}
+
+// ---------------------------------------------------------------------------
+// 外部会话源
+// ---------------------------------------------------------------------------
+
+export interface ExternalSessionSummary {
+  sessionId: string;
+  title?: string;
+  status?: string;
+  running?: boolean;
+  updatedAt?: number | null;
+  group?: string;
+  isPinned?: boolean;
+  workflowId?: string;
+  backendId?: string;
+  workspaceId?: string;
+  providerId?: string;
+  model?: string;
+}
+
+export interface ExternalSessionMessage {
+  id: string;
+  role: 'user' | 'assistant' | 'tool';
+  createdAt?: number;
+  status?: string;
+  blocks: Array<Record<string, unknown> & { type: string }>;
+}
+
+/** `readMessages` 中附件块的约定字段；`id` 供 `handlers.readAttachment` 定位，缺省时宿主降级为文本。 */
+export interface ExternalSessionAttachmentBlock {
+  type: 'attachment' | 'file' | 'image';
+  id: string;
+  name?: string;
+  mimeType?: string;
+  /** 实际字节数。 */
+  size?: number;
+}
+
+/** `sessions.handlers.readAttachment` 的入参。 */
+export interface ExternalSessionReadAttachmentParams {
+  sourceId: string;
+  sourceKey: string;
+  sessionId: string;
+  messageId: string;
+  attachmentId: string;
+  offset?: number;
+  maxBytes?: number;
+}
+
+/** `sessions.handlers.readAttachment` 的单块返回；`data` 为 Base64。 */
+export interface ExternalSessionAttachmentChunk {
+  data: string;
+  offset: number;
+  size: number;
+  eof: boolean;
+  mimeType?: string;
+}
+
+export interface ExternalSessionPage {
+  sessionId?: string;
+  title?: string;
+  status?: string;
+  messages: ExternalSessionMessage[];
+  hasMore?: boolean;
+  nextCursor?: JsonValue;
+  /** 被动订阅起点，与向前翻页的 nextCursor 相互独立；watchMessages 重连时作为 afterCursor 回传。 */
+  watchCursor?: JsonValue;
+}
+
+export interface ExternalSessionQuestionOption {
+  label: string;
+  description?: string;
+}
+
+export interface ExternalSessionQuestionItem {
+  question: string;
+  header?: string;
+  options: ExternalSessionQuestionOption[];
+  multiSelect?: boolean;
+}
+
+export interface ExternalSessionQuestionAnswer {
+  question: string;
+  selected: string[];
+  customText?: string;
+}
+
+export type ExternalSessionQuestionStatus = 'answered' | 'dismissed' | 'cancelled' | 'timeout';
+
+/** `host.sessions.requestQuestion` 首次完成时的结果。 */
+export interface ExternalSessionQuestionResult {
+  requestId: string;
+  sessionId: string;
+  status: ExternalSessionQuestionStatus;
+  answers?: ExternalSessionQuestionAnswer[];
+  reason?: string;
+}
+
+/** 相同 requestId 已完成后的幂等回执；不重发答案。 */
+export interface ExternalSessionQuestionReplayResult {
+  requestId: string;
+  sessionId: string;
+  status: 'already_resolved';
+  previousStatus: ExternalSessionQuestionStatus;
+  reason?: string;
+}
+
+export interface ExternalSessionQuestionRequestParams {
+  /** 外部会话 composite id：`<sourceKey>|<sessionId>`。 */
+  sessionId: string;
+  requestId: string;
+  /** 1-4 个问题，每题 2-4 个选项；宿主会追加「其他」自由输入。 */
+  questions: ExternalSessionQuestionItem[];
+  /** 等待上限，宿主会收紧到 5s-10min。 */
+  timeoutMs?: number;
+}
+
+export interface ExternalSessionQuestionCancelParams {
+  /** 外部会话 composite id：`<sourceKey>|<sessionId>`。 */
+  sessionId: string;
+  requestId: string;
+}
+
+export interface ExternalSessionQuestionCancelResult {
+  requestId: string;
+  sessionId: string;
+  status: ExternalSessionQuestionStatus | 'not_found';
+  cancelled: boolean;
+}
+
+/** `handlers.watchMessages` 的入参；sourceId/sessionId 由宿主按来源身份绑定。 */
+export interface ExternalSessionWatchParams {
+  sourceId: string;
+  sourceKey: string;
+  sessionId: string;
+  /** 上一订阅块或 readMessages.watchCursor 给出的顺序游标；首次可省略。 */
+  afterCursor?: JsonValue;
+}
+
+/**
+ * `handlers.watchMessages` 的流式单块。type 必填，当前仅支持 upsert；
+ * message.id 必须是稳定 ID，正文可以是累积中的快照；cursor 建议每个事件唯一。
+ */
+export interface ExternalSessionWatchEvent {
+  type: 'upsert';
+  message: ExternalSessionMessage;
+  /** 该事件之后的位置；宿主只保存不解释，断流重连时原样回传。 */
+  cursor?: JsonValue;
+}
+
+export type WorkflowStreamEvent =
+  | { type: 'assistant.delta'; text: string; messageId?: string }
+  | { type: 'reasoning.delta'; text: string; messageId?: string }
+  | {
+      type: 'assistant.message';
+      content: string;
+      reasoning?: string;
+      messageId?: string;
+      toolCalls?: ChatToolCall[];
+    }
+  | { type: 'tool.preparing'; callId: string; toolName: string }
+  | {
+      type: 'tool.started';
+      callId: string;
+      toolName: string;
+      arguments?: JsonObject | string;
+    }
+  | { type: 'tool.progress'; callId: string; toolName?: string; chunk: string }
+  | {
+      type: 'tool.finished';
+      callId: string;
+      toolName?: string;
+      status: ToolResultStatus;
+      result?: JsonValue;
+      error?: string;
+      durationMs?: number;
+    }
+  | {
+      type: 'retrying';
+      attempt: number;
+      maxRetries: number;
+      code?: string;
+      message?: string;
+      statusCode?: number;
+      delayMs?: number;
+    }
+  | { type: 'keySwitched'; index: number; total: number; providerId?: string }
+  | {
+      type: 'contextUsage';
+      inputTokens: number;
+      outputTokens?: number;
+      cachedInputTokens?: number;
+      contextLimit?: number;
+    }
+  | { type: 'compaction.started'; reason?: string }
+  | {
+      type: 'compaction.finished';
+      summary?: string;
+      compactedCount?: number;
+      workflowState?: JsonObject;
+    }
+  | { type: 'compaction.failed'; message: string; code?: string }
+  | { type: 'modeChanged'; mode: ChatMode | (string & {}); reason?: string }
+  | {
+      type: 'completed';
+      content?: string;
+      workflowState?: JsonObject;
+      usage?: {
+        input: number;
+        output: number;
+        cachedInput?: number;
+        cacheCreation?: number;
+      };
+      durationMs?: number;
+    }
+  | {
+      type: 'failed';
+      message: string;
+      code?: string;
+      recoverable?: boolean;
+      partialContent?: string;
+    };
+
+// ---------------------------------------------------------------------------
 // 方法表
 // ---------------------------------------------------------------------------
 
@@ -935,12 +1271,129 @@ export interface PortForwardOptions {
  * 键即 `hostCall` 的第一个参数；`params` 为 `NoParams` 的方法可以省略第二个参数。
  * 新增方法必须同时改宿主 `PluginRuntimeManager` 与本表。
  */
+export type JsonObject = { [key: string]: JsonValue };
+export type JsonPrimitive = string | number | boolean | null;
+export type JsonValue = JsonPrimitive | JsonValue[] | { [key: string]: JsonValue };
+export type PickerAnswer =
+  | { selected: string }
+  | { canceled: true }
+  | { status: 'UNSUPPORTED' };
+export interface PickerOption {
+  id: string;
+  label: string;
+  description?: string;
+}
+
+export interface PluginQuestionAnswer {
+  question: string;
+  selected: string[];
+  customText?: string;
+}
+
+export interface PluginQuestionCancelParams {
+  sessionId: string;
+  requestId: string;
+}
+
+export interface PluginQuestionCancelResult {
+  requestId: string;
+  sessionId: string;
+  status: PluginQuestionStatus | 'not_found';
+  cancelled: boolean;
+}
+
+export interface PluginQuestionItem {
+  question: string;
+  header?: string;
+  options: PluginQuestionOption[];
+  multiSelect?: boolean;
+}
+
+export interface PluginQuestionOption {
+  label: string;
+  description?: string;
+}
+
+export interface PluginQuestionReplayResult {
+  requestId: string;
+  sessionId: string;
+  status: 'already_resolved';
+  previousStatus: PluginQuestionStatus;
+  reason?: string;
+}
+
+export interface PluginQuestionRequestParams {
+  sessionId: string;
+  /** 幂等键：同一请求 id 在途时宿主返回 `REQUEST_EXISTS`。 */
+  requestId: string;
+  /** 1-4 个问题，每题 2-4 个选项。 */
+  questions: PluginQuestionItem[];
+  /** 等待上限，宿主收紧到 5s-10min，默认 5min。 */
+  timeoutMs?: number;
+}
+
+export interface PluginQuestionResult {
+  requestId: string;
+  sessionId: string;
+  status: PluginQuestionStatus;
+  /** 仅 `status === 'answered'` 时返回。 */
+  answers?: PluginQuestionAnswer[];
+  /** 仅 `status === 'cancelled'` 时返回，例如 `request_cancelled`。 */
+  reason?: string;
+}
+
+export type PluginQuestionStatus = 'answered' | 'dismissed' | 'cancelled' | 'timeout';
+export interface SessionSourceEvent {
+  sourceId: string;
+  sessionId: string;
+  type: 'tool-start' | 'tool-output' | 'tool-end' | 'message' | 'turn-end';
+  callId?: string;
+  name?: string;
+  input?: unknown;
+  output?: unknown;
+  isError?: boolean;
+  message?: SessionSourceMessage;
+  revision?: number;
+}
+
+export interface SessionSourceMessage {
+  id: string;
+  role: 'user' | 'assistant' | 'tool';
+  createdAt?: number;
+  status?: string;
+  blocks: Array<Record<string, unknown> & {type: string}>;
+}
+
+export interface SessionSourcePage {
+  sessionId?: string;
+  title?: string;
+  status?: string;
+  messages: SessionSourceMessage[];
+  hasMore?: boolean;
+  nextCursor?: unknown;
+}
+
+export interface SessionSourceSession {
+  sessionId: string;
+  title?: string;
+  status?: string;
+  running?: boolean;
+  updatedAt?: number | null;
+  hostName?: string;
+  workspaceTitle?: string;
+  group?: string;
+  capabilities?: string[];
+  /** 本插件声明的提供商局部 ID。 */
+  providerId?: string;
+  model?: string;
+  executionMode?: 'remote';
+}
+
+export type WorkspaceSetParams = { backendId: string } & (
+  | { items: WorkspaceItem[];
 export interface HostMethodMap {
   // 文件
-  'host.fs.read': {
-    params: { path: string; offset?: number; limit?: number };
-    result: FsReadResult;
-  };
+  'host.fs.read': { params: { path: string }; result: FsReadResult };
   'host.fs.write': { params: { path: string; content: string }; result: OkResult };
   'host.fs.list': { params: { path: string }; result: FsListResult };
   'host.fs.delete': { params: { path: string }; result: OkResult };
@@ -962,14 +1415,6 @@ export interface HostMethodMap {
   'host.bash': { params: { command: string; timeout?: number }; result: BashResult };
   'host.shizuku.exec': {
     params: { command: string; timeout?: number };
-    result: BashResult;
-  };
-  'host.ssh.list': {
-    params: NoParams;
-    result: { servers: Array<{ id: string; name: string }> };
-  };
-  'host.ssh.exec': {
-    params: { serverId: string; command: string; timeout?: number };
     result: BashResult;
   };
   'host.notify': { params: NotifyOptions; result: OkResult };
@@ -1008,10 +1453,6 @@ export interface HostMethodMap {
     params: { includeSubagents?: boolean; limit?: number };
     result: ChatSessionListResult;
   };
-  'host.chat.setModel': {
-    params: { sessionId: string; providerId: string; model: string };
-    result: ChatSessionResult;
-  };
   'host.chat.createSession': {
     params: { title?: string; mode?: ChatMode };
     result: ChatSessionResult;
@@ -1025,7 +1466,7 @@ export interface HostMethodMap {
     result: ChatAcceptedResult;
   };
   'host.chat.setDraft': {
-    params: { text: string; sessionId?: string; append?: boolean; at?: 'cursor' };
+    params: { text: string; sessionId?: string; append?: boolean };
     result: ChatDraftAcceptedResult;
   };
   'host.chat.stop': { params: { sessionId: string }; result: ChatAcceptedResult };
@@ -1064,87 +1505,11 @@ export interface HostMethodMap {
     params: { sessionId: string; requestId: string; choice: PlanApprovalChoice };
     result: OkResult;
   };
-  'host.askUser.pick': {
-    params: { sessionId: string; title?: string; options: PickerOption[]; version?: number };
-    result: PickerAnswer;
-  };
-  /** 分块读取本轮暂存附件；句柄失效时抛 `ATTACHMENT_EXPIRED`。 */
+
+  // 工作流附件（仅进程侧; 句柄绑定本轮与声明该能力的工作流）
   'host.workflows.readAttachment': {
     params: { attachmentId: string; turnId: string; offset?: number; maxBytes?: number };
     result: WorkflowAttachmentChunk;
-  };
-  'host.workspaces.set': {
-    params: WorkspaceSetParams;
-    result: { ok: boolean; count: number };
-  };
-  'host.workspaces.upsert': {
-    params: WorkspaceSetParams;
-    result: { ok: boolean; count: number };
-  };
-  'host.workspaces.remove': {
-    params: { backendId: string; workspaceIds: string[] };
-    result: { ok: boolean; count: number };
-  };
-  /** 上游外部会话方法名，与 `host.sessionSource.*` 同义（保留别名以兼容按上游文档写的插件）。 */
-  'host.sessions.upsert': {
-    params: { sourceId: string; sessions: SessionSourceSession[] };
-    result: OkResult;
-  };
-  'host.sessions.replaceAll': {
-    params: { sourceId: string; sessions: SessionSourceSession[] };
-    result: OkResult;
-  };
-  'host.sessions.remove': {
-    params: { sourceId: string; sessionIds: string[] };
-    result: OkResult;
-  };
-  'host.sessions.setLoading': {
-    params: { sourceId: string; loading: boolean };
-    result: OkResult;
-  };
-  'host.sessions.setError': {
-    params: { sourceId: string; error?: string | null };
-    result: OkResult;
-  };
-  'host.sessions.setThinking': {
-    params: { sourceId: string; sessionId: string; visible: boolean; text?: string };
-    result: OkResult;
-  };
-  /** 在会话里插问答卡（与模型侧同一套 UI）；超时/忽略/撤回都按 status 返回，不 reject。 */
-  'host.sessions.requestQuestion': {
-    params: PluginQuestionRequestParams;
-    result: PluginQuestionResult | PluginQuestionReplayResult;
-  };
-  'host.sessions.cancelQuestion': {
-    params: PluginQuestionCancelParams;
-    result: PluginQuestionCancelResult;
-  };
-
-  // 插件会话源（需清单声明 contributes.sessionSources）
-  'host.sessionSource.setSessions': {
-    params: { sourceId: string; sessions: SessionSourceSession[] };
-    result: OkResult;
-  };
-  'host.sessionSource.setMessages': {
-    params: {sourceId: string; sessionId: string; page: SessionSourcePage; revision?: number};
-    result: OkResult;
-  };
-  'host.sessionSource.pushEvent': {
-    params: SessionSourceEvent;
-    result: OkResult;
-  };
-  'host.sessionSource.setLoading': {
-    params: { sourceId: string; loading: boolean };
-    result: OkResult;
-  };
-  'host.sessionSource.setError': {
-    params: { sourceId: string; error?: string | null };
-    result: OkResult;
-  };
-  /** 设置当前插件会话的思考气泡；visible=false 时关闭。 */
-  'host.sessionSource.setThinking': {
-    params: { sourceId: string; sessionId: string; visible: boolean; text?: string };
-    result: OkResult;
   };
 
   // 模型句柄（需清单声明 contributes.modelAccess）
@@ -1206,47 +1571,10 @@ export interface HostMethodMap {
   'host.clipboard.read': { params: NoParams; result: { text: string } };
   'host.clipboard.write': { params: { text: string }; result: OkResult };
   'host.share.text': { params: { text: string; title?: string }; result: OkResult };
-  'host.share.image': { params: { path: string; title?: string }; result: OkResult };
-  'host.share.file': { params: { path: string; title?: string }; result: OkResult };
   'host.ui.openUrl': { params: { url: string }; result: OkResult };
-
-  /**
-   * 打开受控登录 WebView 完成第三方网页登录，回传登录后的 URL 与 Cookie。
-   *
-   * 兼容两套参数风格（**至少提供 `url` 或 `loginUrl` 之一**，宿主对两者都缺失抛 `PARAM_INVALID`）：
-   * - `url` + `cookieUrls`：Nox / 主进程风格，取 `cookieUrls[0]` 的 host 作为登录完成目标域；
-   *   `title` / `finishText` / `accentColor` / `showClose` 在本宿主被忽略，无需传；
-   * - `loginUrl` + `targetDomain`（可选 `cookieName`、`timeoutMs`）：AiVerse / 配置页风格。
-   * 用户取消时宿主 reject 并带 `LOGIN_CANCELED` 错误码。
-   */
-  'host.webview.login': {
-    params: {
-      /** 登录页地址；与 `loginUrl` 二选一（Nox 风格）。 */
-      url?: string;
-      /** 登录完成的目标域列表，取首个 host（Nox 风格）。 */
-      cookieUrls?: string[];
-      /** 登录页地址；与 `url` 二选一（配置页风格）。 */
-      loginUrl?: string;
-      /** 登录完成的目标域（配置页风格）。 */
-      targetDomain?: string;
-      /** 登录完成后需读取的 Cookie 名（配置页风格）。 */
-      cookieName?: string;
-      /** 超时毫秒，默认 300000，范围 10000–600000（配置页风格）。 */
-      timeoutMs?: number;
-    };
-    result: {
-      url: string;
-      finalUrl: string;
-      cookies: JsonObject;
-    };
-  };
 
   // 日志
   'host.log': {
-    params: { level: LogLevel; message: string; tag?: string };
-    result: OkResult;
-  };
-  'host.log.write': {
     params: { level: LogLevel; message: string; tag?: string };
     result: OkResult;
   };
@@ -1285,6 +1613,132 @@ export interface HostMethodMap {
   'host.ports.forward': { params: PortForwardOptions; result: PortForwardInfo };
   'host.ports.close': { params: { id: string }; result: { closed: boolean } };
   'host.ports.list': { params: NoParams; result: PortForwardInfo[] };
+
+  // 工作区（执行后端）
+  'host.workspaces.upsert': {
+    params: { backendId: string; workspaces: WorkspaceItem[] };
+    result: OkResult;
+  };
+  'host.workspaces.remove': {
+    params: { backendId: string; workspaceIds: string[] };
+    result: OkResult;
+  };
+  'host.workspaces.set': {
+    params: { backendId: string; workspaces: WorkspaceItem[] };
+    result: OkResult;
+  };
+
+  // 外部会话源
+  'host.sessions.upsert': {
+    params: { sourceId: string; sessions: ExternalSessionSummary[] };
+    result: OkResult;
+  };
+  'host.sessions.remove': {
+    params: { sourceId: string; sessionIds: string[] };
+    result: OkResult;
+  };
+  'host.sessions.replaceAll': {
+    params: { sourceId: string; sessions: ExternalSessionSummary[] };
+    result: OkResult;
+  };
+  'host.sessions.setLoading': {
+    params: { sourceId: string; loading: boolean };
+    result: OkResult;
+  };
+  'host.sessions.setError': {
+    params: { sourceId: string; error?: string | null };
+    result: OkResult;
+  };
+  'host.sessions.setThinking': {
+    params: { sourceId: string; sessionId: string; visible: boolean; text?: string };
+    result: OkResult;
+  };
+  // 外部会话原生问答（仅进程侧）
+  'host.sessions.requestQuestion': {
+    params: ExternalSessionQuestionRequestParams;
+    result: ExternalSessionQuestionResult | ExternalSessionQuestionReplayResult;
+  };
+  'host.sessions.cancelQuestion': {
+    params: ExternalSessionQuestionCancelParams;
+    result: ExternalSessionQuestionCancelResult;
+  };
+
+  // AiVerse 专有宿主接口
+  'host.ssh.list': {
+    params: NoParams;
+    result: { servers: Array<{ id: string; name: string }> };
+  };
+  'host.ssh.exec': {
+    params: { serverId: string; command: string; timeout?: number };
+    result: BashResult;
+  };
+  'host.chat.setModel': {
+    params: { sessionId: string; providerId: string; model: string };
+    result: ChatSessionResult;
+  };
+  'host.askUser.pick': {
+    params: { sessionId: string; title?: string; options: PickerOption[]; version?: number };
+    result: PickerAnswer;
+  };
+  /** 分块读取本轮暂存附件；句柄失效时抛 `ATTACHMENT_EXPIRED`。 */
+  'host.sessionSource.setSessions': {
+    params: { sourceId: string; sessions: SessionSourceSession[] };
+    result: OkResult;
+  };
+  'host.sessionSource.setMessages': {
+    params: {sourceId: string; sessionId: string; page: SessionSourcePage; revision?: number};
+    result: OkResult;
+  };
+  'host.sessionSource.pushEvent': {
+    params: SessionSourceEvent;
+    result: OkResult;
+  };
+  'host.sessionSource.setLoading': {
+    params: { sourceId: string; loading: boolean };
+    result: OkResult;
+  };
+  'host.sessionSource.setError': {
+    params: { sourceId: string; error?: string | null };
+    result: OkResult;
+  };
+  /** 设置当前插件会话的思考气泡；visible=false 时关闭。 */
+  'host.sessionSource.setThinking': {
+    params: { sourceId: string; sessionId: string; visible: boolean; text?: string };
+    result: OkResult;
+  };
+
+  // 模型句柄（需清单声明 contributes.modelAccess）
+  'host.share.image': { params: { path: string; title?: string }; result: OkResult };
+  'host.share.file': { params: { path: string; title?: string }; result: OkResult };
+  'host.webview.login': {
+    params: {
+      /** 登录页地址；与 `loginUrl` 二选一（Nox 风格）。 */
+      url?: string;
+      /** 登录完成的目标域列表，取首个 host（Nox 风格）。 */
+      cookieUrls?: string[];
+      /** 登录页地址；与 `url` 二选一（配置页风格）。 */
+      loginUrl?: string;
+      /** 登录完成的目标域（配置页风格）。 */
+      targetDomain?: string;
+      /** 登录完成后需读取的 Cookie 名（配置页风格）。 */
+      cookieName?: string;
+      /** 超时毫秒，默认 300000，范围 10000–600000（配置页风格）。 */
+      timeoutMs?: number;
+    };
+    result: {
+      url: string;
+      finalUrl: string;
+      cookies: JsonObject;
+    };
+  };
+
+  // 日志
+  'host.log.write': {
+    params: { level: LogLevel; message: string; tag?: string };
+    result: OkResult;
+  };
+
+  // 私有加密键值存储；值上限 64 KiB
 }
 
 /**

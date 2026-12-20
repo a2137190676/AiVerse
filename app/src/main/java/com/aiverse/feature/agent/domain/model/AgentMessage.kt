@@ -51,6 +51,17 @@ data class AgentImage(
     val path: String = ""
 )
 
+/** 一轮用户输入携带的普通附件（图片或文档），供插件工作流读取。 */
+@Serializable
+data class AgentFileAttachment(
+    val fileName: String,
+    val containerPath: String,
+    val localPath: String = "",
+    val mimeType: String,
+    val sizeBytes: Long = 0,
+    val isImage: Boolean = false
+)
+
 const val CONTEXT_COMPACTION_MARKER = "What did we do so far?"
 const val CONTEXT_SUMMARY_LEGACY_PREFIX = "【系统提示：早期的对话已被压缩，以下是之前的核心状态摘要】"
 
@@ -68,6 +79,11 @@ data class AgentContext(
     val language: String?,
     val history: List<AgentMessage> = emptyList(),
     val inputImages: List<AgentImage> = emptyList(),
+    /** 本轮用户输入的普通文件附件（图片或文档）。 */
+    val inputAttachments: List<AgentFileAttachment> = emptyList(),
+    /** 当前会话绑定的供应商 ID / 模型名。 */
+    val providerId: String? = null,
+    val model: String? = null,
     /** 当前会话 id：用于把本轮所有 AI 请求/响应落到该会话的日志文件（[com.aiverse.core.util.AILogger]）。 */
     val sessionId: String? = null,
     val inputMessageId: String = java.util.UUID.randomUUID().toString(),

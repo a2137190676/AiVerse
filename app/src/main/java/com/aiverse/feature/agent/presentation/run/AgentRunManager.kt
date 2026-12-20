@@ -19,6 +19,7 @@ import com.aiverse.feature.agent.domain.container.LinuxContainerEngine
 import com.aiverse.feature.agent.data.local.dao.RoleDao
 import com.aiverse.feature.agent.domain.model.Role
 import com.aiverse.feature.agent.domain.model.AgentContext
+import com.aiverse.feature.agent.domain.model.AgentFileAttachment
 import com.aiverse.feature.agent.domain.model.AgentImage
 import com.aiverse.feature.agent.domain.model.AgentMode
 import com.aiverse.feature.agent.domain.model.GoalStatus
@@ -1354,6 +1355,18 @@ class AgentRunManager @Inject constructor(
                 language = currentFile?.let { detectLanguage(it) },
                 history = history,
                 inputImages = inputImages,
+                inputAttachments = inputAttachments.map {
+                    AgentFileAttachment(
+                        fileName = it.fileName,
+                        containerPath = it.containerPath,
+                        localPath = it.localPath,
+                        mimeType = it.mimeType,
+                        sizeBytes = it.sizeBytes,
+                        isImage = it.isImage
+                    )
+                },
+                providerId = sessionDomain?.providerId,
+                model = sessionDomain?.model,
                 sessionId = sessionId,
                 inputMessageId = userMsgId,
                 lastInputTokens = sessionEntity?.lastInputTokens ?: 0,

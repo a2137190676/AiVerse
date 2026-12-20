@@ -77,7 +77,8 @@ class CodeEditorViewModel @Inject constructor(
     private val fileAccess: FileAccessProvider,
     private val editorSettings: EditorSettingsRepository,
     private val versions: FileVersionRegistry,
-    private val containerEngine: LinuxContainerEngine
+    private val containerEngine: LinuxContainerEngine,
+    val editSessionRegistry: EditorEditSessionRegistry
 ) : ViewModel() {
 
     /** 当前文档的语言服务会话句柄：语言对象随时读它，会话异步到达也能生效。 */

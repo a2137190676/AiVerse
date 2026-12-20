@@ -1,6 +1,7 @@
 package com.aiverse.feature.plugins.runtime
 
 import com.aiverse.feature.agent.domain.model.AgentContext
+import com.aiverse.feature.agent.domain.model.AgentMessage
 import com.aiverse.feature.agent.domain.model.AgentMode
 import com.aiverse.feature.agent.domain.provider.RetryErrorInfo
 import com.aiverse.feature.agent.domain.provider.RetryErrorKind
@@ -61,21 +62,7 @@ class PluginAgentWorkflowAdapter(
         val sessionKey = "session:${context.sessionId.orEmpty()}"
         val streamState = TurnStreamState(context.sessionId)
         var terminalEmitting = false
-        val materials = buildList {
-            context.inputImages.forEachIndexed { index, image ->
-                val localPath = image.path.takeIf { it.isNotBlank() && java.io.File(it).isFile }
-                val inline = image.base64Data.takeIf { it.isNotBlank() }
-                if (localPath != null || inline != null) {
-                    add(PluginWorkflowAttachmentRegistry.Material(
-                        fileName = image.path.substringAfterLast('/').takeIf { it.isNotBlank() } ?: "image-${index + 1}",
-                        mimeType = image.mimeType,
-                        localPath = localPath,
-                        inlineBase64 = inline?.takeIf { localPath == null },
-                        isImage = true
-                    ))
-                }
-            }
-        }
+        val materials = buildAttachmentMaterials(context)
         var attachmentRunOpen = false
         val hookSessionId = context.sessionId
         val hookRunId = UUID.randomUUID().toString()
@@ -108,9 +95,13 @@ class PluginAgentWorkflowAdapter(
                 put("userRequest", userRequest)
                 put("mode", context.mode.name.lowercase())
                 put("workspacePath", context.projectRoot)
+                context.providerId?.takeIf { it.isNotBlank() }?.let { put("providerId", it) }
+                context.model?.takeIf { it.isNotBlank() }?.let { put("model", it) }
+                context.reasoningEffort?.takeIf { it.isNotBlank() }?.let { put("reasoningEffort", it) }
                 context.workflowState?.takeIf { it.isNotBlank() }?.let {
                     put("workflowState", encodeWorkflowStateElement(it))
                 }
+                put("recentMessages", buildRecentMessages(context.history))
                 if (descriptors.isNotEmpty()) {
                     put("attachments", buildJsonArray {
                         descriptors.forEach { d ->
@@ -125,49 +116,70 @@ class PluginAgentWorkflowAdapter(
                     tools.forEach { tool -> add(JsonPrimitive(tool.name)) }
                 })
             }
-            val collected = kotlinx.coroutines.channels.Channel<JsonObject>(kotlinx.coroutines.channels.Channel.UNLIMITED)
-            val unsubscribe = workflowEventBus.subscribe(pluginId, turnId) { collected.trySend(it) }
-            try {
-                val request = async(Dispatchers.IO) { runCatching { invokeWorkflow(definition.handlers.startTurn, args) } }
-                var finished = false
-                while (!finished && !request.isCompleted) {
+            suspend fun runViaEventBus() {
+                val collected = kotlinx.coroutines.channels.Channel<JsonObject>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+                val unsubscribe = workflowEventBus.subscribe(pluginId, turnId) { collected.trySend(it) }
+                try {
+                    val request = async(Dispatchers.IO) { runCatching { invokeWorkflow(definition.handlers.startTurn, args) } }
+                    var finished = false
+                    while (!finished && !request.isCompleted) {
+                        while (true) {
+                            val ev = collected.tryReceive().getOrNull() ?: break
+                            if (emitMappedEvent(ev, streamState) { forward(it) }) { terminalEmitting = true; finished = true }
+                        }
+                        if (!finished) kotlinx.coroutines.delay(20)
+                    }
                     while (true) {
                         val ev = collected.tryReceive().getOrNull() ?: break
                         if (emitMappedEvent(ev, streamState) { forward(it) }) { terminalEmitting = true; finished = true }
                     }
-                    if (!finished) kotlinx.coroutines.delay(20)
-                }
-                while (true) {
-                    val ev = collected.tryReceive().getOrNull() ?: break
-                    if (emitMappedEvent(ev, streamState) { forward(it) }) { terminalEmitting = true; finished = true }
-                }
-                val result = request.await()
-                result.onFailure { error ->
-                    if (!terminalEmitting) forward(AgentEvent.Failed(error.message ?: "Plugin workflow failed", "PLUGIN_WORKFLOW_FAILED"))
-                    terminalEmitting = true
-                }
-                result.onSuccess { obj ->
-                    val events = obj["events"] as? JsonArray
-                    if (events != null) {
-                        events.forEach { el -> (el as? JsonObject)?.let { ev ->
-                            if (emitMappedEvent(ev, streamState) { forward(it) }) terminalEmitting = true
-                        } }
-                    } else if (obj.isNotEmpty() && !terminalEmitting) {
-                        if (emitMappedEvent(obj, streamState) { forward(it) }) terminalEmitting = true
-                        else {
-                            val content = (obj["content"] as? JsonPrimitive)?.contentOrNull
-                                ?: (obj["text"] as? JsonPrimitive)?.contentOrNull
-                            if (!content.isNullOrEmpty()) forward(AgentEvent.AssistantText(content = content))
-                        }
+                    val result = request.await()
+                    result.onFailure { error ->
+                        if (!terminalEmitting) forward(AgentEvent.Failed(error.message ?: "Plugin workflow failed", "PLUGIN_WORKFLOW_FAILED"))
+                        terminalEmitting = true
                     }
-                    if (obj.containsKey("workflowState") && streamState.sessionId != null) {
-                        persistWorkflowState(obj["workflowState"]) { forward(it) }
+                    result.onSuccess { obj ->
+                        val events = obj["events"] as? JsonArray
+                        if (events != null) {
+                            events.forEach { el -> (el as? JsonObject)?.let { ev ->
+                                if (emitMappedEvent(ev, streamState) { forward(it) }) terminalEmitting = true
+                            } }
+                        } else if (obj.isNotEmpty() && !terminalEmitting) {
+                            if (emitMappedEvent(obj, streamState) { forward(it) }) terminalEmitting = true
+                            else {
+                                val content = (obj["content"] as? JsonPrimitive)?.contentOrNull
+                                    ?: (obj["text"] as? JsonPrimitive)?.contentOrNull
+                                if (!content.isNullOrEmpty()) forward(AgentEvent.AssistantText(content = content))
+                            }
+                        }
+                        if (obj.containsKey("workflowState") && streamState.sessionId != null) {
+                            persistWorkflowState(obj["workflowState"]) { forward(it) }
+                        }
+                        if (!terminalEmitting) { forward(AgentEvent.Completed); terminalEmitting = true }
                     }
                     if (!terminalEmitting) { forward(AgentEvent.Completed); terminalEmitting = true }
+                } finally {
+                    unsubscribe()
+                }
+            }
+            try {
+                runtimeManager.openWorkflowStream(
+                    pluginId = pluginId,
+                    version = definition.pluginVersion,
+                    runtime = definition.runtime,
+                    handler = definition.handlers.startTurn,
+                    args = args
+                ).collect { chunk ->
+                    val eventObj = extractChunkEvent(chunk) ?: return@collect
+                    if (emitMappedEvent(eventObj, streamState) { forward(it) }) terminalEmitting = true
                 }
                 if (!terminalEmitting) { forward(AgentEvent.Completed); terminalEmitting = true }
-            } finally {
-                unsubscribe()
+            } catch (e: PluginProcessException) {
+                if (e.code in STREAM_FALLBACK_CODES) {
+                    runViaEventBus()
+                } else {
+                    throw e
+                }
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             runStatus = "cancelled"
@@ -203,6 +215,112 @@ class PluginAgentWorkflowAdapter(
             }
         }
     }
+
+    private fun extractChunkEvent(chunk: BinaryStreamChunk): JsonObject? {
+        if (chunk.meta.containsKey("type")) return chunk.meta
+        val nested = chunk.meta["event"] as? JsonObject
+        if (nested != null) return nested
+        if (chunk.payload.isNotEmpty()) {
+            val text = chunk.payload.toString(Charsets.UTF_8)
+            return runCatching { JSON.parseToJsonElement(text) as? JsonObject }.getOrNull()
+        }
+        return null
+    }
+
+    private fun buildAttachmentMaterials(context: AgentContext): List<PluginWorkflowAttachmentRegistry.Material> {
+        val materials = context.inputAttachments.map { attachment ->
+            val local = attachment.localPath.takeIf { it.isNotBlank() }
+            val fallback = attachment.containerPath.takeIf { it.isNotBlank() }
+            PluginWorkflowAttachmentRegistry.Material(
+                fileName = attachment.fileName,
+                mimeType = attachment.mimeType,
+                localPath = local ?: fallback,
+                isImage = attachment.isImage
+            )
+        }.toMutableList()
+        val coveredPaths = context.inputAttachments
+            .flatMap { listOf(it.containerPath, it.localPath) }
+            .filter { it.isNotBlank() }
+            .toMutableSet()
+        val coveredInline = HashSet<String>()
+        context.inputImages.forEachIndexed { index, image ->
+            val path = image.path.trim()
+            if (path.isNotEmpty() && path in coveredPaths) return@forEachIndexed
+            if (path.isNotEmpty() && !coveredPaths.add(path)) return@forEachIndexed
+            val inline = image.base64Data.takeIf { it.isNotBlank() }
+            if (inline != null && !coveredInline.add(inline)) return@forEachIndexed
+            val localPath = path.takeIf { it.isNotBlank() && java.io.File(it).isFile }
+            if (localPath == null && inline == null) return@forEachIndexed
+            val name = path.substringAfterLast('/').takeIf { it.isNotBlank() }
+                ?: "image-${index + 1}.${imageExtension(image.mimeType)}"
+            materials += PluginWorkflowAttachmentRegistry.Material(
+                fileName = name,
+                mimeType = image.mimeType,
+                localPath = localPath,
+                inlineBase64 = inline?.takeIf { localPath == null },
+                isImage = true
+            )
+        }
+        return materials
+    }
+
+    private fun imageExtension(mimeType: String): String = when (mimeType.trim().lowercase(Locale.ROOT)) {
+        "image/png" -> "png"
+        "image/webp" -> "webp"
+        "image/gif" -> "gif"
+        else -> "jpg"
+    }
+
+    private fun buildRecentMessages(history: List<AgentMessage>): JsonArray {
+        val trimmed = if (history.size > MAX_RECENT_MESSAGES) history.takeLast(MAX_RECENT_MESSAGES) else history
+        return buildJsonArray {
+            for (msg in trimmed) {
+                when (msg) {
+                    is AgentMessage.UserMessage -> add(buildJsonObject {
+                        put("id", msg.id)
+                        put("role", "user")
+                        put("content", truncateText(msg.content, MAX_HISTORY_TEXT_CHARS))
+                    })
+                    is AgentMessage.AssistantMessage -> add(buildJsonObject {
+                        put("id", msg.id)
+                        put("role", "assistant")
+                        put("content", truncateText(msg.content, MAX_HISTORY_TEXT_CHARS))
+                        if (msg.reasoning.isNotBlank()) {
+                            put("reasoning", truncateText(msg.reasoning, MAX_HISTORY_TEXT_CHARS))
+                        }
+                        if (msg.toolCalls.isNotEmpty()) {
+                            put("toolCalls", buildJsonArray {
+                                for (tc in msg.toolCalls) {
+                                    add(buildJsonObject {
+                                        put("id", tc.id)
+                                        put("name", tc.name)
+                                        val argsJson = JsonObject(tc.arguments)
+                                        val serialized = argsJson.toString()
+                                        if (serialized.length > MAX_TOOL_ARGS_CHARS) {
+                                            put("arguments", serialized.take(MAX_TOOL_ARGS_CHARS))
+                                            put("argumentsTruncated", true)
+                                        } else {
+                                            put("arguments", argsJson)
+                                        }
+                                    })
+                                }
+                            })
+                        }
+                    })
+                    is AgentMessage.ToolResultMessage -> add(buildJsonObject {
+                        put("id", msg.messageId)
+                        put("role", "tool")
+                        put("toolName", msg.toolName)
+                        put("toolCallId", msg.id)
+                        put("content", truncateText(msg.modelResult ?: msg.result, MAX_HISTORY_TEXT_CHARS))
+                    })
+                }
+            }
+        }
+    }
+
+    private fun truncateText(text: String, maxChars: Int): String =
+        if (text.length <= maxChars) text else text.take(maxChars)
 
     private suspend fun persistWorkflowState(raw: JsonElement?, emit: suspend (AgentEvent) -> Unit) {
         val serialized = when (raw) {
@@ -463,4 +581,16 @@ class PluginAgentWorkflowAdapter(
 
     override suspend fun generateCommitMessage(diff: String): String? = null
     override suspend fun optimizeInput(sessionId: String, text: String, onDelta: suspend (String) -> Unit): OptimizeResult = OptimizeResult.NoChange
+    private companion object {
+        const val MAX_RECENT_MESSAGES = 20
+        const val MAX_HISTORY_TEXT_CHARS = 4_000
+        const val MAX_TOOL_ARGS_CHARS = 4_000
+        val STREAM_FALLBACK_CODES = setOf(
+            "PLUGIN_IPC_UNAVAILABLE",
+            "PLUGIN_IPC_NOT_CONNECTED",
+            "PLUGIN_IPC_CLOSED"
+        )
+        val JSON = Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = false }
+    }
+
 }

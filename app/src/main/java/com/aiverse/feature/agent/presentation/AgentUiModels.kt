@@ -224,7 +224,9 @@ data class AgentUIMessage(
     /** 本消息对应模型调用的首内容块耗时；null 表示无可靠采样（历史旧数据或纯工具轮）。 */
     val ttfbMillis: Int? = null,
     /** 首内容块到调用结束的生成时长；与 [outputTokens] 一起算均速，null 表示无采样。 */
-    val generationMillis: Int? = null
+    val generationMillis: Int? = null,
+    /** 插件 chat.message.display 转换后的展示正文；仅覆盖气泡展示，不写回消息原文。 */
+    val displayContent: String? = null
 )
 
 @Immutable

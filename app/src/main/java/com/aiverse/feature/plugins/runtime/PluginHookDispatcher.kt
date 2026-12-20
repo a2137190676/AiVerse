@@ -22,6 +22,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withContext
@@ -61,7 +62,8 @@ data class HookHealth(
 class PluginHookDispatcher @Inject constructor(
     private val pluginManager: PluginManager,
     private val runtime: PluginRuntimeManager,
-    private val appForegroundMonitor: AppForegroundMonitor
+    private val appForegroundMonitor: AppForegroundMonitor,
+    private val observationBus: PluginObservationBus
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -72,6 +74,18 @@ class PluginHookDispatcher @Inject constructor(
     private var hookSnapshot: HookSnapshot? = null
 
     private val circuits = ConcurrentHashMap<String, CircuitState>()
+
+    init {
+        scope.launch {
+            appForegroundMonitor.isForeground.drop(1).collect { foreground ->
+                val payload = buildJsonObject { put("isForeground", foreground) }
+                dispatch(PluginHookEvents.APP_FOREGROUND_CHANGED, payload)
+            }
+        }
+        scope.launch {
+            observationBus.events.collect { (event, payload) -> dispatch(event, payload) }
+        }
+    }
 
     private val _hookHealth = MutableStateFlow<Map<String, HookHealth>>(emptyMap())
 
@@ -875,6 +889,39 @@ class PluginHookDispatcher @Inject constructor(
         var probeInFlight = false
     }
 
+    /** 派发任意只读观察事件（异步，不阻塞主流程）。 */
+    fun dispatchObserve(event: String, payload: JsonObject) {
+        dispatch(event, payload)
+    }
+
+    /**
+     * 仅转换本机原生聊天的助手展示文本，不写回消息、上下文或数据库。
+     * 每个声明 `chat.message.display` 的生效插件只收到原文；仅允许替换本插件命名空间占位符。
+     */
+    suspend fun transformChatMessageDisplay(sessionId: String, messageId: String, text: String): String? {
+        if (text.isBlank() || text.length > PluginHookTransform.MAX_CHAT_DISPLAY_CHARS) return null
+        val targets = hooksFor(PluginHookEvents.CHAT_MESSAGE_DISPLAY, PluginHookModes.TRANSFORM)
+        if (targets.isEmpty()) return null
+        var current = text
+        val deadline = System.currentTimeMillis() + CHAT_DISPLAY_TOTAL_TIMEOUT_MS
+        for ((version, hook) in targets) {
+            val remaining = deadline - System.currentTimeMillis()
+            if (remaining <= 0) break
+            if (!isActiveHook(hook, PluginHookModes.TRANSFORM)) continue
+            val payload = buildJsonObject {
+                put("sessionId", sessionId)
+                put("messageId", messageId)
+                put("text", text)
+            }
+            val result = invokeTransform(
+                version, hook, payload, remaining, CHAT_DISPLAY_HOOK_TIMEOUT_MS
+            ) ?: continue
+            val updated = PluginHookTransform.parseChatDisplay(result, hook.pluginId, current) ?: continue
+            current = updated
+        }
+        return current.takeIf { it != text }
+    }
+
     private fun dispatch(event: String, payload: JsonObject) {
         scope.launch {
             val targets = hooksFor(event, PluginHookModes.OBSERVE)
@@ -1008,6 +1055,8 @@ class PluginHookDispatcher @Inject constructor(
         )
 
         /** 代审核等的是人：给用户离开手机后回来的时间，但仍保留有界等待。 */
+        const val CHAT_DISPLAY_HOOK_TIMEOUT_MS = 2_000L
+        const val CHAT_DISPLAY_TOTAL_TIMEOUT_MS = 3_000L
         const val REVIEW_HOOK_TIMEOUT_MS = 5 * 60_000L
         const val REVIEW_TOTAL_TIMEOUT_MS = 5 * 60_000L
 
