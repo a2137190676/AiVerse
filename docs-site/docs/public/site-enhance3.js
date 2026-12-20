@@ -247,161 +247,233 @@
   }
   function goHome() { location.href = langHome(CUR); }
 
-  /* ---- 返回首页（本地化，修「英文页返回首页跳中文站」） ---- */
-  function addHome() {
-    var navs = document.querySelectorAll('.v-mobile-nav');
-    for (var i = 0; i < navs.length; i++) {
-      var nav = navs[i];
-      if (!nav || nav.querySelector('.v-mobile-home')) continue;
-      var a = document.createElement('a');
-      a.href = isEn ? '/en/' : '/';
-      a.className = 'v-mobile-home';
-      a.textContent = isEn ? '⌂ Home' : '⌂ 返回首页';
-      nav.insertBefore(a, nav.firstChild);
+/* ---- v3 移动端右上角菜单：图标 + 双语主副标签 + 底部语言切换 ----
+   * 结构：.v-mobile-menu > .v-mobile-mask + .v-mobile-panel >
+   *       .v-mobile-head(.v-mobile-brand > .v-mobile-logo + .v-mobile-brandtxt + button.v-mobile-close)
+   *       + nav.v-mobile-nav > a.v-m-route × N
+   *       + .v-mobile-foot > a.v-mobile-lang
+   * 样式全部在 docs/public/custom-app.css 的 v3.4 段；本处只负责 DOM 与交互。 */
+  var MIC = {
+    home: '<svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7"/><path d="M6 10v9.5h12V10"/><path d="M10 19.5v-5h4v5"/></svg>',
+    book: '<svg viewBox="0 0 24 24"><path d="M5 4.5A2 2 0 0 1 7 2.5h12v15H7a2 2 0 0 0-2 2z"/><path d="M5 19.5a2 2 0 0 0 2 2h12v-4"/></svg>',
+    terminal: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.6"/><path d="m7 9 3 3-3 3"/><path d="M13 15h4"/></svg>',
+    layers: '<svg viewBox="0 0 24 24"><path d="m12 3.5 8.5 4.5-8.5 4.5L3.5 8z"/><path d="m3.5 12.5 8.5 4.5 8.5-4.5"/><path d="m3.5 16.5 8.5 4.5 8.5-4.5"/></svg>',
+    download: '<svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="m7.5 11 4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg>',
+    file: '<svg viewBox="0 0 24 24"><path d="M6.5 3h7.5l4 4v14h-11.5z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg>',
+    shield: '<svg viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4.4 2.9 7.4 7 9 4.1-1.6 7-4.6 7-9V6z"/><path d="m9 12 2 2 4-4"/></svg>',
+    link: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.6 0l3-3a4 4 0 0 0-5.6-5.6l-1 1"/><path d="M14 10a4 4 0 0 0-5.6 0l-3 3a4 4 0 0 0 5.6 5.6l1-1"/></svg>',
+    globe: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><ellipse cx="12" cy="12" rx="4" ry="9"/></svg>',
+    chev: '<svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>',
+    close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    sun: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg>',
+    moon: '<svg viewBox="0 0 24 24"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>'
+  };
+  /* 已知路由 → [图标, 中文名, 英文名]；没命中的外链/其他页面走 link 图标、不显示副标 */
+  var ROUTE_META = [
+    { re: /^\/(en)?$/, ic: 'home', zh: '返回首页', en: 'Home' },
+    { re: /^\/(en\/)?guide\//, ic: 'book', zh: '使用手册', en: 'Guide' },
+    { re: /^\/(en\/)?advanced\//, ic: 'terminal', zh: '进阶教程', en: 'Advanced' },
+    { re: /^\/(en\/)?download$/, ic: 'download', zh: '下载', en: 'Download' },
+    { re: /^\/(en\/)?versions$/, ic: 'layers', zh: '全部版本', en: 'All releases' },
+    { re: /^\/(en\/)?terms$/, ic: 'file', zh: '用户协议', en: 'User Agreement' },
+    { re: /^\/(en\/)?privacy$/, ic: 'shield', zh: '隐私政策', en: 'Privacy' }
+  ];
+  function normHref(h) {
+    h = ('' + h).replace(/^https?:\/\/[^/]+/i, '').replace(/[?#].*$/, '').replace(/index\.html$/, '').replace(/\.html$/, '');
+    if (h.length > 1 && h.charAt(h.length - 1) === '/') h = h.slice(0, -1);
+    return h || '/';
+  }
+  function routeMeta(href) {
+    var h = normHref(href);
+    for (var i = 0; i < ROUTE_META.length; i++) if (ROUTE_META[i].re.test(h)) return ROUTE_META[i];
+    return null;
+  }
+  function isActiveRoute(href) {
+    var h = normHref(href), p = normHref(location.pathname);
+    if (h === '/') return p === '/';
+    if (h === '/en') return p === '/en';
+    return p === h || p.indexOf(h + '/') === 0;
+  }
+  function rowHtml(href, label) {
+    var meta = routeMeta(href);
+    var ic = meta ? meta.ic : 'link';
+    /* 双语副标：中文站主标签中文、副标英文；英文站反过来 */
+    var sub = meta ? (isEn ? meta.zh : meta.en) : '';
+    var ext = /^https?:/i.test(href);
+    return '<a class="v-m-route' + (isActiveRoute(href) ? ' is-active' : '') + '" href="' + esc(href) + '"' + (ext ? ' target="_blank" rel="noreferrer"' : '') + '>'
+      + '<span class="v-m-ic" aria-hidden="true">' + (MIC[ic] || MIC.link) + '</span>'
+      + '<span class="v-m-tx"><span class="v-m-main">' + esc(label) + '</span>' + (sub ? '<span class="v-m-sub">' + esc(sub) + '</span>' : '') + '</span>'
+      + '<span class="v-m-chev" aria-hidden="true">' + MIC.chev + '</span></a>';
+  }
+  function addHome() { /* v3：首页项由 fillMobileNav 统一生成；保留空函数仅为兼容 run() 的调用顺序 */ }
+
+  /* 重建抽屉里的导航列表（含首页项）。可重复调用：路由切换后刷新激活态 */
+  function fillMobileNav(menu) {
+    var mnav = menu.querySelector('.v-mobile-nav');
+    if (!mnav) return;
+    mnav.innerHTML = '';
+    var homeHref = isEn ? '/en/' : '/';
+    mnav.insertAdjacentHTML('beforeend', rowHtml(homeHref, isEn ? 'Home' : '返回首页'));
+    var seen = {};
+    seen[homeHref] = 1;
+    seen[normHref(homeHref)] = 1;
+    function add(href, text) {
+      if (!href || href === '#' || seen[href]) return;
+      seen[href] = 1;
+      mnav.insertAdjacentHTML('beforeend', rowHtml(href, text));
+    }
+    if (isEn) {
+      EN_NAV.forEach(function (n) { if (n && n.link) add(n.link, n.text); });
+      return;
+    }
+    var links = document.querySelectorAll('.VPNavBarMenu a[href]');
+    var count = 0;
+    for (var i = 0; i < links.length; i++) {
+      var a = links[i], h = a.getAttribute('href'), t = (a.textContent || '').trim();
+      if (!h || h === '#' || !t) continue;
+      add(h, t);
+      count++;
+    }
+    if (!count) {
+      add('/guide/quick-start', '使用手册');
+      add('/advanced/build-android-app', '进阶教程');
+      add('/download', '下载');
+      add('/terms', '用户协议');
+      add('/privacy', '隐私政策');
     }
   }
 
-  /* ---- 中英文切换（菜单底部） ---- */
+  /* 同步抽屉里「深色模式」行的开关/图标/文字状态 */
+  function syncThemeRow(btn) {
+    if (!btn) btn = document.querySelector('.v-mobile-theme');
+    if (!btn) return;
+    var dark = document.documentElement.classList.contains('dark');
+    btn.setAttribute('aria-pressed', dark ? 'true' : 'false');
+    var ic = btn.querySelector('.v-m-ic');
+    if (ic) ic.innerHTML = dark ? MIC.sun : MIC.moon;
+    var main = btn.querySelector('.v-m-main');
+    if (main) main.textContent = isEn ? 'Dark mode' : '深色模式';
+  }
+
+  /* 底部两行：深色模式开关 + 语言切换（整行可点，语言仍走 goTarget 中英同路径映射）
+     手机端 VitePress 自带的 VPNavScreen 被我们拦掉了，所以把外观开关收进抽屉，避免手机上没有切暗色的入口 */
   function addLangSwitch() {
-    var navs = document.querySelectorAll('.v-mobile-nav');
-    for (var i = 0; i < navs.length; i++) {
-      var nav = navs[i];
-      if (!nav || nav.querySelector('.v-mobile-lang')) continue;
-      var a = document.createElement('a');
-      a.href = '#';
-      a.className = 'v-mobile-lang';
-      a.setAttribute('role', 'button');
-      a.setAttribute('aria-label', isEn ? 'Switch to Simplified Chinese' : '切换到 English');
-      a.innerHTML = '<span class="v-lang-badge">文</span><span>' + (isEn ? '简体中文' : 'English') + '</span>';
-      a.addEventListener('click', function (e) { e.preventDefault(); goTarget(TARGET); });
-      nav.appendChild(a); /* 菜单底部 */
+    var menu = document.querySelector('.v-mobile-menu');
+    if (!menu) return;
+    var foot = menu.querySelector('.v-mobile-foot');
+    if (!foot) {
+      var panel = menu.querySelector('.v-mobile-panel');
+      if (!panel) return;
+      foot = document.createElement('div');
+      foot.className = 'v-mobile-foot';
+      panel.appendChild(foot);
     }
+    if (!foot.querySelector('.v-mobile-theme')) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'v-mobile-theme';
+      btn.setAttribute('aria-label', isEn ? 'Toggle dark mode' : '切换深色模式');
+      btn.innerHTML = '<span class="v-m-ic" aria-hidden="true">' + MIC.moon + '</span>'
+        + '<span class="v-m-tx"><span class="v-m-main">' + (isEn ? 'Dark mode' : '深色模式') + '</span>'
+        + '<span class="v-m-sub">' + (isEn ? '浅色 / 深色外观' : 'Light / dark appearance') + '</span></span>'
+        + '<span class="v-m-switch" aria-hidden="true"><i></i></span>';
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        var dark = !document.documentElement.classList.contains('dark');
+        // 自己切 html.dark 并写入 VitePress 同款存储键（vitepress-theme-appearance），刷新后由 check-dark-mode 还原
+        document.documentElement.classList.toggle('dark', dark);
+        try { localStorage.setItem('vitepress-theme-appearance', dark ? 'dark' : 'light'); } catch (err) {}
+        // 再让 VitePress 自己的开关跟上（aria-checked 还停留在旧状态时才点它），保证它的内部状态/图标一致
+        var real = document.querySelector('.VPNavBarAppearance .VPSwitchAppearance');
+        if (real && ((real.getAttribute('aria-checked') === 'true') !== dark)) {
+          try { real.click(); } catch (err) {}
+        }
+        syncThemeRow(btn);
+        setTimeout(function () { syncThemeRow(btn); }, 80);
+      });
+      foot.appendChild(btn);
+      syncThemeRow(btn);
+      menu.__aivSyncTheme = function () { syncThemeRow(btn); };
+    }
+    if (foot.querySelector('.v-mobile-lang')) return;
+    var a = document.createElement('a');
+    a.href = '#';
+    a.className = 'v-mobile-lang';
+    a.setAttribute('role', 'button');
+    a.setAttribute('aria-label', isEn ? 'Switch to Simplified Chinese' : 'Switch to English');
+    a.innerHTML = '<span class="v-m-ic" aria-hidden="true">' + MIC.globe + '</span>'
+      + '<span class="v-m-tx"><span class="v-m-main">' + (isEn ? '简体中文' : 'English') + '</span>'
+      + '<span class="v-m-sub">' + (isEn ? '切换到简体中文' : 'Switch language · 切换语言') + '</span></span>'
+      + '<span class="v-m-chev" aria-hidden="true">' + MIC.chev + '</span>';
+    a.addEventListener('click', function (e) { e.preventDefault(); goTarget(TARGET); });
+    foot.appendChild(a);
   }
 
-  /* ---- 移动菜单统一修复 ---- */
+  /* 侧边栏外链箭头修复（抽屉样式已全部移入 custom-app.css，这里只留这两条） */
   function injectMenuCss() {
     if (document.getElementById('aiv-menu-fix')) return;
     var style = document.createElement('style');
     style.id = 'aiv-menu-fix';
     style.textContent = [
-      '.v-mobile-head{position:sticky;top:-8px;z-index:2;display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:0 4px 0 8px;margin:0 -4px 6px;background:var(--vp-c-bg,#fff);border-bottom:1px solid var(--vp-c-divider,#e2e2e3);font-size:13px;font-weight:650;letter-spacing:.04em;color:var(--vp-c-text-2,#777);}',
-      '.v-mobile-close{position:static!important;display:grid;place-items:center;width:36px;height:36px;border:1px solid var(--vp-c-divider,#ddd)!important;border-radius:10px!important;background:var(--vp-c-bg-alt,#f6f6f7)!important;font-size:23px!important;line-height:1!important;color:var(--vp-c-text-1,#333)!important;cursor:pointer;top:auto!important;right:auto!important;}',
-      '.v-mobile-nav a{display:flex;align-items:center;min-height:46px;padding:10px 12px;border-radius:9px;color:var(--vp-c-text-1,#333);text-decoration:none;font-size:15px;font-weight:550;}',
-      '.v-mobile-nav a:hover{background:var(--vp-c-brand-soft,rgba(10,60,255,.08));}',
-      '.v-mobile-nav .v-mobile-home{margin-bottom:5px;background:var(--vp-c-brand-soft,rgba(10,60,255,.08));color:var(--vp-c-brand-1,#49695d);font-weight:650;}',
-      /* 中英文切换：菜单底部，分隔线 + 居中 + 品牌色 */
-      '.v-mobile-nav .v-mobile-lang{margin-top:12px;border-top:1px solid var(--vp-c-divider,#e2e2e3);border-radius:0;padding:14px 12px 2px;justify-content:center;gap:8px;color:var(--vp-c-brand-1,#49695d);font-weight:650;}',
-      '.v-mobile-nav .v-lang-badge{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:5px;background:var(--vp-c-brand-1,#49695d);color:#fff;font-size:12px;font-weight:700;}',
-      /* 侧边栏外链箭头不换行：VitePress 默认给 .vp-external-link-icon::after 用 position:absolute（相对 <a> 定位），
-         会被 block 文本挤到下一行。改成 static + 内联，箭头跟文本同行；文本 nowrap 防折行。 */
       '.VPSidebar .VPLink .text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
       '.VPSidebar a.vp-external-link-icon::after{position:static;display:inline-block;margin-left:3px;vertical-align:middle;white-space:nowrap;}'
     ].join('\n');
     document.head.appendChild(style);
   }
 
-  /* 确保菜单存在（缺失时补建完整菜单） */
-  /* 重建移动抽屉的导航列表：英文页用 EN_NAV（含 Advanced），中文页读桌面 nav。可重复调用。 */
-  function fillMobileNav(menu) {
-    var mnav = menu.querySelector('.v-mobile-nav');
-    if (!mnav) return;
-    mnav.innerHTML = '';
-    if (isEn) {
-      EN_NAV.forEach(function (n) {
-        if (!n || !n.link) return;
-        var p = document.createElement('a');
-        p.href = n.link;
-        if (/^https?:/.test(n.link)) { p.target = '_blank'; p.rel = 'noreferrer'; }
-        p.textContent = n.text;
-        mnav.appendChild(p);
-      });
-      return;
-    }
-    var added = false;
-    document.querySelectorAll('.VPNavBarMenuLink[href]').forEach(function (a) {
-      var h = a.getAttribute('href');
-      if (!h || h === '#') return;
-      var p = document.createElement('a');
-      p.href = h;
-      p.textContent = (a.textContent || '').trim();
-      mnav.appendChild(p);
-      added = true;
-    });
-    if (!added) {
-      document.querySelectorAll('.VPNavBarMenu a[href]').forEach(function (a) {
-        var h = a.getAttribute('href');
-        if (!h || h === '#') return;
-        var p = document.createElement('a');
-        p.href = h;
-        p.textContent = (a.textContent || '').trim();
-        mnav.appendChild(p);
-      });
-    }
-  }
-
+  /* 建立抽屉外壳（只建一次）。打开由 wireHamburger 在捕获阶段负责，关闭走遮罩 / × / Esc / 点击导航项 */
   function ensureMenu() {
-    var ham = document.querySelector('.VPNavBarHamburger');
-    if (!ham) return null;
     var menu = document.querySelector('.v-mobile-menu');
-    if (!menu) {
-      menu = document.createElement('div');
-      menu.className = 'v-mobile-menu';
-      menu.innerHTML = '<div class="v-mobile-mask"></div><div class="v-mobile-panel">'
-        + '<div class="v-mobile-head"><span>' + (isEn ? 'Menu' : '导航菜单') + '</span><button class="v-mobile-close" type="button" aria-label="' + (isEn ? 'Close menu' : '关闭菜单') + '">&times;</button></div>'
-        + '<div class="v-mobile-nav"></div></div>';
-      document.body.appendChild(menu);
-      fillMobileNav(menu);
-      function closeMenu() { menu.classList.remove('open'); ham.setAttribute('aria-expanded', 'false'); }
-      ham.addEventListener('click', function (e) {
-        e.stopPropagation();
-        menu.classList.add('open');
-        ham.setAttribute('aria-expanded', 'true');
-      });
-      menu.querySelector('.v-mobile-mask').addEventListener('click', closeMenu);
-      menu.querySelector('.v-mobile-close').addEventListener('click', closeMenu);
-      /* 菜单内点击任意链接后自动关闭 */
-      menu.querySelector('.v-mobile-nav').addEventListener('click', function (e) {
-        var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
-        if (a) closeMenu();
-      });
-      /* 页面切换后也自动关闭 */
-      window.addEventListener('vp:page-change', closeMenu);
-    } else {
-      /* 菜单壳已存在（SPA 残留），仍刷新导航列表保证与当前语言/条目一致 */
-      fillMobileNav(menu);
+    if (menu) return menu;
+    menu = document.createElement('div');
+    menu.className = 'v-mobile-menu';
+    menu.setAttribute('role', 'dialog');
+    menu.setAttribute('aria-modal', 'true');
+    menu.setAttribute('aria-label', isEn ? 'Navigation menu' : '导航菜单');
+    menu.innerHTML = '<div class="v-mobile-mask"></div>'
+      + '<div class="v-mobile-panel">'
+      + '<div class="v-mobile-head"><div class="v-mobile-brand"><span class="v-mobile-logo" aria-hidden="true"></span>'
+      + '<span class="v-mobile-brandtxt"><b>AiVerse</b><small>' + (isEn ? 'NAVIGATION' : '导航菜单') + '</small></span></div>'
+      + '<button class="v-mobile-close" type="button" aria-label="' + (isEn ? 'Close menu' : '关闭菜单') + '">' + MIC.close + '</button></div>'
+      + '<nav class="v-mobile-nav" aria-label="' + (isEn ? 'Site' : '站点') + '"></nav>'
+      + '<div class="v-mobile-foot"></div></div>';
+    document.body.appendChild(menu);
+    fillMobileNav(menu);
+    addLangSwitch();
+
+    function closeMenu() {
+      if (!menu.classList.contains('open')) return;
+      menu.classList.remove('open');
+      var h = document.querySelector('.VPNavBarHamburger');
+      if (h) { h.setAttribute('aria-expanded', 'false'); h.classList.remove('active'); }
+      if (h && menu.contains(document.activeElement)) { try { h.focus({ preventScroll: true }); } catch (err) { h.focus(); } }
     }
+    menu.__aivClose = closeMenu;
+    menu.addEventListener('click', function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      if (t.closest('.v-mobile-mask') || t.closest('.v-mobile-close')) { e.preventDefault(); closeMenu(); return; }
+      if (t.closest('a.v-m-route')) closeMenu();
+    });
+    document.addEventListener('keydown', function (e) {
+      if ((e.key === 'Escape' || e.key === 'Esc') && menu.classList.contains('open')) { e.preventDefault(); closeMenu(); }
+    });
     return menu;
   }
 
-  /* 已有菜单但缺头栏 → 注入头栏（双语） */
-  function fixMenuHead() {
-    var menu = document.querySelector('.v-mobile-menu');
-    if (!menu) return;
-    var panel = menu.querySelector('.v-mobile-panel');
-    if (!panel) return;
-    var head = menu.querySelector('.v-mobile-head');
-    var nav = menu.querySelector('.v-mobile-nav');
-    var close = menu.querySelector('.v-mobile-close');
-    if (!head) {
-      head = document.createElement('div');
-      head.className = 'v-mobile-head';
-      var span = document.createElement('span');
-      span.textContent = isEn ? 'Menu' : '导航菜单';
-      head.appendChild(span);
-      if (close) {
-        close.setAttribute('aria-label', isEn ? 'Close menu' : '关闭菜单');
-        head.appendChild(close);
-      } else {
-        var c = document.createElement('button');
-        c.type = 'button';
-        c.className = 'v-mobile-close';
-        c.setAttribute('aria-label', isEn ? 'Close menu' : '关闭菜单');
-        c.innerHTML = '&times;';
-        c.addEventListener('click', function () { menu.classList.remove('open'); });
-        head.appendChild(c);
-      }
-      panel.insertBefore(head, nav || panel.firstChild);
+  /* SPA 路由切换（pushState / 返回）后刷新抽屉里的激活态，并保证抽屉是关闭的 */
+  function hookRoute() {
+    if (hookRoute.done) return;
+    hookRoute.done = true;
+    function refresh() {
+      var menu = document.querySelector('.v-mobile-menu');
+      if (!menu) return;
+      if (menu.classList.contains('open') && menu.__aivClose) menu.__aivClose();
+      fillMobileNav(menu);
     }
+    var push = history.pushState;
+    history.pushState = function () { var r = push.apply(this, arguments); setTimeout(refresh, 80); return r; };
+    window.addEventListener('popstate', function () { setTimeout(refresh, 80); });
   }
 
   /* hydrate 后重建英文侧边栏/导航 DOM（改 __VP_SITE_DATA__ 对已接管 DOM 无效，故直接重建） */
@@ -416,9 +488,8 @@
   function run() {
     injectMenuCss();
     ensureMenu();
-    fixMenuHead();
-    addHome();
     addLangSwitch();
+    hookRoute();
   }
 
   if (document.readyState === 'loading') {
@@ -474,8 +545,18 @@
       if (!ham) return;
       var menu = document.querySelector('.v-mobile-menu');
       if (!menu) return;
+      // 捕获阶段拦下：不让 VitePress 自己的 VPNavScreen 一起弹出来（两套遮罩叠一起）
+      e.preventDefault();
+      e.stopPropagation();
+      if (menu.classList.contains('open')) {
+        if (menu.__aivClose) menu.__aivClose(); else menu.classList.remove('open');
+        return;
+      }
       menu.classList.add('open');
       ham.setAttribute('aria-expanded', 'true');
+      if (menu.__aivSyncTheme) menu.__aivSyncTheme();
+      var c = menu.querySelector('.v-mobile-close');
+      if (c) setTimeout(function () { try { c.focus({ preventScroll: true }); } catch (err) { c.focus(); } }, 30);
     }, true);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireHamburger);
