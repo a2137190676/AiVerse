@@ -123,7 +123,6 @@ import com.aiverse.feature.agent.presentation.component.toolRunningLabelRes
 import com.aiverse.feature.agent.presentation.component.formatTokenCount
 import com.aiverse.feature.plugins.domain.session.PluginSessionAttachment
 import com.aiverse.feature.plugins.domain.session.PluginSessionGroup
-import com.aiverse.feature.plugins.domain.session.PluginSessionSummary
 import com.aiverse.feature.plugins.presentation.PluginSessionUiMapper
 import com.aiverse.feature.plugins.runtime.PluginEventBus
 import com.aiverse.feature.plugins.runtime.PluginProviderIds
@@ -557,13 +556,16 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
     internal fun AIAgentViewModel.setSessionMode(mode: AgentMode) {
         val pluginSession = _activePluginSession.value
         if (pluginSession != null) {
-            chatObservationEvents.modeChanged(
-                pluginSession.id,
-                "BUILD",
-                mode.name,
-                source = "user",
-                workspacePath = _currentWorkspace.value
-            )
+            val previousMode = currentSessionState.value?.mode ?: AgentMode.BUILD
+            viewModelScope.launch {
+                chatObservationEvents.modeChanged(
+                    pluginSession.id,
+                    previousMode.name,
+                    mode.name,
+                    source = "user",
+                    workspacePath = _currentWorkspace.value
+                )
+            }
             return
         }
         val sid = _currentSessionId.value ?: return

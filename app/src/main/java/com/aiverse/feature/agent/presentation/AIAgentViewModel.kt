@@ -1292,23 +1292,18 @@ class AIAgentViewModel @Inject constructor(
 
     // endregion
 
-    @Volatile
-    @Volatile
-    internal var observedApprovalId: String? = null
-    @Volatile
-
     val currentSessionMode: StateFlow<AgentMode> = currentSessionState.map { it?.mode ?: AgentMode.BUILD }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, AgentMode.BUILD)
 
     /** 可选 Agent 工作流（内置 + 已启用插件注册的 workflows）。 */
     val workflows: StateFlow<List<com.aiverse.feature.agent.domain.workflow.WorkflowDescriptor>> = workflowRegistry.workflows
 
-    /** 当前本地会话绑定的工作流 id；null 表示内置工作流。 */
+    /** 当前会话绑定的工作流 id；null 表示内置工作流。 */
     val currentSessionWorkflowId: StateFlow<String?> = combine(
         currentSessionState,
         _activePluginSession
     ) { session, pluginSession -> pluginSession?.workflowId ?: session?.workflowId }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, AgentMode.BUILD)
 
     /** 当前会话的持续目标（goal）快照；null 表示未设定目标。 */
 
