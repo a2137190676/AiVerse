@@ -13,6 +13,7 @@ package com.aiverse.feature.agent.domain.permission
  *     · 命令替换 `$(...)`、反引号 `` `...` ``（双引号内仍生效，单引号内不生效）；
  *     · 子shell/分组括号 `(` `)`、进程替换 `<(` `>(`（均以裸 `(` 命中）；
  *     · 输出重定向到**绝对路径**（`> /...`、`>> /...`，含引号包裹的绝对路径）——可绕过 cwd 写到工作区外；
+ *       但 `/tmp/` 下不含 `..` 的目标是全局可写临时区，写入不构成越界，视为安全；
  *     · 未闭合的引号。
  *   相对重定向（落在 cwd=工作区内）视为安全。输入重定向 `<` 不触发（读取风险较低）。
  * - 匹配按**字面首 token**：`/usr/bin/node` 不会被 `node` 规则命中（宁可多问，不误放）。
@@ -31,6 +32,9 @@ object ShellCommandParser {
         val analyzable: Boolean,
         val blockers: List<String> = emptyList()
     )
+
+    /** 全局可写临时区前缀：重定向到这里不构成越界；目标含 `..` 时仍按绝对路径拦截。 */
+    private const val SCRATCH_REDIRECT_PREFIX = "/tmp/"
 
     private const val NONE = 0
     private const val SINGLE = 1
@@ -61,7 +65,12 @@ object ShellCommandParser {
             if (tokenStarted) {
                 val t = token.toString()
                 if (expectRedirectTarget) {
-                    if (t.startsWith("/")) block("输出重定向到绝对路径 $t")
+                    if (t.startsWith("/")) {
+                        // /tmp/ 下不含 `..` 目标是全局可写临时区，写入不构成越界
+                        if (!(t.startsWith(SCRATCH_REDIRECT_PREFIX) && ".." !in t.split('/'))) {
+                            block("输出重定向到绝对路径 $t")
+                        }
+                    }
                     expectRedirectTarget = false
                 }
                 current.add(t)
