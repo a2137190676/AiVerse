@@ -72,7 +72,7 @@ Entries marked with a version (e.g. "since 1.0.0") were introduced in that versi
 
 | Entry | Description |
 | --- | --- |
-| [Theme, wallpaper, language](https://www.aivapp.cn/en/guide/appearance) | Light/dark theme, preset colors, Dynamic color extraction, chat bubble styles, font size & UI scale, UI density, corner radius, input quick bar, custom wallpaper, theme pack import/export, multi-language |
+| [Theme, wallpaper, language](https://www.aivapp.cn/en/guide/appearance) | Light/dark theme, preset colors, Dynamic color extraction, plugin theme packs (whole set / per slot), chat bubble styles, font size & UI scale, UI density, corner radius, input quick bar, custom wallpaper, theme pack import/export, multi-language |
 
 ### System
 

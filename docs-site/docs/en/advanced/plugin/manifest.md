@@ -144,3 +144,43 @@ Every `id` inside an array is a local ID: regex `^[A-Za-z][A-Za-z0-9_-]{0,63}$`,
 `workflows` items take `id`, `title`, `description?`, `capabilities?` and required `handlers.startTurn` / `handlers.cancelTurn`. Capabilities: `streaming` (default true), `tools` (default true), `compaction`, `titleGeneration`, `attachments`; optional handlers are `compact` and `generateTitle`.
 
 > **Current support**: `workflow.invoke` is dispatched by `definePlugin()` and supports binary-IPC streaming events; `startTurn` receives ordinary attachments from the turn, provider/model information and recent conversation history. Attachment handles remain valid only for the current turn; reading them after `startTurn` returns throws `ATTACHMENT_EXPIRED`.
+
+### Theme packs
+
+Theme packs provide static appearance resources only and need no `runtime`. A pure-resource theme pack declares only `contributes.themes`; each item uses `{id, file}`, with a unique local `id` and `file` pointing to a `.json` relative to the ZIP root, up to 64 items.
+
+```json
+{
+  "contributes": {
+    "themes": [{"id": "paper", "file": "themes/paper.json"}]
+  }
+}
+```
+
+A minimal `themes/paper.json` that only overrides icon colors:
+
+```json
+{
+  "schemaVersion": 1,
+  "name": "Paper Garden",
+  "iconColors": {
+    "light": {"normal": "#44352D", "selected": "#9A5038"},
+    "dark": {"normal": "#F0E0D2", "selected": "#FFB59B"}
+  }
+}
+```
+
+A theme JSON is capped at 128 KiB and rejects unknown fields. `schemaVersion` must be the integer `1`, and `name` is a non-empty single-line name up to 80 characters. Provide at least one of the following appearance parts. Every color is an opaque `#RRGGBB` — no shorthand, alpha channel or color names.
+
+| Field | Format |
+| --- | --- |
+| `app` | Must provide both `light` and `dark`. Each seed has 10 color fields: `primary`, `secondary`, `tertiary`, `background`, `surface`, `surfaceVariant`, `onSurface`, `onSurfaceVariant`, `outline`, `outlineVariant`. `background` must match the mode (relative luminance at least 0.5 for light, below 0.5 for dark). |
+| `icons` | Up to 256 entries. Keys are dot-separated ASCII identifiers such as `chat.menu`; each segment starts with a lowercase letter followed by ASCII letters or digits, up to 80 characters. Each entry contains at least one of `file`, `lightColor` or `darkColor`. Only icons wired into the host are overridden; unknown keys are not shown. |
+| `iconColors` | Use `light` and `dark` to supply icon role colors. Roles are `normal`, `muted` and `selected`; declare as needed, but at least one color must be present. |
+| `terminal` | Provides `background`, `foreground`, `cursor` and `ansi`. `ansi` must contain 16 colors: the first 8 standard and the last 8 bright variants. |
+| `editor` | Provide at least one of `light` / `dark`. Each provides `background`, `foreground`, `comment`, `string`, `keyword`, `number`, `function`, `type`, `variable`, `constant`, `operator`, and optional `selection`. Light backgrounds need relative luminance at least 0.5 and dark below 0.5; a missing side falls back to the built-in editor preset. |
+| `background` | `file` points to a background image in the package; `opacity` is optional, defaults to `0.15`, and ranges from `0` to `0.2`. |
+
+Image `file` paths are also relative to the ZIP root, not the theme JSON's directory. Icons accept static PNG / WebP with transparency, up to 256 KiB and 256 px per edge; backgrounds accept static PNG / JPEG / WebP, up to 4 MiB, 8192 px per edge and 24 million total pixels. No extra thumbnail is required — the host generates it. Themes never load external URLs or run scripts or pages.
+
+Theme packs need no runtime SDK. TypeScript projects can import `ThemePluginManifest` and `ThemePackSpec` from `@jieapi/plugin-sdk` for type checking. Package and import one as a [pure-resource theme pack](/en/advanced/plugin/packaging#pure-resource-theme-pack); after enabling it, choose the whole theme or per-slot sources in Appearance settings.
