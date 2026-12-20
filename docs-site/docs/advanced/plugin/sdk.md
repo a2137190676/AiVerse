@@ -66,6 +66,13 @@ SDK 只做进程侧；页面侧类型通过 `@jieapi/plugin-sdk/page` 与 `@jiea
 | `external-api` | tools, configPage | 调用外部 API 的工具 |
 | `ssh-manager` | hooks, uiEntries, tools | `app.started` 连接服务器并暴露工具 |
 | `team-chat` | modelAccess, uiEntries | 用使用者供应商做群聊 |
+| `chat-display` | hooks | 在模型请求正文中脱敏手机号，界面还原（`chat.message.display`） |
+| `editor-actions` | uiEntries | 编辑器选区动作与整文件 JSON 格式化 |
+| `editor-completions` | completions | 纯资源补全词表（Kotlin） |
+| `language-demo` | languages | TextMate 语法高亮示例（`.demo`） |
+| `lsp-gopls` | languageServers | 注册 gopls 为 Go 语言服务器，支持一键安装 |
+| `lsp-intelephense` | languageServers | 注册 Intelephense 为 PHP 语言服务器 |
+| `theme-demo` | themes | 纯资源主题包：App 配色、图标、终端与背景 |
 
 ### 线上插件仓库：让 AI 照着现成压缩包写
 

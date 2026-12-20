@@ -65,6 +65,13 @@ The SDK covers the process side only; page-side types come from `@jieapi/plugin-
 | `external-api` | tools, configPage | tool calling an external API |
 | `ssh-manager` | hooks, uiEntries, tools | connects servers on `app.started` and exposes tools |
 | `team-chat` | modelAccess, uiEntries | group chat using the user's providers |
+| `chat-display` | hooks | masks phone numbers in model request bodies and restores them in chat display (`chat.message.display`) |
+| `editor-actions` | uiEntries | editor selection actions and whole-file JSON formatting |
+| `editor-completions` | completions | resource-only completion word list (Kotlin) |
+| `language-demo` | languages | TextMate syntax highlighting demo (`.demo`) |
+| `lsp-gopls` | languageServers | registers gopls as the Go language server with one-tap install |
+| `lsp-intelephense` | languageServers | registers Intelephense as the PHP language server |
+| `theme-demo` | themes | resource-only theme pack: app colors, icons, terminal and background |
 
 ### Online plugin repository: let the AI copy a ready-made package
 
