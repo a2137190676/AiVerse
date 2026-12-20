@@ -86,7 +86,7 @@ Colors, spacing, radii and fonts all come from `/__aicode/theme.css`, which the 
 
 Use `var(--aiverse-space-md)` and `var(--aiverse-radius-lg)` instead of hard-coded pixels so the page follows the app's theme and density; only write literal numbers where a fixed value is genuinely intended (like `gap: 12px` in the sample).
 
-### Page-only branches (8)
+### Page-only branches (11)
 
 | Call | Notes |
 | --- | --- |
@@ -98,6 +98,9 @@ Use `var(--aiverse-space-md)` and `var(--aiverse-radius-lg)` instead of hard-cod
 | `aicode.invoke(handler, args)` | calls a handler of the same plugin's process (`ui.invoke`); no cross-plugin calls |
 | `aicode.sheet.setHeight(height)` | only for `presentation: "sheet"` drawers: reports content height as a 0.1–1 fraction of screen height; values below 0.1 are clamped to 0.1; the host sizes the drawer to it, overflow scrolls inside the WebView |
 | `aicode.fs.watch(path, options?, handler)` | subscribes to file source changes; `options` may include `{ recursive: true, contextKey? }`, and `watch(path, handler)` is also supported; the promise resolves to an unsubscribe function and is cancelled automatically when the page closes |
+| `aicode.style.getTokens()` | Read this plugin's current runtime appearance override; `tokens` is an empty object when none was written |
+| `aicode.style.setTokens(tokens)` | Write an override — takes effect immediately and is persisted; an empty object is equivalent to clearing |
+| `aicode.style.clearTokens()` | Drop the override and fall back to the manifest declaration |
 
 ### Page capabilities shared with the process
 

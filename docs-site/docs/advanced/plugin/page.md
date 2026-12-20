@@ -86,7 +86,7 @@ main {
 
 写样式时用 `var(--aiverse-space-md)`、`var(--aiverse-radius-lg)` 这类变量，而不是写死像素值，这样页面会随 App 的主题与密度一起变化；只有确实需要固定值的地方（如示例里的 `gap: 12px`）才直接写数字。
 
-### 页面专属分支（8）
+### 页面专属分支（11）
 
 | 调用 | 说明 |
 | --- | --- |
@@ -98,6 +98,9 @@ main {
 | `aicode.invoke(handler, args)` | 调用同一插件进程的 handler（`ui.invoke`）；不支持跨插件 |
 | `aicode.sheet.setHeight(height)` | 仅 `presentation: "sheet"` 抽屉：上报内容高度（相对屏幕高度 0.1–1 比例），低于 0.1 会被钳到 0.1，宿主据此收敛抽屉高度；超 `max` 部分交 WebView 内部滚动 |
 | `aicode.fs.watch(path, options?, handler)` | 订阅文件来源变化；`options` 可含 `{ recursive: true, contextKey? }`，也支持 `watch(path, handler)` 重载；Promise 解析为取消订阅函数，页面关闭自动取消 |
+| `aicode.style.getTokens()` | 读本插件当前生效的运行时外观覆盖值；没写过时 `tokens` 为空对象 |
+| `aicode.style.setTokens(tokens)` | 写入覆盖值，立刻生效并落盘；传空对象等价于清除 |
+| `aicode.style.clearTokens()` | 清除覆盖值，回到只用清单声明 |
 
 ### 与进程同名的页面能力
 

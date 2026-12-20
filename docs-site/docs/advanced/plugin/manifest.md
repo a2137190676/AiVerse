@@ -41,10 +41,11 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 
 ### id 与 publisher
 
-- `id` 形如 `community.demo-kit`：两段均以小写字母开头，仅含小写字母、数字和连字符，每段最多 32 个字符；
-- `publisher` 必须等于 `id` 的第一段；
+- `id` 正则：`^[\p{L}][\p{L}\p{N}_-]{0,31}\.[\p{L}][\p{L}\p{N}_-]{0,31}$`，每段最多 32 个字符，允许 Unicode 字母；
+- `publisher` 正则：`^[a-z][a-z0-9-]{0,31}$`，仅允许小写 ASCII，且必须等于 `id` 的第一段；
+- 因此 `id` 第一段仍受 `publisher` 限制，只能是小写 ASCII（如 `yhdmgf`）；第二段（插件名）可使用中文；
 - 插件 ID 同时用作安装目录名，安装后不应依赖重命名区分版本；
-- 局部 ID（技能、工具、页面等）由字母开头，仅含字母、数字、下划线、连字符，最多 64 个字符，同一类型内不可重复。
+- 局部 ID（技能、工具、页面等）正则为 `^[A-Za-z][A-Za-z0-9_-]{0,63}$`：仅允许 ASCII 字母、数字、下划线和连字符，最多 64 个字符，同一类型内不可重复。
 
 ### 多语言文字
 
@@ -819,7 +820,7 @@ if (result.decision === 'allow') {
 | `sessions` | 数组 ≤ 32 | 外部会话源（新版 `sessions.invoke` 协议） | 是 |
 | `executionBackends` | 数组 ≤ 32 | 插件执行后端（文件系统、命令执行、终端与工作区） | 是 |
 | `workflows` | 数组 ≤ 32 | 插件 Agent 工作流（对话回合、取消、压缩与标题） | 是 |
-| `providers` | 数组 ≤ 64 | 插件自带的 OpenAI 兼容上游 | 是 |
+| `providers` | 数组 ≤ 64 | 插件自带的 OpenAI 兼容上游 | 否 |
 | `languages` | 数组 ≤ 16 | 编辑器 TextMate 语法 | 否 |
 | `completions` | 数组 ≤ 16 | 编辑器补全词表 | 否 |
 | `languageServers` | 数组 ≤ 16 | 本地 LSP server | 否 |

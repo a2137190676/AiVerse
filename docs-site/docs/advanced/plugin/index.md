@@ -19,7 +19,7 @@ description: "AiVerse 文档「插件开发」：本文按 AiVerse 当前源码�
 | 宿主槽位 `slot` | 13 | 12 个界面槽 + 1 个数据槽 |
 | hook 事件 | 27 | 22 个 observe、4 个 transform、1 个 review |
 | 进程侧 `host.*` 方法 | 105 | 插件进程通过 stdout 发起，含 `host.sessions.*` 与 `host.log` 上游兼容别名 |
-| 页面桥分支 | 100 | 含 8 个页面专属能力与 3 个 `style.*` 运行时外观令牌 |
+| 页面桥分支 | 100 | 含 11 个页面专属能力（其中 3 个为 `style.*` 运行时外观令牌） |
 | 样式令牌字段 | 20 | 6 圆角、5 透明度、1 尺寸、1 阴影、7 颜色 |
 | 内置示例插件 | 19 | `plugins/samples/` |
 
