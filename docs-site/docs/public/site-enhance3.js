@@ -18,9 +18,9 @@
    * 可让所有英文页用完整数据重建侧边栏与顶部导航，无需逐页改 HTML。
    * 注：本对象需与 docs-site/scripts/en_sidebar_config.json 保持一致。 */
   var EN_NAV = [
-    { text: 'Guide', link: '/en/guide/quick-start', activeMatch: '/en/guide/' },
-    { text: 'Advanced', link: '/en/advanced/build-android-app', activeMatch: '/en/advanced/' },
-    { text: 'Download', link: 'https://www.aivapp.cn/en/download' },
+    { text: 'Guide', link: '/en/guide?k=guide', activeMatch: '/en/guide' },
+    { text: 'Advanced', link: '/en/guide?k=advanced', activeMatch: '/en/advanced/' },
+    { text: 'Download', link: '/en/download' },
     { text: 'User Agreement', link: '/en/terms' },
     { text: 'Privacy', link: '/en/privacy' }
   ];
@@ -112,46 +112,7 @@
 
   /* 英文页存在缺正文页时，侧边栏链接指向对应中文页（避免 404）。
    * 键为英文路径，值为中文路径；生成对应英文页后从本表移除即自动指向英文页。 */
-  var EN_MISSING_FALLBACK = {
-    '/en/guide/chat': '/guide/chat',
-    '/en/guide/modes': '/guide/modes',
-    '/en/guide/goal': '/guide/goal',
-    '/en/guide/checkpoint': '/guide/checkpoint',
-    '/en/guide/terminal': '/guide/terminal',
-    '/en/guide/browser': '/guide/browser',
-    '/en/guide/files': '/guide/files',
-    '/en/guide/git': '/guide/git',
-    '/en/guide/tablet': '/guide/tablet',
-    '/en/guide/default-models': '/guide/default-models',
-    '/en/guide/token-stats': '/guide/token-stats',
-    '/en/guide/container': '/guide/container',
-    '/en/guide/remote-ssh': '/guide/remote-ssh',
-    '/en/guide/sync': '/guide/sync',
-    '/en/guide/proxy': '/guide/proxy',
-    '/en/guide/mcp': '/guide/mcp',
-    '/en/guide/skills': '/guide/skills',
-    '/en/guide/subagent': '/guide/subagent',
-    '/en/guide/shizuku': '/guide/shizuku',
-    '/en/guide/custom-prompts': '/guide/custom-prompts',
-    '/en/guide/memory': '/guide/memory',
-    '/en/guide/general': '/guide/general',
-    '/en/guide/appearance': '/guide/appearance',
-    '/en/guide/permissions': '/guide/permissions',
-    '/en/guide/app-permissions': '/guide/app-permissions',
-    '/en/guide/background-run': '/guide/background-run',
-    '/en/guide/logs': '/guide/logs',
-    '/en/guide/error-codes': '/guide/error-codes',
-    '/en/guide/storage': '/guide/storage',
-    '/en/guide/backup': '/guide/backup',
-    '/en/guide/about': '/guide/about',
-    '/en/advanced/build-android-app': '/advanced/build-android-app',
-    '/en/advanced/build-flutter-app': '/advanced/build-flutter-app',
-    '/en/advanced/build-flutter-release': '/advanced/build-flutter-release',
-    '/en/advanced/playwright-mcp': '/advanced/playwright-mcp',
-    '/en/advanced/adb-wireless-debug': '/advanced/adb-wireless-debug',
-    '/en/advanced/reasoning-modes': '/advanced/reasoning-modes',
-    '/en/advanced/dashboard-cards': '/advanced/dashboard-cards'
-  };
+  var EN_MISSING_FALLBACK = {};
 
   var curPath = normalize(path).replace(/\/$/, '');
 
@@ -221,7 +182,7 @@
     if (p.length > 1 && p.charAt(p.length - 1) === '/') p = p.slice(0, -1);
     return p;
   }
-  function langHome(lang) { return lang === 'en' ? '/en/' : '/'; }
+  function langHome(lang) { return lang === 'en' ? '/en' : '/'; }
 
   /* 计算目标语言对应页；已在目标语言返回 null */
   function computeTarget(lang) {
@@ -271,7 +232,7 @@
   /* 已知路由 → [图标, 中文名, 英文名]；没命中的外链/其他页面走 link 图标、不显示副标 */
   var ROUTE_META = [
     { re: /^\/(en)?$/, ic: 'home', zh: '返回首页', en: 'Home' },
-    { re: /^\/(en\/)?guide\//, ic: 'book', zh: '使用手册', en: 'Guide' },
+    { re: /^\/(en\/)?guide$/, ic: 'book', zh: '使用手册', en: 'Guide' },
     { re: /^\/(en\/)?advanced\//, ic: 'terminal', zh: '进阶教程', en: 'Advanced' },
     { re: /^\/(en\/)?download$/, ic: 'download', zh: '下载', en: 'Download' },
     { re: /^\/(en\/)?versions$/, ic: 'layers', zh: '全部版本', en: 'All releases' },
@@ -285,6 +246,9 @@
   }
   function routeMeta(href) {
     var h = normHref(href);
+    if (h === '/guide' && /[?&]k=advanced/.test('' + href)) {
+      return { ic: 'terminal', zh: '进阶教程', en: 'Advanced' };
+    }
     for (var i = 0; i < ROUTE_META.length; i++) if (ROUTE_META[i].re.test(h)) return ROUTE_META[i];
     return null;
   }
@@ -292,6 +256,10 @@
     var h = normHref(href), p = normHref(location.pathname);
     if (h === '/') return p === '/';
     if (h === '/en') return p === '/en';
+    if (h === '/guide' && /[?&]k=advanced/.test('' + href)) {
+      return /^\/(en\/)?advanced(\/|$)/.test(p) || (/^\/(en\/)?guide$/.test(p) && /[?&]k=advanced/.test(location.search));
+    }
+    if (h === '/guide') return /^\/(en\/)?guide(\/|$)/.test(p) && !/[?&]k=advanced/.test(location.search);
     return p === h || p.indexOf(h + '/') === 0;
   }
   function rowHtml(href, label) {
@@ -307,12 +275,31 @@
   }
   function addHome() { /* v3：首页项由 fillMobileNav 统一生成；保留空函数仅为兼容 run() 的调用顺序 */ }
 
+  /* 新官网静态页路由映射：顶部/抽屉导航统一走无尾斜杠页面，并整页跳转 */
+  function mapNavLink(h, text) {
+    var t = (text || '').trim();
+    if (/^(使用手册|Guide)$/i.test(t)) return isEn ? '/en/guide?k=guide' : '/guide?k=guide';
+    if (/^(进阶教程|Advanced)$/i.test(t)) return isEn ? '/en/guide?k=advanced' : '/guide?k=advanced';
+    if (/^(返回首页|Home)$/i.test(t)) return isEn ? '/en' : '/';
+    h = ('' + h).replace(/\/$/, '') || '/';
+    if (h === '/en/download' || h === '/download') return h;
+    return h;
+  }
+  function fixTopNavLinks() {
+    var links = document.querySelectorAll('.VPNavBarMenu a[href]');
+    for (var i = 0; i < links.length; i++) {
+      var a = links[i], t = (a.textContent || '').trim(), old = a.getAttribute('href');
+      var nh = mapNavLink(old, t);
+      if (nh && nh !== old) a.setAttribute('href', nh);
+    }
+  }
+
   /* 重建抽屉里的导航列表（含首页项）。可重复调用：路由切换后刷新激活态 */
   function fillMobileNav(menu) {
     var mnav = menu.querySelector('.v-mobile-nav');
     if (!mnav) return;
     mnav.innerHTML = '';
-    var homeHref = isEn ? '/en/' : '/';
+    var homeHref = isEn ? '/en' : '/';
     mnav.insertAdjacentHTML('beforeend', rowHtml(homeHref, isEn ? 'Home' : '返回首页'));
     var seen = {};
     seen[homeHref] = 1;
@@ -331,12 +318,13 @@
     for (var i = 0; i < links.length; i++) {
       var a = links[i], h = a.getAttribute('href'), t = (a.textContent || '').trim();
       if (!h || h === '#' || !t) continue;
+      h = mapNavLink(h, t);
       add(h, t);
       count++;
     }
     if (!count) {
-      add('/guide/quick-start', '使用手册');
-      add('/advanced/build-android-app', '进阶教程');
+      add('/guide?k=guide', '使用手册');
+      add('/guide?k=advanced', '进阶教程');
       add('/download', '下载');
       add('/terms', '用户协议');
       add('/privacy', '隐私政策');
@@ -469,6 +457,7 @@
       var menu = document.querySelector('.v-mobile-menu');
       if (!menu) return;
       if (menu.classList.contains('open') && menu.__aivClose) menu.__aivClose();
+      fixTopNavLinks();
       fillMobileNav(menu);
     }
     var push = history.pushState;
@@ -487,9 +476,16 @@
   /* 全量执行 */
   function run() {
     injectMenuCss();
+    fixTopNavLinks();
     ensureMenu();
     addLangSwitch();
     hookRoute();
+    // VitePress hydrate 后会回填导航 href，加载后再同步一次新官网路由
+    window.addEventListener('load', function () {
+      fixTopNavLinks();
+      setTimeout(fixTopNavLinks, 350);
+    });
+    setTimeout(fixTopNavLinks, 400);
   }
 
   if (document.readyState === 'loading') {
@@ -597,18 +593,29 @@
    客户端路由拦截点击后找不到对应文档，会直接渲染 404 组件（但服务器其实是 200）。
    这里在捕获阶段拦下，改用整页跳转，保证和直接输入地址的行为一致。 */
 (function () {
-  var FULL_LOAD = /^\/(download|releases|status|get|meta|api|assets)(\/|$|\?|#)/;
+  var STATIC_PATHS = ['/', '/en', '/about', '/en/about', '/guide', '/en/guide', '/download', '/en/download'];
   function onClick(e) {
     if (e.defaultPrevented || e.button !== 0) return;
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     var a = e.target && e.target.closest ? e.target.closest('a') : null;
     if (!a) return;
     if (a.target === '_blank' || a.hasAttribute('download')) return;
-    var href = a.getAttribute('href') || '';
-    if (!FULL_LOAD.test(href)) return;
+    var u;
+    try { u = new URL(a.href, location.href); } catch (err) { return; }
+    if (u.origin !== location.origin) return;
+    var p = u.pathname.replace(/index\.html$/i, '').replace(/\.html$/i, '').replace(/\/+$/, '') || '/';
+    // 旧顶部导航里的「使用手册/进阶教程」也按新官网引导页走整页跳转
+    var inTopNav = !!(a.closest && a.closest('.VPNavBarMenu'));
+    if (inTopNav) {
+      var tx = (a.textContent || '').trim();
+      if (/^(使用手册|Guide)$/i.test(tx)) { u = new URL((/^\/en(\/|$)/.test(location.pathname) ? '/en' : '') + '/guide?k=guide', location.origin); p = '/guide'; }
+      else if (/^(进阶教程|Advanced)$/i.test(tx)) { u = new URL((/^\/en(\/|$)/.test(location.pathname) ? '/en' : '') + '/guide?k=advanced', location.origin); p = '/guide'; }
+    }
+    var full = STATIC_PATHS.indexOf(p) >= 0 || /^\/(releases|status|get|meta|api|assets)(\/|$)/.test(u.pathname);
+    if (!full) return;
     e.preventDefault();
     e.stopPropagation();
-    window.location.assign(a.href);
+    window.location.assign(u.href);
   }
   // 用 window 捕获阶段，抢在 VitePress 自己的 document 监听之前
   window.addEventListener('click', onClick, true);

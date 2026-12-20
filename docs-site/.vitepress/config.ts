@@ -28,12 +28,12 @@ const siteData = {
     "nav": [
       {
         "text": "使用手册",
-        "link": "/guide/quick-start",
-        "activeMatch": "/guide/"
+        "link": "/guide?k=guide",
+        "activeMatch": "/guide"
       },
       {
         "text": "进阶教程",
-        "link": "/advanced/build-android-app",
+        "link": "/guide?k=advanced",
         "activeMatch": "/advanced/"
       },
       {
@@ -882,12 +882,12 @@ const siteData = {
         "nav": [
           {
             "text": "Guide",
-            "link": "/en/guide/quick-start",
-            "activeMatch": "/en/guide/"
+            "link": "/en/guide?k=guide",
+            "activeMatch": "/en/guide"
           },
           {
             "text": "Advanced",
-            "link": "/en/advanced/build-android-app",
+            "link": "/en/guide?k=advanced",
             "activeMatch": "/en/advanced/"
           },
           {
