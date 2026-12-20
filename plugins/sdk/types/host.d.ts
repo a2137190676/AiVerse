@@ -838,30 +838,48 @@ export interface NotifyOptions {
 // 端口转发
 // ---------------------------------------------------------------------------
 
-/** `host.ports.list` 返回的一条端口映射。 */
+/** `host.ports.*` 的映射信息。 */
 export interface PortForwardInfo {
-  /** 插件请求的端口（也是 `host.ports.close` 的 `port`）。 */
-  requestedPort: number;
-  /** 宿主在本机实际监听的端口（可能不等于 `requestedPort`）。 */
+  /** 映射 id；传给 `host.ports.close`。 */
+  id: string;
+  /** 手机侧 `127.0.0.1` 上实际监听的端口。 */
   localPort: number;
-}
-
-export interface PortForwardOptions {
-  /** 插件想用的端口（必填）；宿主会把它映射到远端 `targetHost:targetPort`。 */
-  requestedPort: number;
-  /** 远端目标主机，默认 `127.0.0.1`。 */
+  /** 从服务器视角解析的目标主机。 */
+  remoteHost: string;
+  /** 目标端口。 */
+  remotePort: number;
+  /** 可直接打开的地址：`http://127.0.0.1:<localPort>`。 */
+  url: string;
+  /** 非 SSH 隧道而是直连时为 true（AiVerse 当前恒为 false）。 */
+  direct: boolean;
+  /** 旧版兼容字段：请求端口。 */
+  requestedPort?: number;
+  /** 旧版兼容字段：同 remoteHost。 */
   targetHost?: string;
-  /** 远端目标端口，默认同 `requestedPort`。 */
+  /** 旧版兼容字段：同 remotePort。 */
   targetPort?: number;
 }
 
-export interface PortForwardResult {
-  /** 宿主在本机 `127.0.0.1` 上实际可连的端口。 */
-  localPort: number;
+export interface PortForwardOptions {
+  /** 目标端口，1–65535。旧版字段 `targetPort` 同样接受。 */
+  port?: number;
+  /** 期望的手机侧端口（可选；实际端口以返回的 localPort 为准）。 */
+  localPort?: number;
+  /** 从服务器视角解析的目标主机，默认 `127.0.0.1`。旧版字段 `targetHost` 同样接受。 */
+  host?: string;
+  /** 旧版兼容字段：请求端口（仅当未传 `port` 时作为目标端口）。 */
+  requestedPort?: number;
+  targetHost?: string;
+  targetPort?: number;
 }
 
+/** 旧版返回值形状；`host.ports.forward` 实际总是返回完整 [PortForwardInfo]。 */
+export type PortForwardResult = PortForwardInfo;
+
 export interface PortCloseOptions {
-  /** 要关闭的映射端口；兼容 `requestedPort` 字段名。 */
+  /** 官方 SDK：`host.ports.forward` 返回的映射 id。 */
+  id?: string;
+  /** 旧版兼容：要关闭的映射端口（`requestedPort` / `port`）。 */
   port?: number;
   requestedPort?: number;
 }

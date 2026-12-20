@@ -32,7 +32,7 @@ Paths are real absolute paths of the current execution environment: container pa
 | --- | --- | --- |
 | `host.bash` | `command` (≤ 4000 chars), `timeout` (seconds, default 30, max 300) | `{ output, exitCode, truncated }`; one-shot command in the current workspace |
 | `host.terminal.run` | `command`, `title` (≤ 120) | `{ tabId, state }`; new tab in the shared terminal, survives page close |
-| `host.terminal.poll` | `tabId`, `offset` | `{ output, offset, state, exitCode?, truncated }` |
+| `host.terminal.poll` | `tabId`, `offset` | `{ output, offset, state, exitCode?, truncated }`; `state` is `running` / `finished` / `cancelled`, and the real `exitCode` is returned once the command finishes |
 | `host.terminal.write` | `tabId`, `text`, `appendNewline` (default true) | `{ ok }` |
 | `host.terminal.stop` | `tabId` | sends Ctrl-C; closes the tab if it does not exit in time |
 | `host.terminal.close` | `tabId` | closes the tab |
@@ -50,11 +50,11 @@ Paths are real absolute paths of the current execution environment: container pa
 
 | Method | Params | Returns |
 | --- | --- | --- |
-| `host.ports.forward` | `requestedPort` (required), `targetHost` (default 127.0.0.1), `targetPort` (default = requestedPort) | `{ localPort }` |
-| `host.ports.close` | `port` (the requestedPort) | `{ closed }` |
-| `host.ports.list` | — | `[{ requestedPort, localPort }]` |
+| `host.ports.forward` | `port` (required, 1–65535), `localPort?` (desired phone-side port), `host?` (default `127.0.0.1`); legacy fields `requestedPort` / `targetPort` / `targetHost` are also accepted | `{ id, localPort, remoteHost, remotePort, url, direct }` (plus legacy `requestedPort` / `targetHost` / `targetPort`) |
+| `host.ports.close` | `id` (mapping id returned by `forward`); legacy `port` / `requestedPort` also accepted | `{ closed }` |
+| `host.ports.list` | — | `[{ id, localPort, remoteHost, remotePort, url, direct, ... }]` |
 
-All mappings of a plugin are released when its process exits.
+`host.ports.forward` maps a server-side `host:port` to `127.0.0.1:localPort` on the phone; repeating `forward` for the same plugin and `host:port` reuses the existing mapping. `localPort` is a preference: when omitted or occupied, the host assigns the port and the returned value is authoritative. All mappings of a plugin are released when its process exits.
 
 ### Chat and sessions `host.chat.*` (18)
 
@@ -134,7 +134,11 @@ Only affects providers the calling plugin registered itself; `providerId` accept
 
 Both naming families support legacy `sessionSources` and new `sessions` sources; `sourceId` also accepts a full `sourceKey` (matched by its last segment). Full protocol and limits: [External Session Source Protocol](/en/advanced/plugin/session).
 
-Older upstream names map one-to-one onto these and behave identically, so plugins written against the upstream docs work unchanged: `host.sessions.upsert` and `host.sessions.replaceAll` (both equivalent to `setSessions`), `host.sessions.remove`, `host.sessions.setLoading`, `host.sessions.setError`, `host.sessions.setThinking`.
+Upstream names are supported so plugins written against the upstream docs work unchanged:
+
+- `host.sessions.upsert`: adds or replaces the listed sessions by `sessionId` without dropping other existing sessions; returns `{ ok, count }`.
+- `host.sessions.replaceAll`: equivalent to `host.sessionSource.setSessions`, replacing the whole session list.
+- `host.sessions.remove`, `setLoading`, `setError`, `setThinking`: same behavior as the matching `host.sessionSource.*` methods.
 
 Full protocol: [Session source protocol](./session#session-source-protocol).
 
@@ -276,7 +280,8 @@ Messages from an overlay page come back to the process as the `overlay.message` 
 | `host.permissions.request` | `title` (≤ 200), `operation` (object, ≤ 8000 chars; `kind` labels the card), `timeoutMs` (1 s – 10 min, default 2 min) | `{ decision }`: `allow` / `deny` / `cancel`; on timeout `reason: "timeout"` |
 | `host.permissions.cancel` | `requestId` | cancels |
 | `host.askUser.pick` | `sessionId`, `title?`, `options: [{ id, label, description? }]`, `version?` | host-rendered single-select picker; returns `{ selected }` (option id) or `{ canceled: true }`; `{ status: "UNSUPPORTED" }` when the protocol version is unsupported |
-| `host.sessions.upsert` / `replaceAll` / `remove` / `setLoading` / `setError` / `setThinking` | same fields as `host.sessionSource.set*` | upstream naming, kept as aliases of `host.sessionSource.*` so plugins written against the upstream docs run unchanged |
+| `host.sessions.upsert` | `sourceId`, `sessions` (or `items`): session array, max 1000 items | Adds or replaces the listed sessions by `sessionId`, preserving other existing sessions; returns `{ ok, count }` |
+| `host.sessions.replaceAll` / `remove` / `setLoading` / `setError` / `setThinking` | same fields as the matching `host.sessionSource.*` method | upstream naming, identical behavior |
 | `host.workspaces.set` / `host.workspaces.upsert` | `backendId`, `items` (or `workspaces`): `[{ id, name, path, type?, available?, group?, capabilities? }]`, up to 500 items | `set` replaces and `upsert` merges by `id` the plugin execution backend's workspaces; `backendId` must be declared in this plugin's `executionBackends`; returns `{ ok, count }` |
 | `host.workspaces.remove` | `backendId`, `workspaceIds`: `string[]`, up to 500 items | Deletes workspaces by `id` and syncs the sidebar; returns `{ ok, count }` |
 | `host.workflows.readAttachment` | `attachmentId`, `turnId`, `offset?` (default 0), `maxBytes?` (default and max 256 KiB) | Reads a staged turn attachment in chunks; returns `{ data, offset, size, eof, name, mimeType }` with Base64 `data`; throws `ATTACHMENT_EXPIRED` when the handle is invalid |

@@ -32,7 +32,7 @@ description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程�
 | --- | --- | --- |
 | `host.bash` | `command`（≤ 4000 字符），`timeout`（秒，默认 30，上限 300） | `{ output, exitCode, truncated }`；在当前工作区一次性执行 |
 | `host.terminal.run` | `command`, `title`（≤ 120） | `{ tabId, state }`；在共享终端新建标签，页面关闭不停止 |
-| `host.terminal.poll` | `tabId`, `offset` | `{ output, offset, state, exitCode?, truncated }` |
+| `host.terminal.poll` | `tabId`, `offset` | `{ output, offset, state, exitCode?, truncated }`；`state` 为 `running` / `finished` / `cancelled`，命令结束后返回真实 `exitCode` |
 | `host.terminal.write` | `tabId`, `text`, `appendNewline`（默认 true） | `{ ok }` |
 | `host.terminal.stop` | `tabId` | 发 Ctrl-C；超时则关标签 |
 | `host.terminal.close` | `tabId` | 关闭标签 |
@@ -50,11 +50,11 @@ description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程�
 
 | 方法 | 入参 | 返回 |
 | --- | --- | --- |
-| `host.ports.forward` | `requestedPort`（必填），`targetHost`（默认 127.0.0.1），`targetPort`（默认同 requestedPort） | `{ localPort }` |
-| `host.ports.close` | `port`（即 requestedPort） | `{ closed }` |
-| `host.ports.list` | — | `[{ requestedPort, localPort }]` |
+| `host.ports.forward` | `port`（必填，1–65535），`localPort?`（期望的手机侧端口），`host?`（默认 `127.0.0.1`）；兼容旧字段 `requestedPort` / `targetPort` / `targetHost` | `{ id, localPort, remoteHost, remotePort, url, direct }`（同时附带旧字段 `requestedPort` / `targetHost` / `targetPort`） |
+| `host.ports.close` | `id`（`forward` 返回的映射 id）；兼容旧字段 `port` / `requestedPort` | `{ closed }` |
+| `host.ports.list` | — | `[{ id, localPort, remoteHost, remotePort, url, direct, ... }]` |
 
-进程退出时该插件的全部映射被回收。
+`host.ports.forward` 把服务器视角的 `host:port` 映射到手机 `127.0.0.1:localPort`；同一插件对同一 `host:port` 重复 `forward` 会复用已有映射。`localPort` 是期望端口，被占用或未指定时由宿主分配，实际以返回值为准。进程退出时该插件的全部映射被回收。
 
 ### 聊天与会话 `host.chat.*`（18）
 
@@ -136,9 +136,11 @@ description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程�
 
 ### 上游会话源别名 `host.sessions.*`（6）
 
-与 `host.sessionSource.*` 一一对应的旧命名（`host.sessions.replaceAll` 也等价，`sourceId` 校验纳入新版 `sessions`），行为完全一致，按上游文档写的插件可直接调用：
+与 `host.sessionSource.*` 对应的上游命名，按上游文档写的插件可直接调用：
 
-`host.sessions.upsert`、`host.sessions.replaceAll`（都等价于 `setSessions`）、`host.sessions.remove`、`host.sessions.setLoading`、`host.sessions.setError`、`host.sessions.setThinking`。
+- `host.sessions.upsert`：按 `sessionId` 新增或覆盖指定会话，不删除未提及的已有会话；返回 `{ ok, count }`。
+- `host.sessions.replaceAll`：等价于 `host.sessionSource.setSessions`，整体替换该来源的会话列表。
+- `host.sessions.remove`、`host.sessions.setLoading`、`host.sessions.setError`、`host.sessions.setThinking`：与 `host.sessionSource.*` 同名方法行为一致。
 
 ### 系统能力（14）
 
@@ -284,7 +286,8 @@ await host.call('host.secrets.delete', { key: 'example_cookies' });
 | `host.permissions.request` | `title`（≤ 200）, `operation`（对象，≤ 8000 字符，`kind` 用于卡片标注）, `timeoutMs`（1 秒～10 分钟，默认 2 分钟） | `{ decision }`：`allow` / `deny` / `cancel`；超时 `reason: "timeout"` |
 | `host.permissions.cancel` | `requestId` | 取消 |
 | `host.askUser.pick` | `sessionId`, `title?`, `options: [{ id, label, description? }]`, `version?` | 宿主渲染单选选择器；返回 `{ selected }`（选项 id）或 `{ canceled: true }`；协议版本不支持时返回 `{ status: "UNSUPPORTED" }` |
-| `host.sessions.upsert` / `replaceAll` / `remove` / `setLoading` / `setError` / `setThinking` | 与 `host.sessionSource.set*` 同字段 | 上游命名，当前版本作为 `host.sessionSource.*` 的别名保留：按上游文档写的插件可直接调用，宿主行为完全一致 |
+| `host.sessions.upsert` | `sourceId`, `sessions`（或 `items`）: 会话数组，最多 1000 项 | 按 `sessionId` 增量新增/覆盖指定会话，其它已有会话保留；返回 `{ ok, count }` |
+| `host.sessions.replaceAll` / `remove` / `setLoading` / `setError` / `setThinking` | 与 `host.sessionSource.*` 对应方法同字段 | 上游命名，行为与对应 `host.sessionSource.*` 一致 |
 | `host.workspaces.set` / `host.workspaces.upsert` | `backendId`, `items`（或 `workspaces`）: `[{ id, name, path, type?, available?, group?, capabilities? }]`，最多 500 项 | `set` 整体替换、`upsert` 按 `id` 合并该插件执行后端的工作区；`backendId` 必须是本插件 `executionBackends` 声明的 id；返回 `{ ok, count }` |
 | `host.workspaces.remove` | `backendId`, `workspaceIds`: `string[]`，最多 500 项 | 按工作区 `id` 删除并同步侧栏；返回 `{ ok, count }` |
 | `host.workflows.readAttachment` | `attachmentId`, `turnId`, `offset?`（默认 0）, `maxBytes?`（默认且最大 256 KiB） | 分块读取本轮暂存附件；返回 `{ data, offset, size, eof, name, mimeType }`，`data` 为 Base64；句柄失效抛 `ATTACHMENT_EXPIRED` |

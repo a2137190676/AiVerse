@@ -104,7 +104,9 @@ internal class PluginTerminalSessionProvider(
                 title = item["title"]?.stringVal() ?: tabId,
                 isBackground = item["isBackground"]?.booleanVal() ?: true,
                 running = item["running"]?.booleanVal() ?: false,
-                command = item["command"]?.stringVal()
+                command = item["command"]?.stringVal(),
+                exitCode = (item["exitCode"] as? kotlinx.serialization.json.JsonPrimitive)
+                    ?.content?.toIntOrNull()
             )
         }
     }.getOrDefault(emptyList())

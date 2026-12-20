@@ -43,7 +43,21 @@ class PluginSessionHostService @Inject constructor(
             parseSession(raw as? JsonObject, pluginId, pluginName, source, sourceKey, sourceTitle)
         }.take(MAX_SESSIONS)
         registry.setSessions(pluginId, source.localId, sessions)
-        return ok()
+        return ok(count = sessions.size)
+    }
+
+    /** 上游 `host.sessions.upsert`：按 sessionId 新增或覆盖指定会话，不动其它已有会话。 */
+    fun upsertSessions(pluginId: String, params: JsonObject): JsonElement {
+        val (pluginName, source) = requireSource(pluginId, params)
+        val rawSessions = (params["sessions"] ?: params["items"]) as? JsonArray
+            ?: throw PluginHostException("PARAM_INVALID", "sessions is required")
+        val sourceKey = pluginContributionName(pluginId, source.localId)
+        val sourceTitle = source.title.resolve(Locale.getDefault().toLanguageTag()).ifBlank { source.localId }
+        val sessions = rawSessions.mapNotNull { raw ->
+            parseSession(raw as? JsonObject, pluginId, pluginName, source, sourceKey, sourceTitle)
+        }.take(MAX_SESSIONS)
+        registry.upsertSessions(pluginId, source.localId, sessions)
+        return ok(count = sessions.size)
     }
 
     /** 上游 `host.sessions.remove`：按 id 移除自己此前推送的会话。 */
@@ -53,7 +67,7 @@ class PluginSessionHostService @Inject constructor(
             ?: throw PluginHostException("PARAM_INVALID", "sessionIds is required")
         val ids = raw.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf(String::isNotEmpty) }
         registry.removeSessions(pluginId, source.localId, ids.toSet())
-        return ok()
+        return ok(count = ids.size)
     }
 
     fun setLoading(pluginId: String, params: JsonObject): JsonElement {
@@ -219,7 +233,10 @@ class PluginSessionHostService @Inject constructor(
     private fun JsonObject.long(key: String): Long? =
         (this[key] as? JsonPrimitive)?.longOrNull
 
-    private fun ok(): JsonElement = buildJsonObject { put("ok", true) }
+    private fun ok(count: Int? = null): JsonElement = buildJsonObject {
+        put("ok", true)
+        if (count != null) put("count", count)
+    }
 
     companion object {
         private const val MAX_SESSIONS = 1000

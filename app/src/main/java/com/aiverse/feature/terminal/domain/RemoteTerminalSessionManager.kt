@@ -199,7 +199,8 @@ class RemoteTerminalSessionManager @Inject constructor(
             title = it.title,
             isBackground = it.isBackground,
             running = it.runState is RunState.Running,
-            command = it.command
+            command = it.command,
+            exitCode = (it.runState as? RunState.Finished)?.exitCode
         )
     }
 

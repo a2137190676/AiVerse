@@ -78,5 +78,7 @@ data class TabInfo(
     val title: String,
     val isBackground: Boolean,
     val running: Boolean,
-    val command: String?
+    val command: String?,
+    /** 标签已结束时的进程退出码；仍在运行或后端未提供时为 null。 */
+    val exitCode: Int? = null
 )

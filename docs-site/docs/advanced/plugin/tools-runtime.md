@@ -112,7 +112,7 @@ TypeScript SDK 负责消息收发；使用其他语言或自行接入协议时�
 | --- | --- | --- |
 | `host.bash` | `{command, timeout?}` | `{output, exitCode, truncated}`；默认 30 秒，范围 1–300 秒；命令最长 4000 字符 |
 | `host.terminal.run` | `{command, title?}` | `{tabId, state}`；命令最长 4000 字符 |
-| `host.terminal.poll` | `{tabId, offset}` | `{output, offset, state, exitCode?, truncated}`；仅保留最近 128 KiB |
+| `host.terminal.poll` | `{tabId, offset}` | `{output, offset, state, exitCode?, truncated}`；命令结束后 `state` 变为 `finished` 并带回真实 `exitCode`（`cancelled` 表示被 `terminal.stop` 中断）；仅保留最近 128 KiB |
 | `host.terminal.stop` | `{tabId}` | 发送 Ctrl-C，2 秒未退出则关闭 |
 | `host.terminal.close` | `{tabId}` | 关闭标签 |
 | `host.terminal.write` | `{tabId, text, appendNewline?}` | 向标签写入输入；文本最多 4000 字符 |
@@ -185,11 +185,11 @@ TypeScript SDK 负责消息收发；使用其他语言或自行接入协议时�
 
 | 方法 | 参数 | 返回 / 限制 |
 | --- | --- | --- |
-| `host.ports.forward` | `{requestedPort, targetHost?, targetPort?}` | `{localPort}`；`requestedPort` 必填，`targetHost` 默认 `127.0.0.1`，`targetPort` 默认同 `requestedPort`，返回本机实际监听的 `localPort` |
-| `host.ports.close` | `{port}`（或 `requestedPort`） | `{closed}`；只能关闭本插件建立的映射 |
-| `host.ports.list` | 无 | `[{requestedPort, localPort}]`，按 `requestedPort` 升序 |
+| `host.ports.forward` | `{port, localPort?, host?}`；兼容旧字段 `requestedPort` / `targetHost` / `targetPort` | `{id, localPort, remoteHost, remotePort, url, direct}`，另附带旧字段 `requestedPort` / `targetHost` / `targetPort`；`port` 为 1–65535 的目标端口，`host` 默认 `127.0.0.1`，`localPort` 是期望端口，实际以返回为准 |
+| `host.ports.close` | `{id}`；旧字段 `port` / `requestedPort` 同样接受 | `{closed}`；只能关闭本插件建立的映射 |
+| `host.ports.list` | 无 | `[{id, localPort, remoteHost, remotePort, url, direct, ...}]` |
 
-`host.ports.forward` 把远程服务器视角的 `targetHost:targetPort` 映射到手机 `127.0.0.1:localPort`，插件连接返回的 `localPort` 即可转发到远端目标。仅绑定 `127.0.0.1`，不向局域网暴露；同一插件重复 forward 同一 `requestedPort` 会复用已有映射并返回相同 `localPort`（不会重新探测目标）；调用 `close` 或插件进程退出时回收全部映射。
+`host.ports.forward` 把远程服务器视角的 `host:port` 映射到手机 `127.0.0.1:localPort`，插件连接返回的 `localPort`（或直接打开 `url`）即可转发到远端目标。仅绑定 `127.0.0.1`，不向局域网暴露；同一插件重复 forward 同一 `host:port` 会复用已有映射；调用 `close`（传 `id`）或插件进程退出时回收全部映射。
 
 ### 外部会话源
 
@@ -204,7 +204,7 @@ TypeScript SDK 负责消息收发；使用其他语言或自行接入协议时�
 | `host.sessionSource.setError` | `{sourceId, error}` | 显示或清除分组错误；传 `null` 清除 |
 | `host.sessionSource.setThinking` | `{sourceId, sessionId, visible, text?}` | 控制会话等待思考气泡展示与文案 |
 
-上游别名 `host.sessions.upsert` / `replaceAll` 等价于 `setSessions`；`host.sessions.remove`、`setLoading`、`setError`、`setThinking` 分别等价于对应 `host.sessionSource.*` 方法。`host.workspaces.*` 与 `host.workflows.readAttachment` 已接入插件执行后端与工作流附件子系统。
+上游别名 `host.sessions.upsert` 按 `sessionId` 增量新增/覆盖指定会话（保留其它会话），`host.sessions.replaceAll` 等价于 `setSessions` 整体替换；`host.sessions.remove`、`setLoading`、`setError`、`setThinking` 分别等价于对应 `host.sessionSource.*` 方法。`host.workspaces.*` 与 `host.workflows.readAttachment` 已接入插件执行后端与工作流附件子系统。
 
 清单 handler 的参数、返回结构与会话字段见[外部会话源协议](/advanced/plugin/session#会话源协议)。
 

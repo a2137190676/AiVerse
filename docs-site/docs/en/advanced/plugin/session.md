@@ -97,7 +97,8 @@ Both names map to the same implementation and validate that `sourceId` is an ena
 
 | Method | Args | Meaning |
 |---|---|---|
-| `host.sessions.upsert` / `replaceAll` / `host.sessionSource.setSessions` | `{sourceId, sessions | items}` | Replace the source's session list; up to 1000 items |
+| `host.sessions.upsert` | `{sourceId, sessions | items}` | Add or replace the listed sessions by `sessionId`, preserving other sessions; up to 1000 items; returns `{ok, count}` |
+| `host.sessions.replaceAll` / `host.sessionSource.setSessions` | `{sourceId, sessions | items}` | Replace the source's session list; up to 1000 items; returns `{ok, count}` |
 | `host.sessions.remove` | `{sourceId, sessionIds}` | Remove given sessionIds |
 | `host.sessions.setLoading` / `host.sessionSource.setLoading` | `{sourceId, loading}` | Source loading state |
 | `host.sessions.setError` / `host.sessionSource.setError` | `{sourceId, error}` | Source error text (≤ 1000 chars) |

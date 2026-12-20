@@ -40,7 +40,6 @@ import com.aiverse.core.theme.Radius
 import com.aiverse.core.theme.Spacing
 import com.aiverse.core.theme.semanticColors
 import com.aiverse.feature.plugins.domain.newmodel.PluginWorkspaceTool
-// TODO(P2-workspace): ProjectToolItem 由 workspace 功能提供；未就绪前本文件无法单独编译。
 import com.aiverse.feature.workspace.domain.ProjectToolItem
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.Activity
@@ -57,7 +56,6 @@ import compose.icons.feathericons.Trash2
 /**
  * 界面 ①：右侧抽屉（当前项目已启用的工具列表与快捷操作）。
  *
- * TODO(P2-workspace): [ProjectToolItem]（toolKey / pluginId / localId / title / description /
  * icon / category）由 workspace 功能提供，统一验证时确认字段一致。
  */
 @Composable

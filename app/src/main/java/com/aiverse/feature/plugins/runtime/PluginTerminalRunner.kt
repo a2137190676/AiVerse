@@ -36,9 +36,8 @@ data class PluginTerminalPoll(
  * 标签归属创建它的插件，只能由该插件轮询、写入、列出、停止或关闭。输出通过
  * [TerminalSessionProvider.getTabOutput] 的整块快照拉取，插件按偏移轮询增量。
  *
- * TODO(适配): AiVerse 的 [TerminalSessionProvider] 不暴露插件级字节流与插件归属，且
- * [com.aiverse.feature.terminal.domain.TabInfo] 不带 exitCode；本适配采用「整块快照 + 偏移」的
- * 拉取式轮询，exitCode 暂为 null。终端缓冲回卷（滚出历史）时从头给全量并标记 truncated。
+ * 采用「整块快照 + 偏移」的拉取式轮询；命令结束后从 [com.aiverse.feature.terminal.domain.TabInfo.exitCode]
+ * 回传真实退出码。终端缓冲回卷（滚出历史）时从头给全量并标记 truncated。
  * 插件创建的标签在宿主终端列表可见（宿主未按插件隔离标签），待宿主补插件级标签再收紧。
  */
 @Singleton
@@ -52,7 +51,10 @@ class PluginTerminalRunner @Inject constructor(
         val tabId: String,
         val title: String,
         val command: String
-    )
+    ) {
+        @Volatile
+        var cancelled: Boolean = false
+    }
 
     private val runs = ConcurrentHashMap<String, Run>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -64,8 +66,10 @@ class PluginTerminalRunner @Inject constructor(
         if (command.length > PluginHostPaths.MAX_COMMAND_CHARS) {
             throw PluginTerminalException("PARAM_INVALID", "command too long")
         }
+        // notify=true 让命令结束后以真实退出码收尾（标签状态变为 Finished 并带上 exitCode），
+        // sourceSessionId 留空避免把插件命令误当成用户后台任务通知到某个聊天会话。
         val tabId = withContext(Dispatchers.Main) {
-            provider.startBackgroundCommand(command, title)
+            provider.startBackgroundCommand(command, title, notify = true, sourceSessionId = null)
         }
         runs[tabId] = Run(pluginId, tabId, title ?: tabId, command)
         return tabId
@@ -74,7 +78,8 @@ class PluginTerminalRunner @Inject constructor(
     /** 从 [offset] 读取新增输出；缓冲回卷时从头给全量并标记 truncated。 */
     suspend fun poll(pluginId: String, tabId: String, offset: Long): PluginTerminalPoll {
         val run = owned(pluginId, tabId)
-        val snapshot = withContext(Dispatchers.Main) { provider.getTabOutput(tabId) }.orEmpty()
+        val raw = withContext(Dispatchers.Main) { provider.getTabOutput(tabId) }.orEmpty()
+        val snapshot = stripExitMarker(raw)
         val from = offset.coerceAtLeast(0)
         val output: String
         val next: Long
@@ -89,11 +94,19 @@ class PluginTerminalRunner @Inject constructor(
             next = snapshot.length.toLong()
             truncated = false
         }
+        val status = withContext(Dispatchers.IO) {
+            runCatching { provider.listTabs().firstOrNull { it.id == tabId } }.getOrNull()
+        }
+        val state = when {
+            run.cancelled -> "cancelled"
+            status?.running == true -> "running"
+            else -> "finished"
+        }
         return PluginTerminalPoll(
             output = output,
             offset = next,
-            state = stateOf(run),
-            exitCode = null,
+            state = state,
+            exitCode = status?.exitCode,
             truncated = truncated
         )
     }
@@ -101,6 +114,7 @@ class PluginTerminalRunner @Inject constructor(
     /** 发送 Ctrl-C；超时仍未退出则关闭标签。返回是否已发出停止。 */
     suspend fun stop(pluginId: String, tabId: String): Boolean {
         val run = owned(pluginId, tabId)
+        run.cancelled = true
         withContext(Dispatchers.Main) { provider.writeBytesToTab(tabId, 0x03) }
         val stopped = withTimeoutOrNull(STOP_TIMEOUT_MS) {
             while (true) {
@@ -168,15 +182,28 @@ class PluginTerminalRunner @Inject constructor(
     }
 
     private suspend fun tabRunning(tabId: String): Boolean {
-        val status = provider.listTabs().firstOrNull { it.id == tabId }
+        val status = withContext(Dispatchers.IO) { provider.listTabs().firstOrNull { it.id == tabId } }
         return status?.running == true
     }
 
-    private fun stateOf(run: Run): String = if (tabRunningSync(run.tabId)) "running" else "finished"
+    private fun stateOf(run: Run): String {
+        if (run.cancelled) return "cancelled"
+        return if (tabRunningSync(run.tabId)) "running" else "finished"
+    }
 
     private fun tabRunningSync(tabId: String): Boolean =
         runCatching { provider.listTabs().firstOrNull { it.id == tabId }?.running == true }
             .getOrDefault(false)
+
+    /** 去掉宿主后台命令追加的退出标记行，插件应只看到命令自身输出。 */
+    private fun stripExitMarker(raw: String): String {
+        var clean = EXIT_MARKER_LINE.replace(raw, "")
+        val last = clean.lastIndexOf(EXIT_MARKER_PREFIX)
+        if (last >= 0 && clean[last + EXIT_MARKER_PREFIX.length..].indexOf(']') < 0) {
+            clean = clean.substring(0, last)
+        }
+        return clean
+    }
 
     private suspend fun requireActive(pluginId: String) {
         pluginManager.ensureLoaded()
@@ -188,5 +215,7 @@ class PluginTerminalRunner @Inject constructor(
         /** 单次写入的字符上限。 */
         const val MAX_INPUT_CHARS = 4000
         const val STOP_TIMEOUT_MS = 2_000L
+        const val EXIT_MARKER_PREFIX = "[command exited: "
+        val EXIT_MARKER_LINE = Regex("""(?m)^\[command exited: -?\d+\]\r?\n?""")
     }
 }

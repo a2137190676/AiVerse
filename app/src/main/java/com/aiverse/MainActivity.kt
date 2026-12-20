@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -95,6 +97,8 @@ import com.aiverse.core.theme.LocalChatPanelOpacity
 import com.aiverse.core.theme.pluginDrawerBackground
 import com.aiverse.core.theme.UIDensity
 import com.aiverse.core.ui.BetaWatermark
+import com.aiverse.core.ui.EndModalDrawer
+import com.aiverse.core.ui.rememberEndDrawerState
 import com.aiverse.core.ui.ImageSource
 import com.aiverse.core.ui.ImageViewerHost
 import com.aiverse.core.ui.ImageViewerRequest
@@ -150,6 +154,15 @@ import com.aiverse.feature.onboarding.domain.OnboardingStep
 import com.aiverse.feature.onboarding.presentation.LocalOnboardingTargetRegistry
 import com.aiverse.feature.onboarding.presentation.OnboardingOverlay
 import com.aiverse.feature.onboarding.presentation.OnboardingTargetRegistry
+import com.aiverse.feature.plugins.domain.newmodel.PluginPage
+import com.aiverse.feature.plugins.presentation.PluginWebBridge
+import com.aiverse.feature.plugins.presentation.PluginsViewModel
+import com.aiverse.feature.plugins.presentation.currentLanguageTag
+import com.aiverse.feature.plugins.presentation.drawer.AllToolsScreen
+import com.aiverse.feature.plugins.presentation.drawer.ProjectToolsDrawer
+import com.aiverse.feature.plugins.presentation.drawer.ProjectToolsViewModel
+import com.aiverse.feature.plugins.presentation.drawer.ToolDetailScreen
+import com.aiverse.feature.plugins.presentation.drawer.ToolUnavailableScreen
 import com.aiverse.feature.settings.data.repository.KeepaliveSettingsRepository
 import com.aiverse.feature.settings.data.repository.AppearanceSettingsRepository
 import com.aiverse.feature.settings.data.repository.AppThemeMode
@@ -708,6 +721,7 @@ fun AppNavigation(
 ) {
     val navController = rememberNavController()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val rightDrawerState = rememberEndDrawerState()
     val scope = rememberCoroutineScope()
 
     // 用于判断当前路由：仅在聊天页允许 Drawer 手势。
@@ -730,6 +744,7 @@ fun AppNavigation(
     val agentViewModel: AIAgentViewModel = hiltViewModel()
     val settingsViewModel: SettingsViewModel = hiltViewModel()
     val workspaceViewModel: WorkspaceViewModel = hiltViewModel()
+    val projectToolsViewModel: ProjectToolsViewModel = hiltViewModel()
 
     // Web 发消息桥：注册 ViewModel 的发送回调，Activity 销毁时解绑。
     DisposableEffect(agentViewModel) {
@@ -943,14 +958,29 @@ fun AppNavigation(
     // 右栏打开时返回键先收起它。限定聊天页：其他页面右栏不渲染，不能在那里吞掉返回事件。
     BackHandler(
         enabled = expanded && currentRoute == "chat" &&
-            paneKind != WorkbenchPaneKind.NONE && !drawerState.isOpen
+            paneKind != WorkbenchPaneKind.NONE && !drawerState.isOpen && !rightDrawerState.isOpen
     ) {
         paneKind = WorkbenchPaneKind.NONE
     }
 
     // 大屏常驻侧栏展开时，返回键先收起侧栏而不是直接退出应用（与窄窗抽屉的返回键行为对齐）。
-    BackHandler(enabled = permanentDrawer && currentRoute == "chat") {
+    BackHandler(enabled = permanentDrawer && currentRoute == "chat" && !rightDrawerState.isOpen) {
         sidebarCollapsed = true
+    }
+
+    // 右侧项目工具抽屉打开时，返回键先收起它。
+    BackHandler(enabled = rightDrawerState.isOpen) {
+        scope.launch { rightDrawerState.close() }
+    }
+
+    // 从右侧工具抽屉进入详情时，返回后恢复抽屉与列表位置；从全部工具页进入则不恢复。
+    var reopenRightDrawerOnDetailBack by remember { mutableStateOf(false) }
+    val returnFromToolDetail: () -> Unit = {
+        navController.popBackStack()
+        if (reopenRightDrawerOnDetailBack) {
+            reopenRightDrawerOnDetailBack = false
+            scope.launch { rightDrawerState.open() }
+        }
     }
 
     // 打开文件：大屏进右栏，窄窗跳全屏编辑器页。
@@ -1671,6 +1701,55 @@ fun AppNavigation(
                     onNavigateBack = { navController.popBackStack() }
                 )
             }
+            composable("plugin_all_tools") {
+                val allTools by projectToolsViewModel.activePluginTools.collectAsStateWithLifecycle()
+                val tools by projectToolsViewModel.projectTools.collectAsStateWithLifecycle()
+                val enabledKeys = remember(tools) { tools.map { it.toolKey }.toSet() }
+
+                AllToolsScreen(
+                    availableTools = allTools,
+                    enabledToolKeys = enabledKeys,
+                    languageTag = currentLanguageTag(),
+                    onBack = { navController.popBackStack() },
+                    onAddTool = { tool -> projectToolsViewModel.addToolToProject(tool) },
+                    onRemoveTool = { tool -> projectToolsViewModel.removeToolFromProject(tool.key) },
+                    onViewDetail = { tool ->
+                        projectToolsViewModel.selectTool(tool)
+                        navController.navigate("plugin_tool_detail/${tool.key}")
+                    }
+                )
+            }
+            composable("plugin_tool_detail/{toolKey}") { backStackEntry ->
+                val toolKey = backStackEntry.arguments?.getString("toolKey").orEmpty()
+                LaunchedEffect(toolKey) {
+                    projectToolsViewModel.selectToolByKey(toolKey)
+                }
+                val tool by projectToolsViewModel.selectedTool.collectAsStateWithLifecycle()
+                val pluginsViewModel: PluginsViewModel = hiltViewModel()
+
+                BackHandler { returnFromToolDetail() }
+                if (tool != null) {
+                    val languageTag = currentLanguageTag()
+                    val pageDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                    ToolDetailScreen(
+                        tool = tool!!,
+                        languageTag = languageTag,
+                        bridgeFactory = { page: PluginPage, post: (String) -> Unit, onClose: () -> Unit ->
+                            pluginsViewModel.createWebBridge(
+                                page = page,
+                                pluginVersion = page.pluginVersion,
+                                languageTag = languageTag,
+                                theme = { if (pageDark) "dark" else "light" },
+                                onClosePage = onClose,
+                                post = post
+                            )
+                        },
+                        onBack = returnFromToolDetail
+                    )
+                } else {
+                    ToolUnavailableScreen(onBack = returnFromToolDetail)
+                }
+            }
             composable(
                 route = "editor?path={path}&line={line}&drawer={drawer}&preview={preview}",
                 arguments = listOf(
@@ -1705,6 +1784,39 @@ fun AppNavigation(
                     }
                 )
             }
+        }
+    }
+
+    val projectToolsListState = rememberLazyListState()
+
+    val rightDrawerSheet: @Composable () -> Unit = {
+        ModalDrawerSheet(
+            drawerShape = RectangleShape,
+            drawerContainerColor = settingsPageBackground(),
+            drawerTonalElevation = 0.dp,
+            modifier = Modifier.width(drawerWidth())
+        ) {
+            val tools by projectToolsViewModel.projectTools.collectAsStateWithLifecycle()
+            val activeTools by projectToolsViewModel.activePluginTools.collectAsStateWithLifecycle()
+            val toolsMap = remember(activeTools) { activeTools.associateBy { it.key } }
+
+            ProjectToolsDrawer(
+                workspacePath = projectToolsViewModel.currentWorkspacePath,
+                tools = tools,
+                pluginToolsMap = toolsMap,
+                languageTag = currentLanguageTag(),
+                listState = projectToolsListState,
+                onOpenToolDetail = { tool, _ ->
+                    reopenRightDrawerOnDetailBack = true
+                    scope.launch { rightDrawerState.close() }
+                    projectToolsViewModel.selectTool(tool)
+                    navController.navigate("plugin_tool_detail/${tool.key}")
+                },
+                onOpenAllTools = {
+                    scope.launch { rightDrawerState.close() }
+                    navController.navigate("plugin_all_tools")
+                }
+            )
         }
     }
 
@@ -1783,7 +1895,15 @@ fun AppNavigation(
                 VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
             Box(modifier = Modifier.weight(1f)) {
-                navBody()
+                EndModalDrawer(
+                    state = rightDrawerState,
+                    // 编辑态禁用手势：右半屏起手会抢编辑器的选区拖动。
+                    gesturesEnabled = currentRoute == "chat" && paneKind != WorkbenchPaneKind.EDITOR,
+                    drawerWidth = drawerWidth(),
+                    drawerContent = { rightDrawerSheet() }
+                ) {
+                    navBody()
+                }
             }
         }
     } else {
@@ -1821,7 +1941,15 @@ fun AppNavigation(
                 }
             }
         ) {
-            navBody()
+            EndModalDrawer(
+                state = rightDrawerState,
+                // 编辑态禁用手势：右半屏起手会抢编辑器的选区拖动。
+                gesturesEnabled = currentRoute == "chat" && paneKind != WorkbenchPaneKind.EDITOR,
+                drawerWidth = drawerWidth(),
+                drawerContent = { rightDrawerSheet() }
+            ) {
+                navBody()
+            }
         }
     }
 

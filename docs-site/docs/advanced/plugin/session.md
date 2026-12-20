@@ -99,7 +99,8 @@ description: "contributes.sessions 新版外部会话源与旧版 sessionSources
 
 | 方法 | 入参 | 说明 |
 |---|---|---|
-| `host.sessions.upsert` / `replaceAll` / `host.sessionSource.setSessions` | `{sourceId, sessions \| items}` | 整体替换该来源的会话列表，单项最多 1000 条；等价实现 |
+| `host.sessions.upsert` | `{sourceId, sessions \| items}` | 按 `sessionId` 增量新增/覆盖指定会话，其它已有会话保留；单项最多 1000 条；返回 `{ok, count}` |
+| `host.sessions.replaceAll` / `host.sessionSource.setSessions` | `{sourceId, sessions \| items}` | 整体替换该来源的会话列表，单项最多 1000 条；返回 `{ok, count}` |
 | `host.sessions.remove` | `{sourceId, sessionIds}` | 移除指定 sessionId |
 | `host.sessions.setLoading` / `host.sessionSource.setLoading` | `{sourceId, loading}` | 来源加载态 |
 | `host.sessions.setError` / `host.sessionSource.setError` | `{sourceId, error}` | 来源错误文案（≤ 1000 字符） |

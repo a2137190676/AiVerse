@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.aiverse.feature.plugins.domain.PluginManager
 import com.aiverse.feature.plugins.domain.newmodel.PluginWorkspaceTool
 import com.aiverse.feature.workspace.data.repository.WorkspaceRepository
-// TODO(P2-workspace): ProjectToolItem / ProjectToolsRepository 由 workspace 功能提供，未就绪前本文件无法单独编译。
 import com.aiverse.feature.workspace.domain.ProjectToolItem
 import com.aiverse.feature.workspace.domain.ProjectToolsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -23,7 +22,6 @@ import kotlinx.coroutines.withContext
 /**
  * 插件工作区工具抽屉的数据源：当前工作区已启用的工具 + 插件贡献的全部工具。
  *
- * TODO(P2-workspace): 依赖 workspace 功能的 [ProjectToolsRepository]（`tools` / `addTool` /
  * `removeTool`）与 [ProjectToolItem]，统一验证时确认签名一致。
  */
 @HiltViewModel

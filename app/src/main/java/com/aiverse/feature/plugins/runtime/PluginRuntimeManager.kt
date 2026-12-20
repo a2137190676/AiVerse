@@ -393,6 +393,7 @@ class PluginRuntimeManager @Inject constructor(
                     entry.transport.close()
                 }
         }
+        scope.launch { portService.release(pluginId) }
     }
 
     private suspend fun getOrCreate(pluginId: String, version: String, runtime: PluginRuntime): Entry {
@@ -571,7 +572,7 @@ class PluginRuntimeManager @Inject constructor(
             "host.permissions.cancel" -> hostCall { permissionService.cancel(pluginId, params) }
             "host.askUser.pick" -> hostCall { chatService.askPick(pluginId, params) }
             // 外部会话方法名：与 sessionSource.* 同义，保留别名以便照文档写的插件直接可用。
-            "host.sessions.upsert" -> hostCall { sessionSourceHostService.setSessions(pluginId, params) }
+            "host.sessions.upsert" -> hostCall { sessionSourceHostService.upsertSessions(pluginId, params) }
             "host.sessions.replaceAll" -> hostCall { sessionSourceHostService.setSessions(pluginId, params) }
             "host.sessions.remove" -> hostCall { sessionSourceHostService.removeSessions(pluginId, params) }
             "host.sessions.setLoading" -> hostCall { sessionSourceHostService.setLoading(pluginId, params) }
@@ -660,17 +661,9 @@ class PluginRuntimeManager @Inject constructor(
             "host.tools.resolve" -> hostCall { toolService.resolve(pluginId, params) }
             "host.mcp.status" -> hostCall { introspectionService.mcpStatus(pluginId) }
             "host.http.request" -> hostCall { httpService.request(pluginId, params) }
-            "host.ports.forward" -> hostCall { buildJsonObject { put("localPort", portService.addPortMapping(pluginId, params)) } }
-            "host.ports.close" -> hostCall {
-                buildJsonObject { put("closed", portService.removePortMapping(pluginId, params)) }
-            }
-            "host.ports.list" -> hostCall {
-                buildJsonArray {
-                    portService.listPorts(pluginId).forEach { mapping ->
-                        add(buildJsonObject { mapping.forEach { (key, port) -> put(key, port) } })
-                    }
-                }
-            }
+            "host.ports.forward" -> hostCall { portService.forward(pluginId, params) }
+            "host.ports.close" -> hostCall { portService.close(pluginId, params) }
+            "host.ports.list" -> hostCall { portService.list(pluginId) }
             else -> throw PluginProcessException("METHOD_UNKNOWN", "unknown host method: $method")
         }
     }

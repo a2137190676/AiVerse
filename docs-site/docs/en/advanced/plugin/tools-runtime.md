@@ -112,7 +112,7 @@ Host file paths follow the same rules as the [page file interface](/en/advanced/
 | --- | --- | --- |
 | `host.bash` | `{command, timeout?}` | `{output, exitCode, truncated}`; default 30 seconds, range 1–300; command up to 4000 characters |
 | `host.terminal.run` | `{command, title?}` | `{tabId, state}`; command up to 4000 characters |
-| `host.terminal.poll` | `{tabId, offset}` | `{output, offset, state, exitCode?, truncated}`; only the latest 128 KiB is kept |
+| `host.terminal.poll` | `{tabId, offset}` | `{output, offset, state, exitCode?, truncated}`; after the command finishes `state` becomes `finished` with the real `exitCode` (`cancelled` means interrupted by `terminal.stop`); only the latest 128 KiB is kept |
 | `host.terminal.stop` | `{tabId}` | Sends Ctrl-C, closes after 2 seconds without exit |
 | `host.terminal.close` | `{tabId}` | Closes the tab |
 | `host.terminal.write` | `{tabId, text, appendNewline?}` | Writes input; text up to 4000 characters |
@@ -185,11 +185,11 @@ Session scope, message shapes, run state and approval behavior are in the [page 
 
 | Method | Parameters | Returns / limits |
 | --- | --- | --- |
-| `host.ports.forward` | `{requestedPort, targetHost?, targetPort?}` | `{localPort}`; `requestedPort` is required, `targetHost` defaults to `127.0.0.1`, `targetPort` defaults to `requestedPort`, and the result is the actual local listening port |
-| `host.ports.close` | `{port}` (or `requestedPort`) | `{closed}`; only closes forwards created by this plugin |
-| `host.ports.list` | none | `[{requestedPort, localPort}]`, ascending by `requestedPort` |
+| `host.ports.forward` | `{port, localPort?, host?}`; legacy `requestedPort` / `targetHost` / `targetPort` also accepted | `{id, localPort, remoteHost, remotePort, url, direct}` plus legacy `requestedPort` / `targetHost` / `targetPort`; `port` is the target port (1–65535), `host` defaults to `127.0.0.1`, and `localPort` is a preference with the returned value authoritative |
+| `host.ports.close` | `{id}`; legacy `port` / `requestedPort` also accepted | `{closed}`; only closes forwards created by this plugin |
+| `host.ports.list` | none | `[{id, localPort, remoteHost, remotePort, url, direct, ...}]` |
 
-`host.ports.forward` maps `targetHost:targetPort` as seen from the remote server onto `127.0.0.1:localPort` on the phone; the plugin connects to the returned `localPort` to reach the remote target. It binds `127.0.0.1` only and never exposes the LAN. Repeating `forward` with the same `requestedPort` for one plugin reuses the existing mapping and returns the same `localPort` (the target is not re-probed); calling `close` or plugin process exit reclaims all mappings.
+`host.ports.forward` maps a server-side `host:port` onto `127.0.0.1:localPort` on the phone; the plugin connects to the returned `localPort` (or opens `url`) to reach the remote target. It binds `127.0.0.1` only and never exposes the LAN. Repeating `forward` for the same plugin and `host:port` reuses the existing mapping; calling `close` with `id` or plugin process exit reclaims mappings.
 
 ### External session sources
 
@@ -204,7 +204,7 @@ After declaring `sessionSources`, the plugin process maintains the sidebar sessi
 | `host.sessionSource.setError` | `{sourceId, error}` | Shows or clears the group error; pass `null` to clear |
 | `host.sessionSource.setThinking` | `{sourceId, sessionId, visible, text?}` | Controls the waiting bubble and text |
 
-The upstream aliases `host.sessions.upsert` / `replaceAll` map to `setSessions`; `host.sessions.remove`, `setLoading`, `setError` and `setThinking` map to the corresponding `host.sessionSource.*` methods. `host.workspaces.*` and `host.workflows.readAttachment` are backed by the plugin execution backend and workflow attachment subsystems.
+The upstream alias `host.sessions.upsert` adds or replaces the listed sessions by `sessionId` while preserving other sessions, and `host.sessions.replaceAll` maps to full-replacement `setSessions`; `remove`, `setLoading`, `setError` and `setThinking` map to the corresponding `host.sessionSource.*` methods. `host.workspaces.*` and `host.workflows.readAttachment` are backed by the plugin execution backend and workflow attachment subsystems.
 
 Handler parameters, return shapes and session fields are in the [external session source protocol](/en/advanced/plugin/session#session-source-protocol).
 
