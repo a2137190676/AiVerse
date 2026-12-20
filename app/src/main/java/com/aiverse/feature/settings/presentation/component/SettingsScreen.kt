@@ -2830,6 +2830,7 @@ internal fun SettingsMenu(
         SettingsGroup {
             SettingsRow(
                 icon = FeatherIcons.Sliders,
+                iconKey = "settings.general",
                 title = stringResource(SettingsSection.General.titleRes),
                 onClick = { onOpen(SettingsSection.General) }
             )
@@ -2847,6 +2848,7 @@ internal fun SettingsMenu(
             SettingsDivider()
             SettingsRow(
                 icon = FeatherIcons.Sliders,
+                iconKey = "settings.appearance",
                 title = stringResource(R.string.settings_appearance),
                 onClick = { onOpen(SettingsSection.Appearance) },
                 trailing = {
@@ -2860,6 +2862,7 @@ internal fun SettingsMenu(
             SettingsDivider()
             SettingsRow(
                 icon = FeatherIcons.Terminal,
+                iconKey = "settings.terminal",
                 title = stringResource(R.string.terminal_settings_title),
                 onClick = onOpenTerminalSettingsSheet,
                 trailing = {
@@ -2873,6 +2876,7 @@ internal fun SettingsMenu(
             SettingsDivider()
             SettingsRow(
                 icon = FeatherIcons.Globe,
+                iconKey = "settings.language",
                 title = stringResource(R.string.settings_language),
                 onClick = onOpenLanguageSheet,
                 trailing = {
@@ -2891,6 +2895,7 @@ internal fun SettingsMenu(
         SettingsGroup {
             SettingsRow(
                 icon = FeatherIcons.Cloud,
+                iconKey = "settings.providers",
                 title = stringResource(SettingsSection.Providers.titleRes),
                 onClick = { onOpen(SettingsSection.Providers) },
                 modifier = Modifier.onboardingTarget(OnboardingStep.CONFIG_PROVIDER)
@@ -2898,24 +2903,28 @@ internal fun SettingsMenu(
             SettingsDivider()
             SettingsRow(
                 icon = FeatherIcons.Cpu,
+                iconKey = "settings.defaultModels",
                 title = stringResource(SettingsSection.DefaultModels.titleRes),
                 onClick = { onOpen(SettingsSection.DefaultModels) }
             )
             SettingsDivider()
             SettingsRow(
                 icon = FeatherIcons.Box,
+                iconKey = "settings.mcp",
                 title = stringResource(SettingsSection.Mcp.titleRes),
                 onClick = { onOpen(SettingsSection.Mcp) }
             )
             SettingsDivider()
             SettingsRow(
                 icon = FeatherIcons.Book,
+                iconKey = "settings.skills",
                 title = stringResource(SettingsSection.Skills.titleRes),
                 onClick = { onOpen(SettingsSection.Skills) }
             )
             SettingsDivider()
             SettingsRow(
                 icon = FeatherIcons.Box,
+                iconKey = "settings.plugins",
                 title = stringResource(SettingsSection.Plugins.titleRes),
                 onClick = { onOpen(SettingsSection.Plugins) }
             )
@@ -2930,6 +2939,7 @@ internal fun SettingsMenu(
             SettingsDivider()
             SettingsRow(
                 icon = FeatherIcons.Users,
+                iconKey = "settings.subAgents",
                 title = stringResource(SettingsSection.SubAgents.titleRes),
                 onClick = { onOpen(SettingsSection.SubAgents) }
             )
@@ -2944,6 +2954,7 @@ internal fun SettingsMenu(
             SettingsDivider()
             SettingsRow(
                 icon = FeatherIcons.MessageSquare,
+                iconKey = "settings.prompts",
                 title = stringResource(SettingsSection.Prompts.titleRes),
                 onClick = { onOpen(SettingsSection.Prompts) }
             )
@@ -2970,18 +2981,21 @@ internal fun SettingsMenu(
         SettingsGroup {
             SettingsRow(
                 icon = FeatherIcons.HardDrive,
+                iconKey = "settings.container",
                 title = stringResource(SettingsSection.Container.titleRes),
                 onClick = { onOpen(SettingsSection.Container) }
             )
             SettingsDivider()
             SettingsRow(
                 icon = FeatherIcons.Globe,
+                iconKey = "settings.proxy",
                 title = stringResource(SettingsSection.Proxy.titleRes),
                 onClick = { onOpen(SettingsSection.Proxy) }
             )
             SettingsDivider()
             SettingsRow(
                 icon = FeatherIcons.Server,
+                iconKey = "settings.remoteServers",
                 title = stringResource(SettingsSection.RemoteServers.titleRes),
                 onClick = { onOpen(SettingsSection.RemoteServers) }
             )
@@ -3005,18 +3019,21 @@ internal fun SettingsMenu(
         SettingsGroup {
             SettingsRow(
                 icon = FeatherIcons.Lock,
+                iconKey = "settings.permissions",
                 title = stringResource(SettingsSection.Permissions.titleRes),
                 onClick = { onOpen(SettingsSection.Permissions) }
             )
             SettingsDivider()
             SettingsRow(
                 icon = FeatherIcons.Shield,
+                iconKey = "settings.appPermissions",
                 title = stringResource(SettingsSection.AppPermissions.titleRes),
                 onClick = { onOpen(SettingsSection.AppPermissions) }
             )
             SettingsDivider()
             SettingsRow(
                 icon = FeatherIcons.RefreshCw,
+                iconKey = "settings.backgroundRun",
                 title = stringResource(SettingsSection.BackgroundRun.titleRes),
                 onClick = { onOpen(SettingsSection.BackgroundRun) }
             )
@@ -3034,30 +3051,35 @@ internal fun SettingsMenu(
         SettingsGroup {
             SettingsRow(
                 icon = FeatherIcons.BarChart2,
+                iconKey = "settings.tokenStats",
                 title = stringResource(SettingsSection.TokenStats.titleRes),
                 onClick = { onOpen(SettingsSection.TokenStats) }
             )
             SettingsDivider()
             SettingsRow(
                 icon = FeatherIcons.PieChart,
+                iconKey = "settings.storage",
                 title = stringResource(SettingsSection.Storage.titleRes),
                 onClick = { onOpen(SettingsSection.Storage) }
             )
             SettingsDivider()
             SettingsRow(
                 icon = FeatherIcons.Save,
+                iconKey = "settings.backup",
                 title = stringResource(SettingsSection.Backup.titleRes),
                 onClick = { onOpen(SettingsSection.Backup) }
             )
             SettingsDivider()
             SettingsRow(
                 icon = FeatherIcons.MessageSquare,
+                iconKey = "settings.sessionManagement",
                 title = stringResource(SettingsSection.SessionManagement.titleRes),
                 onClick = { onOpen(SettingsSection.SessionManagement) }
             )
             SettingsDivider()
             SettingsRow(
                 icon = FeatherIcons.FileText,
+                iconKey = "settings.log",
                 title = stringResource(SettingsSection.Log.titleRes),
                 onClick = { onOpen(SettingsSection.Log) }
             )
@@ -3069,18 +3091,21 @@ internal fun SettingsMenu(
         SettingsGroup {
             SettingsRow(
                 icon = FeatherIcons.BookOpen,
+                iconKey = "settings.userGuide",
                 title = stringResource(R.string.settings_user_guide),
                 onClick = onOpenManual
             )
             SettingsDivider()
             SettingsRow(
                 icon = FeatherIcons.Zap,
+                iconKey = "settings.onboarding",
                 title = stringResource(R.string.settings_rerun_onboarding),
                 onClick = onRerunOnboarding
             )
             SettingsDivider()
             SettingsRow(
                 icon = FeatherIcons.Info,
+                iconKey = "settings.about",
                 title = stringResource(SettingsSection.About.titleRes),
                 onClick = { onOpen(SettingsSection.About) }
             )

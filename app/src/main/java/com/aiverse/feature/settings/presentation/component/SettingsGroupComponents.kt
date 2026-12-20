@@ -286,6 +286,7 @@ internal fun settingsIconTint(icon: ImageVector): Color =
 @Composable
 internal fun SettingsRow(
     icon: ImageVector? = null,
+    iconKey: String? = null,
     title: String,
     onClick: (() -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
@@ -309,12 +310,23 @@ internal fun SettingsRow(
             leading()
             Spacer(Modifier.width(t.md))
         } else if (icon != null) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (LocalIconColorful.current) settingsIconTint(icon) else MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(t.iconSm)
-            )
+            val rowTint = if (LocalIconColorful.current) settingsIconTint(icon) else MaterialTheme.colorScheme.onSurface
+            if (iconKey != null) {
+                com.aiverse.core.theme.ThemeIcon(
+                    key = iconKey,
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = rowTint,
+                    modifier = Modifier.size(t.iconSm)
+                )
+            } else {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = rowTint,
+                    modifier = Modifier.size(t.iconSm)
+                )
+            }
             Spacer(Modifier.width(t.md))
         }
         Column(modifier = Modifier.weight(1f)) {
