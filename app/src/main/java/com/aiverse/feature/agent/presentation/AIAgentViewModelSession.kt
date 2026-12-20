@@ -265,16 +265,16 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
             sessions.value.map { it.id } + subSessionsByParent.value.values.flatten().map { it.id }
         )
 
-    internal fun AIAgentViewModel.readLocalFolders(): List<LocalFolderPref> {
+    internal fun AIAgentViewModel.readLocalFolders(): List<AIAgentViewModel.LocalFolderPref> {
         val raw = localFolderPrefs.getString(AIAgentViewModel.LOCAL_FOLDERS_KEY, null) ?: return emptyList()
-        return runCatching { AIAgentViewModel.localFolderJson.decodeFromString<List<LocalFolderPref>>(raw) }
+        return runCatching { AIAgentViewModel.localFolderJson.decodeFromString<List<AIAgentViewModel.LocalFolderPref>>(raw) }
             .getOrElse {
                 FileLogger.w(AIAgentViewModel.TAG, "本机文件夹记录解析失败", it)
                 emptyList()
             }
     }
 
-    internal fun AIAgentViewModel.saveLocalFolders(folders: List<LocalFolderPref>) {
+    internal fun AIAgentViewModel.saveLocalFolders(folders: List<AIAgentViewModel.LocalFolderPref>) {
         localFolderPrefs.edit()
             .putString(AIAgentViewModel.LOCAL_FOLDERS_KEY, AIAgentViewModel.localFolderJson.encodeToString(folders))
             .apply()
@@ -397,7 +397,7 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
                 messagePersistenceUseCase.persist(sessionId, MessageRole.USER, input)
                 sessionUseCase.touch(sessionId, messagePersistenceUseCase.nextTimestamp())
                 when (resolved) {
-                    is ResolvedCommand.Action -> resolved.handler.execute(this@AIAgentViewModel, resolved.args)
+                    is ResolvedCommand.Action -> resolved.handler.execute(this@runResolvedCommand, resolved.args)
                     is ResolvedCommand.SkillCommand -> runSkill(resolved.skill, resolved.args)
                 }
             } finally {

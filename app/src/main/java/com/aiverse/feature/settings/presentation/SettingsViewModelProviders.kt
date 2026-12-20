@@ -600,7 +600,7 @@ import kotlinx.coroutines.CancellationException
                 .onFailure { error ->
                     // 函数参数 context: DashboardContext 遮蔽了类的 ApplicationContext；
                     // 且此处位于 launch{} 内，this 已变为 CoroutineScope，必须用类标签限定
-                    _providerDashboards.update { it + (provider.id to ProviderDashboardState.Error(error.message ?: this@SettingsViewModel.context.getString(R.string.dashboard_query_failed))) }
+                    _providerDashboards.update { it + (provider.id to ProviderDashboardState.Error(error.message ?: this@refreshProviderDashboard.context.getString(R.string.dashboard_query_failed))) }
                 }
         }
     }

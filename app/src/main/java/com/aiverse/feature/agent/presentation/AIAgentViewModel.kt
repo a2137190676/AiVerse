@@ -344,6 +344,9 @@ class AIAgentViewModel @Inject constructor(
     @param:ApplicationContext internal val context: Context
 ) : ViewModel(), SlashCommandContext {
 
+    /** 未落库的流式文本草稿：会话 id -> 当前文本。 */
+    internal val _streamingTexts = MutableStateFlow<Map<String, String?>>(emptyMap())
+
     internal val streamingAssistantOwner = Any()
     internal val _currentSessionId = MutableStateFlow<String?>(null)
     val currentSessionId: StateFlow<String?> = _currentSessionId.asStateFlow()

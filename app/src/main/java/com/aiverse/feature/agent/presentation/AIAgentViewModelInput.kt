@@ -537,8 +537,6 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
 
     /** 思考过程耗时（毫秒）：key = 助手消息 id。记录流式思考的实际耗时，供落库后的卡片展示一位小数秒数。 */
 
-    private val _streamingTexts = MutableStateFlow<Map<String, String?>>(emptyMap())
-
     internal fun AIAgentViewModel.setStreamingText(sessionId: String, text: String?) {
         _streamingTexts.value = if (text == null) _streamingTexts.value - sessionId else _streamingTexts.value + (sessionId to text)
     }

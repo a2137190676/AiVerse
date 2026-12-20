@@ -538,7 +538,7 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
             if (_localFolders.value.any { it.hostPath == normalized }) return@withContext true
             val dir = File(normalized)
             if (!dir.isDirectory || !dir.canRead()) return@withContext false
-            val entry = LocalFolderPref(normalized, uri.toString())
+            val entry = AIAgentViewModel.LocalFolderPref(normalized, uri.toString())
             WorkspacePathMapper.registerLocalFolder(normalized)
             saveLocalFolders(_localFolders.value + entry)
             _localFolders.value = _localFolders.value + entry

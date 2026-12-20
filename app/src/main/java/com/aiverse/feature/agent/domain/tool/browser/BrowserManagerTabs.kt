@@ -238,7 +238,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
         wv.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         wv.setBackgroundColor(if (nightMode) BrowserManager.NIGHT_BG_COLOR else Color.WHITE)
         applyDarkThemeToSettings(wv)
-        wv.addJavascriptInterface(BrowserManager.BrowserJsBridge(tabId), "__browserBridge__")
+        wv.addJavascriptInterface(BrowserJsBridge(tabId), "__browserBridge__")
 
         // 设置 Headless 默认尺寸，保证后台与离屏测试可用
         val density = appContext.resources.displayMetrics.density

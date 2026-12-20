@@ -549,7 +549,7 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
         "【目标自主循环 · 第 $turn 轮】继续推进目标：$goal\n" +
             "按系统提示中的完成审计与受阻审计规则决定是否调用 goalStatus；未达成则直接继续下一步。"
 
-    private suspend fun persistGoalNotice(sid: String, text: String) {
+    internal suspend fun AIAgentViewModel.persistGoalNotice(sid: String, text: String) {
         sessionUseCase.touch(sid, messagePersistenceUseCase.nextTimestamp())
         messagePersistenceUseCase.persist(sid, MessageRole.ASSISTANT, text, isContextExcluded = true)
     }
