@@ -10,7 +10,7 @@ description: "AiVerse Docs — Runtime Process Protocol & Delegated Execution: H
 
 - The process runs in the **currently active Linux container** (in remote SSH mode it still runs in the on-device container), with the working directory set to the container mapping of the plugin install directory `/root/.aiverse/plugins/<id>/`, so package files, `node_modules` or `.venv` can be used directly;
 - If the container is not initialized the process cannot start and every process-backed call returns `PLUGIN_RUNTIME_UNAVAILABLE`;
-- Environment variables injected at launch: `AICODE_PLUGIN_ID`, `AICODE_PLUGIN_VERSION`, `AICODE_DATA_DIR` (container path of the plugin data directory), `AICODE_WORKSPACE` (current workspace root);
+- Environment variables injected at launch: `AICODE_PLUGIN_ID`, `AICODE_PLUGIN_VERSION`, `AICODE_DATA_DIR` (container path of the plugin data directory), `AICODE_WORKSPACE` (current workspace root), `AICODE_IPC_SOCKET` (container path of the binary IPC socket) and `AICODE_IPC_TOKEN` (per-process IPC token); when `AICODE_IPC_SOCKET` is absent the transport falls back to NDJSON;
 - Default commands are `node <entry>` / `python3 <entry>`; override with `runtime.command`;
 - Non-resident processes are recycled after 10 idle minutes; on a call timeout a non-resident process is closed and restarted on the next call; resident processes are closed only on disable, uninstall, version replacement or app exit.
 
@@ -26,7 +26,7 @@ host → plugin: {"jsonrpc":"2.0","id":"host-1","result":{...}}
 plugin → host: {"jsonrpc":"2.0","method":"plugin.event","params":{"name":"...","payload":...}}   (notification, no id)
 ```
 
-The host sends five `method` values to the plugin, all routed by `params.handler` into the process handlers table:
+The host sends six `method` values to the plugin, all routed by `params.handler` into the process handlers table:
 
 | method | Triggered by | `params.args` |
 | --- | --- | --- |
@@ -35,8 +35,11 @@ The host sends five `method` values to the plugin, all routed by `params.handler
 | `ui.invoke` | slot action entries, session-source handlers, `sessionSource.follow` / `unfollow` | see each section |
 | `backend.invoke` | plugin execution backend `executionBackends` handlers for files, commands, terminals and workspaces | backend arguments (for example `backendId`, `path`, `command`) |
 | `workflow.invoke` | plugin workflow `workflows` handlers `startTurn` / `cancelTurn` / `compact` / `generateTitle` | turn context, session request or cancellation reason |
+| `sessions.invoke` | plugin external-session handler | session requests (refresh, read messages, create/delete/rename/pin, etc.) |
 
-> **SDK 0.2.0 limitation**: `definePlugin()` in `@jieapi/plugin-sdk` 0.2.0 only dispatches `tool.invoke` / `hook.invoke` / `ui.invoke`; it replies `METHOD_UNKNOWN` to `backend.invoke` / `workflow.invoke`. Plugin authors building execution backends or workflows must currently read stdin JSON-RPC directly and dispatch by `params.handler` (see the minimal runtime below) until a later SDK version supports it.
+### Binary IPC and streaming events
+
+In addition to stdin/stdout NDJSON, the host creates a Unix domain socket under `~/.aiverse/ipc/` and injects its path and a random per-process token via `AICODE_IPC_SOCKET` / `AICODE_IPC_TOKEN`. Execution-backend (`backend.invoke`) and streaming workflow calls prefer binary IPC: metadata is JSON while file contents, terminal output and streaming events can carry raw binary frames without Base64 or line-by-line JSON overhead. When the socket path exceeds the Unix limit or the connection is unavailable, the host falls back to NDJSON automatically; plugins do not switch manually, and `definePlugin()` handles both transports.
 
 The handler's return value is serialized as `result`; returning `undefined` yields `null` on the host side; a thrown error becomes `error`. Anything the process writes to stderr is forwarded to the app log; a handler may also return a `logs` array (≤ 50 lines, 500 characters each) to write log lines explicitly.
 

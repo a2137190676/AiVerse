@@ -38,13 +38,14 @@ definePlugin({
 
 | 导出 | 作用 |
 | --- | --- |
-| `definePlugin({ handlers })` | 启动 stdin 消息循环，按 `params.handler` 路由 `tool.invoke` / `hook.invoke` / `ui.invoke`；每进程只能调用一次。**0.2.0 尚不支持 `backend.invoke` / `workflow.invoke`**，收到会回 `METHOD_UNKNOWN`，执行后端/工作流插件需自行处理 stdin JSON-RPC |
+| `definePlugin({ handlers })` | 启动 NDJSON + 二进制 IPC 消息循环，按 `params.handler` 路由 `tool.invoke` / `hook.invoke` / `ui.invoke` / `backend.invoke` / `workflow.invoke` / `sessions.invoke`；每进程只能调用一次 |
 | `hostCall(method, params)` | 调用宿主方法，入参与返回值按 `HostMethodMap` 自动推导 |
 | `emit(name, payload)` | 向同插件已打开页面推送事件（`plugin.event`） |
 | `log(message)` | 写 stderr，宿主转入应用日志 |
 | `permissions.request(options)` / `cancel(requestId)` | 原生授权卡片 |
 | `sessionSource.setMessages(options)` / `pushEvent(options)` | 会话源推送 |
 | `toolDelegate(generator)` | 包装委托执行 handler |
+| `attachBinary` / `sendBinary` 等 IPC 工具 | 在 `backend.invoke` / `workflow.invoke` 中发送或接收二进制载荷与流式事件（由 `definePlugin` 自动接管时通常无需手写） |
 
 SDK 只做进程侧；页面侧类型通过 `@jieapi/plugin-sdk/page` 与 `@jieapi/plugin-sdk/page/vue` 引入。
 

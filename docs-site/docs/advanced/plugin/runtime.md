@@ -10,7 +10,7 @@ description: "AiVerse 文档「运行时进程协议与委托执行」：宿主�
 
 - 进程在**当前激活的 Linux 容器**里运行（远程 SSH 模式下仍在手机端容器），工作目录是插件安装目录在容器内的映射 `/root/.aiverse/plugins/<id>/`，因此可以直接读包内文件、`node_modules` 或 `.venv`；
 - 容器未初始化时进程无法启动，所有经进程的调用返回 `PLUGIN_RUNTIME_UNAVAILABLE`；
-- 启动时注入环境变量：`AICODE_PLUGIN_ID`、`AICODE_PLUGIN_VERSION`、`AICODE_DATA_DIR`（插件数据目录的容器路径）、`AICODE_WORKSPACE`（当前工作区根）；
+- 启动时注入环境变量：`AICODE_PLUGIN_ID`、`AICODE_PLUGIN_VERSION`、`AICODE_DATA_DIR`（插件数据目录的容器路径）、`AICODE_WORKSPACE`（当前工作区根）、`AICODE_IPC_SOCKET`（二进制 IPC socket 的容器路径）、`AICODE_IPC_TOKEN`（本次进程的 IPC 令牌）；`AICODE_IPC_SOCKET` 缺失时自动回退 NDJSON；
 - 默认命令 `node <entry>` / `python3 <entry>`，可用 `runtime.command` 覆盖；
 - 非常驻进程空闲 10 分钟后回收；调用超时时，非常驻进程会被关闭，下次调用重启；常驻进程只在停用、卸载、版本替换或 App 退出时关闭。
 
@@ -26,7 +26,7 @@ description: "AiVerse 文档「运行时进程协议与委托执行」：宿主�
 插件 → 宿主：{"jsonrpc":"2.0","method":"plugin.event","params":{"name":"...","payload":...}}   （通知，无 id）
 ```
 
-宿主会向插件下发五种 `method`，都按 `params.handler` 路由到进程的 handlers 表：
+宿主会向插件下发六种 `method`，都按 `params.handler` 路由到进程的 handlers 表：
 
 | method | 触发 | `params.args` |
 | --- | --- | --- |
@@ -35,8 +35,11 @@ description: "AiVerse 文档「运行时进程协议与委托执行」：宿主�
 | `ui.invoke` | 槽位动作入口、会话源 handler、`sessionSource.follow` / `unfollow` | 见各节 |
 | `backend.invoke` | 插件执行后端 `executionBackends` 的文件、命令、终端与工作区 handler | 后端调用参数（如 `backendId`、`path`、`command` 等） |
 | `workflow.invoke` | 插件工作流 `workflows` 的 `startTurn` / `cancelTurn` / `compact` / `generateTitle` | 轮次上下文、会话请求或取消原因 |
+| `sessions.invoke` | 插件外部会话 handler | 会话请求（刷新、读消息、创建/删除/重命名/置顶等） |
 
-> **SDK 0.2.0 限制**：`@jieapi/plugin-sdk` 0.2.0 的 `definePlugin()` 内置分流只放行 `tool.invoke` / `hook.invoke` / `ui.invoke`，收到 `backend.invoke` / `workflow.invoke` 会回 `METHOD_UNKNOWN`。编写执行后端或工作流插件时，目前需要像下面「最小 runtime」一样自行读取 stdin JSON-RPC 并按 `params.handler` 分发，等待后续 SDK 版本支持。
+### 二进制 IPC 与流式事件
+
+除 stdin/stdout NDJSON 外，宿主会在 `~/.aiverse/ipc/` 创建 Unix domain socket，并把 socket 路径与一次性随机令牌通过 `AICODE_IPC_SOCKET` / `AICODE_IPC_TOKEN` 注入进程。执行后端（`backend.invoke`）与工作流流式调用优先走二进制 IPC：元数据是 JSON，文件内容、终端输出和流式事件可以带原始二进制帧，避免 Base64 与逐行 JSON 的开销。路径超过 Unix socket 长度限制或连接不可用时，宿主自动回退到 NDJSON，插件无需显式切换；SDK 的 `definePlugin()` 会同时处理两种传输。
 
 handler 返回值序列化为 `result`；返回 `undefined` 时宿主收到 `null`；抛错转成 `error`。进程写到 stderr 的内容会转入应用日志；handler 还可返回 `logs` 数组（≤ 50 行、单行 500 字符）主动写日志。
 
