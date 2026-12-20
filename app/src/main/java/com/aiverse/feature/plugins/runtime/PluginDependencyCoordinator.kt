@@ -45,11 +45,11 @@ class PluginDependencyCoordinator @Inject constructor(
         scope.launch {
             val state = try {
                 when (val result = manager.prepareDependencies(pluginId)) {
-                    is com.aiverse.feature.plugins.domain.PluginDependencyResult.Ready ->
+                    is PluginDependencyResult.Ready ->
                         PluginDependencyUiState(ready = true)
-                    is com.aiverse.feature.plugins.domain.PluginDependencyResult.MissingRuntime ->
+                    is PluginDependencyResult.MissingRuntime ->
                         PluginDependencyUiState(ready = false, message = result.message)
-                    is com.aiverse.feature.plugins.domain.PluginDependencyResult.Failed -> PluginDependencyUiState(
+                    is PluginDependencyResult.Failed -> PluginDependencyUiState(
                         ready = false,
                         message = if (result.code == "STATE_NOT_SAVED") {
                             context.getString(R.string.plugins_dependencies_state_not_saved)
