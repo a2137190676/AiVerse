@@ -7,6 +7,10 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.aiverse.core.datastore.preferencesCorruptionHandler
+import com.aiverse.feature.agent.domain.model.AgentMode
+import com.aiverse.feature.settings.domain.model.DefaultSessionMode
+import com.aiverse.feature.settings.domain.model.explicitMode
+import com.aiverse.feature.settings.domain.model.resolveNewSessionMode
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -45,6 +49,8 @@ class GeneralSettingsRepository @Inject constructor(
     internal companion object {
         val AUTO_REMOVE_STALE_MODELS_KEY = booleanPreferencesKey("auto_remove_stale_models")
         val STARTUP_SESSION_MODE_KEY = stringPreferencesKey("startup_session_mode")
+        val DEFAULT_SESSION_MODE_KEY = stringPreferencesKey("default_session_mode")
+        val LAST_SESSION_MODE_KEY = stringPreferencesKey("last_session_mode")
         val FIRST_BYTE_TIMEOUT_SEC_KEY = intPreferencesKey("first_byte_timeout_sec")
         val STREAM_IDLE_TIMEOUT_SEC_KEY = intPreferencesKey("stream_idle_timeout_sec")
         val MAX_NETWORK_RETRIES_KEY = intPreferencesKey("max_network_retries")
@@ -161,6 +167,40 @@ class GeneralSettingsRepository @Inject constructor(
         setStartupSessionMode(
             StartupSessionMode.entries.firstOrNull { it.name == mode } ?: StartupSessionMode.RECENT_SESSION
         )
+    }
+
+    /** 新会话初始模式偏好流；未设置或值无法识别时回退到 [DefaultSessionMode.BUILD]。 */
+    val defaultSessionModeFlow: Flow<DefaultSessionMode> = context.generalDataStore.data.map { prefs ->
+        DefaultSessionMode.entries.firstOrNull { it.name == prefs[DEFAULT_SESSION_MODE_KEY] } ?: DefaultSessionMode.BUILD
+    }
+
+    suspend fun setDefaultSessionMode(mode: DefaultSessionMode) {
+        context.generalDataStore.edit { it[DEFAULT_SESSION_MODE_KEY] = mode.name }
+    }
+
+    /** 用户上次在工具栏手动切到的模式；从未切换过或值无法识别时为 null。 */
+    private val lastSessionModeFlow: Flow<AgentMode?> = context.generalDataStore.data.map { prefs ->
+        AgentMode.entries.firstOrNull { it.name == prefs[LAST_SESSION_MODE_KEY] }
+    }
+
+    /** 新建会话前读取一次初始模式；「记住上次选择」时沿用上次手动切到的非 PLAN 模式，否则 BUILD。 */
+    suspend fun newSessionMode(): AgentMode =
+        resolveNewSessionMode(defaultSessionModeFlow.first(), lastSessionModeFlow.first())
+
+    /** 偏好里显式固定的新会话模式；「记住上次选择」时为 null。 */
+    suspend fun explicitSessionMode(): AgentMode? = defaultSessionModeFlow.first().explicitMode()
+
+    /** 用户在工具栏手动切换模式后记录，供「记住上次选择」沿用。 */
+    suspend fun rememberUserMode(mode: AgentMode) {
+        context.generalDataStore.edit { it[LAST_SESSION_MODE_KEY] = mode.name }
+    }
+
+    /** 备份快照：当前新会话初始模式偏好名。 */
+    suspend fun defaultSessionModeSnapshot(): String = defaultSessionModeFlow.first().name
+
+    /** 从备份还原新会话初始模式；旧备份无此字段（null）或值无法识别时回退 BUILD。 */
+    suspend fun restoreDefaultSessionMode(mode: String?) {
+        setDefaultSessionMode(DefaultSessionMode.entries.firstOrNull { it.name == mode } ?: DefaultSessionMode.BUILD)
     }
 
     /** 首字超时（秒）；0 表示不限制，未设置时回退到 300 秒。 */

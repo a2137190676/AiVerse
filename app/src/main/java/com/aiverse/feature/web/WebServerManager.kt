@@ -11,6 +11,7 @@ import com.aiverse.feature.agent.domain.session.SessionUseCase
 import com.aiverse.feature.agent.presentation.run.AgentRunManager
 import com.aiverse.feature.settings.domain.repository.AIProviderRepository
 import com.aiverse.feature.settings.data.repository.InputBarSettingsRepository
+import com.aiverse.feature.settings.data.repository.GeneralSettingsRepository
 import com.aiverse.feature.web.data.WebServerSettingsRepository
 import com.aiverse.feature.web.routes.attachmentRoutes
 import com.aiverse.feature.web.routes.authRoutes
@@ -87,6 +88,7 @@ class WebServerManager @Inject constructor(
     private val mcpManager: McpManager,
     private val roleDao: RoleDao,
     private val inputBarSettingsRepository: InputBarSettingsRepository,
+    private val generalSettingsRepository: GeneralSettingsRepository,
     private val authManager: WebAuthManager
 ) {
     companion object {
@@ -150,7 +152,7 @@ class WebServerManager @Inject constructor(
                             }
                             authRoutes(authManager, settingsRepository)
                             sessionRoutes(sessionDao, messageDao, messageBridge, workspaceRepository)
-                            sessionManageRoutes(sessionUseCase, workspaceRepository, roleDao)
+                            sessionManageRoutes(sessionUseCase, workspaceRepository, roleDao, generalSettingsRepository)
                             workspaceRoutes(workspaceRepository)
                             streamingRoutes(agentRunManager)
                             roleRoutes(roleDao)
