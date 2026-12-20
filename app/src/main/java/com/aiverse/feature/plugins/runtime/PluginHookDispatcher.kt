@@ -122,8 +122,12 @@ class PluginHookDispatcher @Inject constructor(
                 } catch (e: Exception) {
                     FileLogger.w(TAG, "会话事件归属检查失败: ${e.javaClass.simpleName}")
                     null
-                } ?: return@collect
-                if (session.workspacePath != activeWorkspace.path) return@collect
+                }
+                if (session != null) {
+                    if (session.workspacePath != activeWorkspace.path) return@collect
+                } else if (event.name !in EXTERNAL_SESSION_EVENTS) {
+                    return@collect
+                }
                 observations.publishPage(event.name, event.payload, event.workspaceRef)
                 dispatch(event.name, event.payload)
             }
@@ -1088,6 +1092,12 @@ class PluginHookDispatcher @Inject constructor(
     }
 
     private companion object {
+        /** 外部插件会话不在本地会话表中；仅允许这些事件凭工作区绑定通过归属检查。 */
+        val EXTERNAL_SESSION_EVENTS = setOf(
+            "chat.session.selected",
+            "chat.model.changed",
+            "chat.mode.changed"
+        )
         const val TAG = "PluginHook"
         const val HOOK_TIMEOUT_MS = 30_000L
         const val TRANSFORM_HOOK_TIMEOUT_MS = 10_000L

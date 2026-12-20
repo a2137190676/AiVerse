@@ -389,6 +389,13 @@ class PluginSessionSourceService @Inject constructor(
         return registry.findSession(compositeId)
     }
 
+    /** 宿主侧为用户选择的工作流 id 做内存覆盖；重新推送会话列表时插件仍可覆盖。 */
+    fun updateWorkflowId(sourceKey: String, sessionId: String, workflowId: String?) {
+        registry.updateSession(sourceKey, sessionId) { current ->
+            current.copy(workflowId = workflowId)
+        }
+    }
+
     /** 查找当前启用且声明了该 sourceKey 的会话来源；插件停用或来源移除后返回 null。 */
     fun findSource(sourceKey: String): PluginSessionSource? =
         activeSources().firstOrNull { it.key == sourceKey }
@@ -598,7 +605,8 @@ class PluginSessionSourceService @Inject constructor(
             providerId = row.string("providerId"),
             model = row.string("model"),
             executionMode = row.string("executionMode"),
-            isPinned = row.bool("isPinned") == true || row.bool("pinned") == true
+            isPinned = row.bool("isPinned") == true || row.bool("pinned") == true,
+            workflowId = row.string("workflowId")?.trim()?.takeIf { it.isNotEmpty() }?.take(200)
         )
     }
 
@@ -751,7 +759,8 @@ class PluginSessionSourceService @Inject constructor(
                 providerId = row.string("providerId"),
                 model = row.string("model"),
                 executionMode = row.string("executionMode"),
-                isPinned = row.bool("isPinned") == true || row.bool("pinned") == true
+                isPinned = row.bool("isPinned") == true || row.bool("pinned") == true,
+                workflowId = row.string("workflowId")?.trim()?.takeIf { it.isNotEmpty() }?.take(200)
             )
         }
     }

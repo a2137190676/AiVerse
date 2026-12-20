@@ -434,6 +434,8 @@ fun AIChatPanel(
     val currentWorkspace = workspaceViewModel?.current?.collectAsStateWithLifecycle()?.value
     val projectRoot = currentWorkspace?.path ?: ""
     val currentMode by viewModel.currentSessionMode.collectAsStateWithLifecycle()
+    val workflows by viewModel.workflows.collectAsStateWithLifecycle()
+    val currentWorkflowId by viewModel.currentSessionWorkflowId.collectAsStateWithLifecycle()
     val currentGoal by viewModel.currentSessionGoal.collectAsStateWithLifecycle()
     val slashCommands by viewModel.slashCommands.collectAsStateWithLifecycle()
     val fileMentionState by viewModel.fileMentionState.collectAsStateWithLifecycle()
@@ -2271,6 +2273,9 @@ fun AIChatPanel(
                 onOpenMessageTimeline = { showMessageTimeline = true },
                 currentRole = currentRole,
                 onOpenRoleSwitcher = { showRoleSwitcher = true },
+                workflows = workflows,
+                currentWorkflowId = currentWorkflowId,
+                onSelectWorkflow = { viewModel.setSessionWorkflow(it) },
                 reasoningEffortLabel = reasoningEffortLabel,
                 pluginHeaderEntries = headerPluginEntries,
                 pluginLanguageTag = pluginLanguageTag,

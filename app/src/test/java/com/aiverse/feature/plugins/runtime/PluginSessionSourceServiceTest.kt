@@ -91,6 +91,7 @@ class PluginSessionSourceServiceTest {
                     put("workspaceTitle", "Workspace")
                     put("group", "Host · Workspace")
                     put("capabilities", buildJsonArray { add(JsonPrimitive("read")); add(JsonPrimitive("send")) })
+                    put("workflowId", "test.remote:remote:chat-flow")
                 })
             })
         }
@@ -125,6 +126,7 @@ class PluginSessionSourceServiceTest {
         assertEquals(1, listed.sessions.size)
         assertEquals("test.remote:remote", listed.sessions.single().sourceKey)
         assertEquals("Session 1", listed.sessions.single().title)
+        assertEquals("test.remote:remote:chat-flow", listed.sessions.single().workflowId)
 
         val page = service.readSession("test.remote:remote", "session-1")
         assertEquals(1, page.messages.size)

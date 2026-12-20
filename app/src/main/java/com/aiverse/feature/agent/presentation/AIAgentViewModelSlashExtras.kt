@@ -497,6 +497,7 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
         // goal 与 PLAN 互斥：自主循环期间 PLAN 退出门禁需人工审查，故设定 goal 时若处于 PLAN 则强制退出。
         if (runCatching { AgentMode.valueOf(session.mode) }.getOrNull() == AgentMode.PLAN) {
             sessionUseCase.updateMode(sid, AgentMode.BUILD.name)
+            chatObservationEvents.modeChanged(sid, AgentMode.PLAN.name, AgentMode.BUILD.name, source = "goal")
         }
         persistGoalNotice(
             sid,

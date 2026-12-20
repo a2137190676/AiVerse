@@ -177,6 +177,10 @@ internal fun ChatHeader(
     onOpenMessageTimeline: () -> Unit = {},
     /** 当前会话绑定角色（已解析；null 表示默认角色未解析，显示默认名）。 */
     currentRole: Role? = null,
+    /** 可选 Agent 工作流（内置 + 插件注册）；点击副行弹出选择器。 */
+    workflows: List<com.aiverse.feature.agent.domain.workflow.WorkflowDescriptor> = emptyList(),
+    currentWorkflowId: String? = null,
+    onSelectWorkflow: (String?) -> Unit = {},
     /** 点击角色入口：打开角色切换抽屉。 */
     onOpenRoleSwitcher: () -> Unit = {},
     /** 副行展示的思考档位文案（如「中」）；null 表示不展示档位。 */
@@ -261,28 +265,62 @@ internal fun ChatHeader(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    // 副行：模型 logo + 「模型名 / 档位」，纯只读文字、不可点；模型胶囊与角色胶囊已退役（issue #271）。
+                    // 副行：模型 logo + 「模型名 / 档位 / 工作流」；有多个工作流时可点击切换。
+                    val selectedWorkflow = workflows.firstOrNull {
+                        if (currentWorkflowId == null) it.id == com.aiverse.feature.agent.domain.workflow.AgentWorkflowRegistry.BUILTIN_WORKFLOW_ID
+                        else it.id == currentWorkflowId
+                    }
                     val subtitleParts = buildList {
                         modelName?.takeIf { it.isNotBlank() }?.let { add(it) }
                         reasoningEffortLabel?.takeIf { it.isNotBlank() }?.let { add(it) }
+                        selectedWorkflow?.takeIf { it.pluginId != null }?.let { add(it.displayName) }
                     }
-                    Row(
-                        modifier = Modifier.heightIn(min = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
-                    ) {
-                        if (!modelName.isNullOrBlank()) {
-                            ModelLogoIcon(modelName = modelName, size = 14.dp)
+                    var showWorkflowMenu by remember { mutableStateOf(false) }
+                    Box {
+                        Row(
+                            modifier = Modifier
+                                .heightIn(min = 14.dp)
+                                .then(if (workflows.size > 1) Modifier.clickable { showWorkflowMenu = true } else Modifier),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+                        ) {
+                            if (!modelName.isNullOrBlank()) {
+                                ModelLogoIcon(modelName = modelName, size = 14.dp)
+                            }
+                            Text(
+                                text = subtitleParts.joinToString(" / ")
+                                    .ifBlank { stringResource(R.string.chat_no_model_selected) },
+                                fontSize = 11.sp,
+                                lineHeight = 14.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-                        Text(
-                            text = subtitleParts.joinToString(" / ")
-                                .ifBlank { stringResource(R.string.chat_no_model_selected) },
-                            fontSize = 11.sp,
-                            lineHeight = 14.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        if (workflows.size > 1) {
+                            AppDropdownMenu(
+                                expanded = showWorkflowMenu,
+                                onDismissRequest = { showWorkflowMenu = false },
+                                itemMinHeight = 44.dp
+                            ) {
+                                workflows.forEach { wf ->
+                                    val selected = if (wf.id == com.aiverse.feature.agent.domain.workflow.AgentWorkflowRegistry.BUILTIN_WORKFLOW_ID) {
+                                        currentWorkflowId == null
+                                    } else wf.id == currentWorkflowId
+                                    AppMenuItem(
+                                        label = wf.displayName,
+                                        checked = selected,
+                                        onClick = {
+                                            showWorkflowMenu = false
+                                            onSelectWorkflow(
+                                                if (wf.id == com.aiverse.feature.agent.domain.workflow.AgentWorkflowRegistry.BUILTIN_WORKFLOW_ID) null
+                                                else wf.id
+                                            )
+                                        }
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
                 // 思考强度入口（右上角，常驻）

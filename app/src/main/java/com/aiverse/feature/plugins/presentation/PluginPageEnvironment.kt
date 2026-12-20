@@ -75,7 +75,7 @@ class PluginPageEnvironment @Inject constructor(
     }
 
     /** 当前工作区观察身份；插件页面只接收属于自己工作区的观察事件。 */
-    fun workspaceRef(): PluginObservationEvents.WorkspaceRef? = observations.captureWorkspaceRef()
+    fun workspaceRef(): com.aiverse.feature.agent.domain.session.ObservationWorkspaceRef? = observations.captureWorkspaceRef()
 
     fun workspaceName(): String = workspaceRepository.currentPath()
         .trimEnd('/')

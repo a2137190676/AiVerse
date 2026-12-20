@@ -9,6 +9,7 @@ import com.aiverse.feature.agent.data.local.dao.ChatSessionDao
 import com.aiverse.feature.agent.domain.model.AgentContext
 import com.aiverse.feature.agent.domain.model.AgentMode
 import com.aiverse.feature.agent.domain.model.ReasoningEffort
+import com.aiverse.feature.agent.domain.session.ChatObservationEvents
 import com.aiverse.feature.agent.domain.session.SessionUseCase
 import com.aiverse.feature.agent.domain.subagent.AgentDefinition
 import com.aiverse.feature.agent.domain.subagent.AgentDefinitionRepository
@@ -63,6 +64,7 @@ import javax.inject.Inject
  */
 class TaskTool @Inject constructor(
     private val sessionUseCase: SessionUseCase,
+    private val observationEvents: ChatObservationEvents = com.aiverse.feature.agent.domain.session.NoOpChatObservationEvents,
     private val chatSessionDao: ChatSessionDao,
     private val agentMessageDao: AgentMessageDao,
     private val eventBus: SubAgentEventBus,
@@ -329,6 +331,7 @@ class TaskTool @Inject constructor(
                     mode = definition?.mode
                 )
                 sessionUseCase.upsertSession(subSession)
+                observationEvents.sessionCreated(subSession.id, source = "subagent", workspacePath = subSession.workspacePath)
                 val subSessionId = subSession.id
 
                 eventBus.emit(

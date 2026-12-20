@@ -1,5 +1,7 @@
 package com.aiverse.feature.agent.domain.tool.question
 
+import com.aiverse.feature.agent.domain.session.ChatObservationEvents
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,7 +20,9 @@ import javax.inject.Singleton
  * 渲染面板；用户选择后调用 [resolve] 唤醒工具侧，队首出队后自动切到下一道问题。
  */
 @Singleton
-class AskUserQuestionManager @Inject constructor() {
+class AskUserQuestionManager @Inject constructor(
+    private val observationEvents: ChatObservationEvents = com.aiverse.feature.agent.domain.session.NoOpChatObservationEvents
+) {
 
     /** 所有待决问题，按插入顺序保存（key = 请求 id）。 */
     private val pending = LinkedHashMap<String, Entry>()
@@ -42,8 +46,15 @@ class AskUserQuestionManager @Inject constructor() {
             pending[question.id] = Entry(question, decision)
             publish()
         }
+        val sid = question.sessionId.ifBlank { null }
+        observationEvents.approvalChanged(sid, question.id, "question", "pending")
         try {
-            return decision.await()
+            val answer = decision.await()
+            observationEvents.approvalChanged(sid, question.id, "question", "resolved")
+            return answer
+        } catch (e: CancellationException) {
+            observationEvents.approvalChanged(sid, question.id, "question", "cancelled")
+            throw e
         } finally {
             synchronized(lock) {
                 pending.remove(question.id)

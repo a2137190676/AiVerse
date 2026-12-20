@@ -21,7 +21,8 @@ import javax.inject.Singleton
 @Singleton
 class MessagePersistenceUseCase @Inject constructor(
     private val agentMessageDao: AgentMessageDao,
-    private val agentDatabase: AgentDatabase
+    private val agentDatabase: AgentDatabase,
+    private val observationEvents: ChatObservationEvents = NoOpChatObservationEvents
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -131,6 +132,7 @@ class MessagePersistenceUseCase @Inject constructor(
                 isContextExcluded = isContextExcluded
             )
         )
+        observationEvents.messagesChanged(sessionId)
     }
 
     fun invalidateHistory(sessionId: String) {

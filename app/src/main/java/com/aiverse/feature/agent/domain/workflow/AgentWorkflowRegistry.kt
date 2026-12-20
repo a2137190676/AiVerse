@@ -39,6 +39,11 @@ class AgentWorkflowRegistry @Inject constructor(
         return synchronized(lock) { pluginEntries[workflowId]?.second ?: throw WorkflowNotFoundException(workflowId) }
     }
 
+    fun normalizeWorkflowId(workflowId: String?): String? {
+        val raw = workflowId?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return if (raw == BUILTIN_WORKFLOW_ID) null else raw
+    }
+
     fun findDescriptor(workflowId: String?): WorkflowDescriptor? {
         if (workflowId.isNullOrBlank()) return null
         if (workflowId == BUILTIN_WORKFLOW_ID) return builtinDescriptor

@@ -1,6 +1,8 @@
 package com.aiverse.feature.plugins.runtime
 
 import com.aiverse.feature.agent.domain.container.BackendExecutionContext
+import com.aiverse.feature.agent.domain.session.ChatObservationEvents
+import com.aiverse.feature.agent.domain.session.ObservationWorkspaceRef
 import com.aiverse.feature.agent.domain.session.SessionUseCase
 import com.aiverse.feature.workspace.data.repository.WorkspaceRepository
 import com.aiverse.feature.workspace.domain.model.Workspace
@@ -25,20 +27,19 @@ import kotlinx.serialization.json.put
 class PluginObservationEvents @Inject constructor(
     private val workspaces: WorkspaceRepository,
     private val sessions: SessionUseCase
-) {
-    data class WorkspaceRef(val key: String)
+) : ChatObservationEvents {
 
     internal data class Event(
         val name: String,
         val sessionId: String,
-        val workspaceRef: WorkspaceRef,
+        val workspaceRef: ObservationWorkspaceRef,
         val payload: JsonObject
     )
 
     internal data class PageEvent(
         val name: String,
         val payload: JsonObject,
-        val workspaceRef: WorkspaceRef?
+        val workspaceRef: ObservationWorkspaceRef?
     )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -50,7 +51,7 @@ class PluginObservationEvents @Inject constructor(
         extraBufferCapacity = BUFFER_SIZE,
         onBufferOverflow = BufferOverflow.DROP_OLDEST
     )
-    private val dirtySessions = LinkedHashSet<Pair<String, WorkspaceRef>>()
+    private val dirtySessions = LinkedHashSet<Pair<String, ObservationWorkspaceRef>>()
     internal val changes = events.asSharedFlow()
     internal val pageChanges = pageEvents.asSharedFlow()
 
@@ -60,7 +61,7 @@ class PluginObservationEvents @Inject constructor(
      * 后台运行绑定存在时使用绑定工作区；绑定没有工作区时返回 null（不回落前台），
      * 避免后台会话把事件发到 UI 当前打开的其他项目。
      */
-    private fun captureBoundWorkspaceRef(): WorkspaceRef? {
+    private fun captureBoundWorkspaceRef(): ObservationWorkspaceRef? {
         val binding = BackendExecutionContext.binding() ?: return null
         val workspace = binding.workspace ?: return null
         if (workspace.instanceId != binding.instanceId) return null
@@ -68,23 +69,23 @@ class PluginObservationEvents @Inject constructor(
     }
 
     /** 当前工作区绑定；无当前工作区时返回 null，不隐式回落到其他项目。 */
-    fun captureWorkspaceRef(): WorkspaceRef? {
+    override fun captureWorkspaceRef(): ObservationWorkspaceRef? {
         if (BackendExecutionContext.binding() != null) return captureBoundWorkspaceRef()
         return workspaceRefOf(workspaces.current.value)
     }
 
-    internal fun workspaceRefOf(workspace: Workspace?): WorkspaceRef? {
+    internal fun workspaceRefOf(workspace: Workspace?): ObservationWorkspaceRef? {
         if (workspace == null) return null
         val digest = MessageDigest.getInstance("SHA-256")
             .digest(workspaceKeyInput(workspace).toByteArray())
-        return WorkspaceRef(digest.joinToString("") { "%02x".format(it) })
+        return ObservationWorkspaceRef(digest.joinToString("") { "%02x".format(it) })
     }
 
     internal fun workspaceKeyInput(workspace: Workspace): String =
         "${workspace.backendId}:${workspace.id}:${workspace.path}"
 
     /** 按会话所属工作区解析绑定；会话不存在或工作区不在当前列表时返回 null。 */
-    suspend fun captureWorkspaceRefForSession(sessionId: String): WorkspaceRef? {
+    suspend fun captureWorkspaceRefForSession(sessionId: String): ObservationWorkspaceRef? {
         if (BackendExecutionContext.binding() != null) return captureBoundWorkspaceRef()
         val session = sessions.getSessionById(sessionId) ?: return null
         return workspaceRefOf(workspaces.workspaces.value.firstOrNull {
@@ -92,17 +93,17 @@ class PluginObservationEvents @Inject constructor(
         })
     }
 
-    private fun workspaceRefOfPath(path: String): WorkspaceRef? =
+    private fun workspaceRefOfPath(path: String): ObservationWorkspaceRef? =
         workspaceRefOf(workspaces.workspaces.value.firstOrNull { it.path == path && it.available })
 
-    internal fun publishPage(name: String, payload: JsonObject, workspaceRef: WorkspaceRef? = null) {
+    internal fun publishPage(name: String, payload: JsonObject, workspaceRef: ObservationWorkspaceRef? = null) {
         pageEvents.tryEmit(PageEvent(name, payload, workspaceRef))
     }
 
-    suspend fun sessionCreated(
+    override suspend fun sessionCreated(
         sessionId: String,
-        source: String = "user",
-        workspacePath: String? = null
+        source: String,
+        workspacePath: String?
     ) {
         val ref = if (BackendExecutionContext.binding() != null) {
             captureBoundWorkspaceRef()
@@ -112,22 +113,23 @@ class PluginObservationEvents @Inject constructor(
         emit("chat.session.created", sessionId, ref) { put("source", source) }
     }
 
-    suspend fun sessionSelected(previousSessionId: String?, sessionId: String) {
+    override suspend fun sessionSelected(previousSessionId: String?, sessionId: String, workspacePath: String?) {
         if (previousSessionId == sessionId) return
-        val ref = captureWorkspaceRefForSession(sessionId) ?: return
+        val ref = resolveRef(sessionId, workspacePath) ?: return
         emit("chat.session.selected", sessionId, ref) {}
     }
 
-    suspend fun modelChanged(
+    override suspend fun modelChanged(
         sessionId: String?,
         previousProviderId: String?,
         previousModel: String?,
         providerId: String?,
-        model: String?
+        model: String?,
+        workspacePath: String?
     ) {
         if (sessionId.isNullOrBlank()) return
         if (previousProviderId == providerId && previousModel == model) return
-        val ref = captureWorkspaceRefForSession(sessionId) ?: return
+        val ref = resolveRef(sessionId, workspacePath) ?: return
         emit("chat.model.changed", sessionId, ref) {
             put("previousProviderId", previousProviderId)
             put("previousModel", previousModel)
@@ -136,14 +138,15 @@ class PluginObservationEvents @Inject constructor(
         }
     }
 
-    suspend fun modeChanged(
+    override suspend fun modeChanged(
         sessionId: String?,
         previousMode: String?,
         mode: String,
-        source: String = "user"
+        source: String,
+        workspacePath: String?
     ) {
         if (sessionId.isNullOrBlank() || previousMode == mode) return
-        val ref = captureWorkspaceRefForSession(sessionId) ?: return
+        val ref = resolveRef(sessionId, workspacePath) ?: return
         emit("chat.mode.changed", sessionId, ref) {
             put("previousMode", previousMode)
             put("mode", mode)
@@ -151,7 +154,7 @@ class PluginObservationEvents @Inject constructor(
         }
     }
 
-    suspend fun approvalChanged(
+    override suspend fun approvalChanged(
         sessionId: String?,
         requestId: String,
         kind: String,
@@ -167,7 +170,7 @@ class PluginObservationEvents @Inject constructor(
     }
 
     /** 同一会话/工作区 80ms 内的高频消息变化合并为一次通知。 */
-    suspend fun messagesChanged(sessionId: String) {
+    override suspend fun messagesChanged(sessionId: String) {
         val ref = captureWorkspaceRefForSession(sessionId) ?: return
         val key = sessionId to ref
         val schedule = synchronized(dirtySessions) {
@@ -185,7 +188,13 @@ class PluginObservationEvents @Inject constructor(
         }
     }
 
-    private fun emit(name: String, sessionId: String, workspaceRef: WorkspaceRef, fields: JsonObjectBuilder.() -> Unit) {
+    private suspend fun resolveRef(sessionId: String, workspacePath: String?): ObservationWorkspaceRef? {
+        if (BackendExecutionContext.binding() != null) return captureBoundWorkspaceRef()
+        if (!workspacePath.isNullOrBlank()) workspaceRefOfPath(workspacePath)?.let { return it }
+        return captureWorkspaceRefForSession(sessionId)
+    }
+
+    private fun emit(name: String, sessionId: String, workspaceRef: ObservationWorkspaceRef, fields: JsonObjectBuilder.() -> Unit) {
         events.tryEmit(Event(name, sessionId, workspaceRef, buildJsonObject {
             put("sessionId", sessionId)
             fields()

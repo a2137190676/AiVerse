@@ -69,8 +69,9 @@ import com.aiverse.core.watch.FileChangeHub
 import com.aiverse.core.watch.asDirtySignal
 import com.aiverse.feature.agent.domain.subagent.SubAgentDigester
 import com.aiverse.feature.agent.domain.workflow.AgentWorkflow
+import com.aiverse.feature.agent.domain.workflow.AgentWorkflowRegistry
 import com.aiverse.feature.plugins.runtime.PluginChatDisplayService
-import com.aiverse.feature.plugins.runtime.PluginObservationEvents
+import com.aiverse.feature.agent.domain.session.ChatObservationEvents
 import com.aiverse.feature.terminal.domain.TabFinishedEvent
 import com.aiverse.feature.terminal.domain.TerminalKeepaliveService
 import com.aiverse.feature.terminal.domain.TerminalSessionManager
@@ -309,7 +310,8 @@ class AIAgentViewModel @Inject constructor(
     internal val containerOsDetector: ContainerOsDetector,
     internal val generalSettingsRepository: GeneralSettingsRepository,
     internal val pluginChatDisplayService: PluginChatDisplayService,
-    internal val pluginObservationEvents: PluginObservationEvents,
+    internal val chatObservationEvents: ChatObservationEvents,
+    internal val workflowRegistry: AgentWorkflowRegistry,
     internal val keepaliveSettings: KeepaliveSettingsRepository,
     internal val liveNotificationSettings: LiveNotificationSettingsRepository,
     internal val agentLiveNotificationManager: AgentLiveNotificationManager,
@@ -784,9 +786,22 @@ class AIAgentViewModel @Inject constructor(
                     } else {
                         base
                     }
-                    val settled = remoteStates[pluginSession.id]?.settled.orEmpty()
-                    val ids = overlay.mapTo(HashSet()) { it.id }
-                    state.copy(messages = overlay + settled.filterNot { it.id in ids })
+                    val remote = remoteStates[pluginSession.id]
+                    val remoteAssistant = remote?.assistant?.takeIf { it.content.isNotEmpty() || it.reasoning.isNotEmpty() }?.let { current ->
+                        AgentUIMessage(
+                            id = current.messageId,
+                            role = MessageRole.ASSISTANT,
+                            content = current.content,
+                            timestamp = System.currentTimeMillis(),
+                            reasoning = current.reasoning.ifBlank { null }
+                        )
+                    }
+                    val withAssistant = if (remoteAssistant != null) {
+                        overlay.filterNot { it.id == remoteAssistant.id } + remoteAssistant
+                    } else overlay
+                    val settled = remote?.settled.orEmpty()
+                    val ids = withAssistant.mapTo(HashSet()) { it.id }
+                    state.copy(messages = withAssistant + settled.filterNot { it.id in ids })
                 }
             } else if (id == null) {
                 flowOf(ChatMessagesState(null, emptyList(), loaded = false))
@@ -818,18 +833,6 @@ class AIAgentViewModel @Inject constructor(
                 }
             )
         }.onEach { state ->
-            state.sessionId?.let { sid ->
-                if (sid != lastObservedPluginSessionId) {
-                    val previousSid = lastObservedPluginSessionId
-                    lastObservedPluginSessionId = sid
-                    pluginObservationEvents.sessionSelected(previousSid, sid)
-                }
-                val sig = "${state.messages.size}:${state.messages.lastOrNull()?.id}:${state.messages.lastOrNull()?.content?.length}"
-                if (sig != lastObservedMessagesSignature) {
-                    lastObservedMessagesSignature = sig
-                    pluginObservationEvents.messagesChanged(sid)
-                }
-            }
             pluginChatDisplayService.setSession(state.sessionId)
             state.messages.forEach { message ->
                 if (message.role == MessageRole.ASSISTANT && message.content.isNotBlank()) {
@@ -1290,13 +1293,21 @@ class AIAgentViewModel @Inject constructor(
     // endregion
 
     @Volatile
-    internal var lastObservedPluginSessionId: String? = null
     @Volatile
     internal var observedApprovalId: String? = null
     @Volatile
-    internal var lastObservedMessagesSignature: String = ""
 
     val currentSessionMode: StateFlow<AgentMode> = currentSessionState.map { it?.mode ?: AgentMode.BUILD }
+
+    /** 可选 Agent 工作流（内置 + 已启用插件注册的 workflows）。 */
+    val workflows: StateFlow<List<com.aiverse.feature.agent.domain.workflow.WorkflowDescriptor>> = workflowRegistry.workflows
+
+    /** 当前本地会话绑定的工作流 id；null 表示内置工作流。 */
+    val currentSessionWorkflowId: StateFlow<String?> = combine(
+        currentSessionState,
+        _activePluginSession
+    ) { session, pluginSession -> pluginSession?.workflowId ?: session?.workflowId }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
         .stateIn(viewModelScope, SharingStarted.Eagerly, AgentMode.BUILD)
 
     /** 当前会话的持续目标（goal）快照；null 表示未设定目标。 */

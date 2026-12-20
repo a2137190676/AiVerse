@@ -257,8 +257,14 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
 // 从 AIAgentViewModel 拆出的扩展函数：会话切换、消息时间线与错误提示
 
     internal fun AIAgentViewModel.updateSelectedSessionId(sessionId: String?) {
+        val previous = _currentSessionId.value
         agentRunManager.setSelectedLocalSession(streamingAssistantOwner, sessionId)
         _currentSessionId.value = sessionId
+        if (previous != sessionId && sessionId != null) {
+            viewModelScope.launch {
+                chatObservationEvents.sessionSelected(previous, sessionId)
+            }
+        }
     }
 
     internal fun AIAgentViewModel.setWorkspace(path: String) {

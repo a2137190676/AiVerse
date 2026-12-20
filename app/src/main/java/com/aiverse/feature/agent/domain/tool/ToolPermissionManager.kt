@@ -1,15 +1,19 @@
 package com.aiverse.feature.agent.domain.tool
 
 import com.aiverse.feature.agent.domain.permission.PermissionChoice
+import com.aiverse.feature.agent.domain.session.ChatObservationEvents
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 @Singleton
-class ToolPermissionManager @Inject constructor() {
+class ToolPermissionManager @Inject constructor(
+    private val observationEvents: ChatObservationEvents = com.aiverse.feature.agent.domain.session.NoOpChatObservationEvents
+) {
     /**
      * 所有待决授权请求，按插入顺序保存（key = 请求 id）。多会话并行时每个会话可各自挂起一个请求，
      * 互不阻塞——这样侧边栏才能同时点亮所有等待授权的会话。同一会话内的权限请求由 workflow 串行处理，
@@ -33,8 +37,15 @@ class ToolPermissionManager @Inject constructor() {
             pending[request.id] = Entry(request, decision)
             publish()
         }
+        val sid = request.sessionId.ifBlank { null }
+        observationEvents.approvalChanged(sid, request.id, "tool", "pending")
         try {
-            return decision.await()
+            val choice = decision.await()
+            observationEvents.approvalChanged(sid, request.id, "tool", "resolved")
+            return choice
+        } catch (e: CancellationException) {
+            observationEvents.approvalChanged(sid, request.id, "tool", "cancelled")
+            throw e
         } finally {
             synchronized(lock) {
                 pending.remove(request.id)

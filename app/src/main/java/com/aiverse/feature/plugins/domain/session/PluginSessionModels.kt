@@ -46,7 +46,9 @@ data class PluginSessionSummary(
     val model: String? = null,
     /** 外部会话执行模式：宿主主导（默认，空）或远程提供商流式（"remote"）。 */
     val executionMode: String? = null,
-    val isPinned: Boolean = false
+    val isPinned: Boolean = false,
+    /** 外部会话绑定的插件工作流 id；由插件在会话行声明，宿主校验归属后使用。 */
+    val workflowId: String? = null
 )
 
 sealed interface PluginMessageBlock {

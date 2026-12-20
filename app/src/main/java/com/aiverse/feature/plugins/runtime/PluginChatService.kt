@@ -13,6 +13,7 @@ import com.aiverse.feature.agent.domain.session.AgentChatRequest
 import com.aiverse.feature.agent.domain.session.AgentChatRequestBus
 import com.aiverse.feature.agent.domain.session.AgentRunSnapshot
 import com.aiverse.feature.agent.domain.session.AgentRunStateStore
+import com.aiverse.feature.agent.domain.session.ChatObservationEvents
 import com.aiverse.feature.agent.domain.session.SessionUseCase
 import com.aiverse.feature.agent.domain.tool.PendingToolPermission
 import com.aiverse.feature.agent.domain.tool.ToolCall
@@ -77,7 +78,8 @@ class PluginChatService @Inject constructor(
     private val toolPermissionManager: ToolPermissionManager,
     private val askUserQuestionManager: AskUserQuestionManager,
     private val planApprovalManager: PlanApprovalManager,
-    private val askPickerManager: AskPickerManager
+    private val askPickerManager: AskPickerManager,
+    private val observationEvents: ChatObservationEvents = com.aiverse.feature.agent.domain.session.NoOpChatObservationEvents
 ) {
 
     /** 插件原生问答的待答表（key = 插件 + 会话 + 请求 id），用于幂等与撤回。 */
@@ -124,6 +126,7 @@ class PluginChatService @Inject constructor(
             reasoningEffort = effort
         ).copy(title = title, mode = mode.name)
         sessionUseCase.upsertSession(session)
+        observationEvents.sessionCreated(session.id, source = "plugin", workspacePath = workspace)
         return buildJsonObject {
             put("session", sessionJson(session))
         }
