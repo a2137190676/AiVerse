@@ -115,6 +115,13 @@ class PluginDependencyPreparer @Inject constructor(
         return PluginDependencyResult.Ready(sha256(dependency.file))
     }
 
+    fun cleanupCache(knownPluginIds: Set<String>) {
+        runCatching {
+            store.cleanupStaging()
+            store.deletePluginsNotIn(knownPluginIds)
+        }
+    }
+
     private fun productionPackageJson(file: File): String {
         val source = Json.parseToJsonElement(file.readText()).jsonObject
         val production = buildJsonObject {

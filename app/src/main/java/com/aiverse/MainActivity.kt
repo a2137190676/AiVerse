@@ -284,6 +284,7 @@ class MainActivity : ComponentActivity() {
     /** 插件配置页写入的外观覆盖值：与清单声明按字段合并后，覆盖值优先。 */
     @Inject
     lateinit var pluginStyleOverrides: com.aiverse.feature.plugins.data.PluginStyleOverrideStore
+    @Inject lateinit var pluginThemeRepository: com.aiverse.feature.plugins.data.PluginThemeRepository
 
     /** 环境安装是否成功：本地容器读 /.provisioned 标记（版本匹配才算完成）；远程模式用户自装，恒 true。 */
     private fun isContainerProvisioned(): Boolean =
@@ -414,6 +415,8 @@ class MainActivity : ComponentActivity() {
             val installedPlugins by pluginManager.plugins.collectAsStateWithLifecycle()
             // 配置页写入的运行时覆盖值：按字段压过同一插件的清单声明，清单声明再作为兜底。
             val styleOverrides by pluginStyleOverrides.tokens.collectAsStateWithLifecycle()
+            val selectedPluginTheme by pluginThemeRepository.selected.collectAsStateWithLifecycle(initialValue = null)
+            val pluginThemePack = selectedPluginTheme?.spec
             val pluginStyleTokens = remember(installedPlugins, styleOverrides) {
                 val merged = com.aiverse.feature.plugins.domain.PluginStyleTokensRef.mergeStyleTokens(
                     installedPlugins
@@ -504,7 +507,8 @@ class MainActivity : ComponentActivity() {
                 fieldCornerDp = effectiveFieldCorner,
                 bubbleCornerDp = effectiveBubbleCorner,
                 imageCornerDp = effectiveImageCorner,
-                pluginStyleTokens = pluginStyleTokens
+                pluginStyleTokens = pluginStyleTokens,
+                themePack = pluginThemePack
             ) {
                 // 启动向导结束后的引导选择；由 LaunchGate 写入，下面 LaunchedEffect 消费。
                 var startOnboardingAfterWizard by remember { mutableStateOf<Boolean?>(null) }

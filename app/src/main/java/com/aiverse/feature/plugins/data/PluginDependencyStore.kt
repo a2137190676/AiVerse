@@ -88,6 +88,12 @@ class PluginDependencyStore(private val rootDir: File) {
         return target
     }
 
+    fun deletePluginsNotIn(knownPluginIds: Set<String>) {
+        dependenciesDir.listFiles().orEmpty()
+            .filter { it.name != ".staging" && it.name !in knownPluginIds }
+            .forEach(::deleteTree)
+    }
+
     fun cleanupStaging() {
         stagingDir.listFiles().orEmpty().forEach(::deleteTree)
     }

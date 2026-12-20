@@ -534,6 +534,8 @@
     <string name="plugins_store_mirror_invalid">请填写 http:// 或 https:// 开头的地址</string>
     <string name="plugins_chat_display_section">聊天展示转换</string>
     <string name="plugins_chat_display_desc">允许该插件转换聊天消息的展示内容，默认关闭</string>
+        <string name="plugins_themes_section">主题包</string>
+    <string name="plugins_themes_desc">启用后应用该主题包的界面配色</string>
     <string name="plugins_permissions_section">权限</string>
     <string name="plugins_shizuku_section">Shizuku</string>
     <string name="plugins_ssh_section">SSH</string>

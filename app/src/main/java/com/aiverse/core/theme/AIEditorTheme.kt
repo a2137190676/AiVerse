@@ -519,11 +519,17 @@ fun AIEditorTheme(
     imageCornerDp: Int = 12,
     /** 插件外观覆盖层：非空时覆盖同名字段（插件 > 用户设置 > 默认）；由 MainActivity 从插件域令牌映射而来。 */
     pluginStyleTokens: PluginStyleOverride? = null,
+    themePack: ThemePackSpec? = null,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
-    val themeColors = remember(darkTheme, preset, dynamicColor, context) {
-        if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    val themeColors = remember(darkTheme, preset, dynamicColor, context, themePack) {
+        val packedSeed = if (themePack != null) {
+            if (darkTheme) themePack.app?.dark?.toSeed() else themePack.app?.light?.toSeed()
+        } else null
+        if (packedSeed != null) {
+            deriveThemeColors(packedSeed, dark = darkTheme, glass = preset.id == "hyperos_glass")
+        } else if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val dynamicScheme =
                 if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
             deriveDynamicThemeColors(dynamicScheme, darkTheme)

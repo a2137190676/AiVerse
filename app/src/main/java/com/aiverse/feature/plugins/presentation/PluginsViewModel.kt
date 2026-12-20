@@ -19,6 +19,7 @@ import com.aiverse.feature.agent.domain.shizuku.ShizukuState
 // AiVerse 新插件宿主的 data 层（P2）尚未全部落地，落地后可直接编译。
 import com.aiverse.feature.plugins.data.PluginBackupPermissionRepository
 import com.aiverse.feature.plugins.data.PluginChatDisplayPermissionRepository
+import com.aiverse.feature.plugins.data.PluginThemeRepository
 import com.aiverse.feature.plugins.domain.PluginHookEvents
 import com.aiverse.feature.plugins.data.matches
 import com.aiverse.feature.plugins.data.PluginDevPackageBuilder
@@ -99,6 +100,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
@@ -221,6 +223,7 @@ class PluginsViewModel @Inject constructor(
     private val overlayPermissionRepository: PluginOverlayPermissionRepository,
     private val backupPermissionRepository: PluginBackupPermissionRepository,
     private val chatDisplayPermissionRepository: PluginChatDisplayPermissionRepository,
+    private val pluginThemeRepository: PluginThemeRepository,
     private val overlayManager: PluginOverlayManager,
     private val shizukuManager: ShizukuManager,
     private val shizukuRunner: PluginShizukuRunner,
@@ -416,6 +419,19 @@ class PluginsViewModel @Inject constructor(
     val exportResult: SharedFlow<Result<File>> = _exportResult.asSharedFlow()
 
     private val _dependencyStates = MutableStateFlow<Map<String, PluginDependencyUiState>>(emptyMap())
+    /** 当前选中的插件主题包 key；无选中时为 null。 */
+    val selectedPluginThemeKey: StateFlow<String?> = pluginThemeRepository.selected
+        .map { it?.key }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun selectPluginTheme(theme: com.aiverse.feature.plugins.domain.newmodel.PluginTheme) {
+        viewModelScope.launch(Dispatchers.IO) { pluginThemeRepository.select(theme) }
+    }
+
+    fun clearPluginTheme() {
+        viewModelScope.launch(Dispatchers.IO) { pluginThemeRepository.clear() }
+    }
+
     val dependencyStates: StateFlow<Map<String, PluginDependencyUiState>> = _dependencyStates.asStateFlow()
 
     private val _devMode = MutableStateFlow(false)

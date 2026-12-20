@@ -939,6 +939,9 @@ internal fun PluginDetailSection(
     onSetBackupGranted: (Boolean) -> Unit = {},
     chatDisplayGranted: Boolean = false,
     onSetChatDisplayGranted: (Boolean) -> Unit = {},
+    selectedThemeKey: String? = null,
+    onSelectPluginTheme: (com.aiverse.feature.plugins.domain.newmodel.PluginTheme) -> Unit = {},
+    onClearPluginTheme: () -> Unit = {},
     onInstallLanguageServers: () -> Unit = {}
 ) {
     val t = LocalUIDensityTokens.current
@@ -989,6 +992,9 @@ internal fun PluginDetailSection(
                     onSetBackupGranted = onSetBackupGranted,
                     chatDisplayGranted = chatDisplayGranted,
                     onSetChatDisplayGranted = onSetChatDisplayGranted,
+                    selectedThemeKey = selectedThemeKey,
+                    onSelectPluginTheme = onSelectPluginTheme,
+                    onClearPluginTheme = onClearPluginTheme,
                     onInstallLanguageServers = onInstallLanguageServers
                 )
             } else {
@@ -1027,6 +1033,9 @@ private fun PluginNativeConfigContent(
     onSetBackupGranted: (Boolean) -> Unit = {},
     chatDisplayGranted: Boolean = false,
     onSetChatDisplayGranted: (Boolean) -> Unit = {},
+    selectedThemeKey: String? = null,
+    onSelectPluginTheme: (com.aiverse.feature.plugins.domain.newmodel.PluginTheme) -> Unit = {},
+    onClearPluginTheme: () -> Unit = {},
     onInstallLanguageServers: () -> Unit = {}
 ) {
     val t = LocalUIDensityTokens.current
@@ -1084,6 +1093,42 @@ private fun PluginNativeConfigContent(
                         )
                     }
                     TextButton(onClick = onInstallLanguageServers) { Text("安装") }
+                }
+            }
+        }
+
+        val pluginThemes = plugin.content?.themes.orEmpty()
+        if (pluginThemes.isNotEmpty()) {
+            SettingsGroupHeader(text = stringResource(R.string.plugins_themes_section))
+            SettingsGroup {
+                pluginThemes.forEachIndexed { index, theme ->
+                    if (index > 0) SettingsDivider()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = Spacing.lg, vertical = t.listCellPaddingVertical),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = theme.spec.name,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = stringResource(R.string.plugins_themes_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        AppSwitch(
+                            checked = selectedThemeKey == theme.key,
+                            onCheckedChange = { checked ->
+                                if (checked) onSelectPluginTheme(theme) else onClearPluginTheme()
+                            },
+                            enabled = plugin.isActive
+                        )
+                    }
                 }
             }
         }

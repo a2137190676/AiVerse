@@ -241,8 +241,10 @@ class PluginManager internal constructor(
             val registry = loadRecords()
             val recovered = !registry.failed && recoverInterruptedInstall(registry.records)
             publish(registry.records.map { loadInstalled(it) })
+            val knownIds = registry.records.map { it.id }.toSet()
+            dependencyPreparer.cleanupCache(knownIds)
             // registry 或事务恢复失败时保留目录，避免把待恢复的备份当成孤儿。
-            if (recovered) sweepOrphans(registry.records.map { it.id }.toSet())
+            if (recovered) sweepOrphans(knownIds)
             loaded = true
             _isLoaded.value = true
         }
