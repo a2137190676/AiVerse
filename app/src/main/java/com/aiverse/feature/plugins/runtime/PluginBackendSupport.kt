@@ -6,7 +6,7 @@ import com.aiverse.feature.agent.domain.container.ProjectConfigLocation
 import com.aiverse.feature.agent.domain.container.WorkspaceDiscoveryMode
 import com.aiverse.feature.plugins.domain.PluginBackendConfigLocations
 import com.aiverse.feature.plugins.domain.PluginBackendDiscoveryModes
-import com.aiverse.feature.plugins.domain.PluginExecutionBackendDefinition
+import com.aiverse.feature.plugins.domain.newmodel.PluginExecutionBackendDefinition
 import java.util.Base64
 import java.util.Locale
 import kotlinx.serialization.json.Json

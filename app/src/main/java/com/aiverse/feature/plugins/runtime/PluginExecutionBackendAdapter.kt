@@ -3,7 +3,7 @@ package com.aiverse.feature.plugins.runtime
 import com.aiverse.feature.agent.domain.container.BackendCapabilities
 import com.aiverse.feature.agent.domain.container.CommandEngine
 import com.aiverse.feature.agent.domain.container.ExecutionBackend
-import com.aiverse.feature.plugins.domain.PluginExecutionBackendDefinition
+import com.aiverse.feature.plugins.domain.newmodel.PluginExecutionBackendDefinition
 import com.aiverse.feature.terminal.domain.TerminalSessionProvider
 import com.aiverse.feature.workspace.domain.FileAccessProvider
 import com.aiverse.feature.workspace.domain.model.Workspace
