@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F6FAF6">
+<meta name="description" content="AiVerse —— 手机上的 AI 编程工具与移动工作站。">
+<title>AiVerse · 手机上的 AI 编程工具与移动工作站</title>
+<link rel="icon" href="/assets/logo-light.png">
+<link rel="stylesheet" href="/assets/style.css">
+<script>(function(){try{var s=localStorage.getItem('aiv-kz-theme')||'auto';var d=s==='dark'||(s!=='light'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';document.documentElement.style.colorScheme=d?'dark':'light';}catch(e){}})();</script>
+</head>
+<body data-page="home">
+
+<!-- 桌面端左侧导航轨（NavigationRail）：4 个入口 -->
+<nav class="rail" aria-label="主导航">
+  <a class="rail-brand" href="/" aria-label="AiVerse 首页"><img class="lgL" src="/assets/logo-light.png" alt=""><img class="lgD" src="/assets/logo-dark.png" alt=""></a>
+  <a class="rail-item is-active" href="/" aria-current="page"><span class="rail-ind"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7"/><path d="M6 10v9.5h12V10"/><path d="M10 19.5v-5h4v5"/></svg></span></span><span class="rail-lb">首页</span></a>
+  <a class="rail-item" href="/guide?k=guide"><span class="rail-ind"><span class="ic"><svg viewBox="0 0 24 24"><path d="M5 4.5A2 2 0 0 1 7 2.5h12v15H7a2 2 0 0 0-2 2z"/><path d="M5 19.5a2 2 0 0 0 2 2h12v-4"/></svg></span></span><span class="rail-lb">手册</span></a>
+  <a class="rail-item" href="/download"><span class="rail-ind"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="m7.5 11 4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg></span></span><span class="rail-lb">下载</span></a>
+  <a class="rail-item" href="/about"><span class="rail-ind"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.4"/></svg></span></span><span class="rail-lb">关于</span></a>
+  <span class="rail-sp"></span>
+  <a class="rail-item rail-tool" href="https://github.com/yhdmgf/AiVerse" target="_blank" rel="noopener" aria-label="GitHub"><span class="rail-ind"><span class="ic"><svg class="gh" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.17c-3.2.7-3.88-1.36-3.88-1.36-.52-1.34-1.28-1.7-1.28-1.7-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.7 5.4-5.26 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg></span></span><span class="rail-lb">GitHub</span></a>
+</nav>
+
+<!-- 顶部栏：语言切换 / 搜索 / GitHub / 深浅色 -->
+<header class="topbar" id="topbar">
+  <div class="topbar-in">
+    <div class="tb-lead">
+      <a class="tb-logo" href="/" aria-label="AiVerse 首页"><img class="lgL" src="/assets/logo-light.png" alt=""><img class="lgD" src="/assets/logo-dark.png" alt=""></a>
+      <h1 class="tb-title">AiVerse</h1>
+    </div>
+    <div class="tb-actions">
+      <a class="icon-btn lang-btn" href="/en" hreflang="en" lang="en" aria-label="Switch to English" title="Switch to English">EN</a>
+      <a class="icon-btn" href="/search/" aria-label="搜索文档" title="搜索文档"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.2 4.2"/></svg></span></a>
+      <a class="icon-btn" href="https://github.com/yhdmgf/AiVerse" target="_blank" rel="noopener" aria-label="GitHub" title="GitHub"><span class="ic"><svg class="gh" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.17c-3.2.7-3.88-1.36-3.88-1.36-.52-1.34-1.28-1.7-1.28-1.7-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.7 5.4-5.26 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg></span></a>
+      <button type="button" class="icon-btn" id="btnTheme" aria-label="切换深色 / 浅色" title="切换深色 / 浅色"><span class="ic i-moon"><svg viewBox="0 0 24 24"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></span><span class="ic i-sun"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg></span></button>
+    </div>
+  </div>
+</header>
+
+<main class="main">
+  <div class="wrap">
+    <div class="hero">
+      <div class="hero-copy">
+        <span class="chip chip-tonal"><span class="dot"></span>开源项目 · GPL-3.0 · 面向 Android</span>
+        <h2 class="display">手机上的 AI 编程工具与移动工作站</h2>
+        <p class="lede">无需电脑，在手机上即可完成从写代码、调试到提交的完整开发流程。内置 Linux 容器与终端，AI Agent 可自主读写文件、执行 Shell 命令与运行构建，还支持 Git、MCP、远程 SSH 与完整模型生态。</p>
+        <div class="cta-row">
+          <a class="btn btn-filled btn-lg btn-main" href="/download">
+            <span class="bic"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="m7.5 11 4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg></span></span>
+            <span class="btx"><b>下载 APK</b><small>最新正式版 v1.0.6 · 约 20 MB</small></span>
+          </a>
+          <a class="btn btn-tonal btn-lg" href="/guide?k=guide">快速上手<span class="ic"><svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></span></a>
+        </div>
+        <div class="chips">
+          <span class="chip chip-out"><span class="ic"><svg viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M10.5 18.5h3"/></svg></span>Android 8.0 及以上</span>
+          <span class="chip chip-out"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.8"/><path d="m7 9 3 3-3 3"/><path d="M13 15h4"/></svg></span>内置 Linux 容器与终端</span>
+          <span class="chip chip-out"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.2"/><path d="M10.7 12.4 20 3"/><path d="m15.5 7.5 2.6 2.6"/><path d="m18.2 4.8 2 2"/></svg></span>模型自备 API Key</span>
+          <a class="chip chip-out chip-link" href="https://qm.qq.com/q/468hF5S7Ek" target="_blank" rel="noopener"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 5.5h16v11H9.5L4 20z"/><path d="M8.5 9.5h7M8.5 12.5h4.5"/></svg></span>我的 QQ 群<span class="chip-arr ic"><svg viewBox="0 0 24 24"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg></span></a>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="term">
+          <div class="term-top">
+            <span class="term-logo"><img class="lgL" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimHc4AAAVg0lEQVR42u1caZRdVZX+9j7nvlev5no1hSQkgSRIwiggCSj9GESRoUGgULTF5YAKNC3aLHB1t4bI6raF5WppFJUFKs6xBBGijAqFAUIkIkOKhMRgIAOp4U01vffuOXv3j/sqqUpnAJIKCb5vrbuSqnvve/fuvc/e3/n2OQVUUEEFFVRQQQUVVFBBBRVUUEEFFVRQQQUVVFBBBRVUUEEFFVSwDRiAGfOzKf+ugr0AswvH7Feg/dD4vrm5+ThVexVIj1KlEKR/DBxu6sn1rB29puKACTJ+U1PLZ8jYb5MxFgBUFQRAvE/7MLw4n08/uD85gfYz419ENlhExAqoA6DROxBEJVDvhknd/Ewm83w5Hcn+UMz2h2eUtoa2g0HmdhAJoAIgACgGIFCoJSJHxlYr7B3HAsH+EmBmf3FArLbmF2ztHCY4AFa8DJHKl1V8D5E5kggAkQebKemqeH9hZHhp+f20koJ2M/W0tLR8WBH8HEwORKTes3p3TibT91sASDZPupesORuKUFWNeNcvrnBoPp/PlD9HKynozQWHNjc313mhryuRgkihasS5W8vGTwAg70auVC9DACwRPBvbyjb2z2XDm9f5XVw+qOKAMalHla4ittNA6qCw4lyfc4Uvl88XAZhcLvc3Un87EYiIAIKC+Mr6+vpkmQ1tY9QFjFTKoqPDjBkhUj7KoyVl94YzaB82vra0tEwS5RfBpo6IPIBAwuK1mUz/DQAsADd6bWNj4zSy8W4ikyCCV8D6MLwml+m9sXytRypl0PWoB2hcSmpuPrGOa4MaF0rgORzKr1+aHucsLJS/NwdEtLO59SYywb8QEILIehduDFgP7e3tHS5Hqo6/vu12NsEnAZQUGjjn1tVX98xdvx6FsXWgYdrpB1EQvIcYJ4P5WChmKFADVVXxeXj3V3j3YKzQ8+3e3u7XJpLS0r4a/e0NDdNLNr6CjK0ikABqnSt9MZfu+58x0T/WYdLY2nqkgV0OZoaqiKhRV/pYNtv/08YZp0zjqoZzlPSjBDOfTAxQD3FFVZFNIBSg2gjipIKh3kFdaQNGhi8c6Hl86USNhH2xBhAADU3sS8S2mgAPgvHObTKQ28vnt53legCU7e19VlUehYJU4YlIwebzANTEExeZRP3NpJgDKXVSceCzGB44PigNHtCyeuXB2ZcWHyIj/bNRGkxpOHyPqlcYO0Vj9s6GhiOagIU6EQFL+2b0t88oGV1BxlYB6gGy4sN/y6Z7v7ad6B+FBeCSybYPwti7QJFTVIQlHDnOtJ6wWgnvsdlXHuvt7R7c1YPUzTjtYbA9RRWMMHfp4Pqlt0WFucu9nUdAOfr1ajI2QQRHRFa96/dh4dYdRP+4UVCX7rlPxb1MIEMgT8Rgjn8+veb+fGb1/b/r7e0eREeHQSplgQ5T/sytx6wz4gCIpbgIII5qhzni74GGMgBJJpNTFXRJRCWp7BW9Y2BgIAMgXs73djuHARBfB5Qg9FMqs8uoUtMHm5ubJ5dpp0Fnp0dXlwM6/ZhiHh1rRnz0naYKqlBV2pY1vZ0doIC9kgzXEkYlB5/3vnR9mYUUyulnR0cBgASBfktEBgGyBIRsTa0IPoLOTr/rtNumANSr/sOWIalY+3anoQQAk+vqkoUgsQrGJMsRySo6yPBfin7mSapSDXCtEgVMIIWWIJoTYIBBGwB9VVULxHwX2LQq1BFgxfnubKbnqHKq0p0FQTJ51ORSTcNKNbFaEq92ZOid2d5lz04EHbX7EO93xVjVp4lts0ZSs1VVEFMtYL8VuYkANYgmuwBF8QmliPaMpiyoQomiLAayqiLEPLe5uTnV39//B+ywX5BioMu5RM1VMPFaqCp8+Kds77LnACWA3pY0lAD49vb2GgVfAYoiX1RGJQKnQFGBUFREVSAiUFGIClS3BrOqAgohIkeAU1VRFQAkYIIof3Ln0d/l6w88dqZw7HIRLwQQIbw5uudk83apAbQNCzEA1If+w8R8oEYW42jyBSIiCyAO1UC9OIj0QuWvKrJKxXer9yvhZTVU10NkiKBMCksgS8RMREpEBqoQ5XNaW1snbV8fSjEAFV91k7KtJjIgX3zxwIaBX446Z3+tAQR0MFI9tD0dpvwMJplsewbGHBYFshARk4rvZeA+EXkcoBUipQ0AcrNyucHlUdHdIkW0t6PK+5Z6Imr3HrNIcRSYL4AxcwBSUfFQWJXwqmy676bx84mI3zdMnvcJCWq/LyolIhOjcODcgY1P3RMFSuf+5oAFjNSjHNG9rWiZ9v4DpJoPZwqOd94fmH3pt5e1NLWcKcYujrpdBKiyqH8wZnBJT0/P5jf7BFPr65PDQfULbO0khXrxYlX8M9l0z3FbqWdk3JYpR88eofrlYJMgtpbCwd8MbHjyfOBYAyx3E9VT2PNFuKPDoPOXApCgCzJr1qx4lt5xvFr7XiVOeaJj2MTqKKgBD/UsAqCezLVEDAACghHx+YAHP97TM7wZUXtRtzl2FVQEIFifz6eTyaofA7iGUJapmd+ZTLYdn073LC2/v84FYq9ozc9gbB0Ap66QjdHwFRHjWR4V3lTKoqvL72lH0B6N+EgvUQBon/OP84SDixR0JtgcChsDVCGlIYXq06T6RIJjXy30PDJDECyPoh8CqPUuvCWX6buibPxwJ8xJxtQyvz1K2dTUdBiZqr8QMyvUq8Kq99/Lpjd/DrNmxbFmTbFu8om3ia3+lKorMpm4FnMfHtr89KLkrLM/YZmW97x073PjA6xT9pQjaM9FfZQjWw8773yY4HKAT4WtIqjCFQeHoP73UNxrSkNdfWsfXj16azLZugjGXgSQA2BUfMhwR/X3968qP5+8gXfR7c+u2x6FDVIYndy5sM+H9tCBgY39DZPnfdHb2m+ISoGNrUI48P3BDUs/lTzkAzdydevVEg6CRJeo6qKYKyx6bc39vXuyT0B7yvjtc886XmztDSCTUjZQH0Jd4XlS/ZFzg3flVv9+7TjDpFLcsmLFQV7M82COEZMHYCUs3ZXN9F2wA64++ryaTLZdpcwXk2pBxd+SyfQt2s5EqSzQtV4CE9xBzD5iQ2o0zJyH2mOznmOPetUSsYmRH3mmEevevX7mzDD5WvW5ZKo+pERnkK2uAwRwhQ0QvV3DDd9Ir1mWHxt4b5EDoihonXPOZYjV3UTGBqoCLQ2vEu/+a9LKNb/oRndpfFE+WYCFXDbMN2CCL5YnXgwVVudT2WzfYztwQHl9UOuXyAZf2xLuIhAXfjCX6797m/sIgDY0NDSyrVrN1rYA5MWFLJR40VUf3AYgCSJAXNYU8vPyvc+sGRvdk+acOd2x/ZhX+1kKElOhCkjpJVMqfKr3pcVLdnck0O5Gfsuh511MVXU/UxIPhYEr/FAKr34+vWZZfkzxkjGRSQBQX1/fZIKql8AmCVVPxEZc+FQ203viDlLPaIoxjU1tL8KYg5kgGs2/rITh4nyu79ztOM4A8Mlk+61kg0uhzgnFrUvMgoCg6j0TmEvD789veuqhrZRztF8cRXj7wae3hdX1C8Cxy0EMFVcw4dAZfSsXd+2OE/hNO66zU9rbj6xRa76upEJkSMPSr/teuPMT6TXL8tFEC1SmobKNQdTa2MfBppmic6QqRNCbRjWgXXy7EoE0kjuVCMy886WIRvkOiIMgxj4xE0osROQMW2P8yGci46fsVr7f6cv/Z6RSdvPah3rSL9x5BYn7TwIEbKu8id82der8xO40a96kAxYQAJXaSQco2clQUWLLkPAhAMD8jsQOKBsB8HOBmIAuI0CJSImZVfzaTKbv7p1o/qNLTDxDvs0gJlCMCHGIgkm+s+M+QYfpzWx6HLBPSM1sFhgP9SC21qB4XW7nzRZBV5fD3I4YOjpMVWHgu6qeoV5BZtZQTe2s6NkWvCkHvMl5wEIFALGDmwlNvWDTpuo8gsQ1zYec/Uj/0s6VW9IUgDG0zQBwmxubP0BsZoPIlzMLqeI7ZTl5Rx2vLU2XdLrvfxsb2/qZ8TEPLRjglnQ6/dD2nRellLa2w9sLibY6IauqjsgmYIqvKeeefWAMhd6ebMLldyihGygcdv5XiK1CRURdIVaSnrE22es1oO2ICy5FvP5W8aEHyKhIBi7876CY/8FWyla+fsUKM31oiAcGhpfBBEdQlMOh3ufC4tA7BgcH+8ZE+xulnNv5XXmW23LoAWGi/X5HsSMB78gmLJd6HQ29bAH6US7T8/Gt84oFhNSjjLY2HctwWg4961g1ia+qjZ2pIiHbINCR7FfSK++9fnfY0B5hQW2HX/ivauM3gC2rOIAY6kubVeVuI/7XbiS/NLP24dzoqEsmW+4Am2MVNI3ZJrwLv5tN91wGaIDxGs+uJOyxuXcbA0QppXHSnOnetP5ObXyuiAvZVgVc6gcNv6xkLKlIP2rjs3Pz5uW3NeLUue9LFlFzqifzTyA+i2xgI8VVgNLwDemV91z71rGgLT5YwFi4UNoOP+8ENVXXg+xpYN7SDoT3UO83EORpUiwB/JMNB3766TX3n1lMAvWUwCH9I3gOQGlMuid0XMTo6Rn/fG1tkWM6dzQqy/92rmVgedjScvTsQrzufjWxg0HqmQNDYW4lDa45hIzhaF2KNzKS/0i+EP68vf3IGm2dPhNUNd+Lngaik8jYA5TKvhYBJHyWXPE/+lbeu3hPTMb2+Ey47fCO02HM5zzofWyCWh1X7QkqDqo+A8UqgJ9lE/xFwuFXSd16IvfagfGN6eXLl4e7+0iNU44+ylPdYk92KkFLRGzJj9x6zIYnr3yuqa0bQfVsmLinoJoRNKyy1a0rBDhGwdOIrQEzRvvKEpYA9UtZw1t7u+/5SSSP7BmFdA9rQdfpqNzcfuQ5B4nGzlSYs0E0jzhogjFAmTtCFcyRW1QE6h0IyAokDcUmUu0DsJHg0yBsAniQ1Oe8aJ6JC2zZOecUo2qdtaQehhOJIOx9dXqxFH4TNp5UdR6ixsTiw7Gahk6QmQQN30UmaAJZijpnYzppo2PQlxSqL0L9AxyW7oomXeNry74pR3d0GHTO1bFDs3V6ahJqkkfD2PkgPkVVjyS2jTAWxBw5QHWrIYii7mM5w5dX6UJVyllfgdEOJFF0LzGMDRAOD6CY749SoGoI78jEaxCrbybicgT8/9cWFVdUX9pMqs+q6BJI4dH+Vfc9M6627GEhbu/0A8awiWRyVn06vSYPgNvnnDPHsz3BGHu4F8xR0AwibifmemITmb1sYIosFKWw0YUmUbsMIgoiAjFrOJhBMZ8GGZboLHOQqIOtbYoKp3qoD5WAHCSsgRQDDQe9hoPGFwaeaKiafNq6dV2F8bU8ZdHVpvthQ2bsC3S5pkPOvpmC6s8S3J+htFQKQ7/KrL1/yVhW03b4qS2qDZNUdDIIU4lti0KmgkwDiTapoSSRialqACAG1SoFHBvD4VD+oOJQTg0bBRGTehgTPGhrGzcosB4im0jpFZWRnkDwt2L/n68D43JVHwIciOowq5ubPf309VixwqC7w42V1yeyIT7Rn6+trala19y0GrHEJAYADuCHem/PTh7+HDDDomtG6Y2ziVlxYE2xufkdk0ux1jvEmNNA7KAIWEPHWrw0t/FPP9zR3clk8ng18aVEBkTwXsSqG7ec3WEvgPZG9Cdnn3O+xmvvJHgHIhJXKuhQ3xG5V/748hgJmbbIHB3dNI6CtrUp5s5VLLxOo8tSBuhyTe3vOsyZxCKxscOgPiTigHyxL9DCxemNTz8MpCxS29DYTgDoVACUbJ70LFl7mKqGIhqoD/+Uy/TOe52TwX20Jbkd3k7GXAxmVXGeYOLw4QO5V/748jYzSN0ype/coQTCwAIAC13DpHnnh6bq+zC2AeqLxDZObvj5mOQu6t/0wsot2k7XDt/bQfFLKBZGO2ugSnxMY2PbEdlsz3PYS9tceUJHV2ennzbtPU0eeqqqo2hVgoeBuyU6/4boVVkqWCh1B5z4VW+r71TmBlUNmW2c/dBddnjTSZHxO8wuVjGXDVv6lYr3UBgiOGY2StqxF2yzNxwQiVjD8doTYGJJqDhia9SXVvS/VPfoWK1912kykomTU4+aUjf5pPvUVn9ZoGG0Nk4DdoML8+ufuCCTWZuLJIpdfq5Eol66GyrLtqQ/AgC6AKNbmvZrB6SiHC4mOIVNDETkiBmA/ynQGe3Xen1Rr1G+P/6skjY8JbbqDFFfIOKAxfVaN3RebsOT10UTwZ0uX9+elgSoLiqvqCMAQkxzmppaj8fr32G5jzqg6+Ty2kJzXPR2HIgLndHSXWPP7yrqp2N6Vf2U99xYCmoWC9spqj5kY6uMlh5JmMz87KZlv4muXfhGJ0gCAIGn36hIAQTLxJ6IobpFVaL91QEELJS5mBtT6DRVD2U2EPdC/6oHXho9v6uor22d/+6+KTOe8CZxtQIlIgaTBsYNXf+F9Uve2/PK82tfR77fmQN4c27z3wBdwsRbmIASnTMXiJWpKO2fIwBAfmp9LUBN0RAnqOpyALr99DO6W6XTNzUd21B7wD/cqPHEY8r2nao+JGNjLGG38UOn5jY88ZWFW1qXuzVDZQAwpItUBAolJhJinrmhufnEvWGjCa/00eJlgYqHOrcJ6DAYHBxdvcZbN0RHu1XqDzjxo6XquuUaJK5WYgEUrBIYP/LN2Mhr83Mblj1Svkf3AE2MdsOQLhaVAQAWBE9EgNCFeyMNTZQDFABOWL80B8hmFVURgarMADo9zj7bbzVglwOgdVNOOqtuysmPeVvzE2U7U+FARJaltMy6oVR+/ZIv9PevGtiNlLOj5+Te3t7XSPQP0X6PsmwOOhN7IQ1NXJVPpWz3unU+0TT7SJj4ceqKoRIdWtM0Y/W8X69ZuQ7r0DjplGnxhoM+FDTOuhkcu1aYpoPKMpovbTIo/vsxGx6/bNXgxpcjw3cD6JYJsIHWVNUQmC/EVoE1GQ/iS4rFkb9iAv/qysSqoViozTNOOcQFtX+BsVUqEv29BwlXwfuiqs4EuCaSjgVMBPWljEXpe/FS/ps9PS9s3tP6+470qvr6+qQNEqvBpkEVRsV7H5ZOGhjIPIn9d6d81LJrnnnauaGp/TE4qFNx5d0tUW+VvAMkBCRcy/A/sVq8LbPx6Vf3guG3HQW+Mdn+M2PtxeJdVr27JJvtv3eiJYkJnmh0KbCARzI/WFlX33qnwCjE1ZA4Ayml4Uvd7MO7SQrX1+naa/o3dj9UGNiYn8B0s9NamKiqHgJ0JqR0fjabXoLxK7D3ZywYV+zrp85PtrbOrd1O4dgrfyJm3wjOt8IJ0XLF7cx4t+xY31ew1/bOvRUvTdvS1QoqqKCCCiqooIIKKqigggoqqKCCCiqooIIKKqigggoqqODtiv8DDO47YW7IpS4AAAAASUVORK5CYII=" alt=""><img class="lgD" src="data:image/png;base64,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" alt=""></span>
+            <span class="term-title">aiverse · mobile workstation</span>
+            <span class="term-dots"><i></i><i></i><i></i></span>
+          </div>
+          <div class="term-body">
+            <p class="pr">aiverse status</p>
+            <p class="tl"><span class="tick"><span class="ic"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span></span><b>Linux 容器</b><span>Alpine · PRoot · arm64 / x86_64</span></p>
+            <p class="tl"><span class="tick"><span class="ic"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span></span><b>AI Agent</b><span>读写文件 · 执行命令 · 运行构建</span></p>
+            <p class="tl"><span class="tick"><span class="ic"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span></span><b>Git · MCP · 远程 SSH</b><span>已就绪</span></p>
+            <p class="pr"><span class="caret"></span></p>
+          </div>
+          <div class="term-foot">
+            <div class="tf"><small>最新正式版</small><b>v1.0.6</b></div>
+            <div class="tf"><small>最新预览版</small><b>v1.0.7-rc2</b></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <p class="kick">核心能力</p>
+      <h2 class="h2">一个装进口袋的 AI 开发工作站</h2>
+      <p class="sub">从写代码、跑终端到提交，常用的开发流程都装进这一部手机里，共 7 项核心能力。</p>
+    </div>
+    <div class="feats" role="list">
+      <article class="feat" role="listitem">
+        <span class="feat-ic"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3.5 13.7 8.3 18.5 10 13.7 11.7 12 16.5 10.3 11.7 5.5 10 10.3 8.3z"/><path d="m18.5 15.5.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg></span></span>
+        <h3>AI Agent</h3>
+        <p>支持 OpenAI / Anthropic / Gemini 兼容协议，多供应商随时切换；内置文件读写、Shell 执行、后台终端、搜索与图片识别等工具，流式输出，长对话自动压缩上下文；滚动消息列表时右侧浮出四个导航按钮，可一键跳最上方、上一条、下一条与最下方。</p>
+      </article>
+      <article class="feat" role="listitem">
+        <span class="feat-ic"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.8"/><path d="m7 9 3 3-3 3"/><path d="M13 15h4"/></svg></span></span>
+        <h3>内置终端与 Linux 容器</h3>
+        <p>基于 Termux 组件与 PRoot 的本地容器，内置 Alpine 镜像，可导入自定义 rootfs、挂载宿主目录，终端支持后台常驻。</p>
+      </article>
+      <article class="feat" role="listitem">
+        <span class="feat-ic"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><ellipse cx="12" cy="12" rx="4" ry="9"/></svg></span></span>
+        <h3>远程 SSH 模式</h3>
+        <p>以远程服务器作为执行后端，命令走 exec channel、文件走 SFTP、终端走 shell channel，在手机上直接操作远程项目。AI 内置 sshExec、sshRead、sshList、sshTail、sshDownload、sshUpload、sshRm、sshMv 等工具，可直接在远程服务器上执行命令、读写文件、查看日志与传输文件；支持 sudo 提权与高频命令自动映射。</p>
+      </article>
+      <article class="feat" role="listitem">
+        <span class="feat-ic"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 2.8-6.5L3 8"/><path d="M3 3.5V8h4.5"/><path d="M12 7.5V12l3 2"/></svg></span></span>
+        <h3>检查点与撤销</h3>
+        <p>AI 改代码前自动记录文件快照，对话中可一键回滚，支持只恢复代码、只恢复对话，或两者同时恢复。</p>
+      </article>
+      <article class="feat" role="listitem">
+        <span class="feat-ic"><span class="ic"><svg viewBox="0 0 24 24"><path d="m12 3.5 8.5 4.5-8.5 4.5L3.5 8z"/><path d="m3.5 12.5 8.5 4.5 8.5-4.5"/><path d="m3.5 16.5 8.5 4.5 8.5-4.5"/></svg></span></span>
+        <h3>MCP、技能与记忆</h3>
+        <p>可连接本地 stdio 与远程 HTTP 的 MCP 服务器动态扩展工具；支持全局与项目级技能和长期记忆，让 AI 跨会话复用经验。</p>
+      </article>
+      <article class="feat" role="listitem">
+        <span class="feat-ic"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="6" cy="5" r="2.2"/><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="7" r="2.2"/><path d="M6 7.2v9.6"/><path d="M18 9.2c0 4.3-4.2 5-9.6 5.4"/></svg></span></span>
+        <h3>Git 与工作区同步</h3>
+        <p>内置状态、分支、提交、差异与标签管理；支持 Issue 与 PR 浏览、创建、合并、CI 状态与 AI 审查；支持 SFTP / FTP 同步，并自带 FTP 服务端方便电脑侧管理文件。</p>
+      </article>
+      <article class="feat" role="listitem">
+        <span class="feat-ic"><span class="ic"><svg viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5"/><path d="M12 12v9"/></svg></span></span>
+        <h3>插件系统</h3>
+        <p>安装第三方插件为 AI 扩展工具、技能、子代理、供应商与界面入口，内置插件商店，支持应用内登录获取 Cookie，插件在容器内独立进程运行。</p>
+      </article>
+    </div>
+
+    <div class="steps-panel">
+      <p class="kick">三步开始使用</p>
+      <h2 class="h2">现在就把开发环境装进口袋</h2>
+      <div class="steps">
+        <div class="step"><span class="step-n">1</span><div><strong>下载安装包</strong><span>按手机芯片选择 ARM64 或 Universal，安装包经 GitCode 镜像分发。</span></div></div>
+        <div class="step"><span class="step-n">2</span><div><strong>允许安装未知应用</strong><span>首次从浏览器安装时，按系统提示授权「安装未知应用」后返回即可继续。</span></div></div>
+        <div class="step"><span class="step-n">3</span><div><strong>初始化容器并填入 API Key</strong><span>首次进入终端会自动解压系统、安装基础工具；模型使用你自己的 API Key。</span></div></div>
+      </div>
+      <div class="steps-actions">
+        <a class="btn btn-filled" href="/download"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="m7.5 11 4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg></span>下载 APK</a>
+        <a class="btn btn-panel-ghost" href="/guide?k=guide">阅读快速上手<span class="ic"><svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></span></a>
+      </div>
+    </div>
+
+    <div class="notice" role="note">
+      <span class="notice-ic"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.4"/></svg></span></span>
+      <div>
+        <h3>重要说明</h3>
+        <p>AiVerse 是一个 <strong>开源项目</strong>，本身 <strong>不提供任何大模型服务</strong>。模型能力需你 <strong>自行填入自己的 API Key</strong>（或自行部署的本地模型）后方可使用。本项目仅用于学习与开发；<strong>禁止滥用</strong> 其内置的 SSH、Shell（终端/命令执行）能力进行任何违法违规操作，由此产生的一切后果由使用者自行承担。</p>
+      </div>
+    </div>
+
+    <footer class="foot">
+      <span>基于 GPL-3.0 协议开源 · Copyright © 2026-至今 AiVerse</span>
+      <span>手机上的 AI 编程工具与移动工作站</span>
+    </footer>
+  </div>
+</main>
+
+<!-- 底部导航栏（手机端 4 个导航） -->
+<nav class="bnav" aria-label="底部导航">
+  <a class="bn-item is-active" href="/" aria-current="page"><span class="bn-ind"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7"/><path d="M6 10v9.5h12V10"/><path d="M10 19.5v-5h4v5"/></svg></span></span><span class="bn-lb">首页</span></a>
+  <a class="bn-item" href="/guide?k=guide"><span class="bn-ind"><span class="ic"><svg viewBox="0 0 24 24"><path d="M5 4.5A2 2 0 0 1 7 2.5h12v15H7a2 2 0 0 0-2 2z"/><path d="M5 19.5a2 2 0 0 0 2 2h12v-4"/></svg></span></span><span class="bn-lb">手册</span></a>
+  <a class="bn-item" href="/download"><span class="bn-ind"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="m7.5 11 4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg></span></span><span class="bn-lb">下载</span></a>
+  <a class="bn-item" href="/about"><span class="bn-ind"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.4"/></svg></span></span><span class="bn-lb">关于</span></a>
+</nav>
+
+<script src="/assets/app.js" defer></script>
+</body>
+</html>

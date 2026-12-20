@@ -1,0 +1,307 @@
+# ---- 爬虫限速（新增）：仅对爬虫 UA 计速限速，正常用户不受影响 ----
+# 匹配常见爬虫/脚本 UA 时用真实 IP 计速，否则为空串不限制
+map $http_user_agent $aivapp_ai_crawl_key {
+    default "";
+    ~*(googlebot|bingbot|yandex|baiduspider|baidubot|slurp|duckduckbot|facebookexternalhit|twitterbot|ahrefsbot|semrushbot|mj12bot|bytespider|petalbot|python-requests|curl|wget|scrapy|httpclient|libwww-perl) $binary_remote_addr;
+}
+limit_req_zone $aivapp_ai_crawl_key zone=aivapp_ai_crawl_rate:10m rate=10r/m;
+
+# ai.aivapp.cn —— 备用官网（镜像 www.aivapp.cn）
+# 与根域 aivapp.cn 是两个不同站点（不同 IP / 不同证书），互不跳转
+# 注意：本站不 301 到根域，根域也不 301 到本站
+#
+# 2026-11-15 新增「静态缓存层」：
+#   - HTML      -> Cache-Control: no-cache + ETag(If-None-Match) 条件校验，每次判断是否最新，一致则 304 复用浏览器缓存
+#   - MD        -> 同上，并修正 Content-Type 为 text/markdown; charset=utf-8
+#   - webp 图片 -> Cache-Control: public, max-age=31536000, immutable（内容哈希寻址，长期强缓存，无需再校验）
+server {
+    server_name ai.aivapp.cn;
+    # 自定义 404：= 后不带状态码 → 保留原始 404 状态码，只替换响应体
+    error_page 404 /404.html;
+
+    # 404 响应显式 no-store，避免 CDN/浏览器把负结果缓存后继续命中旧 404
+    location = /404.html {
+        add_header Cache-Control "no-store" always;
+    }
+
+    root /var/www/html/aiverse;
+    index index.php index.html;
+
+    # ---- 爬虫限速：超出 10r/m + burst 20 → 429（仅爬虫 UA 计速，正常用户不受影响）----
+    limit_req zone=aivapp_ai_crawl_rate burst=20 nodelay;
+    limit_req_status 429;
+
+    # 显式开启内容版本标识（ETag 即哈希校验载体，默认已开，此处声明以明示意图）
+    etag on;
+
+    # ---- AiVerse 静态缓存层 ----
+    # HTML（.html 与无扩展名 clean URL）统一由 location / 处理，
+    # 不在独立 html location 中用 try_files $uri =404：该形式配合 text/html(gzip)
+    # 会破坏 nginx 的 If-None-Match 304 判定（md/webp 因类型不可压缩而幸免）。
+
+    # Markdown：修正为 text/markdown，同样每次 ETag 哈希校验
+    location ~* \.md$ {
+        default_type text/markdown;
+        charset_types text/markdown;   # 声明后才能对 .md 附加 charset=utf-8
+        charset utf-8;
+        add_header Cache-Control "no-cache" always;
+        if_modified_since off;
+        try_files $uri =404;
+    }
+
+    # webp 图片：内容哈希寻址，长期强缓存，无需再校验
+    location ~* \.webp$ {
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        try_files $uri =404;
+    }
+
+    # ---- 静态资源缓存分档 ----
+    # 1) /assets/ 构建产物（文件名带 hash，如 *.Di8DUHzh.woff2）：内容寻址，
+    #    长期强缓存 immutable，无需再校验。用 ^~ 前缀优先，正则不再介入。
+    location ^~ /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        try_files $uri =404;
+    }
+
+    # 2) 根目录散装、不带 hash、会手动维护的文件（custom.css、site-enhance.js、
+    #    logo.png 等）：走协商缓存，每次经 ETag 哈希校验，未变则 304 复用。
+    #    注意排除 webp —— logo.webp 由上方 .webp location 处理，保持 immutable，
+    #    不在此处被降级为 no-cache。
+    location ~* ^/[^/]+\.(css|js|mjs|map|json|xml|txt|woff2?|ttf|otf|eot|png|jpe?g|gif|ico|svg|avif|webm|mp4|bin|zip|pdf)$ {
+        add_header Cache-Control "no-cache" always;
+        try_files $uri =404;
+    }
+
+    location = /advanced { return 301 /advanced/build-android-app; }
+    location = /advanced/ { return 301 /advanced/build-android-app; }
+
+    # ---- 显式路由（2026-11-28）：/download 固定走 download.html ----
+    # ---- 接口同源化（2026-11-28）：前端改调本站 /sign、/releases，
+    #      避免 api.aivapp.cn 的 CDN WAF 挑战与跨域失败
+    # 旧路径下线：签名接口已迁到 /api/sign（脚本在 api/ 目录），这里只回 410
+    location = /sign { return 410; }
+    location = /api/sign {
+        include fastcgi_params;
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME /var/www/html/aiverse/api/sign.php;
+        fastcgi_param X-Forwarded-Proto $scheme;
+        client_max_body_size 1m;
+        add_header Cache-Control "no-store" always;
+    }
+
+
+    location = /releases {
+        include fastcgi_params;
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME /var/www/html/aiverse/releases.php;
+        fastcgi_param X-Forwarded-Proto $scheme;
+        client_max_body_size 1m;
+    }
+
+    location = /download  { try_files /download.html =404; }
+    # 注意：此处不能再 301 回 /download。原因是历史配置里 /download 曾被
+    # try_files 的 "$uri/" 目录探测 301 到 /download/，浏览器把这条 301 长期
+    # 缓存了；若这里再反向 301，会和缓存形成重定向循环。直接出内容最稳。
+    location = /download/ { try_files /download.html =404; }
+
+    # 统一处理 HTML：.html 直链（/index.html、/download.html…）+ 无扩展名 clean URL
+    # （/guide/quick-start）+ 目录 index（/、/en/），均输出 text/html →
+    # 统一 no-cache，每次经 ETag 哈希校验是否最新，一致则 304 复用浏览器缓存。
+    # 注意：map $content_type 在此不可行（map 变量求值早于 $content_type 设置，
+    # add_header 展开为空字符串时该头会被 nginx 静默丢弃），故用字面量。
+    # AiVerse 自建节点：VLESS over WebSocket，复用本站 443 与证书
+    location ^~ /ws-07b35f8b7721 {
+        proxy_pass http://127.0.0.1:8081;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_read_timeout 3600s;
+        proxy_buffering off;
+    }
+
+    # TG-FileStreamBot 直出：/s/<hash> -> 本机 8443（流式，关缓冲）
+    location ^~ /s/ {
+        proxy_pass http://127.0.0.1:8444/;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header Range $http_range;
+        proxy_set_header If-Range $http_if_range;
+        proxy_buffering off;
+        proxy_read_timeout 3600s;
+    }
+
+    # 插件分享页：/share?url=<插件 zip 地址>&from=<分享者>
+    location = /share {
+        include fastcgi_params;
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME /var/www/html/aiverse/share.php;
+        fastcgi_param X-Forwarded-Proto $scheme;
+        add_header Cache-Control "no-store" always;
+    }
+
+
+    # 新官网无尾斜杠路由：直接输出各目录 index.html，避免目录探测 301
+    location ~ ^/(?:about|guide|en|en/about|en/guide|en/download)$ {
+        expires -1;
+        try_files $uri/index.html =404;
+    }
+
+    location / {
+        expires -1;   # 产生 Cache-Control: no-cache，且不破坏 nginx 的 If-None-Match 304 判定
+        try_files $uri $uri/ $uri.html @ai_aivapp_fallback;
+    }
+
+    location @ai_aivapp_fallback {
+        expires -1;
+        rewrite ^(.+)/$ $1 last;
+        try_files $uri.html =404;
+    }
+
+    # 搜索入口按路径区分关键词，避免 CDN 忽略查询参数导致缓存串结果
+    location = /search {
+        include fastcgi_params;
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME /var/www/html/aiverse/search.php;
+        fastcgi_param X-Forwarded-Proto $scheme;
+        add_header Cache-Control "no-store" always;
+    }
+    location ^~ /search/ {
+        include fastcgi_params;
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME /var/www/html/aiverse/search.php;
+        fastcgi_param SCRIPT_NAME /search.php;
+        fastcgi_param X-Forwarded-Proto $scheme;
+        add_header Cache-Control "no-store" always;
+    }
+    location = /en/search {
+        include fastcgi_params;
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME /var/www/html/aiverse/search.php;
+        fastcgi_param SCRIPT_NAME /search.php;
+        fastcgi_param X-Forwarded-Proto $scheme;
+        add_header Cache-Control "no-store" always;
+    }
+    location ^~ /en/search/ {
+        include fastcgi_params;
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME /var/www/html/aiverse/search.php;
+        fastcgi_param SCRIPT_NAME /search.php;
+        fastcgi_param X-Forwarded-Proto $scheme;
+        add_header Cache-Control "no-store" always;
+    }
+    location = /api/search {
+        include fastcgi_params;
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME /var/www/html/aiverse/api/search.php;
+        fastcgi_param X-Forwarded-Proto $scheme;
+        add_header Cache-Control "no-store" always;
+    }
+    location ^~ /api/search/ {
+        include fastcgi_params;
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME /var/www/html/aiverse/api/search.php;
+        fastcgi_param SCRIPT_NAME /api/search.php;
+        fastcgi_param X-Forwarded-Proto $scheme;
+        add_header Cache-Control "no-store" always;
+    }
+
+    location ~ \.php$ {
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        fastcgi_param X-Forwarded-Proto $http_x_forwarded_proto;
+        include fastcgi_params;
+        client_max_body_size 512m;   # 允许大 APK 上传（apk-upload.php）
+    }
+
+    # ---- APK 下载：/dl/<名> 由后端回源 S3 流式下发（本站域名，不暴露对象存储长链） ----
+    # 注：旧 CDN TypeA 鉴权规则仍匹配 /apk/ 前缀，故下载代理改用 /dl/ 前缀放行。
+
+    # ---- APK 下载中转：/get/<名> 由后端 302 到 CDN 签名直链（不依赖前端 JS，页面不再出现 GitHub 地址） ----
+# ---- 校验值只读接口：/meta/<名> 返回 md5/sha256/size（/sign 被拦时的兜底） ----
+    location ^~ /meta/ {
+        include fastcgi_params;
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME /var/www/html/aiverse/meta.php;
+        fastcgi_param PATH_INFO $uri;
+        fastcgi_param SCRIPT_NAME /meta.php;
+    }
+    location = /meta {
+        include fastcgi_params;
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME /var/www/html/aiverse/meta.php;
+        fastcgi_param SCRIPT_NAME /meta.php;
+    }
+
+    location ^~ /get/ {
+        include fastcgi_params;
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME /var/www/html/aiverse/get.php;
+        fastcgi_param PATH_INFO $uri;
+        fastcgi_param SCRIPT_NAME /get.php;
+        fastcgi_param X-Forwarded-Proto $scheme;
+        add_header Cache-Control "no-store" always;
+    }
+    location = /get {
+        include fastcgi_params;
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME /var/www/html/aiverse/get.php;
+        fastcgi_param SCRIPT_NAME /get.php;
+        fastcgi_param X-Forwarded-Proto $scheme;
+        add_header Cache-Control "no-store" always;
+    }
+
+    location ^~ /dl/ {
+        include fastcgi_params;
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME /var/www/html/aiverse/apk-download.php;
+        fastcgi_param X-Forwarded-Proto $scheme;
+        fastcgi_read_timeout 1800s;
+        fastcgi_send_timeout 1800s;
+        fastcgi_buffering off;
+        client_max_body_size 1m;
+        # 缓存头统一由 apk-download.php 输出（成功长缓存、报错 no-store）
+    }
+
+    # ---- CDN 回源 APK：三级对象路径 /1.0/1.0.4/<名>.apk 由后端回桶流式下发 ----
+    location ~* \.apk$ {
+        include fastcgi_params;
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME /var/www/html/aiverse/apk-download.php;
+        fastcgi_param X-Forwarded-Proto $scheme;
+        fastcgi_read_timeout 1800s;
+        fastcgi_send_timeout 1800s;
+        fastcgi_buffering off;
+        client_max_body_size 1m;
+    }
+
+
+    listen [::]:443 ssl; # managed by Certbot
+    listen 443 ssl; # managed by Certbot
+    ssl_certificate /etc/letsencrypt/live/ai.aivapp.cn/fullchain.pem; # managed by Certbot
+    ssl_certificate_key /etc/letsencrypt/live/ai.aivapp.cn/privkey.pem; # managed by Certbot
+    include /etc/letsencrypt/options-ssl-nginx.conf; # managed by Certbot
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem; # managed by Certbot
+
+}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name ai.aivapp.cn;
+    error_page 404 /404.html;
+    location = /404.html { add_header Cache-Control "no-store" always; }
+    # 80 端口不自我 301，内部转到本机 443 处理（保留全部 location 逻辑、避免回源走 HTTP 时死循环）
+    location / {
+        proxy_pass https://127.0.0.1:443$request_uri;
+        proxy_ssl_verify off;
+        proxy_ssl_server_name on;
+        proxy_set_header Host $host;
+        proxy_http_version 1.1;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+}

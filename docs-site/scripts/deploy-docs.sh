@@ -2,11 +2,13 @@
 # 安全部署文档站到 www.aivapp.cn
 # 规则：只新增/覆盖构建产物，绝不删除站点根目录里不属于构建产物的内容
 #       （store/、*.php、api/、apk/、status/、百度验证 html、site-enhance*.js 等）。
-# 仅清理 assets/ 目录里上一次构建残留的旧哈希文件（assets/ 完全由 VitePress 生成）。
+# 仅清理 assets/ 目录里上一次构建残留的旧哈希文件。
+# 先在仓库 docs-site 执行 npm run build，可在 dist 中生成完整官网静态页与文档站。
 set -euo pipefail
 
 SITE_ROOT="/var/www/html/aiverse"
-BUILD_DIR="${1:-$HOME/aiverse-docs-build-new/docs-site}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BUILD_DIR="${1:-$(cd "$SCRIPT_DIR/.." && pwd)}"
 DIST="$BUILD_DIR/.vitepress/dist"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 

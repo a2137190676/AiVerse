@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F6FAF6">
+<meta name="description" content="AiVerse —— 手机上的 AI 编程工具与移动工作站。">
+<title>手册 · AiVerse</title>
+<link rel="icon" href="/assets/logo-light.png">
+<link rel="stylesheet" href="/assets/style.css">
+<script>(function(){try{var s=localStorage.getItem('aiv-kz-theme')||'auto';var d=s==='dark'||(s!=='light'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';document.documentElement.style.colorScheme=d?'dark':'light';}catch(e){}})();</script>
+</head>
+<body data-page="guide">
+
+<!-- 桌面端左侧导航轨（NavigationRail）：4 个入口 -->
+<nav class="rail" aria-label="主导航">
+  <a class="rail-brand" href="/" aria-label="AiVerse 首页"><img class="lgL" src="/assets/logo-light.png" alt=""><img class="lgD" src="/assets/logo-dark.png" alt=""></a>
+  <a class="rail-item" href="/"><span class="rail-ind"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7"/><path d="M6 10v9.5h12V10"/><path d="M10 19.5v-5h4v5"/></svg></span></span><span class="rail-lb">首页</span></a>
+  <a class="rail-item is-active" href="/guide?k=guide" aria-current="page"><span class="rail-ind"><span class="ic"><svg viewBox="0 0 24 24"><path d="M5 4.5A2 2 0 0 1 7 2.5h12v15H7a2 2 0 0 0-2 2z"/><path d="M5 19.5a2 2 0 0 0 2 2h12v-4"/></svg></span></span><span class="rail-lb">手册</span></a>
+  <a class="rail-item" href="/download"><span class="rail-ind"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="m7.5 11 4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg></span></span><span class="rail-lb">下载</span></a>
+  <a class="rail-item" href="/about"><span class="rail-ind"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.4"/></svg></span></span><span class="rail-lb">关于</span></a>
+  <span class="rail-sp"></span>
+  <a class="rail-item rail-tool" href="https://github.com/yhdmgf/AiVerse" target="_blank" rel="noopener" aria-label="GitHub"><span class="rail-ind"><span class="ic"><svg class="gh" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.17c-3.2.7-3.88-1.36-3.88-1.36-.52-1.34-1.28-1.7-1.28-1.7-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.7 5.4-5.26 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg></span></span><span class="rail-lb">GitHub</span></a>
+</nav>
+
+<!-- 顶部栏：语言切换 / 搜索 / GitHub / 深浅色 -->
+<header class="topbar" id="topbar">
+  <div class="topbar-in">
+    <div class="tb-lead">
+      <a class="tb-logo" href="/" aria-label="AiVerse 首页"><img class="lgL" src="/assets/logo-light.png" alt=""><img class="lgD" src="/assets/logo-dark.png" alt=""></a>
+      <span class="tb-title">手册</span>
+    </div>
+    <div class="tb-actions">
+      <a class="icon-btn lang-btn" href="/en/guide?k=guide" hreflang="en" lang="en" aria-label="Switch to English" title="Switch to English">EN</a>
+      <a class="icon-btn" href="/search/" aria-label="搜索文档" title="搜索文档"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.2 4.2"/></svg></span></a>
+      <a class="icon-btn" href="https://github.com/yhdmgf/AiVerse" target="_blank" rel="noopener" aria-label="GitHub" title="GitHub"><span class="ic"><svg class="gh" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.17c-3.2.7-3.88-1.36-3.88-1.36-.52-1.34-1.28-1.7-1.28-1.7-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.7 5.4-5.26 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg></span></a>
+      <button type="button" class="icon-btn" id="btnTheme" aria-label="切换深色 / 浅色" title="切换深色 / 浅色"><span class="ic i-moon"><svg viewBox="0 0 24 24"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></span><span class="ic i-sun"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg></span></button>
+    </div>
+  </div>
+</header>
+
+<main class="main">
+<div class="wrap">
+  <div class="page-head">
+    <h1 class="h1">手册</h1>
+    <p class="sub">按主题分组的使用文档与进阶教程，点击任意条目打开对应文档。</p>
+  </div>
+  <div class="tools">
+    <div class="seg" role="tablist" aria-label="手册类别">
+      <button type="button" role="tab" data-gkind="guide" class="is-on" aria-selected="true">使用手册</button>
+      <button type="button" role="tab" data-gkind="advanced" aria-selected="false">进阶教程</button>
+    </div>
+  </div>
+<div class="groups" data-gpanel="guide">
+    <div class="gcard">
+      <p class="gtitle"><i></i>入门</p>
+      <a class="grow" href="/guide/quick-start"><span class="gt">快速上手</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/overview"><span class="gt">功能总览</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/free-providers"><span class="gt">免费供应商</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+    </div>
+    <div class="gcard">
+      <p class="gtitle"><i></i>核心工作流</p>
+      <a class="grow" href="/guide/chat"><span class="gt">聊天界面导览</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/sessions"><span class="gt">会话管理</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/roles"><span class="gt">角色系统</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/modes"><span class="gt">四种模式（Build / Plan / Auto / Expert）</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/goal"><span class="gt">会话目标（Goal）</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/scheduler"><span class="gt">定时任务</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/checkpoint"><span class="gt">检查点与撤销</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/terminal"><span class="gt">终端</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/browser"><span class="gt">内置浏览器</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/files"><span class="gt">文件浏览与代码编辑</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/canvas"><span class="gt">手绘画布</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/git"><span class="gt">Git 版本管理</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/tablet"><span class="gt">平板与大屏适配</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+    </div>
+    <div class="gcard">
+      <p class="gtitle"><i></i>模型与用量</p>
+      <a class="grow" href="/guide/providers"><span class="gt">AI 供应商与模型</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/default-models"><span class="gt">默认与专用模型</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/token-stats"><span class="gt">Token 统计与费用</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+    </div>
+    <div class="gcard">
+      <p class="gtitle"><i></i>执行环境</p>
+      <a class="grow" href="/guide/container"><span class="gt">容器与镜像</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/remote-ssh"><span class="gt">远程 SSH 模式</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/sync"><span class="gt">工作区同步</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/proxy"><span class="gt">网络代理</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+    </div>
+    <div class="gcard">
+      <p class="gtitle"><i></i>扩展能力</p>
+      <a class="grow" href="/guide/mcp"><span class="gt">MCP 服务器</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/skills"><span class="gt">技能</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/subagent"><span class="gt">子代理</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/shizuku"><span class="gt">Shizuku 工具</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/custom-prompts"><span class="gt">自定义提示词</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/memory"><span class="gt">记忆与项目规则</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/scripts"><span class="gt">插件安装与使用</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+    </div>
+    <div class="gcard">
+      <p class="gtitle"><i></i>设置与维护</p>
+      <a class="grow" href="/guide/general"><span class="gt">偏好设置</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/appearance"><span class="gt">外观与语言</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/tts"><span class="gt">语音朗读</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/permissions"><span class="gt">工具授权</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/app-permissions"><span class="gt">软件权限</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/background-run"><span class="gt">后台运行</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/logs"><span class="gt">日志与故障排查</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/error-codes"><span class="gt">常见错误提示</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/storage"><span class="gt">存储空间</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/backup"><span class="gt">备份与还原</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/guide/about"><span class="gt">关于与更新</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/terms"><span class="gt">用户协议</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/privacy"><span class="gt">隐私政策</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+    </div>
+</div>
+<div class="groups" data-gpanel="advanced" hidden>
+    <div class="gcard">
+      <p class="gtitle"><i></i>环境搭建</p>
+      <a class="grow" href="/advanced/build-android-app"><span class="gt">在容器中编译 Android 应用</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/advanced/build-flutter-app"><span class="gt">在容器中编译 Flutter 应用</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/advanced/build-flutter-release"><span class="gt">在容器中构建 Flutter release APK</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/advanced/playwright-mcp"><span class="gt">安装 Playwright 浏览器自动化</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+    </div>
+    <div class="gcard">
+      <p class="gtitle"><i></i>设备调试</p>
+      <a class="grow" href="/advanced/adb-wireless-debug"><span class="gt">用 adb 无线调试其他设备</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+    </div>
+    <div class="gcard">
+      <p class="gtitle"><i></i>模型与推理</p>
+      <a class="grow" href="/advanced/reasoning-modes"><span class="gt">思考强度与关闭思考</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+    </div>
+    <div class="gcard">
+      <p class="gtitle"><i></i>扩展开发</p>
+      <a class="grow" href="/advanced/dashboard-cards"><span class="gt">自定义面板</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+    </div>
+    <div class="gcard">
+      <p class="gtitle"><i></i>扩展开发 · 插件开发 · 入门与交付</p>
+      <a class="grow" href="/advanced/plugin/"><span class="gt">开发总览</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/advanced/plugin/quick-start"><span class="gt">快速开始</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/advanced/plugin/source-build"><span class="gt">TypeScript + Vue 开发与构建</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/advanced/plugin/packaging"><span class="gt">打包、导入与排错</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+    </div>
+    <div class="gcard">
+      <p class="gtitle"><i></i>扩展开发 · 插件开发 · 能力参考</p>
+      <a class="grow" href="/advanced/plugin/manifest"><span class="gt">plugin.json 清单参考</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/advanced/plugin/tools-runtime"><span class="gt">AI 工具与插件运行时</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/advanced/plugin/ui-pages"><span class="gt">插件页面与宿主接口</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/advanced/plugin/ui-components"><span class="gt">页面样式、组件与事件</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/advanced/plugin/skills-agents-mcp"><span class="gt">技能、子代理与 MCP</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/advanced/plugin/model-handles"><span class="gt">模型句柄与流式调用</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/advanced/plugin/hooks"><span class="gt">生命周期 Hooks</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/advanced/plugin/themes"><span class="gt">插件主题包</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/advanced/plugin/execution-backends"><span class="gt">插件执行后端</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/advanced/plugin/workflows"><span class="gt">插件 Agent 工作流</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/advanced/plugin/binary-ipc"><span class="gt">二进制 IPC 与流式传输</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/advanced/plugin/overlay"><span class="gt">系统浮层</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/advanced/plugin/shizuku-providers"><span class="gt">Shizuku 与插件提供商</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+    </div>
+    <div class="gcard">
+      <p class="gtitle"><i></i>扩展开发 · 插件开发 · 本仓库独有能力</p>
+      <a class="grow" href="/advanced/plugin/start"><span class="gt">安装与导入流程</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/advanced/plugin/sdk"><span class="gt">工具链、SDK 与示例插件</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/advanced/plugin/page"><span class="gt">页面桥与槽位入口</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/advanced/plugin/host-api"><span class="gt">进程侧 host.* 接口</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/advanced/plugin/contributions"><span class="gt">贡献与授权声明</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/advanced/plugin/runtime"><span class="gt">运行时协议与委托执行</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/advanced/plugin/session"><span class="gt">外部会话源协议</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+    </div>
+</div>
+  <footer class="foot"><span>使用手册 43 篇 · 进阶教程 31 篇</span><span>点击条目打开对应文档</span></footer>
+</div>
+</main>
+
+<!-- 底部导航栏（手机端 4 个导航） -->
+<nav class="bnav" aria-label="底部导航">
+  <a class="bn-item" href="/"><span class="bn-ind"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7"/><path d="M6 10v9.5h12V10"/><path d="M10 19.5v-5h4v5"/></svg></span></span><span class="bn-lb">首页</span></a>
+  <a class="bn-item is-active" href="/guide?k=guide" aria-current="page"><span class="bn-ind"><span class="ic"><svg viewBox="0 0 24 24"><path d="M5 4.5A2 2 0 0 1 7 2.5h12v15H7a2 2 0 0 0-2 2z"/><path d="M5 19.5a2 2 0 0 0 2 2h12v-4"/></svg></span></span><span class="bn-lb">手册</span></a>
+  <a class="bn-item" href="/download"><span class="bn-ind"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="m7.5 11 4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg></span></span><span class="bn-lb">下载</span></a>
+  <a class="bn-item" href="/about"><span class="bn-ind"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.4"/></svg></span></span><span class="bn-lb">关于</span></a>
+</nav>
+
+<script src="/assets/app.js" defer></script>
+</body>
+</html>

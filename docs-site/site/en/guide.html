@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F6FAF6">
+<meta name="description" content="AiVerse is an open-source AI coding tool for Android that needs no computer. It ships a built-in Linux container and terminal so the AI Agent can read/write code and run builds on its own, with Git, MCP and remote SSH.">
+<title>Manual · AiVerse</title>
+<link rel="icon" href="/assets/logo-light.png">
+<link rel="stylesheet" href="/assets/style.css">
+<script>(function(){try{var s=localStorage.getItem('aiv-kz-theme')||'auto';var d=s==='dark'||(s!=='light'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';document.documentElement.style.colorScheme=d?'dark':'light';}catch(e){}})();</script>
+</head>
+<body data-page="guide">
+
+<!-- 桌面端左侧导航轨（NavigationRail）：4 个入口 -->
+<nav class="rail" aria-label="Main navigation">
+  <a class="rail-brand" href="/en" aria-label="AiVerse home"><img class="lgL" src="/assets/logo-light.png" alt=""><img class="lgD" src="/assets/logo-dark.png" alt=""></a>
+  <a class="rail-item" href="/en"><span class="rail-ind"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7"/><path d="M6 10v9.5h12V10"/><path d="M10 19.5v-5h4v5"/></svg></span></span><span class="rail-lb">Home</span></a>
+  <a class="rail-item is-active" href="/en/guide?k=guide" aria-current="page"><span class="rail-ind"><span class="ic"><svg viewBox="0 0 24 24"><path d="M5 4.5A2 2 0 0 1 7 2.5h12v15H7a2 2 0 0 0-2 2z"/><path d="M5 19.5a2 2 0 0 0 2 2h12v-4"/></svg></span></span><span class="rail-lb">Manual</span></a>
+  <a class="rail-item" href="/en/download"><span class="rail-ind"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="m7.5 11 4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg></span></span><span class="rail-lb">Download</span></a>
+  <a class="rail-item" href="/en/about"><span class="rail-ind"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.4"/></svg></span></span><span class="rail-lb">About</span></a>
+  <span class="rail-sp"></span>
+  <a class="rail-item rail-tool" href="https://github.com/yhdmgf/AiVerse" target="_blank" rel="noopener" aria-label="GitHub"><span class="rail-ind"><span class="ic"><svg class="gh" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.17c-3.2.7-3.88-1.36-3.88-1.36-.52-1.34-1.28-1.7-1.28-1.7-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.7 5.4-5.26 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg></span></span><span class="rail-lb">GitHub</span></a>
+</nav>
+
+<!-- 顶部栏：语言切换 / 搜索 / GitHub / 深浅色 -->
+<header class="topbar" id="topbar">
+  <div class="topbar-in">
+    <div class="tb-lead">
+      <a class="tb-logo" href="/en" aria-label="AiVerse home"><img class="lgL" src="/assets/logo-light.png" alt=""><img class="lgD" src="/assets/logo-dark.png" alt=""></a>
+      <span class="tb-title">Manual</span>
+    </div>
+    <div class="tb-actions">
+      <a class="icon-btn lang-btn" href="/guide?k=guide" hreflang="zh-CN" lang="zh-CN" aria-label="切换到中文" title="切换到中文">中文</a>
+      <a class="icon-btn" href="/en/search/" aria-label="Search docs" title="Search docs"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.2 4.2"/></svg></span></a>
+      <a class="icon-btn" href="https://github.com/yhdmgf/AiVerse" target="_blank" rel="noopener" aria-label="GitHub" title="GitHub"><span class="ic"><svg class="gh" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.17c-3.2.7-3.88-1.36-3.88-1.36-.52-1.34-1.28-1.7-1.28-1.7-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.7 5.4-5.26 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg></span></a>
+      <button type="button" class="icon-btn" id="btnTheme" aria-label="Toggle dark / light" title="Toggle dark / light"><span class="ic i-moon"><svg viewBox="0 0 24 24"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></span><span class="ic i-sun"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg></span></button>
+    </div>
+  </div>
+</header>
+
+<main class="main">
+<div class="wrap">
+  <div class="page-head">
+    <h1 class="h1">Manual</h1>
+    <p class="sub">English documentation and advanced tutorials grouped by topic. Pick an entry to open the corresponding page.</p>
+  </div>
+  <div class="tools">
+    <div class="seg" role="tablist" aria-label="Manual sections">
+      <button type="button" role="tab" data-gkind="guide" class="is-on" aria-selected="true">User Manual</button>
+      <button type="button" role="tab" data-gkind="advanced" aria-selected="false">Advanced</button>
+    </div>
+  </div>
+<div class="groups" data-gpanel="guide">
+    <div class="gcard">
+      <p class="gtitle"><i></i>Getting Started</p>
+      <a class="grow" href="/en/guide/quick-start"><span class="gt">Quick Start</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/overview"><span class="gt">Feature Overview</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/free-providers"><span class="gt">Free Vendors</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+    </div>
+    <div class="gcard">
+      <p class="gtitle"><i></i>Core Workflows</p>
+      <a class="grow" href="/en/guide/chat"><span class="gt">Chat Interface Tour</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/roles"><span class="gt">Roles</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/modes"><span class="gt">Four Modes (Build / Plan / Auto / Expert)</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/goal"><span class="gt">Session Goal</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/checkpoint"><span class="gt">Checkpoints &amp; Undo</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/terminal"><span class="gt">Terminal</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/browser"><span class="gt">Built-in Browser</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/files"><span class="gt">File Browsing &amp; Code Editing</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/git"><span class="gt">Git Version Control</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/tablet"><span class="gt">Tablet &amp; Large Screen</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+    </div>
+    <div class="gcard">
+      <p class="gtitle"><i></i>Models &amp; Usage</p>
+      <a class="grow" href="/en/guide/providers"><span class="gt">AI Vendors &amp; Models</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/default-models"><span class="gt">Default &amp; Dedicated Models</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/token-stats"><span class="gt">Token Stats &amp; Cost</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+    </div>
+    <div class="gcard">
+      <p class="gtitle"><i></i>Runtime Environment</p>
+      <a class="grow" href="/en/guide/container"><span class="gt">Container &amp; Images</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/remote-ssh"><span class="gt">Remote SSH Mode</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/sync"><span class="gt">Workspace Sync</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/proxy"><span class="gt">Network Proxy</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+    </div>
+    <div class="gcard">
+      <p class="gtitle"><i></i>Extensions</p>
+      <a class="grow" href="/en/guide/mcp"><span class="gt">MCP Servers</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/skills"><span class="gt">Skills</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/subagent"><span class="gt">Subagents</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/shizuku"><span class="gt">Shizuku Tools</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/custom-prompts"><span class="gt">Custom Prompts</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/memory"><span class="gt">Memory &amp; Project Rules</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/scripts"><span class="gt">Plugin Install &amp; Use</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+    </div>
+    <div class="gcard">
+      <p class="gtitle"><i></i>Settings &amp; Maintenance</p>
+      <a class="grow" href="/en/guide/general"><span class="gt">General Settings</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/appearance"><span class="gt">Appearance &amp; Language</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/tts"><span class="gt">Text-to-Speech</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/permissions"><span class="gt">Tool Authorization</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/app-permissions"><span class="gt">System Permissions</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/background-run"><span class="gt">Background Run</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/logs"><span class="gt">Logs &amp; Troubleshooting</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/error-codes"><span class="gt">Common Error Messages</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/storage"><span class="gt">Storage</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/backup"><span class="gt">Backup &amp; Restore</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/guide/about"><span class="gt">About &amp; Updates</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/terms"><span class="gt">User Agreement</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/privacy"><span class="gt">Privacy Policy</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+    </div>
+</div>
+<div class="groups" data-gpanel="advanced" hidden>
+    <div class="gcard">
+      <p class="gtitle"><i></i>Environment Setup</p>
+      <a class="grow" href="/en/advanced/build-android-app"><span class="gt">Build Android Apps in the Container</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/advanced/build-flutter-app"><span class="gt">Build Flutter Apps in the Container</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/advanced/build-flutter-release"><span class="gt">Build a Flutter Release APK in the Container</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/advanced/playwright-mcp"><span class="gt">Install Playwright Browser Automation</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+    </div>
+    <div class="gcard">
+      <p class="gtitle"><i></i>Device Debugging</p>
+      <a class="grow" href="/en/advanced/adb-wireless-debug"><span class="gt">Debug Other Devices over Wireless adb</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+    </div>
+    <div class="gcard">
+      <p class="gtitle"><i></i>Models &amp; Reasoning</p>
+      <a class="grow" href="/en/advanced/reasoning-modes"><span class="gt">Thinking Effort &amp; Disabling Thinking</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+    </div>
+    <div class="gcard">
+      <p class="gtitle"><i></i>Extension Development</p>
+      <a class="grow" href="/en/advanced/dashboard-cards"><span class="gt">Custom Dashboard Cards</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+    </div>
+    <div class="gcard">
+      <p class="gtitle"><i></i>Extension Development · Plugin Development</p>
+      <a class="grow" href="/en/advanced/plugin"><span class="gt">Overview</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/advanced/plugin/start"><span class="gt">Install, Packaging &amp; Troubleshooting</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/advanced/plugin/sdk"><span class="gt">Toolchain, SDK &amp; Sample Plugins</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/advanced/plugin/manifest"><span class="gt">Manifest Fields &amp; Contribution Types</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/advanced/plugin/contributions"><span class="gt">Contributions &amp; Authorization Declarations</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/advanced/plugin/runtime"><span class="gt">Runtime Protocol &amp; Delegated Execution</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/advanced/plugin/host-api"><span class="gt">Process-side host.* API</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/advanced/plugin/page"><span class="gt">Page Bridge &amp; Slot Entries</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/advanced/plugin/hooks"><span class="gt">Lifecycle Hooks</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+      <a class="grow" href="/en/advanced/plugin/session"><span class="gt">External Session Source Protocol</span><span class="ic ext"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+    </div>
+</div>
+  <footer class="foot"><span>User Manual 40 pages · Advanced 17 pages</span><span>Opens the English documentation</span></footer>
+</div>
+</main>
+
+<!-- 底部导航栏（手机端 4 个导航） -->
+<nav class="bnav" aria-label="Bottom navigation">
+  <a class="bn-item" href="/en"><span class="bn-ind"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7"/><path d="M6 10v9.5h12V10"/><path d="M10 19.5v-5h4v5"/></svg></span></span><span class="bn-lb">Home</span></a>
+  <a class="bn-item is-active" href="/en/guide?k=guide" aria-current="page"><span class="bn-ind"><span class="ic"><svg viewBox="0 0 24 24"><path d="M5 4.5A2 2 0 0 1 7 2.5h12v15H7a2 2 0 0 0-2 2z"/><path d="M5 19.5a2 2 0 0 0 2 2h12v-4"/></svg></span></span><span class="bn-lb">Manual</span></a>
+  <a class="bn-item" href="/en/download"><span class="bn-ind"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="m7.5 11 4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg></span></span><span class="bn-lb">Download</span></a>
+  <a class="bn-item" href="/en/about"><span class="bn-ind"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.4"/></svg></span></span><span class="bn-lb">About</span></a>
+</nav>
+
+<script src="/assets/app.js" defer></script>
+</body>
+</html>
