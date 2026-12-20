@@ -210,6 +210,7 @@ import com.aiverse.feature.agent.presentation.setGoalPaused
 import com.aiverse.feature.agent.presentation.setPendingAttachments
 import com.aiverse.feature.agent.presentation.setReasoningExpanded
 import com.aiverse.feature.agent.presentation.setSessionMode
+import com.aiverse.feature.agent.presentation.setSessionWorkflow
 import com.aiverse.feature.agent.presentation.setSessionProviderModel
 import com.aiverse.feature.agent.presentation.setSessionReasoningEffort
 import com.aiverse.feature.agent.presentation.setSessionServiceTier
