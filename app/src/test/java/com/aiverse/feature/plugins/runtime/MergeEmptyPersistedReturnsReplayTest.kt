@@ -9,7 +9,7 @@ import org.junit.Test
 class MergeEmptyPersistedReturnsReplayTest {
     @Test
     fun scenario() {
-        val replay = AgentUIMessage(id="a",role=MessageRole.ASSISTANT,content="x",timestamp=1L)
+        val replay = listOf(AgentUIMessage(id="a",role=MessageRole.ASSISTANT,content="x",timestamp=1L))
         val persisted = emptyList<com.aiverse.feature.agent.presentation.AgentUIMessage>()
         assertEquals(listOf("a"), mergePersistedWorkflowMessages(replay, persisted).map { it.id })
     }

@@ -6,6 +6,6 @@ class AttachmentPolicyBuiltinNullAllowsTest {
     @Test
     fun scenario() {
         val ans = PluginAttachmentPolicy.rejectsWorkflowAttachments(null)
-        assertn
+        org.junit.Assert.assertFalse(ans)
     }
 }

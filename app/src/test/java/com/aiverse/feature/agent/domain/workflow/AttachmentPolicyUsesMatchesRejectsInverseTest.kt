@@ -6,6 +6,6 @@ class AttachmentPolicyUsesMatchesRejectsInverseTest {
     @Test
     fun scenario() {
         val ans = PluginAttachmentPolicy.usesAttachmentWorkflow(WorkflowDescriptor("d:f", "F", "d", WorkflowCapabilities(attachments = true)))
-        assertn
+        org.junit.Assert.assertTrue(ans)
     }
 }

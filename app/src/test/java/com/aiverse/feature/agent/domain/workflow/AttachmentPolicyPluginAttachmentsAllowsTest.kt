@@ -6,6 +6,6 @@ class AttachmentPolicyPluginAttachmentsAllowsTest {
     @Test
     fun scenario() {
         val ans = PluginAttachmentPolicy.rejectsWorkflowAttachments(WorkflowDescriptor("d:f", "F", "d", WorkflowCapabilities(attachments = true)))
-        assertn
+        org.junit.Assert.assertFalse(ans)
     }
 }
