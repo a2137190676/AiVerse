@@ -22,7 +22,7 @@ class AskUserQuestionToolTest {
 
     @Before
     fun setUp() {
-        manager = AskUserQuestionManager()
+        manager = AskUserQuestionManager(com.aiverse.feature.agent.domain.session.NoOpChatObservationEvents)
         tool = AskUserQuestionTool(manager)
     }
 

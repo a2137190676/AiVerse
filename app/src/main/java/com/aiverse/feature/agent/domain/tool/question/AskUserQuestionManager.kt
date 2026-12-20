@@ -21,7 +21,7 @@ import javax.inject.Singleton
  */
 @Singleton
 class AskUserQuestionManager @Inject constructor(
-    private val observationEvents: ChatObservationEvents = com.aiverse.feature.agent.domain.session.NoOpChatObservationEvents
+    private val observationEvents: ChatObservationEvents
 ) {
 
     /** 所有待决问题，按插入顺序保存（key = 请求 id）。 */

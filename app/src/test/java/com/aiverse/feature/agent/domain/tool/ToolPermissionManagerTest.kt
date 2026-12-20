@@ -34,7 +34,7 @@ class ToolPermissionManagerTest {
 
     @Test
     fun twoSessionsPendSimultaneously_resolveByIdTargetsCorrectSession() = runBlocking {
-        val mgr = ToolPermissionManager()
+        val mgr = ToolPermissionManager(com.aiverse.feature.agent.domain.session.NoOpChatObservationEvents)
 
         val d1 = async { mgr.awaitApproval(req("id1", "s1")) }
         val d2 = async { mgr.awaitApproval(req("id2", "s2")) }
@@ -65,7 +65,7 @@ class ToolPermissionManagerTest {
 
     @Test
     fun cancelledRequest_oldIdDoesNotApproveSameSessionReplacement() = runTest {
-        val mgr = ToolPermissionManager()
+        val mgr = ToolPermissionManager(com.aiverse.feature.agent.domain.session.NoOpChatObservationEvents)
         val oldRequest = req("old-id", "s1")
         val old = async { mgr.awaitApproval(oldRequest) }
         runCurrent()
@@ -96,7 +96,7 @@ class ToolPermissionManagerTest {
 
     @Test
     fun resolveUnknownId_isNoop() = runBlocking {
-        val mgr = ToolPermissionManager()
+        val mgr = ToolPermissionManager(com.aiverse.feature.agent.domain.session.NoOpChatObservationEvents)
         val d1 = async { mgr.awaitApproval(req("id1", "s1")) }
         withTimeout(1000) { while (mgr.pendingRequest.value == null) yield() }
 
