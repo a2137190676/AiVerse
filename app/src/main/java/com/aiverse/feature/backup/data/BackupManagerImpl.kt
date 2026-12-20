@@ -444,6 +444,7 @@ class BackupManagerImpl @Inject constructor(
         agentSoundEnabled = if (options.appSettings) agentSoundSettingsRepository.snapshot() else false,
         autoRemoveStaleModels = if (options.appSettings) generalSettingsRepository.autoRemoveStaleModelsSnapshot() else true,
         startupSessionMode = if (options.appSettings) generalSettingsRepository.startupSessionModeSnapshot() else null,
+        defaultSessionMode = if (options.appSettings) generalSettingsRepository.defaultSessionModeSnapshot() else null,
         firstByteTimeoutSec = if (options.appSettings) generalSettingsRepository.firstByteTimeoutSecSnapshot() else 300,
         streamIdleTimeoutSec = if (options.appSettings) generalSettingsRepository.streamIdleTimeoutSecSnapshot() else 0,
         maxNetworkRetries = if (options.appSettings) generalSettingsRepository.maxNetworkRetriesSnapshot() else 6,
@@ -1115,6 +1116,7 @@ class BackupManagerImpl @Inject constructor(
             agentSoundSettingsRepository.restore(meta.agentSoundEnabled)
             generalSettingsRepository.restoreAutoRemoveStaleModels(meta.autoRemoveStaleModels)
             generalSettingsRepository.restoreStartupSessionMode(meta.startupSessionMode)
+            generalSettingsRepository.restoreDefaultSessionMode(meta.defaultSessionMode)
             generalSettingsRepository.restoreFirstByteTimeoutSec(meta.firstByteTimeoutSec)
             generalSettingsRepository.restoreStreamIdleTimeoutSec(meta.streamIdleTimeoutSec)
             generalSettingsRepository.restoreMaxNetworkRetries(meta.maxNetworkRetries)

@@ -197,6 +197,9 @@ class AgentRunManager @Inject constructor(
     private val _subAgentCards = MutableStateFlow<Map<String, SubAgentCardState>>(emptyMap())
     val subAgentCards: StateFlow<Map<String, SubAgentCardState>> = _subAgentCards.asStateFlow()
 
+    /** 子会话 id -> 已发出的终态通知数，即该子代理第几次运行；被 send 唤醒续跑后递增。 */
+    private val subAgentRunCounters = ConcurrentHashMap<String, Int>()
+
     private val _runningTools = MutableStateFlow<Map<String, Map<String, RunningToolOutput>>>(emptyMap())
     val runningTools: StateFlow<Map<String, Map<String, RunningToolOutput>>> = _runningTools.asStateFlow()
 
@@ -803,11 +806,10 @@ class AgentRunManager @Inject constructor(
                 val sub = sessionUseCase.getSessionById(sessionId)
                 val parentId = sub?.parentId
                 if (parentId != null) {
-                    notifyParentSubAgentFinished(
+                    notifyParentSubAgentStopped(
                         parentSessionId = parentId,
                         subSessionId = sessionId,
                         title = sub.title,
-                        outcome = NotificationOutcome.STOPPED,
                         detail = "用户在界面上手动停止了这个子代理，任务未完成。"
                     )
                 }
@@ -957,6 +959,7 @@ class AgentRunManager @Inject constructor(
             if (_subAgentCards.value.containsKey(id)) {
                 markSubAgentFinished(id, SubAgentCardStatus.STOPPED)
             }
+            forgetSubAgent(id)
         }
         jobs.forEach { it.cancel() }
         sessionJobs.clear()
@@ -972,6 +975,7 @@ class AgentRunManager @Inject constructor(
     fun clearSessionRuntimeState(sessionId: String) {
         streamingAssistantStore.clearSession(sessionId)
         subAgentEventBus.release(sessionId)
+        forgetSubAgent(sessionId)
         agentNotificationCenter.clear(sessionId)
         _queuedRequests.update { it - sessionId }
         sessionJobs[sessionId]?.cancel()
@@ -1080,7 +1084,10 @@ class AgentRunManager @Inject constructor(
                 },
                 detail = event.detail.takeIf { it.isNotBlank() && event.type == SubAgentEventType.FAILED },
                 resultExcerpt = digest?.excerpt,
-                changedFiles = digest?.changedFiles.orEmpty()
+                changedFiles = digest?.changedFiles.orEmpty(),
+                changedFileCount = digest?.changedFileCount,
+                errorCode = event.errorCode,
+                runIndex = nextSubAgentRun(event.subSessionId)
             )
         }
     }
@@ -1150,7 +1157,8 @@ class AgentRunManager @Inject constructor(
             subSessionId = subSessionId,
             title = title,
             outcome = NotificationOutcome.STOPPED,
-            detail = detail
+            detail = detail,
+            runIndex = nextSubAgentRun(subSessionId)
         )
     }
 
@@ -1161,7 +1169,10 @@ class AgentRunManager @Inject constructor(
         outcome: NotificationOutcome,
         detail: String?,
         resultExcerpt: String? = null,
-        changedFiles: List<String> = emptyList()
+        changedFiles: List<String> = emptyList(),
+        changedFileCount: Int? = null,
+        errorCode: String? = null,
+        runIndex: Int? = null
     ) {
         val item = PendingNotification(
             kind = AgentNotificationKind.SUBAGENT,
@@ -1170,9 +1181,21 @@ class AgentRunManager @Inject constructor(
             outcome = outcome,
             detail = detail,
             resultExcerpt = resultExcerpt,
-            changedFiles = changedFiles
+            changedFiles = changedFiles,
+            changedFileCount = changedFileCount,
+            errorCode = errorCode,
+            runIndex = runIndex
         )
         deliverSystemEvent(parentSessionId, item)
+    }
+
+    /** 同一子代理每次终态通知分配一个递增的运行序号；父代理据此把 error 与唤醒后的 completed 对上账。 */
+    private fun nextSubAgentRun(subSessionId: String): Int =
+        subAgentRunCounters.merge(subSessionId, 1) { a, b -> a + b } ?: 1
+
+    /** 子会话已删除或全部停止时清掉运行序号，避免按 id 累计到不存在的会话上。 */
+    private fun forgetSubAgent(subSessionId: String) {
+        subAgentRunCounters.remove(subSessionId)
     }
 
     private fun handleBackgroundCommandFinished(event: TabFinishedEvent) {
@@ -1644,7 +1667,8 @@ class AgentRunManager @Inject constructor(
                                         subSessionId = sessionId,
                                         parentSessionId = parentId,
                                         type = SubAgentEventType.FAILED,
-                                        detail = event.error
+                                        detail = event.error,
+                                        errorCode = event.reasonCode
                                     )
                                 )
                             }
