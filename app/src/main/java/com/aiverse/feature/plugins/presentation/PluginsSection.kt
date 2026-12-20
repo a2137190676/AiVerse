@@ -937,6 +937,8 @@ internal fun PluginDetailSection(
     onSetOverlayGranted: (Boolean) -> Unit = {},
     backupGranted: Boolean = false,
     onSetBackupGranted: (Boolean) -> Unit = {},
+    chatDisplayGranted: Boolean = false,
+    onSetChatDisplayGranted: (Boolean) -> Unit = {},
     onInstallLanguageServers: () -> Unit = {}
 ) {
     val t = LocalUIDensityTokens.current
@@ -985,6 +987,8 @@ internal fun PluginDetailSection(
                     onSetOverlayGranted = onSetOverlayGranted,
                     backupGranted = backupGranted,
                     onSetBackupGranted = onSetBackupGranted,
+                    chatDisplayGranted = chatDisplayGranted,
+                    onSetChatDisplayGranted = onSetChatDisplayGranted,
                     onInstallLanguageServers = onInstallLanguageServers
                 )
             } else {
@@ -1021,6 +1025,8 @@ private fun PluginNativeConfigContent(
     onSetOverlayGranted: (Boolean) -> Unit = {},
     backupGranted: Boolean = false,
     onSetBackupGranted: (Boolean) -> Unit = {},
+    chatDisplayGranted: Boolean = false,
+    onSetChatDisplayGranted: (Boolean) -> Unit = {},
     onInstallLanguageServers: () -> Unit = {}
 ) {
     val t = LocalUIDensityTokens.current
@@ -1082,7 +1088,7 @@ private fun PluginNativeConfigContent(
             }
         }
 
-        if (plugin.content?.shizuku != null || plugin.content?.ssh != null || plugin.content?.overlay != null || plugin.content?.backup != null) {
+        if (plugin.content?.shizuku != null || plugin.content?.ssh != null || plugin.content?.overlay != null || plugin.content?.backup != null || plugin.content?.hooks?.any { it.event == PluginHookEvents.CHAT_MESSAGE_DISPLAY } == true) {
             SettingsGroupHeader(text = stringResource(R.string.plugins_permissions_section))
             SettingsGroup {
                 plugin.content?.shizuku?.let { declaration ->
@@ -1217,6 +1223,34 @@ private fun PluginNativeConfigContent(
                         AppSwitch(
                             checked = backupGranted,
                             onCheckedChange = onSetBackupGranted,
+                            enabled = plugin.isActive
+                        )
+                    }
+                }
+
+                if (plugin.content?.hooks?.any { it.event == PluginHookEvents.CHAT_MESSAGE_DISPLAY } == true) {
+                    if (plugin.content?.backup != null) SettingsDivider()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = Spacing.lg, vertical = t.listCellPaddingVertical),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.plugins_chat_display_section),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = stringResource(R.string.plugins_chat_display_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        AppSwitch(
+                            checked = chatDisplayGranted,
+                            onCheckedChange = onSetChatDisplayGranted,
                             enabled = plugin.isActive
                         )
                     }

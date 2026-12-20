@@ -18,6 +18,9 @@ import com.aiverse.feature.agent.domain.shizuku.ShizukuState
 // TODO(P2): 以下 data 层 permission/开发者/商店仓库由插件数据层提供；
 // AiVerse 新插件宿主的 data 层（P2）尚未全部落地，落地后可直接编译。
 import com.aiverse.feature.plugins.data.PluginBackupPermissionRepository
+import com.aiverse.feature.plugins.data.PluginChatDisplayPermissionRepository
+import com.aiverse.feature.plugins.domain.PluginHookEvents
+import com.aiverse.feature.plugins.data.matches
 import com.aiverse.feature.plugins.data.PluginDevPackageBuilder
 import com.aiverse.feature.plugins.data.PluginDevSettingsRepository
 import com.aiverse.feature.plugins.data.PluginOverlayPermissionRepository
@@ -217,6 +220,7 @@ class PluginsViewModel @Inject constructor(
     private val sshPermissionRepository: PluginSshPermissionRepository,
     private val overlayPermissionRepository: PluginOverlayPermissionRepository,
     private val backupPermissionRepository: PluginBackupPermissionRepository,
+    private val chatDisplayPermissionRepository: PluginChatDisplayPermissionRepository,
     private val overlayManager: PluginOverlayManager,
     private val shizukuManager: ShizukuManager,
     private val shizukuRunner: PluginShizukuRunner,
@@ -966,6 +970,25 @@ class PluginsViewModel @Inject constructor(
                 overlayPermissionRepository.revoke(plugin.id)
                 overlayManager.closePlugin(plugin.id)
             }
+        }
+    }
+
+    /** 已授权聊天展示转换的插件；只对声明了 chat.message.display hook 的激活插件生效。 */
+    val chatDisplayGrantedPluginIds: StateFlow<Set<String>> =
+        combine(manager.plugins, chatDisplayPermissionRepository.grants) { plugins, grants ->
+            plugins.filter { plugin ->
+                plugin.isActive &&
+                    plugin.content?.hooks?.any { it.event == PluginHookEvents.CHAT_MESSAGE_DISPLAY } == true &&
+                    grants[plugin.id]?.matches(plugin) == true
+            }.map { it.id }.toSet()
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    /** 插件级备份事件授权；撤销后宿主不再向该插件下发备份与还原文件。 */
+    /** 插件级聊天展示转换授权；必须由用户在详情里显式开启。 */
+    fun setChatDisplayGranted(plugin: InstalledPlugin, granted: Boolean) {
+        if (plugin.content?.hooks?.any { it.event == PluginHookEvents.CHAT_MESSAGE_DISPLAY } != true) return
+        viewModelScope.launch(Dispatchers.IO) {
+            if (granted) chatDisplayPermissionRepository.select(plugin) else chatDisplayPermissionRepository.revoke(plugin.id)
         }
     }
 

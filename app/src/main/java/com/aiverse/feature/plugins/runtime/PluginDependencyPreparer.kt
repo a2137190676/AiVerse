@@ -4,6 +4,7 @@ import com.aiverse.core.util.FileLogger
 import com.aiverse.feature.agent.domain.container.ContainerInstaller
 import com.aiverse.feature.agent.domain.container.ContainerProfile
 import com.aiverse.feature.agent.domain.container.LinuxContainerEngine
+import com.aiverse.feature.plugins.data.PluginDependencyStore
 import com.aiverse.feature.plugins.data.PluginPackageReader
 import com.aiverse.feature.plugins.domain.newmodel.PluginRuntime
 import com.aiverse.feature.settings.data.repository.ContainerSettingsRepository
@@ -12,6 +13,11 @@ import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.first
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
 
 /** 依赖准备结果；UI 按类型展示状态与原因。 */
 sealed interface PluginDependencyResult {
@@ -37,10 +43,18 @@ class PluginDependencyPreparer @Inject constructor(
     private val engine: LinuxContainerEngine,
     private val containerSettingsRepository: ContainerSettingsRepository
 ) {
+    private val store: PluginDependencyStore by lazy { PluginDependencyStore(installer.aiverseDir) }
 
     suspend fun prepare(runtime: PluginRuntime): PluginDependencyResult {
         val dependency = runtime.dependencies
             ?: return PluginDependencyResult.Ready("")
+        val fingerprint = runCatching { store.fingerprint(runtime) }.getOrNull()
+        if (fingerprint != null && store.isReady(runtime.pluginId, fingerprint)) {
+            return runCatching {
+                store.link(runtime.installDir, fingerprint, runtime.pluginId)
+                PluginDependencyResult.Ready(sha256(dependency.file))
+            }.getOrElse { PluginDependencyResult.Failed("依赖缓存恢复失败: ${it.message ?: it.javaClass.simpleName}") }
+        }
         val profile = runtimeProfile()
         engine.notReadyHintFor(profile)?.let {
             return PluginDependencyResult.MissingRuntime(it)
@@ -54,28 +68,62 @@ class PluginDependencyPreparer @Inject constructor(
             )
         }
 
-        val dir = shellQuote(containerPathOf(runtime.installDir))
-        val file = shellQuote(containerPathOf(dependency.file))
+        val staging = runCatching { store.createStaging(runtime) }.getOrElse {
+            return PluginDependencyResult.Failed("无法创建依赖暂存目录: ${it.message ?: it.javaClass.simpleName}")
+        }
+        val dir = shellQuote(containerPathOf(staging))
         val command = when (dependency.tool) {
-            "npm" -> "cd $dir && if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi"
-            "pip" -> "cd $dir && python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check -r $file"
-            else -> return PluginDependencyResult.Failed("不支持的依赖工具: ${dependency.tool}")
+            "npm" -> runCatching {
+                File(staging, "package.json").writeText(productionPackageJson(File(staging, dependency.file.name)))
+                "cd $dir && npm install --no-save --package-lock=false --no-audit --no-fund"
+            }.getOrElse {
+                store.cleanupStaging()
+                return PluginDependencyResult.Failed("读取依赖清单失败: ${it.message ?: it.javaClass.simpleName}")
+            }
+            "pip" -> "cd $dir && python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check -r ${shellQuote(dependency.file.name)}"
+            else -> {
+                store.cleanupStaging()
+                return PluginDependencyResult.Failed("不支持的依赖工具: ${dependency.tool}")
+            }
         }
 
         FileLogger.i(TAG, "[${runtime.pluginId}] 准备依赖: ${dependency.tool} ${dependency.file.name}")
         val result = runCatching {
             engine.runCommandSyncWithExit(command, projectPath = null, timeoutMs = PREPARE_TIMEOUT_MS)
         }.getOrElse { error ->
+            store.cleanupStaging()
             return PluginDependencyResult.Failed("依赖安装失败: ${error.message ?: error.javaClass.simpleName}")
         }
 
         if (result.exitCode != 0) {
+            store.cleanupStaging()
             FileLogger.w(TAG, "[${runtime.pluginId}] 依赖安装失败 exitCode=${result.exitCode}")
             return PluginDependencyResult.Failed(tail(result.output))
         }
-        val hash = sha256(dependency.file)
-        FileLogger.i(TAG, "[${runtime.pluginId}] 依赖准备完成")
-        return PluginDependencyResult.Ready(hash)
+        val saved = runCatching {
+            if (!store.dependencyOutput(staging).exists()) {
+                error("依赖安装未产生输出目录")
+            }
+            if (fingerprint == null) error("无法计算依赖指纹")
+            store.commit(runtime.pluginId, fingerprint, staging)
+            store.link(runtime.installDir, fingerprint, runtime.pluginId)
+        }.getOrElse { error ->
+            store.cleanupStaging()
+            return PluginDependencyResult.Failed("依赖缓存提交失败: ${error.message ?: error.javaClass.simpleName}")
+        }
+        FileLogger.i(TAG, "[${runtime.pluginId}] 依赖准备完成，已写入缓存")
+        return PluginDependencyResult.Ready(sha256(dependency.file))
+    }
+
+    private fun productionPackageJson(file: File): String {
+        val source = Json.parseToJsonElement(file.readText()).jsonObject
+        val production = buildJsonObject {
+            source["name"]?.let { put("name", it) }
+            source["version"]?.let { put("version", it) }
+            put("private", true)
+            put("dependencies", source["dependencies"] ?: JsonObject(emptyMap()))
+        }
+        return Json { prettyPrint = true }.encodeToString(JsonObject.serializer(), production)
     }
 
     private suspend fun checkCommands(vararg commands: String): List<String> {

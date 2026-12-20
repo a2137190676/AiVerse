@@ -9,6 +9,7 @@ import com.aiverse.feature.plugins.domain.PluginHostException
 import com.aiverse.feature.plugins.domain.PluginHostPaths
 import com.aiverse.feature.plugins.domain.PluginManager
 import com.aiverse.feature.plugins.domain.newmodel.PluginRuntime
+import com.aiverse.feature.plugins.data.PluginStoreSettingsRepository
 import com.aiverse.feature.plugins.overlay.AppForegroundMonitor
 import com.aiverse.feature.plugins.overlay.PluginOverlayException
 import com.aiverse.feature.plugins.overlay.PluginOverlayManager
@@ -96,7 +97,8 @@ class PluginRuntimeManager @Inject constructor(
     private val permissionService: PluginPermissionService,
     private val workflowAttachmentRegistry: PluginWorkflowAttachmentRegistry,
     private val workflowEventBus: PluginWorkflowEventBus,
-    private val workspaceHostService: PluginWorkspaceHostService
+    private val workspaceHostService: PluginWorkspaceHostService,
+    private val storeSettingsRepository: PluginStoreSettingsRepository
 ) {
 
     private class Entry(
@@ -412,8 +414,10 @@ class PluginRuntimeManager @Inject constructor(
         }
         var createdEntry: Entry? = null
         val ipc = createIpcConfig(pluginId)
+        val githubMirror = storeSettingsRepository.downloadMirror.first().trim()
         val extraEnv = buildMap {
             put("AICODE_PLUGIN_ID", pluginId)
+            if (githubMirror.isNotEmpty()) put("AICODE_GITHUB_MIRROR", githubMirror)
             put("AICODE_PLUGIN_VERSION", version)
             put("AICODE_DATA_DIR", dataDir)
             put("AICODE_WORKSPACE", wsRoot)

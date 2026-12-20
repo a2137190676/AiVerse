@@ -363,7 +363,20 @@ class PluginManager internal constructor(
     suspend fun prepareDependencies(pluginId: String): PluginDependencyResult = withContext(Dispatchers.IO) {
         val runtime = getPlugin(pluginId)?.content?.runtime
             ?: return@withContext PluginDependencyResult.Failed("插件未安装或未声明运行时")
-        dependencyPreparer.prepare(runtime)
+        val result = dependencyPreparer.prepare(runtime)
+        if (result is PluginDependencyResult.Ready) {
+            mutateRecords { current ->
+                current.map { plugin ->
+                    if (plugin.id != pluginId) plugin else plugin.copy(
+                        record = plugin.record.copy(
+                            dependenciesReady = true,
+                            dependenciesHash = result.hash.ifBlank { null }
+                        )
+                    )
+                }.also { next -> store.save(next.map { it.record }) }
+            }
+        }
+        result
     }
 
     /** 已安装插件的安装目录。 */

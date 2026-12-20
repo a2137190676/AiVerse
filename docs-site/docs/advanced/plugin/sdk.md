@@ -41,6 +41,7 @@ definePlugin({
 | `definePlugin({ handlers })` | 启动 NDJSON + 二进制 IPC 消息循环，按 `params.handler` 路由 `tool.invoke` / `hook.invoke` / `ui.invoke` / `backend.invoke` / `workflow.invoke` / `sessions.invoke`；每进程只能调用一次 |
 | `hostCall(method, params)` | 调用宿主方法，入参与返回值按 `HostMethodMap` 自动推导 |
 | `emit(name, payload)` | 向同插件已打开页面推送事件（`plugin.event`） |
+| `githubMirror()` / `githubUrl(url)` | 读取 `AICODE_GITHUB_MIRROR` 并把白名单 GitHub 地址套上镜像 |
 | `log(message)` | 写 stderr，宿主转入应用日志 |
 | `permissions.request(options)` / `cancel(requestId)` | 原生授权卡片 |
 | `sessionSource.setMessages(options)` / `pushEvent(options)` | 会话源推送 |

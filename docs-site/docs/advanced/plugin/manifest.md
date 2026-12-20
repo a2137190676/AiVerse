@@ -733,7 +733,7 @@ if (result.decision === 'allow') {
 
 ## 贡献类型总表
 
-`contributes` 是一个对象，允许的键**恰好 21 个**，其它键以 `UNSUPPORTED_CONTRIBUTION` 拒绝。写了 `contributes` 但所有项都为空，也视为无效。
+`contributes` 是一个对象，允许的键**恰好 23 个**，其它键以 `UNSUPPORTED_CONTRIBUTION` 拒绝。写了 `contributes` 但所有项都为空，也视为无效。
 
 | 键 | 形态 | 作用 | 需要 runtime |
 | --- | --- | --- | --- |
@@ -744,7 +744,8 @@ if (result.decision === 'allow') {
 | `uiEntries` | 数组 ≤ 64 | 挂到 13 个宿主槽位的入口 | 仅带 `handler` 的入口 |
 | `hooks` | 数组 ≤ 64 | 生命周期 hook | 是 |
 | `mcp` | 数组 ≤ 64 | MCP 服务器配置文件 | 否 |
-| `sessionSources` | 数组 ≤ 64 | 外部会话源 | 是 |
+| `sessionSources` | 数组 ≤ 64 | 外部会话源（旧协议） | 是 |
+| `sessions` | 数组 ≤ 32 | 外部会话源（新版 `sessions.invoke` 协议） | 是 |
 | `executionBackends` | 数组 ≤ 32 | 插件执行后端（文件系统、命令执行、终端与工作区） | 是 |
 | `workflows` | 数组 ≤ 32 | 插件 Agent 工作流（对话回合、取消、压缩与标题） | 是 |
 | `providers` | 数组 ≤ 64 | 插件自带的 OpenAI 兼容上游 | 是 |
@@ -757,6 +758,7 @@ if (result.decision === 'allow') {
 | `modelAccess` | 对象 | 声明调用使用者已配置的供应商 | 否 |
 | `overlay` | 对象 | 声明系统浮层 | 否 |
 | `styleTokens` | 对象 | 宿主组件纯装饰外观 | 否 |
+| `themes` | 数组 ≤ 64 | 主题包（`schemaVersion: 1` 的 JSON） | 否 |
 | `configPage` | 字符串 | 插件详情里的配置页 | 否 |
 
 所有数组内的 `id` 都是局部 ID：正则 `^[A-Za-z][A-Za-z0-9_-]{0,63}$`，同一数组内不可重复（`DUPLICATE_ID`）。

@@ -61,3 +61,5 @@ The host waits at the interception point; multiple hooks run sequentially and ea
 | `agent.permission.review` | `callId`, `toolName`, `arguments`, `appForeground` | `{ decision: "allow" \| "deny" \| "pass", reason? }` | 5 minutes |
 
 Runs only after the host decides the user must confirm (ASK) and before the dialog; plugins are asked in order, `allow` / `deny` take effect immediately, `pass` moves to the next plugin, and if all pass the UI dialog is shown. A plugin **cannot review its own tools**.
+
+> `chat.message.display` must be explicitly granted in the plugin detail; off by default and invalidated by reinstall.
