@@ -156,7 +156,39 @@ Events pushed by the process via the SDK `emit(name, payload)` (the `plugin.even
 | `editor.selection.menu` | floating menu after selecting text in the code editor | `handler` only | 2 |
 | `backup.data` | "Choose data to export" on the backup page | data option only (`id` / `title` / `icon`) | 1 |
 
-All 12 UI slots are wired into the host UI; entries appear only while the plugin is enabled, and ordering is decided by the host. Actions in `files.tree.menu` and `editor.selection.menu` receive context: the former `path` / `isDirectory`, the latter `selection` / `language` / `lineStart` / `lineEnd`.
+All 12 UI slots are wired into the host UI; entries appear only while the plugin is enabled, and ordering is decided by the host. Actions in `files.tree.menu` and `editor.selection.menu` receive context: the former `path` / `isDirectory`; the latter includes `selection` / `language` / `lineStart` / `lineEnd` plus structured editor fields, and may return `edits` to write changes back — see [Editor action context and write-back](#editor-action-context-and-write-back).
+
+### Editor action context and write-back
+
+Besides the original `path`, `selection`, `language`, `lineStart`, `lineEnd`, an `editor.selection.menu` action handler now also receives:
+
+| Field | Meaning |
+|---|---|
+| `editorSessionId` | Editor session id that triggered the action (pass through unchanged) |
+| `documentVersion` | Document version when the action started; write-back rejects mismatched versions (`STALE`) |
+| `startColumn` / `endColumn` | Selection start/end columns (1-based; end is half-open) |
+| `selectionTruncated` | `selection` is truncated when the selection exceeds 16,000 characters (`MAX_PLUGIN_SELECTION_CHARS`) |
+| `documentText` | Full document text; `null` when over 1,048,576 characters (`MAX_PLUGIN_DOCUMENT_CHARS`) |
+| `documentTruncated` | Whether full text was omitted due to size |
+| `lineCount` | Current document line count |
+| `dirty` | Whether the editor has unsaved changes |
+
+The action handler may return `edits` alongside `message` to replace text directly in the originating editor:
+
+```json
+{
+  "message": "Applied 2 edits",
+  "edits": [
+    { "startLine": 3, "startColumn": 1, "endLine": 3, "endColumn": 12, "newText": "new line start" }
+  ]
+}
+```
+
+- Lines and columns are **1-based**, and `end` is **half-open** (replace up to but not including `endLine` / `endColumn`); `newText` may be an empty string to delete.
+- Limits: at most **100** edits; each `newText` ≤ 1 MiB; total `newText` characters ≤ 2 MiB. Missing `edits`, `null`, or an empty array means no change. If `edits` is present but structurally invalid (missing fields, non-integer rows/columns, values < 1, end before start, over limit), the whole batch is discarded.
+- The host applies edits from back to front. If any range is out of bounds (line/column beyond the document) or ranges overlap, **the entire batch is abandoned with no partial write**. Before applying, it checks `documentVersion` still equals the current version; stale writes fail. If the editor overlay/session is gone, it returns `NO_SESSION`.
+- Failure shows `plugin_runtime_failed`; on success a returned `message` is shown as a Toast.
+- `edits` only applies to `editor.selection.menu` actions; other slots ignore returned `edits` (or treat it as a failure when `onEdits` is not provided).
 
 An action entry may declare `picker: { "items": [{ "id", "label", "description?" }] }` in the manifest: tapping the entry first opens the host single-select picker; after a choice, `selected` (the chosen option id) is passed to the handler, and canceling skips execution. Manifest `items` are only the built-in static fallback; options can also be generated at runtime via `aicode.askUser.pick` / `host.askUser.pick`.
 

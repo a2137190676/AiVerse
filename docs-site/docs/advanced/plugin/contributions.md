@@ -128,11 +128,11 @@ description: "AiVerse 文档「贡献与授权声明」：介绍插件清单中 
 | 字段 | 必填 | 说明 |
 | --- | --- | --- |
 | `id` | 是 | 局部 ID |
-| `event` | 是 | 18 个事件之一 |
+| `event` | 是 | 27 个事件之一 |
 | `handler` | 是 | 进程 handler 名 |
 | `mode` | 否 | `observe`（默认）、`transform`、`review`；**必须与事件所属模式完全一致** |
 
-详细载荷、返回值与超时见 [hooks：18 个事件](./hooks#hooks-18-个事件)。`backup.*` 事件必须同时声明 `contributes.backup`。
+详细载荷、返回值与超时见 [hooks：27 个事件](./hooks#hooks-27-个事件)。`backup.*` 事件必须同时声明 `contributes.backup`。
 
 ### 7. mcp —— MCP 服务器
 
@@ -208,7 +208,7 @@ description: "AiVerse 文档「贡献与授权声明」：介绍插件清单中 
 | `handlers.listSessions` / `readSession` | 是 | 进程 handler 名 |
 | `handlers.sendMessage` / `interruptSession` / `createSession` / `refresh` | 否 | 缺省时对应操作不可用 |
 
-生效方式：侧栏出现该来源的分组；宿主通过 `ui.invoke` 调用上述 handler 拉取会话与消息，不把外部消息写入本地数据库。协议见[会话源协议](./session#会话源协议)。
+生效方式：侧栏出现该来源的分组；旧版 `sessionSources` 通过 `tool.invoke` 调用上述 handler（最多 64 项），不把外部消息写入本地数据库。新版 `sessions` 贡献（最多 32 项、`readMessages` 必填、通过 `sessions.invoke` 调用，可与旧版共存）及两套协议的完整说明见[外部会话源协议](./session)。
 
 ## 五个授权型声明
 
@@ -249,6 +249,18 @@ description: "AiVerse 文档「贡献与授权声明」：介绍插件清单中 
 | `snap` | 否 | `none`（默认）、`x`、`y`、`both` |
 
 `surfaces` 至少 1 个、最多 3 个。声明只定义默认外观；真正显示由进程调用 `host.overlay.create`（或页面 `aicode.overlay.create`）。浮层页面用 `aicode.overlay.postMessage` 发给进程（进程收到 `overlay.message` handler，`args` 为 `{overlayId, payload}`），进程用 `host.overlay.postMessage` 回传，页面用 `aicode.overlay.onMessage` 接收。可见性策略 `setVisibilityPolicy` 取 `foreground` / `background` / `always`。
+
+### 10. themes —— 插件主题包
+
+```json
+{
+  "themes": [
+    { "id": "paper", "file": "themes/paper.json" }
+  ]
+}
+```
+
+`file` 是 ZIP 根目录下的主题 JSON，最多 64 项，每项 `id` 唯一。主题包只提供 App 配色、图标、终端配色、编辑器配色与聊天背景，不需要 `runtime`，也不会申请额外授权；安装并启用后由使用者在「设置 → 外观」的「主题包」分组选择。字段与图片限制见[插件主题包](./themes)及[主题包清单](./manifest#themes)。
 
 ## styleTokens 与 configPage
 

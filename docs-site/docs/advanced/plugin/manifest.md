@@ -25,9 +25,10 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 | `license` | 是 | 许可证名称，最多 100 字符 |
 | `icon` | 否 | 插件列表与详情图标：内置图标名，或包内 `.png` / `.webp` 相对路径 |
 | `engines` | 是 | 目前仅接受 `{"pluginApi": "版本范围"}` |
-| `runtime` | 有工具、Hook 或动作型入口时必填 | 业务进程的入口与启动方式 |
-| `contributes` | 是 | 提供的内容，至少一项 |
+| `runtime` | 有 `tools` / `hooks` / `sessionSources` / `sessions` / `executionBackends` / `workflows` 或带 `handler` 的 `uiEntries` 时必填 | 业务进程的入口与启动方式 |
+| `contributes` | 否 | 提供的内容，至少一项；只靠顶层 `styleTokens` 的纯外观插件可整体省略 |
 | `configPage` | 否 | 插件配置页，包内 HTML 相对路径；也可声明在 `contributes.configPage` 中 |
+| `styleTokens` | 否 | 样式令牌；也可写在 `contributes.styleTokens`（两处都写时以 `contributes` 为准） |
 
 ### 插件图标
 
@@ -99,6 +100,7 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 | `hooks` | 数组 | 生命周期 hook |
 | `mcp` | 数组 | MCP 服务器配置 |
 | `sessionSources` | 数组 | 外部会话源 |
+| `sessions` | 数组，最多 32 项 | 外部会话源（新版 `sessions.invoke` 协议） |
 | `executionBackends` | 数组，最多 32 项 | 插件执行后端（文件系统、命令执行、终端与工作区） |
 | `workflows` | 数组，最多 32 项 | 插件 Agent 工作流（对话回合、取消、压缩与标题） |
 | `providers` | 数组 | 插件自带的 OpenAI 兼容上游 |
@@ -111,19 +113,20 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 | `backup` | 对象 | 声明接收备份与还原事件 |
 | `modelAccess` | 对象 | 声明调用使用者已配置的 AI 供应商 |
 | `styleTokens` | 对象 | 宿主组件纯装饰外观 |
+| `themes` | 数组，最多 64 项 | 插件主题包（`schemaVersion: 1` 的 JSON） |
 | `configPage` | 字符串 | 插件详情中的配置页 |
 
 ### executionBackends
 
 每项声明一个执行后端：`id`、`title`（兼容 `name`）、`description?`、`capabilities?` 与必填 `handlers`。`capabilities` 支持 `filesystem`（默认 true）、`command`（默认 true）、`terminal`、`fileWatch`、`portForward`、`isRemoteEnvironment`（默认 true）、`workspaceDiscovery`（`scan` / `register` / `hybrid`）和 `projectConfigLocation`（`workspaceDir` / `appPrivateDir`）；启用 `filesystem` / `command` / `terminal` 时必须分别提供 `handlers.fs` / `handlers.exec` / `handlers.terminal`。`handlers` 还支持 `execStream`、`execHealth`、`workspaceList`、`workspaceCreate`、`workspaceDelete`、`workspaceSelect`。
 
-> **当前支持范围**：`execStream` / `execHealth`、`workspaceList` / `workspaceCreate` / `workspaceDelete` / `workspaceSelect` 已接入宿主执行后端与工作区生命周期；`fileWatch` / `portForward` 仍会解析能力位但暂不启用对应后台服务。
+> **当前支持范围**：`execStream` / `execHealth` 已真正启用；`workspaceList` / `workspaceCreate` / `workspaceDelete` / `workspaceSelect` 已接入 `WorkspaceRepository` 生命周期；`fileWatch` / `portForward` 按清单原值透传能力位，但执行后端协议暂无对应 handler，文件监听仍走页面桥 `fs.watch` / 本地 `host.ports.*`。完整协议见[插件执行后端](/advanced/plugin/execution-backends)。
 
 ### workflows
 
 每项声明一个插件 Agent 工作流：`id`、`title`、`description?`、`capabilities?` 与必填 `handlers.startTurn` / `handlers.cancelTurn`。`capabilities` 支持 `streaming`（默认 true）、`tools`（默认 true）、`compaction`、`titleGeneration`、`attachments`（按需在 `handlers` 提供 `compact` / `generateTitle`）。
 
-> **当前支持范围**：`workflow.invoke` 已由 SDK 的 `definePlugin()` 路由，并支持二进制 IPC 流式事件；`startTurn` 会收到本轮普通附件、模型与供应商信息以及最近历史消息。附件句柄仍只在当前轮次有效，`startTurn` 返回并结束本轮后读取会抛 `ATTACHMENT_EXPIRED`。
+> **当前支持范围**：`workflow.invoke` 已由 SDK 的 `definePlugin()` 路由，并支持二进制 IPC 流式事件；`startTurn` 会收到本轮普通附件与图片、`providerId` / `model` / `reasoningEffort` 以及最多 20 条 `recentMessages`。附件句柄只在当前轮次有效，轮次结束或 `startTurn` 返回后读取会抛 `ATTACHMENT_EXPIRED`。二进制流路径下生成器 `return` 值不被宿主消费，需显式 `yield` 终止事件。完整协议见[插件 Agent 工作流](/advanced/plugin/workflows)。
 
 ### completions
 
@@ -153,6 +156,46 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 ```
 
 `words` 中每项最长 64 字符，不能含空白或控制字符；宿主会去重，并限制单文件 2000 项、多份词表合计 3000 项。候选会与当前文件里的标识符、内置语言关键字合并，点击候选或按回车插入。词表读取失败只影响这一份补全，不影响文件打开。
+
+### themes
+
+主题包仅提供静态外观资源，不需要 `runtime`。纯资源主题包只声明 `contributes.themes`；每项使用 `{id, file}` 结构，`id` 在同包内唯一，`file` 为 ZIP 根目录下的 `.json` 相对路径，最多 64 项。
+
+```json
+{
+  "contributes": {
+    "themes": [{"id": "paper", "file": "themes/paper.json"}]
+  }
+}
+```
+
+下面是只提供图标颜色的 `themes/paper.json`：
+
+```json
+{
+  "schemaVersion": 1,
+  "name": "纸庭",
+  "iconColors": {
+    "light": {"normal": "#44352D", "selected": "#9A5038"},
+    "dark": {"normal": "#F0E0D2", "selected": "#FFB59B"}
+  }
+}
+```
+
+主题 JSON 上限为 128 KiB，未知字段会被拒绝。`schemaVersion` 必须为整数 `1`；`name` 是非空单行名称，最多 80 字符。以下外观项至少提供一项，所有颜色均为不透明的 `#RRGGBB`，不接受简写、透明通道或颜色名称：
+
+| 字段 | 格式 |
+| --- | --- |
+| `app` | 必须同时提供 `light` 和 `dark`。两套配色各需 10 个颜色字段：`primary`、`secondary`、`tertiary`、`background`、`surface`、`surfaceVariant`、`onSurface`、`onSurfaceVariant`、`outline`、`outlineVariant`。`background` 要与模式匹配（浅色相对亮度不低于 0.5，深色低于 0.5）。 |
+| `icons` | 至多 256 项。键是点分隔的 ASCII 标识，例如 `chat.menu`；每段以小写字母开头，后接 ASCII 字母或数字，完整键最多 80 字符。每项至少包含 `file`、`lightColor`、`darkColor` 之一。只覆盖宿主已接入的图标，未知键不会显示。 |
+| `iconColors` | 用 `light`、`dark` 分别提供图标角色颜色。角色为 `normal`、`muted`、`selected`，可按需填写，但至少填写一个色值。 |
+| `terminal` | 提供 `background`、`foreground`、`cursor` 和 `ansi`。`ansi` 必须是 16 个颜色字符串，前 8 个是标准色，后 8 个是对应亮色。 |
+| `editor` | `light` / `dark` 至少提供一个；每个提供 `background`、`foreground`、`comment`、`string`、`keyword`、`number`、`function`、`type`、`variable`、`constant`、`operator`，可选 `selection`。`light` 背景相对亮度不低于 0.5，`dark` 低于 0.5；缺少的一侧回落到编辑器内置预设。 |
+| `background` | `file` 指向包内背景图片；`opacity` 可省略，默认 `0.15`，范围 `0` 至 `0.2`。 |
+
+图片 `file` 也相对于 ZIP 根目录，而不是主题 JSON 所在目录。图标支持带透明通道的静态 PNG / WebP，文件上限 256 KiB，每边不超过 256 像素；背景支持静态 PNG / JPEG / WebP，文件上限 4 MiB，每边不超过 8192 像素且总像素数不超过 2400 万。无需提供额外的缩略图，宿主会生成。主题不读取外部 URL，也不执行任何脚本或页面。
+
+主题包不需要运行时 SDK。TypeScript 项目可从 `@jieapi/plugin-sdk` 导入 `ThemePluginManifest` 与 `ThemePackSpec` 做类型检查。按[纯资源主题包](/advanced/plugin/packaging#纯资源主题包)打包并导入；启用后可在外观设置中选择整套主题，或在各外观项的下拉菜单选择单项来源。
 
 ### skills / agents
 
@@ -278,7 +321,7 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 
 插件 provider 的请求会自动携带 `X-AiCode-Session-Id` 请求头，值为当前 App 会话 ID，插件网关可用它把请求路由到对应会话。
 
-### sessionSources
+### sessionSources（旧版）
 
 `sessionSources` 声明外部会话源，用于侧栏展示插件或远端系统托管的会话分组、读取历史消息、发送消息、中断会话与刷新列表。必须提供 `runtime`。
 
@@ -315,6 +358,34 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 | `handlers.refresh` | 否 | 宿主触发列表刷新时调用的 handler |
 
 协议字段、返回结构与插件侧推送方法见[外部会话源协议](/advanced/plugin/session#会话源协议)。
+
+### sessions（新版）
+
+`sessions` 声明新版外部会话源，通过 JSON-RPC `sessions.invoke` 调用 handler，与旧版 `sessionSources` 可共存，必须提供 `runtime`。
+
+```json
+{
+  "contributes": {
+    "sessions": [
+      {
+        "id": "remote",
+        "title": {"default": "Remote Agents"},
+        "description": "可选说明",
+        "handlers": {
+          "refresh": "sessions.refresh",
+          "readMessages": "sessions.read",
+          "watchMessages": "sessions.watch"
+        }
+      }
+    ]
+  }
+}
+```
+
+- 数组最多 **32** 项；每项只允许 `id`、`title`、`description`、`handlers`，未知字段报 `UNSUPPORTED_FIELD`。
+- `title` 必填本地化 ≤ 80；`description` 可选 ≤ 600（缺省空串）。
+- `handlers` 必填，只允许 `readMessages`（**必填**）、`refresh`、`watchMessages`、`readAttachment`、`createSession`、`deleteSession`、`renameSession`、`pinSession`；handler 名匹配 `^[A-Za-z][A-Za-z0-9_.-]{0,63}$`。
+- 当前接通状态：`refresh` 与 `readMessages` 真正调用，`watchMessages` 只作为通知调用并忽略返回值；创建/删除/改名/置顶/附件读取仅完成清单与类型解析，运行时尚未调用。完整入参、响应结构与 `host.sessions.*` 推送见[外部会话源协议](/advanced/plugin/session)。
 
 ### 主动授权请求
 
@@ -619,7 +690,7 @@ if (result.decision === 'allow') {
 | `repository` 不是 https、包含账号或查询参数 | `FIELD_INVALID` |
 | 技能/子代理的 `file` 不是 `.md` | `FIELD_INVALID` |
 | 工具 `inputSchema` 不是 `.json` 或根不是 object | `FIELD_INVALID` / `CONTENT_INVALID` |
-| 存在 `tools`、`hooks`、`sessionSources` 或带 `handler` 的 `uiEntries` 但未声明 `runtime` | `FIELD_MISSING` |
+| 存在 `tools`、`hooks`、`sessionSources`、`sessions`、`executionBackends`、`workflows` 或带 `handler` 的 `uiEntries` 但未声明 `runtime` | `FIELD_MISSING` |
 | hook 的 `event` 不在支持列表，或 `mode` 与事件不匹配 | `FIELD_INVALID` |
 | `languageServers` 的命令首项是路径，或参数包含 `/`、`\`、`..`、控制字符 | `FIELD_INVALID` |
 | `languageServers` 的 `extensions` / `filenames` 都为空，或 JSON 参数超过 32 KiB | `FIELD_INVALID` |
@@ -670,7 +741,7 @@ if (result.decision === 'allow') {
 | `license` | 是 | ≤ 100 字符 |
 | `icon` | 否 | 内置图标名，或包内 `.png` / `.webp` 相对路径 |
 | `engines` | 是 | 只能是 `{ "pluginApi": "范围" }` |
-| `runtime` | 条件必填 | 有 `tools` / `hooks` / `sessionSources` / `executionBackends` / `workflows`，或 `uiEntries` 里有带 `handler` 的入口时必填 |
+| `runtime` | 条件必填 | 有 `tools` / `hooks` / `sessionSources` / `sessions` / `executionBackends` / `workflows`，或 `uiEntries` 里有带 `handler` 的入口时必填 |
 | `contributes` | 否 | 贡献集合；**可以整体省略**（例如只靠顶层 `styleTokens` 做纯外观插件） |
 | `configPage` | 否 | 配置页 HTML 路径；也可写在 `contributes.configPage` |
 | `styleTokens` | 否 | 样式令牌；也可写在 `contributes.styleTokens`（两处都写时以 `contributes` 为准） |
@@ -680,7 +751,7 @@ if (result.decision === 'allow') {
 - `id` 正则：`^[\p{L}][\p{L}\p{N}_-]{0,31}\.[\p{L}][\p{L}\p{N}_-]{0,31}$`，两段各 ≤ 32 字符，允许 Unicode 字母；
 - `publisher` 正则：`^[a-z][a-z0-9-]{0,31}$`，只允许小写 ASCII，且必须等于 `id` 第一段；
 - 因此 `id` 第一段实际仍受 `publisher` 约束，只能是 `yhdmgf` 这类小写 ASCII；第二段（插件名）可以用中文；
-- `id` 同时是安装目录名；商店侧要求第一段是作者名，`aicode.*` 为官方保留。
+- `id` 同时是安装目录名；商店侧要求第一段是作者名，`aiverse.*` 为官方保留。
 
 ### 本地化文本
 
@@ -729,7 +800,7 @@ if (result.decision === 'allow') {
 | `dependencies` | 否 | `tool` 为 `npm`（`file` 须 `.json`）或 `pip`（`file` 须 `.txt`） |
 | `resident` | 否 | `true` 时进程不参与空闲回收；停用、卸载、版本替换、App 退出仍会关闭 |
 
-`runtime` 内只允许这 5 个键。何时必须声明：`contributes.tools` 非空、`contributes.hooks` 非空、`contributes.sessionSources` 非空、或 `uiEntries` 中任一入口带 `handler`。
+`runtime` 内只允许这 5 个键。何时必须声明：`contributes.tools`、`contributes.hooks`、`contributes.sessionSources`、`contributes.sessions`、`contributes.executionBackends`、`contributes.workflows` 任一非空，或 `uiEntries` 中任一入口带 `handler`；纯 `themes` 不需要。
 
 ## 贡献类型总表
 

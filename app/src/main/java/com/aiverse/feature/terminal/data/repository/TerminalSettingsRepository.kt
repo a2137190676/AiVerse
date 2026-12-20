@@ -6,6 +6,8 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.aiverse.core.datastore.preferencesCorruptionHandler
+import com.aiverse.core.theme.ThemePackSlot
+import com.aiverse.feature.settings.data.repository.ThemePackRepository
 import com.aiverse.feature.terminal.domain.font.TerminalFontManager
 import com.aiverse.feature.terminal.domain.model.TerminalThemePreset
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -35,7 +37,8 @@ data class TerminalSettings(
 /** 终端个性化配置持久化仓库（DataStore）。 */
 @Singleton
 class TerminalSettingsRepository @Inject constructor(
-    @param:ApplicationContext private val context: Context
+    @param:ApplicationContext private val context: Context,
+    private val themePacks: ThemePackRepository
 ) {
     private companion object {
         val THEME_ID_KEY = stringPreferencesKey("terminal_theme_id")
@@ -60,6 +63,8 @@ class TerminalSettingsRepository @Inject constructor(
 
     suspend fun setThemeId(themeId: String) {
         context.terminalDataStore.edit { it[THEME_ID_KEY] = themeId }
+        // 选择内置预设（或跟随应用）即退出主题包的终端槽位，避免主题包配色继续覆盖所选预设。
+        themePacks.editAppearance { themePacks.resetSelection(it, ThemePackSlot.TERMINAL) }
     }
 
     suspend fun setFontSizeSp(sizeSp: Int) {

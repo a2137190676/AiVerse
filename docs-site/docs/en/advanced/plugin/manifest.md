@@ -44,7 +44,7 @@ description: "AiVerse Docs — Manifest Fields & Contribution Types: complete pl
 | `license` | yes | ≤ 100 characters |
 | `icon` | no | Built-in icon name, or an in-package `.png` / `.webp` path |
 | `engines` | yes | Must be `{ "pluginApi": "range" }` |
-| `runtime` | conditional | Required when `tools` / `hooks` / `sessionSources` / `executionBackends` / `workflows` are non-empty, or any `uiEntries` item has a `handler` |
+| `runtime` | conditional | Required when `tools` / `hooks` / `sessionSources` / `sessions` / `executionBackends` / `workflows` are non-empty, or any `uiEntries` item has a `handler` |
 | `contributes` | no | The contribution set; **may be omitted entirely** (e.g. a pure-appearance plugin that only uses top-level `styleTokens`) |
 | `configPage` | no | Config page HTML path; may also be written as `contributes.configPage` |
 | `styleTokens` | no | Style tokens; may also be written as `contributes.styleTokens` (when both exist, `contributes` wins) |
@@ -103,11 +103,11 @@ If `icon` ends with `.png` / `.webp` it is treated as an in-package bitmap (must
 | `dependencies` | no | `tool` is `npm` (`file` must be `.json`) or `pip` (`file` must be `.txt`) |
 | `resident` | no | When `true` the process is exempt from idle recycling; it is still closed on disable, uninstall, version replacement or app exit |
 
-Only these 5 keys are allowed inside `runtime`. `runtime` is mandatory when: `contributes.tools`, `contributes.hooks`, `contributes.sessionSources`, `contributes.executionBackends`, or `contributes.workflows` is non-empty, or any `uiEntries` item has a `handler`.
+Only these 5 keys are allowed inside `runtime`. `runtime` is mandatory when: `contributes.tools`, `contributes.hooks`, `contributes.sessionSources`, `contributes.sessions`, `contributes.executionBackends`, or `contributes.workflows` is non-empty, or any `uiEntries` item has a `handler`.
 
 ## Contribution types
 
-`contributes` is an object whose allowed keys are **exactly these 21**; any other key is rejected with `UNSUPPORTED_CONTRIBUTION`. Writing `contributes` with all items empty is also invalid.
+`contributes` is an object whose allowed keys are **exactly these 23**; any other key is rejected with `UNSUPPORTED_CONTRIBUTION`. Writing `contributes` with all items empty is also invalid.
 
 | Key | Shape | Purpose | Needs runtime |
 | --- | --- | --- | --- |
@@ -139,8 +139,52 @@ Every `id` inside an array is a local ID: regex `^[A-Za-z][A-Za-z0-9_-]{0,63}$`,
 
 `executionBackends` items take `id`, `title` (or legacy `name`), `description?`, `capabilities?` and required `handlers`. Capabilities: `filesystem` (default true), `command` (default true), `terminal`, `fileWatch`, `portForward`, `isRemoteEnvironment` (default true), `workspaceDiscovery` (`scan` / `register` / `hybrid`), `projectConfigLocation` (`workspaceDir` / `appPrivateDir`). Enabling `filesystem`, `command` or `terminal` requires `handlers.fs`, `handlers.exec` or `handlers.terminal` respectively; optional handlers include `execStream`, `execHealth`, `workspaceList`, `workspaceCreate`, `workspaceDelete`, `workspaceSelect`.
 
-> **Current support**: `execStream` / `execHealth`, `workspaceList` / `workspaceCreate` / `workspaceDelete` / `workspaceSelect` are wired into the host execution backend and workspace lifecycle; `fileWatch` / `portForward` capability flags are parsed but their helper services are not enabled yet.
+> **Current support**: `execStream` / `execHealth` are now live; `workspaceList` / `workspaceCreate` / `workspaceDelete` / `workspaceSelect` are wired into `WorkspaceRepository` lifecycle; `fileWatch` / `portForward` pass their manifest values through as capability bits, but the execution-backend protocol has no handler for them yet (file watching still uses page bridge `fs.watch` / local `host.ports.*`). Full protocol: [Plugin Execution Backends](/en/advanced/plugin/execution-backends).
 
 `workflows` items take `id`, `title`, `description?`, `capabilities?` and required `handlers.startTurn` / `handlers.cancelTurn`. Capabilities: `streaming` (default true), `tools` (default true), `compaction`, `titleGeneration`, `attachments`; optional handlers are `compact` and `generateTitle`.
 
-> **Current support**: `workflow.invoke` is dispatched by `definePlugin()` and supports binary-IPC streaming events; `startTurn` receives ordinary attachments from the turn, provider/model information and recent conversation history. Attachment handles remain valid only for the current turn; reading them after `startTurn` returns throws `ATTACHMENT_EXPIRED`.
+> **Current support**: `workflow.invoke` is dispatched by `definePlugin()` and supports binary-IPC streaming events; `startTurn` receives ordinary files and images, `providerId` / `model` / `reasoningEffort`, and up to 20 `recentMessages`. Attachment handles expire with the turn (reading after the turn ends or `startTurn` returns throws `ATTACHMENT_EXPIRED`). On the binary stream path the host ignores a generator return value, so yield terminal events explicitly. Full protocol: [Plugin Agent Workflows](/en/advanced/plugin/workflows).
+
+### External session sources
+
+Two contributions coexist: legacy `sessionSources` (up to 64 items, `tool.invoke`, requires `handlers.listSessions` and `handlers.readSession`) and new `sessions` (up to 32 items, `sessions.invoke`). Each `sessions` item allows only `id`, `title` (required localized text ≤ 80), `description?` (≤ 600), and required `handlers` with `readMessages` required plus optional `refresh`, `watchMessages`, `readAttachment`, `createSession`, `deleteSession`, `renameSession`, `pinSession`. Both require `runtime`; `sessions` uses `^1.1.0`. Currently only `refresh` and `readMessages` (plus notification-only `watchMessages`) are wired; the other new handlers are parsed but not called yet. Full protocol, response shapes, limits and push APIs: [External Session Source Protocol](/en/advanced/plugin/session).
+
+### Theme packs
+
+Theme packs provide static appearance resources only and need no `runtime`. A pure-resource theme pack declares only `contributes.themes`; each item uses `{id, file}`, with a unique local `id` and `file` pointing to a `.json` relative to the ZIP root, up to 64 items.
+
+```json
+{
+  "contributes": {
+    "themes": [{"id": "paper", "file": "themes/paper.json"}]
+  }
+}
+```
+
+A minimal `themes/paper.json` that only overrides icon colors:
+
+```json
+{
+  "schemaVersion": 1,
+  "name": "Paper Garden",
+  "iconColors": {
+    "light": {"normal": "#44352D", "selected": "#9A5038"},
+    "dark": {"normal": "#F0E0D2", "selected": "#FFB59B"}
+  }
+}
+```
+
+A theme JSON is capped at 128 KiB and rejects unknown fields. `schemaVersion` must be the integer `1`, and `name` is a non-empty single-line name up to 80 characters. Provide at least one of the following appearance parts. Every color is an opaque `#RRGGBB` — no shorthand, alpha channel or color names.
+
+| Field | Format |
+| --- | --- |
+| `app` | Must provide both `light` and `dark`. Each seed has 10 color fields: `primary`, `secondary`, `tertiary`, `background`, `surface`, `surfaceVariant`, `onSurface`, `onSurfaceVariant`, `outline`, `outlineVariant`. `background` must match the mode (relative luminance at least 0.5 for light, below 0.5 for dark). |
+| `icons` | Up to 256 entries. Keys are dot-separated ASCII identifiers such as `chat.menu`; each segment starts with a lowercase letter followed by ASCII letters or digits, up to 80 characters. Each entry contains at least one of `file`, `lightColor` or `darkColor`. Only icons wired into the host are overridden; unknown keys are not shown. |
+| `iconColors` | Use `light` and `dark` to supply icon role colors. Roles are `normal`, `muted` and `selected`; declare as needed, but at least one color must be present. |
+| `terminal` | Provides `background`, `foreground`, `cursor` and `ansi`. `ansi` must contain 16 colors: the first 8 standard and the last 8 bright variants. |
+| `editor` | Provide at least one of `light` / `dark`. Each provides `background`, `foreground`, `comment`, `string`, `keyword`, `number`, `function`, `type`, `variable`, `constant`, `operator`, and optional `selection`. Light backgrounds need relative luminance at least 0.5 and dark below 0.5; a missing side falls back to the built-in editor preset. |
+| `background` | `file` points to a background image in the package; `opacity` is optional, defaults to `0.15`, and ranges from `0` to `0.2`. |
+
+Image `file` paths are also relative to the ZIP root, not the theme JSON's directory. Icons accept static PNG / WebP with transparency, up to 256 KiB and 256 px per edge; backgrounds accept static PNG / JPEG / WebP, up to 4 MiB, 8192 px per edge and 24 million total pixels. No extra thumbnail is required — the host generates it. Themes never load external URLs or run scripts or pages.
+
+Theme packs need no runtime SDK. TypeScript projects can import `ThemePluginManifest` and `ThemePackSpec` from `@jieapi/plugin-sdk` for type checking. Package and import one as a [pure-resource theme pack](/en/advanced/plugin/packaging#pure-resource-theme-pack); after enabling it, choose the whole theme or per-slot sources in Appearance settings.

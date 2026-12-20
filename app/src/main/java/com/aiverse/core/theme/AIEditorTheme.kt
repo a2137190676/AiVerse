@@ -521,6 +521,8 @@ fun AIEditorTheme(
     pluginStyleTokens: PluginStyleOverride? = null,
     themePack: ThemePackSpec? = null,
     themePackDir: File? = null,
+    /** 启动期预加载的主题图标集（含已解码的启动常用图标）；null 时按 themePack 临时构建。 */
+    preloadedThemeIcons: ThemeIconSet? = null,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -528,12 +530,12 @@ fun AIEditorTheme(
         val packedSeed = if (themePack != null) {
             if (darkTheme) themePack.app?.dark?.toSeed() else themePack.app?.light?.toSeed()
         } else null
-        if (packedSeed != null) {
-            deriveThemeColors(packedSeed, dark = darkTheme, glass = preset.id == "hyperos_glass")
-        } else if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val dynamicScheme =
                 if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
             deriveDynamicThemeColors(dynamicScheme, darkTheme)
+        } else if (packedSeed != null) {
+            deriveThemeColors(packedSeed, dark = darkTheme, glass = preset.id == "hyperos_glass")
         } else if (darkTheme) {
             preset.dark
         } else {
@@ -541,7 +543,7 @@ fun AIEditorTheme(
         }
     }
 
-    val themeIcons = remember(themePack, themePackDir, darkTheme) {
+    val themeIcons = preloadedThemeIcons ?: remember(themePack, themePackDir, darkTheme) {
         val pack = themePack
         if (pack == null) {
             ThemeIconSet()

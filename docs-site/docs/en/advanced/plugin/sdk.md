@@ -38,16 +38,24 @@ definePlugin({
 
 | Export | Purpose |
 | --- | --- |
-| `definePlugin({ handlers })` | starts the NDJSON + binary IPC loop and routes `tool.invoke` / `hook.invoke` / `ui.invoke` / `backend.invoke` / `workflow.invoke` / `sessions.invoke` by `params.handler`; once per process |
+| `definePlugin({ handlers })` | starts the NDJSON + binary IPC loop (prefers `PluginIpcServer`, falls back to NDJSON), routing the six methods `tool.invoke` / `hook.invoke` / `ui.invoke` / `backend.invoke` / `workflow.invoke` / `sessions.invoke` by `params.handler`; `workflow.invoke` handlers may return async generators; once per process |
 | `hostCall(method, params)` | calls a host method; params and return type inferred from `HostMethodMap` |
-| `emit(name, payload)` | pushes an event to the same plugin's open pages (`plugin.event`) |
-| `githubMirror()` / `githubUrl(url)` | Reads `AICODE_GITHUB_MIRROR` and applies the mirror to whitelisted GitHub URLs |
+| `emit(name, payload?, rawPayload?)` | pushes an event to the same plugin's open pages (`plugin.event`); an optional third `Uint8Array` rides as a binary event |
+| `emitWorkflowEvent(turnId, event)` | sends one workflow event as a `workflow.event` notification |
+| `githubMirror()` / `githubUrl(url, mirror?)` | reads `AICODE_GITHUB_MIRROR` and applies the mirror to whitelisted GitHub URLs; never rewrites `api.github.com` |
 | `log(message)` | writes to stderr, forwarded to the app log |
 | `permissions.request(options)` / `cancel(requestId)` | native permission card |
+| `workspaces.upsert/set/remove(backendId, …)` | typed wrapper for `host.workspaces.*` |
+| `sessions.upsert/remove/replaceAll/setLoading/setError/setThinking/requestQuestion/cancelQuestion` | typed wrapper for `host.sessions.*` |
 | `sessionSource.setMessages(options)` / `pushEvent(options)` | session source pushes |
+| `workflows.readAttachment(attachmentId, turnId, options?)` | chunked workflow attachment reader |
 | `toolDelegate(generator)` | wraps a delegated-execution handler |
+| `createEventCoalescer({windowMs?, send, merge?})` | merges high-frequency `emit` events by key in a time window, returning a `CoalescedEventSender` (`push` / `flush` / `dispose`), default 16 ms, never merges `rawPayload` |
+| `PluginIpcServer`, `binaryResult`, `isBinaryResult`, `encodeFrame`, `FrameDecoder`, `PluginRequestContext` | binary IPC server and frame helpers; see [Binary IPC and Streaming](/en/advanced/plugin/binary-ipc) |
 
 The SDK covers the process side only; page-side types come from `@jieapi/plugin-sdk/page` and `@jieapi/plugin-sdk/page/vue`.
+
+> The source has these new capabilities, but the `@jieapi/plugin-sdk` `package.json` version is still **0.2.0**; `pluginApi` is `^1.1.0`, and authorization declarations follow source capabilities.
 
 ## Sample plugins
 
@@ -65,6 +73,13 @@ The SDK covers the process side only; page-side types come from `@jieapi/plugin-
 | `external-api` | tools, configPage | tool calling an external API |
 | `ssh-manager` | hooks, uiEntries, tools | connects servers on `app.started` and exposes tools |
 | `team-chat` | modelAccess, uiEntries | group chat using the user's providers |
+| `chat-display` | hooks | masks phone numbers in model request bodies and restores them in chat display (`chat.message.display`) |
+| `editor-actions` | uiEntries | editor selection actions and whole-file JSON formatting |
+| `editor-completions` | completions | resource-only completion word list (Kotlin) |
+| `language-demo` | languages | TextMate syntax highlighting demo (`.demo`) |
+| `lsp-gopls` | languageServers | registers gopls as the Go language server with one-tap install |
+| `lsp-intelephense` | languageServers | registers Intelephense as the PHP language server |
+| `theme-demo` | themes | resource-only theme pack: app colors, icons, terminal and background |
 
 ### Online plugin repository: let the AI copy a ready-made package
 

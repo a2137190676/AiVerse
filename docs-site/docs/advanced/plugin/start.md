@@ -23,13 +23,13 @@ demo-kit/
 
 ### 路径约束
 
-清单里所有指向包内文件的值（`runtime.entry`、`dependencies.file`、`inputSchema`、`file`、`page`、`pageFile`、`icon` 图片路径、`configPage`、overlay 的 `page`）都必须满足：
+清单里所有指向包内文件的值（`runtime.entry`、`dependencies.file`、`inputSchema`、`file`、`page`、`pageFile`、`icon` 图片路径、`configPage`、overlay 的 `page`，以及主题 JSON 和主题图片路径）都必须满足：
 
 - 非空，长度 ≤ 200，以 `/` 分割后层级 ≤ 8；
 - 不以 `/` 开头，不含 `\`、控制字符；
 - 每一段都不能为空、不能是 `.` 或 `..`。
 
-此外按类型限定后缀：页面 `.html` / `.htm`，技能与子代理 `.md`，工具 schema 与 MCP `.json`，JavaScript 入口 `.js` / `.mjs` / `.cjs`，Python 入口 `.py`，npm 依赖文件 `.json`，pip 依赖文件 `.txt`。安装时还会检查文件真实存在、且位于包内（不越界）。
+此外按类型限定后缀：页面 `.html` / `.htm`，技能与子代理 `.md`，工具 schema、MCP 与主题 JSON `.json`，JavaScript 入口 `.js` / `.mjs` / `.cjs`，Python 入口 `.py`，npm 依赖文件 `.json`，pip 依赖文件 `.txt`，主题图标 `.png` / `.webp`，主题背景 `.png` / `.jpg` / `.jpeg` / `.webp`。安装时还会检查文件真实存在、且位于包内（不越界）。
 
 ### 压缩包限制
 
@@ -37,10 +37,10 @@ demo-kit/
 
 | 项 | 上限 |
 | --- | --- |
-| 压缩包 | 16 MiB |
-| 条目数 | 512 |
-| 单个条目 | 4 MiB |
-| 解压后总大小 | 32 MiB |
+| 压缩包 | 64 MiB |
+| 条目数 | 2000 |
+| 单个条目 | 32 MiB |
+| 解压后总大小 | 128 MiB |
 | 条目名 | 不得重复（含仅大小写不同）；不得越界 |
 
 ZIP 里的符号链接与权限位被忽略，所有条目以普通文件写出。按内容类型的单文件上限：
@@ -55,6 +55,9 @@ ZIP 里的符号链接与权限位被忽略，所有条目以普通文件写出�
 | 工具 JSON Schema | 256 KiB |
 | MCP 配置 | 256 KiB |
 | 清单图标位图 | 256 KiB |
+| 主题 JSON | 128 KiB |
+| 主题图标图片 | 256 KiB |
+| 主题背景图片 | 4 MiB |
 
 ## 打包、安装、侧载与依赖
 
@@ -115,7 +118,7 @@ python3 -c "import shutil; shutil.make_archive('../demo-kit-1.0.0', 'zip', '.')"
 
 ### 下载与安装
 
-有条目 `package_url` 时直接下载；否则依次尝试两层：先通过 GitHub Releases API 在该插件仓库的 release asset 里找 `{id}_{version}.zip`（兼容 AiCode 插件生态的发布方式，tag 格式不限），找不到再通过 GitHub Contents API 在 **main 分支 `packages/` 目录**找同名文件（条目无 `version` 时取 `{id}_*.zip` 中最高版本）。包下载按插件商店设置的镜像前缀加速，默认 CDN 节点，失败依次回退备用节点与直连；镜像地址留空则直连，压缩包 ≤ 16 MiB。安装前校验清单 `publisher` 必须等于条目 `author`，清单 `repository` 必须与条目一致，否则拒绝。
+有条目 `package_url` 时直接下载；否则依次尝试两层：先通过 GitHub Releases API 在该插件仓库的 release asset 里找 `{id}_{version}.zip`（兼容 AiCode 插件生态的发布方式，tag 格式不限），找不到再通过 GitHub Contents API 在 **main 分支 `packages/` 目录**找同名文件（条目无 `version` 时取 `{id}_*.zip` 中最高版本）。包下载按插件商店设置的镜像前缀加速，默认 CDN 节点，失败依次回退备用节点与直连；镜像地址留空则直连，压缩包 ≤ 64 MiB。安装前校验清单 `publisher` 必须等于条目 `author`，清单 `repository` 必须与条目一致，否则拒绝。
 
 ### 上传到商店
 

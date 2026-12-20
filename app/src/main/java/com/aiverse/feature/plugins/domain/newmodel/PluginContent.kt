@@ -422,7 +422,13 @@ object PluginContentLoader {
 
     private val WHITESPACE = Regex("\\s+")
 
-    fun load(dir: File, manifest: PluginManifest, installRevision: String? = null): ContentLoadResult {
+    fun load(
+        dir: File,
+        manifest: PluginManifest,
+        installRevision: String? = null,
+        readTheme: (PluginContributionRef) -> ThemePackSpec? = { ThemePackAssetReader.read(dir, it.file) },
+        themeAssetDir: (PluginContributionRef) -> File = { dir }
+    ): ContentLoadResult {
         val errors = mutableListOf<PluginError>()
         val icon = manifest.icon?.let { loadIcon(dir, it, errors) }
         val skills = manifest.skills.mapNotNull { loadSkill(dir, manifest.id, it, errors) }
@@ -442,7 +448,7 @@ object PluginContentLoader {
         val mcp = manifest.mcp.flatMap { loadMcp(dir, manifest.id, it, errors) }
         val themes = manifest.themes.mapNotNull { ref ->
             val spec = try {
-                ThemePackAssetReader.read(dir, ref.file)
+                readTheme(ref)
             } catch (_: java.io.IOException) {
                 null
             }
@@ -450,7 +456,7 @@ object PluginContentLoader {
                 errors += PluginError(PluginErrorCode.CONTENT_INVALID, ref.file)
                 null
             } else {
-                PluginTheme(manifest.id, ref.id, spec, installRevision, dir)
+                PluginTheme(manifest.id, ref.id, spec, installRevision, themeAssetDir(ref))
             }
         }
         val sessionSources = manifest.sessionSources.map { source ->

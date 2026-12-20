@@ -21,6 +21,14 @@ Hooks 使插件可在 AI 运行的固定节点接收通知，或在工具执行�
 | 事件 | 时机 | 额外 payload |
 | --- | --- | --- |
 | `app.started` | App 主进程启动完成；常驻插件可据此初始化 | `launchId`、`startedAt`、`appVersion`、`process` |
+| `app.foreground.changed` | App 前后台切换 | `isForeground`（无 agent 公共字段） |
+| `workspace.changed` | 当前工作区切换 | `previousWorkspaceKey`、`workspaceKey`、`backendId`（无 agent 公共字段） |
+| `chat.session.created` | 新建会话后 | `sessionId`（无 agent 公共字段） |
+| `chat.session.selected` | 切换到另一个会话 | `sessionId`（无 agent 公共字段） |
+| `chat.model.changed` | 会话模型变更 | `sessionId`、`providerId`、`model`（无 agent 公共字段） |
+| `chat.mode.changed` | 会话模式（BUILD/PLAN 等）变更 | `sessionId`、`mode`（无 agent 公共字段） |
+| `chat.messages.changed` | 会话消息条数变化 | `sessionId`、`messageCount`（无 agent 公共字段） |
+| `chat.approval.changed` | 工具/问答/计划审批状态变化 | `callId`、`status`（无 agent 公共字段） |
 | `agent.run.started` | 一轮对话开始处理 | `status`、`toolCalls`、`errorCode` |
 | `agent.run.finished` | 一轮对话结束（成功 / 失败 / 取消） | `status`、`toolCalls`、`errorCode` |
 | `agent.request.started` | 一次模型请求即将发出 | `requestId`、`messageCount`、`toolCount`、`estimatedInputTokens` |
@@ -89,12 +97,29 @@ const handlers = {
 
 标题生成、上下文压缩、模型列表/测试、图片和插件模型句柄等辅助请求仍会触发（只要满足上述 POST JSON 条件），但它们没有可信的会话生成上下文，`runId`、`sessionId`、`scope`、`agentName`、`mode`、`requestId` 均为 `null`；插件不要把这类请求归入任何会话桶。Responses WebSocket 模式的流式消息不经过该 HTTP hook，也不会产生本事件。
 
-`agent.http.before` 的敏感请求头在 payload 中只以占位符 `{{Token}}` 出现：App 实际会添加的 `Authorization`（OpenAI/MCP）、`x-api-key`（Anthropic）与 `x-goog-api-key`（Gemini）；provider 自定义 header 中如果包含同一份密钥值，也会被替换为占位符。插件原样回传 `{{Token}}`，且请求仍发往原 origin 时，宿主才恢复真实值；插件无法读到真实鉴权头。
+`agent.http.before` 的敏感请求头在 payload 中只以占位符 <code v-pre>{{Token}}</code> 出现：App 实际会添加的 `Authorization`（OpenAI/MCP）、`x-api-key`（Anthropic）与 `x-goog-api-key`（Gemini）；provider 自定义 header 中如果包含同一份密钥值，也会被替换为占位符。插件原样回传 <code v-pre>{{Token}}</code>，且请求仍发往原 origin 时，宿主才恢复真实值；插件无法读到真实鉴权头。
 
 ::: warning 请求体可见
 payload 仍包含完整请求体（可能含对话内容），仅应安装可信来源的插件。
 :::
 
+
+### `chat.message.display`
+
+`mode: "transform"`，只替换**本机原生聊天助手消息的展示文本**，不改写数据库、上下文、标题或模型输入；不作用于用户消息，也不作用于外部会话消息。插件要收到事件需同时满足：
+
+1. 清单声明 `event: "chat.message.display"`、`mode: "transform"` 的 hook，且插件已启用；
+2. 使用者在插件详情里显式打开「聊天展示授权」开关。授权按 `pluginId` + `pluginVersion` + `installRevision`（旧数据回退 `installedAt` + `archiveSha256`）记录，插件升级/重装后版本或代次不匹配会跳过，需要重新授权。
+
+协议：
+
+- 展示转换服务只处理 ≤ 200,000 字符的助手消息，分派前还会跳过空文本或 > 32 KiB（`MAX_CHAT_DISPLAY_CHARS = 32 * 1024`）的文本；每个声明并已授权的插件收到的都是**同一份原文** `{sessionId, messageId, text}`，不是上一个插件的输出。
+- 返回 <code v-pre>{ "replacements": [{ "token": "{{AICODE_REDACT:&lt;pluginId&gt;:&lt;id&gt;}}", "text": "要显示的文字" }] }</code>（`replacements` 最多 **256** 条，`token` 与 `text` 均为字符串）。
+- 只允许替换属于本插件命名空间的占位符：token 必须匹配 `^\{\{AICODE_REDACT:([^:}]+):([^}]+)\}\}$` 且捕获组 1 等于该插件 `pluginId`；其他插件的占位符原样保留，未出现在原文中的 token 被忽略。
+- 替换后总长度（各 replacement `text` 之和、替换后的输出）均不能超过 32 KiB，超限整份结果作废；结构非法或格式错误按不替换处理。所有插件按序对原文应用各自替换，最终若与原文不同才把展示文本投影到 UI；每次会话最多缓存 200 条转换结果，失败会回退原文展示。
+- 不触发权限弹窗；未授权插件不会收到事件。
+- 超时：单插件 2 秒，全部插件合计 3 秒；超时或出错的插件跳过，不影响其他插件与原文展示。
+- 典型用法：插件在 `agent.tool.after` 或其他钩子里把敏感信息替换成 <code v-pre>{{AICODE_REDACT:&lt;pluginId&gt;:xxx}}</code> 占位符写入助手消息，再由 `chat.message.display` 把占位符换成对用户安全的展示文本。
 
 ### 委托工具执行
 
@@ -235,7 +260,7 @@ const handlers = {
 };
 ```
 
-`headers` 是增量合并表：以原请求头为基底，返回的同名头覆盖原值，新头追加，未返回的头保持原值，插件不能借此删除原有头；最多 64 项，值为字符串。敏感头只有在最终 URL 与原 URL 的 scheme、host、port 完全一致，且回传值恰为 `{{Token}}` 时，才沿用真实值；返回其他值的敏感头被忽略。改写 URL 到其他 origin 时，原始敏感头会从最终请求中剥离，不会转发给第三方端点。`Host`、`Content-Length`、`Transfer-Encoding`、`Connection`、`Expect`、`Upgrade` 不允许改写。`body` 必须是合法 JSON 对象文本，最大 4 MiB；请求方法固定为 `POST`，插件不得修改。
+`headers` 是增量合并表：以原请求头为基底，返回的同名头覆盖原值，新头追加，未返回的头保持原值，插件不能借此删除原有头；最多 64 项，值为字符串。敏感头只有在最终 URL 与原 URL 的 scheme、host、port 完全一致，且回传值恰为 <code v-pre>{{Token}}</code> 时，才沿用真实值；返回其他值的敏感头被忽略。改写 URL 到其他 origin 时，原始敏感头会从最终请求中剥离，不会转发给第三方端点。`Host`、`Content-Length`、`Transfer-Encoding`、`Connection`、`Expect`、`Upgrade` 不允许改写。`body` 必须是合法 JSON 对象文本，最大 4 MiB；请求方法固定为 `POST`，插件不得修改。
 
 宿主仅校验 JSON 对象、大小与字段白名单，不校验 provider 语义。改写消息可能破坏工具调用配对或 Anthropic 签名；修改工具名可能与宿主工具注册表不一致；修改提示词不会同步更新 token 估算与压缩决策。插件需自行保证 body 与目标端点兼容。
 
@@ -278,7 +303,7 @@ Transform Hook 不批准工具或绕过模式限制，改写参数后仍由宿�
 
 所有 hook 共用的载荷字段：`runId`、`sessionId`、`mode`、`scope`、`agentName`（可为 null）。仅 `plugin.*` 四个事件的载荷是 `{ pluginId, version, ... }`，且**只派发给事件对应的插件自身**。
 
-### observe（23 个，默认模式）
+### observe（22 个，默认模式）
 
 异步派发，返回值只用于日志，不影响主流程。单个 hook 超时 30 秒。
 
@@ -302,12 +327,14 @@ Transform Hook 不批准工具或绕过模式限制，改写参数后仍由宿�
 | `workspace.changed` | 当前工作区切换 | `previousWorkspaceKey`, `workspaceKey`, `backendId` |
 | `chat.session.created` | 新会话创建 | `sessionId` |
 | `chat.session.selected` | 当前会话切换 | `sessionId` |
-| `chat.model.changed` | 当前模型变化 | `providerId`, `model` |
-| `chat.mode.changed` | 当前对话模式变化 | `mode` |
+| `chat.model.changed` | 当前模型变化 | `sessionId`, `providerId`, `model` |
+| `chat.mode.changed` | 当前对话模式变化 | `sessionId`, `mode` |
 | `chat.messages.changed` | 会话消息列表变化 | `sessionId`, `messageCount` |
 | `chat.approval.changed` | 审批状态变化 | `callId`, `status` |
 
 同时运行的 hook RPC 上限 8；同一 hook 连续失败 3 次后熔断 60 秒。
+
+> 以上载荷以宿主 `PluginObservationEvents.kt` / `PluginHookDispatcher.kt` 实际派发为准。SDK `types/host.d.ts` 的 `PluginObservationPayloads` 目前多声明了 `source`、`previousProviderId`、`previousModel`、`previousMode`、`requestId` / `kind` 等字段，宿主并未发送；需要这些值时请从其他宿主接口获取。
 
 ### transform（4 个，必须显式 `mode: "transform"`）
 
@@ -318,10 +345,10 @@ Transform Hook 不批准工具或绕过模式限制，改写参数后仍由宿�
 | `agent.tool.before` | `callId`, `toolName`, `arguments` | `{ decision: "allow" \| "deny", reason?, arguments?, delegate?: { handler } }` | 单个 10 秒，总计 20 秒 |
 | `agent.tool.after` | `callId`, `toolName`, `status: "success"`, `data` | `{ data }` | 单个 10 秒，总计 20 秒 |
 | `agent.http.before` | `url`, `method`, `headers`, `body` | `{ url?, headers?, body? }` | 单个 3 秒，总计 5 秒 |
-| `chat.message.display` | `sessionId`, `messageId`, `text` | `{ text }` 或 `{ replacements }`，仅改变 UI 展示，不改消息原文 | 单个 2 秒 |
+| `chat.message.display` | `sessionId`, `messageId`, `text` | `{ replacements: [{ token, text }] }`（最大 32 KiB，仅替换本插件占位符；也兼容 `{ text }` 整段展示文本），仅改变 UI 展示，不改消息原文 | 单个 2 秒，合计 3 秒 |
 
 - `agent.tool.before` 返回 `deny` 阻止执行；返回 `arguments` 改写参数（改写后重新走完整权限判断）；`delegate` 选择由插件代为执行（见下节）。`reason` ≤ 500 字符。
-- `agent.http.before` 每次实际发送都触发（重试、换 Key 可能重复），插件应保持幂等。敏感请求头在载荷里只以占位符 `{{Token}}` 出现；插件原样回传占位符且 URL 仍指向原 origin 时，宿主才恢复真实值。返回的 `url` ≤ 4096、`headers` ≤ 64 项且单值 ≤ 8192、`body` ≤ 4 MiB。
+- `agent.http.before` 每次实际发送都触发（重试、换 Key 可能重复），插件应保持幂等。敏感请求头在载荷里只以占位符 <code v-pre>{{Token}}</code> 出现；插件原样回传占位符且 URL 仍指向原 origin 时，宿主才恢复真实值。返回的 `url` ≤ 4096、`headers` ≤ 64 项且单值 ≤ 8192、`body` ≤ 4 MiB。
 - `chat.message.display` 的展示文本有长度上限与替换数量上限；超限或格式错误时回退原文，且不会写回数据库。
 - 返回 JSON 整体 ≤ 256 KiB，只接受白名单字段。
 

@@ -14,6 +14,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
@@ -109,7 +110,9 @@ internal fun ChatBackground(
     mode: BackgroundMode,
     portraitHeight: Float,
     isDarkTheme: Boolean,
-    sharedBitmap: ImageBitmap? = null
+    sharedBitmap: ImageBitmap? = null,
+    /** 图片自身不透明度（主题包背景按 0~0.2 淡铺）；个人背景保持 1f。 */
+    imageAlpha: Float = 1f
 ) {
     if (backgroundPath == null) return
     val backgroundColor = MaterialTheme.colorScheme.background
@@ -125,7 +128,7 @@ internal fun ChatBackground(
                     bitmap = image,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize().alpha(imageAlpha.coerceIn(0f, 1f))
                 )
             }
 
@@ -134,7 +137,7 @@ internal fun ChatBackground(
                     bitmap = image,
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize().alpha(imageAlpha.coerceIn(0f, 1f))
                 )
             }
 
@@ -150,7 +153,7 @@ internal fun ChatBackground(
                         bitmap = image,
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize().alpha(imageAlpha.coerceIn(0f, 1f))
                     )
                 }
                 // 顶部渐变过渡：从底色淡出到透明，让立绘上沿自然融入背景色。

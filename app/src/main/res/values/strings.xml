@@ -4069,4 +4069,31 @@ AI 将自主循环推进（工具自动放行、PLAN 停用），直到达成、
     <string name="plugin_deps_no_output_dir">依赖安装未产生输出目录</string>
     <string name="plugin_deps_fingerprint_failed">无法计算依赖指纹</string>
     <string name="plugin_deps_cache_commit_failed">依赖缓存提交失败: %1$s</string>
+    <string name="appearance_customization_section">个性化</string>
+    <string name="appearance_pack_entry_desc">选择整套主题或为每一项指定来源</string>
+    <plurals name="appearance_pack_active_count">
+        <item quantity="other">正在使用 %d 个主题包</item>
+    </plurals>
+    <string name="appearance_pack_title">主题包</string>
+    <string name="appearance_pack_default">默认</string>
+    <string name="appearance_pack_custom">自定义</string>
+    <string name="appearance_pack_current_preview">当前外观预览</string>
+    <string name="appearance_pack_preview_active_menu">工作台打开时的更多图标</string>
+    <string name="appearance_pack_slot_app">App 配色</string>
+    <string name="appearance_pack_slot_icons">图标</string>
+    <string name="appearance_pack_slot_terminal">终端配色</string>
+    <string name="appearance_pack_slot_editor">编辑器配色</string>
+    <string name="appearance_pack_editor_builtin">内置（编辑器设置）</string>
+    <string name="appearance_pack_slot_background">背景图</string>
+    <string name="appearance_pack_icons_builtin">内置图标</string>
+    <string name="appearance_pack_background_none">无背景图</string>
+    <string name="appearance_pack_background_personal">自定义背景图</string>
+    <string name="appearance_pack_option_detail">%1$s · %2$s</string>
+    <string name="appearance_pack_source_unavailable">%1$s（主题包不可用）</string>
+    <string name="appearance_pack_loading">正在加载主题包…</string>
+    <string name="appearance_pack_empty">没有已启用的主题包。可在「设置 → 插件」导入或启用。</string>
+    <string name="appearance_pack_apply_failed">无法更改外观，请重试。</string>
+    <string name="appearance_pack_reset_title">恢复默认外观</string>
+    <string name="appearance_pack_reset_confirm">将恢复默认蓝、内置图标、终端跟随应用和无背景图，并关闭动态取色。明暗模式、已安装的主题包和保存的背景图片不受影响。</string>
+    <string name="appearance_pack_reset_failed">无法恢复默认外观，请重试。</string>
 </resources>
