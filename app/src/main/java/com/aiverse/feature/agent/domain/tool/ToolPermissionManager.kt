@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 @Singleton
 class ToolPermissionManager @Inject constructor(
-    private val observationEvents: ChatObservationEvents = com.aiverse.feature.agent.domain.session.NoOpChatObservationEvents
+    private val observationEvents: ChatObservationEvents
 ) {
     /**
      * 所有待决授权请求，按插入顺序保存（key = 请求 id）。多会话并行时每个会话可各自挂起一个请求，
