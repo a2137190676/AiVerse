@@ -52,7 +52,7 @@ The host waits at the interception point; multiple hooks run sequentially and ea
 | `agent.tool.before` | `callId`, `toolName`, `arguments` | `{ decision: "allow" \| "deny", reason?, arguments?, delegate?: { handler } }` | 10 s each, 20 s total |
 | `agent.tool.after` | `callId`, `toolName`, `status: "success"`, `data` | `{ data }` | 10 s each, 20 s total |
 | `agent.http.before` | `url`, `method`, `headers`, `body` | `{ url?, headers?, body? }` | 3 s each, 5 s total |
-| `chat.message.display` | `sessionId`, `messageId`, `text` | `{ replacements: [{ token, text }] }` (≤ 32 KiB, replacing only this plugin's own `{{AICODE_REDACT:<pluginId>:…}}` placeholders); changes UI rendering only, never the stored message | 2 s each, 3 s total |
+| `chat.message.display` | `sessionId`, `messageId`, `text` | `{ replacements: [{ token, text }] }` (≤ 32 KiB, replacing only this plugin's own <code v-pre>{{AICODE_REDACT:&lt;pluginId&gt;:…}}</code> placeholders); changes UI rendering only, never the stored message | 2 s each, 3 s total |
 
 - `agent.tool.before`: `deny` blocks execution; `arguments` rewrites the arguments (the full permission check runs again afterwards); `delegate` hands execution to the plugin (next section). `reason` ≤ 500 characters.
 - `agent.http.before` fires on every actual send (retries and key switches may repeat it); keep it idempotent. Sensitive headers appear only as the placeholder <code v-pre>{{Token}}</code>; the host restores the real value only if the plugin returns the placeholder untouched and the URL still targets the original origin. Returned `url` ≤ 4096, `headers` ≤ 64 entries with values ≤ 8192, `body` ≤ 4 MiB.
