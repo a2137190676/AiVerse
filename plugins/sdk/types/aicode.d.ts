@@ -12,6 +12,9 @@
 // 基础类型
 // ---------------------------------------------------------------------------
 
+import type { PluginObservationPayloads } from './host';
+export type { PluginObservationPayloads } from './host';
+
 export type JsonPrimitive = string | number | boolean | null;
 
 /** 可 JSON 序列化的值，对应宿主与插件进程之间的数据。 */
@@ -76,6 +79,8 @@ export type AicodeErrorCode =
   | 'IMAGE_TOO_LARGE'
   | 'IMAGE_TYPE_UNSUPPORTED'
   | 'ALL_KEYS_FAILED'
+  // 终端
+  | 'CONTAINER_NOT_INITIALIZED'
   // 工具
   | 'TOOL_NOT_ALLOWED'
   | 'TOOL_NOT_FOUND'
@@ -169,7 +174,7 @@ export type AicodeContext = AicodePageContext | AicodeOverlayContext;
  * 已知事件的 payload 形状。`events.on` 的回调拿到的是通用 `AicodeEvent`；
  * 可按事件名取这里的类型断言 payload，或在调用 `on` 时显式指定泛型参数。
  */
-export interface AicodeEventPayloads {
+export interface AicodeEventPayloads extends PluginObservationPayloads {
   'fs.changed': FsChangeEvent;
   'ui.lifecycle': { visible: boolean; reason: string; contextKey: string };
   'chat.run.started': { sessionId: string; startedAt: number };
