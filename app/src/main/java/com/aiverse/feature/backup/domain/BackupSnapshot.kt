@@ -164,6 +164,8 @@ data class BackupMetadata(
     val favorites: List<FavoriteItemDto> = emptyList(),
     val skills: List<SkillBackupMeta> = emptyList(),
     val plugins: List<PluginBackupMeta> = emptyList(),
+    /** 新格式标记：`plugins/<id>/…` 表示 `backup.data` 区段；旧格式该前缀为脚本插件文件。 */
+    val pluginDataSections: Boolean = false,
     /** 自定义提示词目录（prompts.custom）备份文件数；0 表示旧备份无此段或未勾选。 */
     val customPromptFileCount: Int = 0,
     /** 媒体文件（快捷入口图标 + 聊天背景图）备份文件数；0 表示旧备份无此段或未勾选。 */

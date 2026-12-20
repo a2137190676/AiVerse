@@ -22,13 +22,13 @@ Hooks 使插件可在 AI 运行的固定节点接收通知，或在工具执行�
 | --- | --- | --- |
 | `app.started` | App 主进程启动完成；常驻插件可据此初始化 | `launchId`、`startedAt`、`appVersion`、`process` |
 | `app.foreground.changed` | App 前后台切换 | `isForeground`（无 agent 公共字段） |
-| `workspace.changed` | 当前工作区切换 | `previousWorkspaceKey`、`workspaceKey`、`backendId`（无 agent 公共字段） |
-| `chat.session.created` | 新建会话后 | `sessionId`（无 agent 公共字段） |
+| `workspace.changed` | 当前工作区切换 | `previousWorkspaceKey`、`workspaceKey`、`backendId`（后两者在无工作区时为 `null`；无 agent 公共字段） |
+| `chat.session.created` | 新建会话后 | `sessionId`、`source`（当前宿主固定派发 `user`；插件创建会话暂不派发此事件，SDK 类型另预留 `plugin`；无 agent 公共字段） |
 | `chat.session.selected` | 切换到另一个会话 | `sessionId`（无 agent 公共字段） |
-| `chat.model.changed` | 会话模型变更 | `sessionId`、`providerId`、`model`（无 agent 公共字段） |
-| `chat.mode.changed` | 会话模式（BUILD/PLAN 等）变更 | `sessionId`、`mode`（无 agent 公共字段） |
-| `chat.messages.changed` | 会话消息条数变化 | `sessionId`、`messageCount`（无 agent 公共字段） |
-| `chat.approval.changed` | 工具/问答/计划审批状态变化 | `callId`、`status`（无 agent 公共字段） |
+| `chat.model.changed` | 会话模型变更 | `sessionId`、`providerId`、`model`、`previousProviderId`、`previousModel`（字段值可为 `null`；无 agent 公共字段） |
+| `chat.mode.changed` | 会话模式（BUILD/PLAN/AUTO）变更 | `sessionId`、`mode`、`previousMode`、`source`（当前宿主固定为 `user`，SDK 类型另预留 `agent` / `goal`；无 agent 公共字段） |
+| `chat.messages.changed` | 会话消息列表变化（80ms 合并） | `sessionId`（无 agent 公共字段） |
+| `chat.approval.changed` | 工具审批状态变化 | `sessionId`、`requestId`、`kind`（当前仅 `tool`，SDK 类型另预留 `question` / `plan`）、`status`（当前仅 `pending` / `resolved`，SDK 类型另预留 `cancelled`；无 agent 公共字段） |
 | `agent.run.started` | 一轮对话开始处理 | `status`、`toolCalls`、`errorCode` |
 | `agent.run.finished` | 一轮对话结束（成功 / 失败 / 取消） | `status`、`toolCalls`、`errorCode` |
 | `agent.request.started` | 一次模型请求即将发出 | `requestId`、`messageCount`、`toolCount`、`estimatedInputTokens` |
@@ -36,7 +36,7 @@ Hooks 使插件可在 AI 运行的固定节点接收通知，或在工具执行�
 | `agent.tool.started` | 一次工具调用开始执行 | `callId`、`toolName` |
 | `agent.tool.finished` | 一次工具调用结束 | `callId`、`toolName`、`status`、`durationMs` |
 | `agent.compaction` | 上下文被压缩 | `compacted`、`estimatedInputTokens` |
-| `plugin.installed` | 安装或版本替换完成后；只通知该插件自身 | `pluginId`、`version`、`installedAt` |
+| `plugin.installed` | 安装或版本替换完成后；只通知该插件自身 | `pluginId`、`version`、`installedAt`、`previousVersion`（首次安装为 `null`） |
 | `plugin.enabled` | 启用生效后；只通知该插件自身 | `pluginId`、`version` |
 | `plugin.disabled` | 停用生效前；同步等待（≤ 10 秒） | `pluginId`、`version` |
 | `plugin.uninstalled` | 卸载前；安装目录与数据目录仍可访问，同步等待（≤ 10 秒） | `pluginId`、`version` |
@@ -45,6 +45,10 @@ Hooks 使插件可在 AI 运行的固定节点接收通知，或在工具执行�
 
 只读事件异步派发，返回值仅用于日志，不影响主流程；单个 Hook 超时 30 秒。旧版本宿主不会接受清单中未识别的事件名。
 
+`workspace.changed` 的 `previousWorkspaceKey` / `workspaceKey` 是基于工作区 `backendId`、ID 与路径计算的不透明 SHA-256 摘要，不是路径，不应解析或作为路径使用。`chat.*` 的 `providerId` / `model` 及对应 `previous*` 字段在未绑定模型或首次变化时可能为 `null`。
+
+`chat.*` 观察事件只针对当前工作区的会话派发：会话不属于当前工作区、或后台运行绑定了其他工作区时直接丢弃，不会串到前台项目。`chat.messages.changed` 会在 80ms 内合并同一会话的连续变更。插件页面也可通过 `aicode.events.on` 接收同名观察事件，但只投递给当前可见且属于当前工作区的页面（见[页面桥事件](/advanced/plugin/page#事件)）。
+
 `plugin.installed` 与 `plugin.enabled` 异步派发，不阻塞安装或启用。`plugin.uninstalled` 与 `plugin.disabled` 在状态变更前同步等待，给插件清理自己数据的机会；单次最多等待 10 秒，超时或失败后继续卸载/停用，插件不能阻止操作。这四个事件只派发给事件对应的插件，不广播给其他插件。
 
 ### 备份与还原事件
@@ -52,7 +56,7 @@ Hooks 使插件可在 AI 运行的固定节点接收通知，或在工具执行�
 备份事件用于读写该插件自己的备份区段，区段内容由插件决定，可能包含敏感配置或记录：
 
 - 插件必须声明 `contributes.backup`（用途说明），并由使用者在插件详情的「权限」中单独开启「备份与还原事件」；未授权不会派发。
-- 插件需在 `backup.data` 槽位声明一个数据选项（`id` / `title` / `icon`，不能写 `page` 或 `handler`），且同时声明 `contributes.backup` 并提供 `backup.export.before` hook；清单解析与安装校验支持该槽位，但宿主目前还没有可挂载的导出项，声明后不会显示在备份页。
+- 插件需在 `backup.data` 槽位声明一个数据选项（`id` / `title` / `icon`，不能写 `page` 或 `handler`），且同时声明 `contributes.backup` 并提供 `backup.export.before` hook；授权后该数据选项会显示在备份页「选择导出数据」中，勾选后参与导出与还原。
 - 导出前宿主调用 `backup.export.before`，payload 的 `dir` 是 `data://backup-export`；插件把额外数据写入其中（建议用 `global/…` 与 `project/…` 两个子目录）。宿主将其打包为归档内的 `plugins/<pluginId>/…` 区段。
 - 导入时宿主先把该区段解到 `data://backup-import`，还原完主数据后再调用 `backup.import.finished`；插件从 `dir` 把数据写回真实路径。
 - 暂存目录由宿主在操作结束后清理；如果宿主本次已经恢复了 MCP（`stats.mcpServers > 0`），插件应跳过自己区段里的 `mcp.json`，避免覆盖宿主版本。
@@ -279,7 +283,7 @@ const handlers = {
 
 ### 后台审批
 
-需要用户在后台确认时，插件可创建 `visibilityPolicy: "background"` 的浮层；开始时用 `host.app.isForeground` 校准状态。当前宿主不派发前台切换 Hook，代审核不能依赖该事件，必要时可在返回前再次查询前台状态。
+需要用户在后台确认时，插件可创建 `visibilityPolicy: "background"` 的浮层；开始时用 `host.app.isForeground` 校准状态，必要时在返回前再次查询前台状态。当前宿主会派发 `app.foreground.changed`（observe Hook 与页面均可监听）；若希望在回到前台后交给用户处理，插件可在进程内监听该事件或轮询 `host.app.isForeground`，再由 `agent.permission.review` handler 返回 `pass`。
 
 ## 执行顺序与超时
 
@@ -317,24 +321,24 @@ Transform Hook 不批准工具或绕过模式限制，改写参数后仍由宿�
 | `agent.tool.started` | 工具调用开始执行 | `callId`, `toolName` |
 | `agent.tool.finished` | 工具调用结束 | `callId`, `toolName`, `status`, `durationMs` |
 | `agent.compaction` | 上下文被压缩 | `compacted`, `estimatedInputTokens` |
-| `plugin.installed` | 安装或版本替换完成 | `pluginId`, `version`, `installedAt` |
+| `plugin.installed` | 安装或版本替换完成 | `pluginId`, `version`, `installedAt`, `previousVersion`（首次安装为 null） |
 | `plugin.enabled` | 启用生效后 | `pluginId`, `version` |
 | `plugin.disabled` | 停用生效前，同步等待（≤ 10 秒） | `pluginId`, `version` |
 | `plugin.uninstalled` | 卸载生效前，安装与数据目录仍可访问，同步等待（≤ 10 秒） | `pluginId`, `version` |
 | `backup.export.before` | 完整备份写入归档前（需 `backup` 且已授权） | `dir`（暂存目录的 `data://` 路径，插件把要随备份导出的文件写进去） |
 | `backup.import.finished` | 还原成功后（需 `backup` 且已授权，且该插件区段非空） | `dir`（暂存目录的 `data://` 路径）、`files`（文件数）、`stats` |
 | `app.foreground.changed` | App 前后台状态变化 | `isForeground` |
-| `workspace.changed` | 当前工作区切换 | `previousWorkspaceKey`, `workspaceKey`, `backendId` |
-| `chat.session.created` | 新会话创建 | `sessionId` |
+| `workspace.changed` | 当前工作区切换 | `previousWorkspaceKey`, `workspaceKey`, `backendId`（无工作区为 null） |
+| `chat.session.created` | 新会话创建 | `sessionId`, `source`（当前仅 `user`；插件创建暂不派发，SDK 预留 `plugin`） |
 | `chat.session.selected` | 当前会话切换 | `sessionId` |
-| `chat.model.changed` | 当前模型变化 | `sessionId`, `providerId`, `model` |
-| `chat.mode.changed` | 当前对话模式变化 | `sessionId`, `mode` |
-| `chat.messages.changed` | 会话消息列表变化 | `sessionId`, `messageCount` |
-| `chat.approval.changed` | 审批状态变化 | `callId`, `status` |
+| `chat.model.changed` | 当前模型变化 | `sessionId`, `providerId`, `model`, `previousProviderId`, `previousModel`（可为 null） |
+| `chat.mode.changed` | 当前对话模式变化 | `sessionId`, `mode`, `previousMode`, `source`（当前仅 `user`；SDK 预留 `agent` / `goal`） |
+| `chat.messages.changed` | 会话消息列表变化（80ms 合并） | `sessionId` |
+| `chat.approval.changed` | 审批状态变化 | `sessionId`, `requestId`, `kind`（当前仅 `tool`；SDK 预留 `question` / `plan`）, `status`（当前仅 `pending` / `resolved`；SDK 预留 `cancelled`） |
 
 同时运行的 hook RPC 上限 8；同一 hook 连续失败 3 次后熔断 60 秒。
 
-> 以上载荷以宿主 `PluginObservationEvents.kt` / `PluginHookDispatcher.kt` 实际派发为准。SDK `types/host.d.ts` 的 `PluginObservationPayloads` 目前多声明了 `source`、`previousProviderId`、`previousModel`、`previousMode`、`requestId` / `kind` 等字段，宿主并未发送；需要这些值时请从其他宿主接口获取。
+> 以上载荷以宿主 `PluginObservationEvents.kt` / `PluginHookDispatcher.kt` 实际派发为准；字段形状与 SDK `types/host.d.ts` 的 `PluginObservationPayloads` 对齐，但当前宿主只派发 SDK 枚举值的一个子集（见上表）。
 
 ### transform（4 个，必须显式 `mode: "transform"`）
 

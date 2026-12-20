@@ -1,6 +1,7 @@
 package com.aiverse.feature.agent.domain.skill
 
 import com.aiverse.core.util.FileLogger
+import com.aiverse.feature.plugins.domain.PluginSkillSource
 import com.aiverse.feature.workspace.domain.FileAccessProvider
 import java.io.InputStream
 import javax.inject.Inject
@@ -27,16 +28,24 @@ class SkillRepository @Inject constructor(
     private val globalDirectorySkillSource: GlobalDirectorySkillSource,
     private val projectDirectorySkillSource: ProjectDirectorySkillSource,
     private val skillConfigRepository: SkillConfigRepository,
-    private val fileAccess: FileAccessProvider
+    private val fileAccess: FileAccessProvider,
+    private val pluginSkillSource: PluginSkillSource
 ) {
+    /** 用户自建的全部技能（全局 + 项目级）。 */
+    fun listOwnSkills(force: Boolean = false): List<SkillEntry> =
+        mergeAll(globalDirectorySkillSource.listSkills(force), projectDirectorySkillSource.listSkills(force))
+
     /** 全部技能（含来源作用域），未过滤禁用；同名技能项目级优先（与 MCP 两级配置一致）。
      *  [force]=true 时不依赖上层缓存短路（当前各来源自身按快照指纹缓存解析，仓库层无额外缓存）。 */
     fun listAllSkills(force: Boolean = false): List<SkillEntry> =
-        mergeAll(globalDirectorySkillSource.listSkills(force), projectDirectorySkillSource.listSkills(force))
+        listOwnSkills(force) + pluginSkillSource.listAllSkills().map { SkillEntry(it, SkillScope.PLUGIN) }
 
-    /** 启用的技能列表（注入系统提示词用），禁用技能被过滤。 */
-    fun listSkills(force: Boolean = false): List<Skill> =
-        filterDisabled(listAllSkills(force), skillConfigRepository.disabledNames()).map { it.skill }
+    /** 启用的技能列表（注入系统提示词与斜杠命令用），禁用技能被过滤；插件技能排在用户技能之后。 */
+    fun listSkills(force: Boolean = false): List<Skill> {
+        val disabled = skillConfigRepository.disabledNames()
+        val own = filterDisabled(listOwnSkills(force), disabled).map { it.skill }
+        return appendPluginSkills(own, pluginSkillSource.listSkills(), disabled)
+    }
 
     /** 当前被禁用的技能名集合（小写归一化）。批量判断取一次即可，避免逐个重读配置文件。 */
     fun disabledNames(): Set<String> = skillConfigRepository.disabledNames()
@@ -46,6 +55,7 @@ class SkillRepository @Inject constructor(
         if (name.lowercase() in skillConfigRepository.disabledNames()) return null
         return projectDirectorySkillSource.loadInstructions(name)
             ?: globalDirectorySkillSource.loadInstructions(name)
+            ?: pluginSkillSource.loadInstructions(name)
     }
 
     /** 技能是否在任一作用域中被禁用。 */
@@ -63,6 +73,7 @@ class SkillRepository @Inject constructor(
      * 技能正文常按 `~/.aiverse/skills/<目录>/run.py` 引用同目录脚本，跟着改名会把这些引用打断。
      */
     fun save(form: SkillForm, scope: SkillScope, originalName: String? = null): SkillSaveError? {
+        if (scope == SkillScope.PLUGIN) return SkillSaveError.IO_FAILED
         val name = form.name.trim()
         if (!isValidName(name)) return SkillSaveError.INVALID_NAME
         if (form.instructions.isBlank()) return SkillSaveError.EMPTY_INSTRUCTIONS
@@ -103,10 +114,10 @@ class SkillRepository @Inject constructor(
 
     /** 指定作用域的技能根目录（容器路径）。 */
     fun skillsRoot(scope: SkillScope): String =
-        if (scope == SkillScope.GLOBAL) {
-            globalDirectorySkillSource.skillsRoot
-        } else {
-            projectDirectorySkillSource.skillsRoot
+        when (scope) {
+            SkillScope.GLOBAL -> globalDirectorySkillSource.skillsRoot
+            SkillScope.PROJECT -> projectDirectorySkillSource.skillsRoot
+            SkillScope.PLUGIN -> ""
         }
 
     /**
@@ -126,6 +137,7 @@ class SkillRepository @Inject constructor(
 
     /** 删除指定作用域的技能（删除其目录，不可恢复）。返回是否成功。 */
     fun deleteSkill(name: String, scope: SkillScope): Boolean {
+        if (scope == SkillScope.PLUGIN) return false
         val entry = listAllSkills().firstOrNull {
             it.skill.name.equals(name, ignoreCase = true) && it.scope == scope
         } ?: return false
@@ -138,6 +150,7 @@ class SkillRepository @Inject constructor(
      * 找不到该作用域下的技能、目录不存在或读取失败时返回 null。
      */
     fun exportSkill(name: String, scope: SkillScope): SkillExportBundle? {
+        if (scope == SkillScope.PLUGIN) return null
         val entry = listAllSkills().firstOrNull {
             it.skill.name.equals(name, ignoreCase = true) && it.scope == scope
         } ?: return null
@@ -214,6 +227,17 @@ class SkillRepository @Inject constructor(
         /** 过滤禁用技能（禁用名单已归一化为小写）。 */
         internal fun filterDisabled(entries: List<SkillEntry>, disabled: Set<String>): List<SkillEntry> =
             entries.filterNot { it.skill.name.lowercase() in disabled }
+
+        /**
+         * 把插件技能追加到用户技能之后。插件技能名带 `插件ID:` 前缀，正常不会重名；
+         * 万一重名，用户自建的优先，插件不能覆盖。
+         */
+        internal fun appendPluginSkills(own: List<Skill>, plugin: List<Skill>, disabled: Set<String>): List<Skill> {
+            val taken = own.mapTo(HashSet()) { it.name.lowercase() }
+            return own + plugin
+                .filter { it.name.lowercase() !in disabled && taken.add(it.name.lowercase()) }
+                .sortedBy { it.name.lowercase() }
+        }
 
         /** 仅当目录存在且含 SKILL.md/CLAUDE.md 指令文件时才删除，避免误删非技能目录。 */
         internal fun safeDeleteSkillDir(provider: FileAccessProvider, dirPath: String): Boolean {

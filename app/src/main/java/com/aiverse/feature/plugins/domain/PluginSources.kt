@@ -4,6 +4,7 @@ import com.aiverse.feature.agent.domain.skill.Skill
 import com.aiverse.feature.agent.domain.skill.SkillSource
 import com.aiverse.feature.agent.domain.subagent.AgentDefinition
 import com.aiverse.feature.agent.domain.subagent.AgentDefinitionSource
+import dagger.Lazy
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -18,8 +19,10 @@ import javax.inject.Singleton
  */
 @Singleton
 class PluginSkillSource @Inject constructor(
-    private val manager: PluginManager
+    private val managerLazy: Lazy<PluginManager>
 ) : SkillSource {
+
+    private val manager: PluginManager get() = managerLazy.get()
 
     override fun listSkills(force: Boolean): List<Skill> = manager.activeSkills()
 
@@ -33,8 +36,10 @@ class PluginSkillSource @Inject constructor(
 /** 插件贡献的子代理来源。 */
 @Singleton
 class PluginAgentSource @Inject constructor(
-    private val manager: PluginManager
+    private val managerLazy: Lazy<PluginManager>
 ) : AgentDefinitionSource {
+
+    private val manager: PluginManager get() = managerLazy.get()
 
     override fun listDefinitions(): List<AgentDefinition> = manager.activeAgents()
 

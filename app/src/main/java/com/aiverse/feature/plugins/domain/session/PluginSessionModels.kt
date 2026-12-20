@@ -64,7 +64,10 @@ sealed interface PluginMessageBlock {
         val kind: String?,
         val name: String?,
         val mimeType: String?,
-        val path: String?
+        val path: String?,
+        /** 插件声明的稳定附件 ID；未声明时宿主不提供 readAttachment。 */
+        val id: String? = null,
+        val size: Long? = null
     ) : PluginMessageBlock
 
     data class Notice(val text: String) : PluginMessageBlock
@@ -86,6 +89,32 @@ data class PluginSessionPage(
     val hasMore: Boolean,
     val nextCursor: JsonElement?
 )
+
+/** 外部会话历史附件按块读取的结果；仅由宿主从已加载消息登记的身份发起。 */
+data class PluginSessionAttachmentChunk(
+    val data: ByteArray,
+    val offset: Long,
+    val size: Long,
+    val eof: Boolean,
+    val mimeType: String? = null
+) {
+    override fun equals(other: Any?): Boolean =
+        other is PluginSessionAttachmentChunk &&
+            data.contentEquals(other.data) &&
+            offset == other.offset &&
+            size == other.size &&
+            eof == other.eof &&
+            mimeType == other.mimeType
+
+    override fun hashCode(): Int {
+        var result = data.contentHashCode()
+        result = 31 * result + offset.hashCode()
+        result = 31 * result + size.hashCode()
+        result = 31 * result + eof.hashCode()
+        result = 31 * result + (mimeType?.hashCode() ?: 0)
+        return result
+    }
+}
 
 data class PluginSessionListResult(
     val sessions: List<PluginSessionSummary>,

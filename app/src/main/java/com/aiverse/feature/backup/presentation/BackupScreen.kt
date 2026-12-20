@@ -68,6 +68,8 @@ import com.aiverse.feature.backup.domain.RestoreStats
 import com.aiverse.feature.backup.domain.WorkspaceBackupMeta
 import com.aiverse.feature.backup.domain.remote.BackupTarget
 import com.aiverse.feature.backup.domain.remote.BackupTargetType
+import com.aiverse.feature.plugins.domain.newmodel.PluginUiEntry
+import com.aiverse.feature.plugins.presentation.pluginPageIcon
 import com.aiverse.feature.settings.presentation.component.SettingsDivider
 import com.aiverse.feature.settings.presentation.component.SettingsEmptyState
 import com.aiverse.feature.settings.presentation.component.SettingsGroup
@@ -97,11 +99,22 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun BackupScreen(
     viewModel: BackupViewModel,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    pluginDataEntries: List<PluginUiEntry> = emptyList(),
+    backupGrantedPluginIds: Set<String> = emptySet(),
+    languageTag: String = ""
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+
+    val disabledPluginDataKeys by viewModel.disabledPluginDataKeys.collectAsStateWithLifecycle()
+    val selectedPluginIds = remember(pluginDataEntries, backupGrantedPluginIds, disabledPluginDataKeys) {
+        pluginDataEntries
+            .filter { it.pluginId in backupGrantedPluginIds && it.key !in disabledPluginDataKeys }
+            .map { it.pluginId }
+            .toSet()
+    }
 
     val exportOptions by viewModel.exportOptions.collectAsStateWithLifecycle()
     val targets by viewModel.targets.collectAsStateWithLifecycle()
@@ -119,6 +132,7 @@ internal fun BackupScreen(
     var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
     var pendingExportPassword by remember { mutableStateOf("") }
     var pendingExportOptions by remember { mutableStateOf(BackupOptions()) }
+    var pendingExportPluginIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     var editingTarget by remember { mutableStateOf<BackupTarget?>(null) }
     var showTargetSheet by remember { mutableStateOf(false) }
@@ -136,10 +150,11 @@ internal fun BackupScreen(
         if (uri != null) {
             val pw = pendingExportPassword
             val opts = pendingExportOptions
+            val pluginIds = pendingExportPluginIds
             scope.launch {
                 val os = withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri) }
                 if (os != null) {
-                    viewModel.export(pw, opts, os)
+                    viewModel.export(pw, opts, os, pluginIds)
                 } else {
                     Toast.makeText(context, context.getString(R.string.backup_write_failed, uri.toString()), Toast.LENGTH_LONG).show()
                     viewModel.reset()
@@ -198,6 +213,11 @@ internal fun BackupScreen(
                         exportOptions = exportOptions,
                         onUpdateOptions = viewModel::updateExportOptions,
                         working = state is BackupState.Working,
+                        pluginDataEntries = pluginDataEntries,
+                        backupGrantedPluginIds = backupGrantedPluginIds,
+                        disabledPluginDataKeys = disabledPluginDataKeys,
+                        onTogglePluginData = viewModel::setPluginDataSelected,
+                        languageTag = languageTag,
                         onExport = { pendingAction = PendingAction.ExportPassword },
                         onImport = {
                             pendingAction = PendingAction.Import
@@ -250,6 +270,7 @@ internal fun BackupScreen(
             onConfirm = {
                 pendingExportPassword = password
                 pendingExportOptions = exportOptions
+                pendingExportPluginIds = selectedPluginIds
                 password = ""
                 pendingAction = null
                 exportLauncher.launch("AiVerse-backup-${System.currentTimeMillis()}.tar.gz")
@@ -328,7 +349,7 @@ internal fun BackupScreen(
                 uploadPassword = ""
                 if (t != null && pw.isNotEmpty()) {
                     networkWorkingTextRes = R.string.backup_net_uploading
-                    viewModel.uploadToTarget(t, pw)
+                    viewModel.uploadToTarget(t, pw, selectedPluginIds)
                 }
             },
             onDismiss = { uploadTarget = null; uploadPassword = "" },
@@ -451,6 +472,11 @@ private fun LocalBackupTab(
     scrollState: ScrollState,
     exportOptions: BackupOptions,
     onUpdateOptions: (BackupOptions) -> Unit,
+    pluginDataEntries: List<PluginUiEntry>,
+    backupGrantedPluginIds: Set<String>,
+    disabledPluginDataKeys: Set<String>,
+    onTogglePluginData: (String, Boolean) -> Unit,
+    languageTag: String,
     working: Boolean,
     onExport: () -> Unit,
     onImport: () -> Unit
@@ -603,6 +629,22 @@ private fun LocalBackupTab(
                     )
                 }
             )
+            pluginDataEntries.forEach { entry ->
+                SettingsDivider()
+                val authorized = entry.pluginId in backupGrantedPluginIds
+                SettingsRow(
+                    icon = pluginPageIcon(entry.icon),
+                    title = entry.title.resolve(languageTag),
+                    subtitle = if (authorized) null else stringResource(R.string.plugins_backup_permission_required),
+                    trailing = {
+                        AppSwitch(
+                            checked = authorized && entry.key !in disabledPluginDataKeys,
+                            onCheckedChange = { onTogglePluginData(entry.key, it) },
+                            enabled = authorized
+                        )
+                    }
+                )
+            }
             SettingsDivider()
             SettingsRow(
                 title = stringResource(R.string.backup_data_workspace),

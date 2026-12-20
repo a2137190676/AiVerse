@@ -90,6 +90,32 @@ class PluginSessionRegistry @Inject constructor() {
         }
     }
 
+    /** 新增或更新若干会话（写操作成功后同步侧栏）。 */
+    fun upsertSessions(pluginId: String, sourceId: String, sessions: List<PluginSessionSummary>) {
+        if (sessions.isEmpty()) return
+        updateSource(pluginId, sourceId) { state ->
+            val byId = LinkedHashMap<String, PluginSessionSummary>()
+            state.sessions.forEach { byId[it.id] = it }
+            sessions.forEach { byId[it.id] = it }
+            state.copy(sessions = byId.values.toList(), loading = false, loaded = true, error = null)
+        }
+    }
+
+    fun updateSession(sourceKey: String, sessionId: String, transform: (PluginSessionSummary) -> PluginSessionSummary) {
+        val state = _sources.value[sourceKey] ?: return
+        val session = state.sessions.firstOrNull { it.sessionId == sessionId } ?: return
+        val updated = transform(session)
+        _sources.update { current ->
+            val source = current[sourceKey] ?: return@update current
+            current + (sourceKey to source.copy(sessions = source.sessions.map { if (it.id == updated.id) updated else it }))
+        }
+        publishGroups()
+    }
+
+    fun findSession(compositeId: String): PluginSessionSummary? =
+        _sources.value.values.asSequence().flatMap { it.sessions.asSequence() }
+            .firstOrNull { it.id == compositeId }
+
     fun setLoading(pluginId: String, sourceId: String, loading: Boolean) {
         updateSource(pluginId, sourceId) { it.copy(loading = loading) }
     }

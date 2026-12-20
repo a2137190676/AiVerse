@@ -1051,6 +1051,9 @@ fun AppNavigation(
             onSelectPluginSession = { session ->
                 closeDrawerThen { agentViewModel.openPluginSession(session) }
             },
+            onDeletePluginSession = { session -> agentViewModel.deletePluginSession(session) },
+            onRenamePluginSession = { session, title -> agentViewModel.renamePluginSession(session, title) },
+            onTogglePinPluginSession = { session -> agentViewModel.togglePinPluginSession(session) },
             agentStates = agentStates,
             awaitingPermissionSessionIds = awaitingPermissionSessionIds,
             awaitingQuestionSessionIds = awaitingQuestionSessionIds,

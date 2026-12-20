@@ -21,7 +21,7 @@ Code and identifiers are in English. "Host" means the AiVerse app itself; "proce
 | Process-side `host.*` methods | 105 | Issued by the plugin process over stdout, including the `host.sessions.*` and `host.log` upstream-compatible aliases |
 | Page bridge branches | 100 | Includes 8 page-only capabilities and 3 `style.*` runtime appearance tokens |
 | Style token fields | 20 | 6 radius, 5 opacity, 1 size, 1 shadow, 7 colors |
-| Bundled sample plugins | 12 | `plugins/samples/` |
+| Bundled sample plugins | 19 | `plugins/samples/` |
 
 A plugin's lifecycle:
 

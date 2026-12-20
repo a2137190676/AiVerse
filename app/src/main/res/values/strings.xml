@@ -550,6 +550,7 @@
     <string name="plugins_permissions_section">权限</string>
     <string name="plugins_shizuku_section">Shizuku</string>
     <string name="plugins_ssh_section">SSH</string>
+    <string name="plugins_backup_permission_required">需要先在插件中授权备份权限</string>
     <string name="plugins_backup_section">备份与还原事件</string>
     <string name="plugins_shizuku_system_state">系统状态：%1$s</string>
     <string name="plugins_overlay_section">悬浮窗</string>
@@ -1261,6 +1262,7 @@
     <string name="chat_open_file_unshareable">文件所在位置无法分享给其它应用</string>
     <string name="chat_open_file_no_app">没有可打开该文件的应用</string>
     <string name="chat_open_apk_permission">安装应用需要授权，请在跳转的设置中允许来自此来源的应用</string>
+    <string name="chat_attachment_load_failed">无法读取附件</string>
     <string name="chat_attachment_preview">预览 %1$s</string>
     <string name="chat_attachment_open">打开 %1$s</string>
     <string name="chat_attachment_play">播放 %1$s</string>
@@ -4096,4 +4098,7 @@ AI 将自主循环推进（工具自动放行、PLAN 停用），直到达成、
     <string name="appearance_pack_reset_title">恢复默认外观</string>
     <string name="appearance_pack_reset_confirm">将恢复默认蓝、内置图标、终端跟随应用和无背景图，并关闭动态取色。明暗模式、已安装的主题包和保存的背景图片不受影响。</string>
     <string name="appearance_pack_reset_failed">无法恢复默认外观，请重试。</string>
+    <string name="skills_group_plugin">插件提供</string>
+    <string name="subagents_group_plugin">插件提供</string>
+    <string name="plugins_item_readonly_hint">此内容由插件「%1$s」提供，如需禁用或卸载请前往插件管理。</string>
 </resources>

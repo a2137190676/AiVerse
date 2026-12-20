@@ -9,6 +9,7 @@ import com.aiverse.core.util.FileLogger
 import com.aiverse.feature.agent.domain.container.CommandEngine
 import com.aiverse.feature.agent.domain.session.AgentRunEvent
 import com.aiverse.feature.agent.domain.session.AgentRunStateStore
+import com.aiverse.feature.plugins.domain.PluginHookEvents
 import com.aiverse.feature.plugins.domain.PluginHostException
 import com.aiverse.feature.plugins.domain.PluginHostPaths
 import com.aiverse.feature.plugins.data.PluginStyleOverrideStore
@@ -22,6 +23,7 @@ import com.aiverse.feature.plugins.runtime.PluginEventBus
 import com.aiverse.feature.plugins.runtime.PluginHttpService
 import com.aiverse.feature.plugins.runtime.PluginIntrospectionService
 import com.aiverse.feature.plugins.runtime.PluginModelService
+import com.aiverse.feature.plugins.runtime.PluginObservationEvents
 import com.aiverse.feature.plugins.runtime.PluginProcessException
 import com.aiverse.feature.plugins.runtime.PluginProviderService
 import com.aiverse.feature.plugins.runtime.PluginRuntimeManager
@@ -105,6 +107,7 @@ class PluginWebBridge(
     private val providerService: PluginProviderService? = null,
     /** 配置页写入的运行时外观覆盖值（`style.setTokens`）；由 [PluginStyleOverrideStore] 统一落盘与合并。 */
     private val styleOverrideStore: PluginStyleOverrideStore,
+    private val pluginObservations: PluginObservationEvents,
     private val environment: PluginPageEnvironment,
     @Volatile private var theme: () -> String,
     @Volatile private var onClosePage: () -> Unit,
@@ -127,9 +130,14 @@ class PluginWebBridge(
     )
     @Volatile private var overlayActive = false
     @Volatile private var visible = false
+    @Volatile private var visibilityGeneration = 0L
     @Volatile private var closed = false
     @Volatile private var contextKey = environment.contextKey()
-    private data class QueuedEvent(val script: String, val contextKey: String?)
+    private data class QueuedEvent(
+        val script: String,
+        val contextKey: String?,
+        val canDeliver: (() -> Boolean)? = null
+    )
     private val eventLock = Any()
     private val queuedEvents = ArrayDeque<QueuedEvent>()
     private var eventFlushScheduled = false
@@ -162,6 +170,10 @@ class PluginWebBridge(
     }
 
     init {
+        // 订阅宿主观察事件并推给插件 HTML 页面；只投递当前可见且属于当前工作区的事件。
+        scope.launch {
+            pluginObservations.pageChanges.collect(::postObservation)
+        }
         // 状态发布时立即关闭旧桥，避免快速停用再启用被 StateFlow 合并后恢复旧授权。
         scope.launch(Dispatchers.Unconfined) {
             pluginManager.plugins.collect {
@@ -231,6 +243,11 @@ class PluginWebBridge(
         if (closed) return
         closed = true
         visible = false
+        synchronized(eventLock) {
+            queuedEvents.clear()
+            eventFlushScheduled = false
+            mainHandler.removeCallbacks(eventFlush)
+        }
         modelService.closeOrigin("page:${page.cacheKey}")
         fileSubscriptions.close()
         updateOverlay(false, null)
@@ -243,6 +260,7 @@ class PluginWebBridge(
 
     fun setVisible(value: Boolean, reason: String) {
         if (closed || (!value && !visible)) return
+        if (visible != value) visibilityGeneration++
         visible = value
         val key = environment.contextKey()
         val changed = contextKey != key
@@ -266,7 +284,17 @@ class PluginWebBridge(
         })
     }
 
-    private fun postEvent(name: String, payload: JsonObject) {
+    internal fun postObservation(event: PluginObservationEvents.PageEvent) {
+        val generation = visibilityGeneration
+        val canDeliver = {
+            visible && generation == visibilityGeneration &&
+                (event.name == PluginHookEvents.APP_FOREGROUND_CHANGED ||
+                    event.workspaceRef == environment.workspaceRef())
+        }
+        if (canDeliver()) postEvent(event.name, event.payload, canDeliver)
+    }
+
+    private fun postEvent(name: String, payload: JsonObject, canDeliver: (() -> Boolean)? = null) {
         postEvent(buildJsonObject {
             put("name", name)
             put("payload", if (name == "fs.changed" && "contextKey" !in payload) {
@@ -275,17 +303,18 @@ class PluginWebBridge(
                     put("contextKey", environment.contextKey())
                 }
             } else payload)
-        })
+        }, canDeliver)
     }
 
-    private fun postEvent(event: JsonObject) {
+    private fun postEvent(event: JsonObject, canDeliver: (() -> Boolean)? = null) {
         if (closed) return
         val payload = event["payload"] as? JsonObject
         val contextual = (event["name"] as? JsonPrimitive)?.contentOrNull in setOf("fs.changed", "ui.lifecycle")
         val key = if (contextual) (payload?.get("contextKey") as? JsonPrimitive)?.contentOrNull else null
         val queued = QueuedEvent(
             "try{window.__aiverseEvent(${jsString(event.toString())})}catch(e){}",
-            key
+            key,
+            canDeliver
         )
         // 合帧：流式 token / 进度这类高频事件先入队，同一窗口内合并成一次 evaluateJavascript，
         // 避免每条事件一次跨 WebView 调用把页面调抖。窗口与上限见 [EVENT_BATCH_WINDOW_MS] / [MAX_EVENT_BATCH_SIZE]。
@@ -312,7 +341,7 @@ class PluginWebBridge(
         if (batch.isEmpty() || !isAuthorized()) return
         val key = environment.contextKey()
         val script = batch.asSequence()
-            .filter { it.contextKey == null || it.contextKey == key }
+            .filter { (it.contextKey == null || it.contextKey == key) && it.canDeliver?.invoke() != false }
             .joinToString(";\n") { it.script }
         if (script.isNotEmpty()) runCatching { post(script) }
     }

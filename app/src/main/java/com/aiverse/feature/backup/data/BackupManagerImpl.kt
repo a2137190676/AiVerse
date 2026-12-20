@@ -49,6 +49,8 @@ import com.aiverse.feature.backup.domain.WorkspaceBackupMeta
 import com.aiverse.feature.backup.domain.toMetadata
 import com.aiverse.feature.credentials.data.repository.FileCredentialRepository
 import com.aiverse.feature.plugins.domain.PluginManager
+import com.aiverse.feature.plugins.runtime.PluginBackupArchiveService
+import com.aiverse.feature.workspace.domain.FileReadTooLargeException
 import java.util.Locale
 import com.aiverse.feature.settings.data.local.dao.AIProviderDao
 import com.aiverse.feature.settings.data.local.entity.AIProviderEntity
@@ -88,6 +90,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
@@ -134,6 +138,7 @@ class BackupManagerImpl @Inject constructor(
     private val favoriteRepository: FavoriteRepository,
     private val skillRepository: SkillRepository,
     private val pluginManager: PluginManager,
+    private val pluginArchive: PluginBackupArchiveService,
     private val welcomeEntriesRepository: WelcomeEntriesRepository,
     private val roleDao: RoleDao,
     private val defaultModelSettingsRepository: DefaultModelSettingsRepository,
@@ -155,21 +160,31 @@ class BackupManagerImpl @Inject constructor(
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
     }.getOrDefault("")
 
-    override suspend fun export(password: CharArray?, options: BackupOptions, output: OutputStream) {
+    override suspend fun export(
+        password: CharArray?,
+        options: BackupOptions,
+        output: OutputStream,
+        pluginIds: Set<String>
+    ) {
         withContext(Dispatchers.IO) {
             val pw = password?.takeIf { it.isNotEmpty() }
-            if (pw == null) {
-                writeTarGz(output, options)
-                return@withContext
-            }
-            val temp = createTempFile()
+            val sections = pluginArchive.prepareExport(pluginIds)
             try {
-                FileOutputStream(temp).buffered().use { writeTarGz(it, options) }
-                FileInputStream(temp).buffered().use { input ->
-                    BackupCrypto.encryptStream(input, output, pw)
+                if (pw == null) {
+                    writeTarGz(output, options, sections)
+                    return@withContext
+                }
+                val temp = createTempFile()
+                try {
+                    FileOutputStream(temp).buffered().use { writeTarGz(it, options, sections) }
+                    FileInputStream(temp).buffered().use { input ->
+                        BackupCrypto.encryptStream(input, output, pw)
+                    }
+                } finally {
+                    temp.delete()
                 }
             } finally {
-                temp.delete()
+                pluginArchive.cleanupExport(sections)
             }
         }
     }
@@ -327,7 +342,11 @@ class BackupManagerImpl @Inject constructor(
 
     // ── 导出辅助 ──────────────────────────────────────────────
 
-    private suspend fun writeTarGz(output: OutputStream, options: BackupOptions) {
+    private suspend fun writeTarGz(
+        output: OutputStream,
+        options: BackupOptions,
+        pluginSections: List<PluginBackupArchiveService.Section>
+    ) {
         val stream = object : FilterOutputStream(output) {
             override fun write(bytes: ByteArray, offset: Int, length: Int) {
                 out.write(bytes, offset, length)
@@ -354,6 +373,7 @@ class BackupManagerImpl @Inject constructor(
                     if (options.plugins) {
                         writePluginEntries(tar)
                     }
+                    writePluginDataSections(tar, pluginSections)
                     if (options.appSettings) {
                         writeSettingsEntries(tar)
                     }
@@ -478,6 +498,7 @@ class BackupManagerImpl @Inject constructor(
         favorites = if (options.favorites) favoriteRepository.getAllOnce().map { it.toDto() } else emptyList(),
         skills = if (options.skills) collectSkillMetas() else emptyList(),
         plugins = if (options.plugins) collectPluginMetas() else emptyList(),
+        pluginDataSections = true,
         customPromptFileCount = if (options.customPrompts) collectCustomPromptFileCount() else 0,
         mediaFileCount = if (options.mediaFiles) collectMediaFileCount() else 0,
         includesAppSettings = options.appSettings
@@ -642,7 +663,34 @@ class BackupManagerImpl @Inject constructor(
     private fun writePluginEntries(tar: TarArchiveOutputStream) {
         pluginManager.installedPlugins().forEach { plugin ->
             pluginManager.collectPluginFiles(plugin.id).forEach { (rel, bytes) ->
-                writeTarEntry(tar, "${PLUGIN_PREFIX}${plugin.id}/$rel", bytes)
+                writeTarEntry(tar, "${PLUGIN_FILE_PREFIX}${plugin.id}/$rel", bytes)
+            }
+        }
+    }
+
+    /** 把插件通过 backup.export.before 写入暂存目录的数据打包为 `plugins/<id>/…` 区段。 */
+    private fun writePluginDataSections(
+        tar: TarArchiveOutputStream,
+        sections: List<PluginBackupArchiveService.Section>
+    ) {
+        sections.forEach { section ->
+            var total = 0L
+            for (relative in pluginArchive.listExportFiles(section)) {
+                if (!pluginArchive.isValidSectionPath(relative)) continue
+                val remaining = MAX_PLUGIN_TOTAL_BYTES - total
+                if (remaining <= 0L) break
+                val limit = minOf(MAX_PLUGIN_FILE_BYTES, remaining)
+                val bytes = try {
+                    pluginArchive.readExportFile(section, relative, limit)
+                } catch (e: FileReadTooLargeException) {
+                    FileLogger.w(TAG, "跳过超过读取上限的插件数据文件: ${section.pluginId}/$relative (${limit}B)")
+                    continue
+                } catch (e: Exception) {
+                    FileLogger.w(TAG, "读取插件数据文件失败: ${section.pluginId}/$relative", e)
+                    continue
+                }
+                writeTarEntry(tar, "$PLUGIN_PREFIX${section.pluginId}/$relative", bytes)
+                total += bytes.size
             }
         }
     }
@@ -831,9 +879,24 @@ class BackupManagerImpl @Inject constructor(
     // ── 导入辅助 ──────────────────────────────────────────────
 
     private suspend fun restoreFromTar(tar: TarArchiveInputStream, selectedWorkspaces: Set<String>?): RestoreStats {
+        val importedPluginData = mutableSetOf<String>()
+        try {
+            return restoreFromTarInner(tar, selectedWorkspaces, importedPluginData)
+        } finally {
+            pluginArchive.cleanupImport(importedPluginData)
+        }
+    }
+
+    private suspend fun restoreFromTarInner(
+        tar: TarArchiveInputStream,
+        selectedWorkspaces: Set<String>?,
+        importedPluginData: MutableSet<String>
+    ): RestoreStats {
         val restoreMapping = mutableMapOf<String, Workspace>()
         val restoredSkills = mutableSetOf<String>()
         val restoredPlugins = mutableSetOf<String>()
+        val pluginImportDirs = mutableMapOf<String, String?>()
+        val pluginImportBytes = mutableMapOf<String, Long>()
         var metadata: BackupMetadata? = null
         var stats = RestoreStats()
         var entry = tar.nextEntry
@@ -917,8 +980,17 @@ class BackupManagerImpl @Inject constructor(
                         stats += restoreWorkspaceEntry(tar, entry.name, selectedWorkspaces, restoreMapping)
                     } else if (entry.name.startsWith(SKILL_PREFIX)) {
                         restoreSkillEntry(tar, entry.name)?.let { restoredSkills += it }
+                    } else if (entry.name.startsWith(PLUGIN_FILE_PREFIX)) {
+                        restorePluginEntry(tar, entry.name.removePrefix(PLUGIN_FILE_PREFIX))?.let { restoredPlugins += it }
                     } else if (entry.name.startsWith(PLUGIN_PREFIX)) {
-                        restorePluginEntry(tar, entry.name)?.let { restoredPlugins += it }
+                        if (metadata?.pluginDataSections == true || metadata?.plugins.isNullOrEmpty()) {
+                            restorePluginDataEntry(
+                                tar, entry, importedPluginData, pluginImportDirs, pluginImportBytes
+                            )
+                        } else {
+                            // 旧版 AiVerse 备份把插件文件放在 plugins/ 下；保留兼容。
+                            restorePluginEntry(tar, entry.name.removePrefix(PLUGIN_PREFIX))?.let { restoredPlugins += it }
+                        }
                     } else if (entry.name.startsWith(CUSTOM_PROMPT_PREFIX)) {
                         if (restoreCustomPromptEntry(tar, entry.name)) stats += RestoreStats(customPrompts = 1)
                     } else if (entry.name.startsWith(MEDIA_PREFIX)) {
@@ -940,7 +1012,58 @@ class BackupManagerImpl @Inject constructor(
         }
         FileLogger.i(TAG, "tar 解析完成，开始还原元数据段")
         applyRestoredWorkspaceAliases(meta, restoreMapping)
-        return stats + RestoreStats(skills = restoredSkills.size, plugins = restoredPlugins.size) + restoreMeta(meta, restoreMapping)
+        val finalStats = stats + RestoreStats(skills = restoredSkills.size, plugins = restoredPlugins.size) +
+            restoreMeta(meta, restoreMapping)
+        pluginArchive.finishImport(importedPluginData, restoreStatsJson(finalStats))
+        return finalStats
+    }
+
+    /** 还原 `plugins/<id>/<相对路径>` 插件数据区段到 backup-import 暂存目录，由插件在 hook 中写回真实路径。 */
+    private suspend fun restorePluginDataEntry(
+        tar: TarArchiveInputStream,
+        entry: TarArchiveEntry,
+        imported: MutableSet<String>,
+        dirs: MutableMap<String, String?>,
+        bytesByPlugin: MutableMap<String, Long>
+    ) {
+        if (entry.isDirectory) return
+        val segments = entry.name.removePrefix(PLUGIN_PREFIX).split("/", limit = 2)
+        if (segments.size != 2) return
+        val pluginId = segments[0]
+        val relative = segments[1]
+        if (!pluginArchive.isValidSectionPath(relative)) return
+        val dir = if (dirs.containsKey(pluginId)) {
+            dirs[pluginId]
+        } else {
+            pluginArchive.importTarget(pluginId).also { dirs[pluginId] = it }
+        } ?: return
+        val size = entry.size
+        if (size < 0 || size > MAX_PLUGIN_FILE_BYTES) return
+        val used = bytesByPlugin[pluginId] ?: 0L
+        if (used + size > MAX_PLUGIN_TOTAL_BYTES) return
+        val bytes = tar.readBytes()
+        if (!pluginArchive.writeImportFile(dir, relative, bytes)) return
+        bytesByPlugin[pluginId] = used + bytes.size
+        imported += pluginId
+    }
+
+    private fun restoreStatsJson(stats: RestoreStats) = buildJsonObject {
+        put("providers", stats.providers)
+        put("remoteConnections", stats.remoteConnections)
+        put("remoteMounts", stats.remoteMounts)
+        put("chatSessions", stats.chatSessions)
+        put("agentMessages", stats.agentMessages)
+        put("todoItems", stats.todoItems)
+        put("mcpServers", stats.mcpServers)
+        put("globalPermissionRules", stats.globalPermissionRules)
+        put("workspaceFiles", stats.workspaceFiles)
+        put("memories", stats.memories)
+        put("favorites", stats.favorites)
+        put("skills", stats.skills)
+        put("plugins", stats.plugins)
+        put("roles", stats.roles)
+        put("customPrompts", stats.customPrompts)
+        put("mediaFiles", stats.mediaFiles)
     }
 
     /**
@@ -1208,11 +1331,11 @@ class BackupManagerImpl @Inject constructor(
     }
 
     /**
-     * 还原单个脚本插件文件条目：`plugins/<id>/<相对路径>`。
+     * 还原单个脚本插件文件条目：`plugin-files/<id>/<相对路径>`。
      * 逐文件写回插件目录（同名插件覆盖，plugin.json 在插件根）；成功返回插件 id（供去重计数），失败返回 null。
      */
-    private fun restorePluginEntry(tar: TarArchiveInputStream, name: String): String? {
-        val parts = name.removePrefix(PLUGIN_PREFIX).split('/')
+    private fun restorePluginEntry(tar: TarArchiveInputStream, relativePath: String): String? {
+        val parts = relativePath.split('/')
         if (parts.size < 2) return null
         val id = parts[0]
         val relParts = parts.drop(1)
@@ -1631,6 +1754,9 @@ class BackupManagerImpl @Inject constructor(
         const val WORKSPACE_PREFIX = "workspaces/"
         const val SKILL_PREFIX = "skills/"
         const val PLUGIN_PREFIX = "plugins/"
+        const val PLUGIN_FILE_PREFIX = "plugin-files/"
+        const val MAX_PLUGIN_FILE_BYTES = 8L * 1024 * 1024
+        const val MAX_PLUGIN_TOTAL_BYTES = 64L * 1024 * 1024
         const val CUSTOM_PROMPT_PREFIX = "customPrompts/"
         const val MEDIA_PREFIX = "media/"
         /** 供应商自定义面板引用的本地脚本，按 `~/.aiverse/scripts` 下的相对路径入包。 */
