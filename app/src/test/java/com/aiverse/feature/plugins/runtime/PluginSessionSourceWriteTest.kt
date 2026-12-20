@@ -47,6 +47,8 @@ class PluginSessionSourceWriteTest {
     )
 
     private fun installed(): InstalledPlugin {
+        val manifest = mockk<PluginManifest>(relaxed = true)
+        every { manifest.id } returns "test.modern"
         val content = PluginContent(
             runtime = runtime,
             sessions = listOf(
@@ -71,7 +73,7 @@ class PluginSessionSourceWriteTest {
             manifestSha256 = ""
         )
         return InstalledPlugin(
-            manifest = mockk<PluginManifest>(relaxed = true),
+            manifest = manifest,
             installDir = File("."),
             enabled = true,
             content = content,
