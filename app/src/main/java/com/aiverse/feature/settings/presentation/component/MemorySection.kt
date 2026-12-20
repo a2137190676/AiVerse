@@ -48,6 +48,7 @@ import com.aiverse.feature.settings.presentation.MemoryViewModel
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.FileText
 import compose.icons.feathericons.Trash2
+import com.aiverse.feature.git.presentation.refresh
 
 /** 编辑目标：null 表示新建，非 null 为编辑既有记忆。 */
 private data class MemoryEditorTarget(

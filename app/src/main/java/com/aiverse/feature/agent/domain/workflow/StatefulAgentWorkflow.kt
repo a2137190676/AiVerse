@@ -112,38 +112,38 @@ import com.aiverse.feature.agent.domain.provider.applySubscriptionConfig
  * 采用 Reducer 来进行状态扭转，将纯函数的业务逻辑与带有副作用的外部环境操作完全解耦。
  */
 class StatefulAgentWorkflow @Inject constructor(
-    private val toolRegistry: ToolRegistry,
-    private val aiProviderRepository: AIProviderRepository,
-    private val openAIApi: OpenAIApi,
-    private val anthropicApi: AnthropicApi,
-    private val geminiApi: GeminiApi,
-    private val promptProvider: SystemPromptProvider,
-    private val permissionManager: ToolPermissionManager,
-    private val policyEngine: ToolPermissionPolicyEngine,
-    private val contextCompactor: ContextCompactor,
-    private val planApprovalManager: PlanApprovalManager,
-    private val toolOutputStore: ToolOutputStore,
-    private val modelMetadataService: ModelMetadataService,
-    private val compactionModelSettingsRepository: CompactionModelSettingsRepository,
-    private val titleModelSettingsRepository: TitleModelSettingsRepository,
-    private val optimizeInputModelSettingsRepository: OptimizeInputModelSettingsRepository,
-    private val defaultModelSettingsRepository: DefaultModelSettingsRepository,
-    private val generalSettingsRepository: GeneralSettingsRepository,
-    private val sessionUseCase: SessionUseCase,
-    private val messagePersistenceUseCase: MessagePersistenceUseCase,
-    private val checkpointManager: CheckpointManager,
-    private val llmCallRecordDao: LlmCallRecordDao,
-    private val keyRotator: ProviderKeyRotator,
-    private val requestConcurrencyLimiter: ProviderRequestConcurrencyLimiter,
-    private val agentNotificationCenter: AgentNotificationCenter,
-    private val eventInjector: AgentEventInjector,
-    private val fileAccess: FileAccessProvider,
-    private val pluginHookDispatcher: PluginHookDispatcher,
-    private val subscriptionAuthManager: SubscriptionAuthManager,
-    @param:ApplicationContext private val appContext: Context
+    internal val toolRegistry: ToolRegistry,
+    internal val aiProviderRepository: AIProviderRepository,
+    internal val openAIApi: OpenAIApi,
+    internal val anthropicApi: AnthropicApi,
+    internal val geminiApi: GeminiApi,
+    internal val promptProvider: SystemPromptProvider,
+    internal val permissionManager: ToolPermissionManager,
+    internal val policyEngine: ToolPermissionPolicyEngine,
+    internal val contextCompactor: ContextCompactor,
+    internal val planApprovalManager: PlanApprovalManager,
+    internal val toolOutputStore: ToolOutputStore,
+    internal val modelMetadataService: ModelMetadataService,
+    internal val compactionModelSettingsRepository: CompactionModelSettingsRepository,
+    internal val titleModelSettingsRepository: TitleModelSettingsRepository,
+    internal val optimizeInputModelSettingsRepository: OptimizeInputModelSettingsRepository,
+    internal val defaultModelSettingsRepository: DefaultModelSettingsRepository,
+    internal val generalSettingsRepository: GeneralSettingsRepository,
+    internal val sessionUseCase: SessionUseCase,
+    internal val messagePersistenceUseCase: MessagePersistenceUseCase,
+    internal val checkpointManager: CheckpointManager,
+    internal val llmCallRecordDao: LlmCallRecordDao,
+    internal val keyRotator: ProviderKeyRotator,
+    internal val requestConcurrencyLimiter: ProviderRequestConcurrencyLimiter,
+    internal val agentNotificationCenter: AgentNotificationCenter,
+    internal val eventInjector: AgentEventInjector,
+    internal val fileAccess: FileAccessProvider,
+    internal val pluginHookDispatcher: PluginHookDispatcher,
+    internal val subscriptionAuthManager: SubscriptionAuthManager,
+    @param:ApplicationContext internal val appContext: Context
 ) : AgentWorkflow {
 
-    private companion object {
+    internal companion object {
         const val TAG = "StatefulAgentWorkflow"
         const val LIVE_TAIL_CHARS = 4_000
         const val PROGRESS_INTERVAL_MS = 250L
@@ -172,7 +172,7 @@ class StatefulAgentWorkflow @Inject constructor(
      * 重复拼到最新用户消息上——那样下一轮重建历史时该位置（Anthropic 缓存断点）内容不一致，
      * 会白白丢掉一段前缀缓存。进程内缓存，重启后首轮再注入一次（无害）。
      */
-    private val lastInjectedMode = java.util.concurrent.ConcurrentHashMap<String, AgentMode>()
+    internal val lastInjectedMode = java.util.concurrent.ConcurrentHashMap<String, AgentMode>()
 
     /** 不可变状态树 */
     data class AgentSessionState(
@@ -209,13 +209,13 @@ class StatefulAgentWorkflow @Inject constructor(
         ) : AgentAction
     }
 
-    private data class PermissionCheckResult(
+    internal data class PermissionCheckResult(
         val approved: Boolean,
         val denyReason: String = "用户拒绝执行该工具",
         val errorCode: String = "USER_REJECTED"
     )
 
-    private data class ToolRunResult(
+    internal data class ToolRunResult(
         val raw: String,
         val isError: Boolean,
         /** 仅 sendFile 等展示型工具：随结果附带的文件卡片元数据，供 UI 渲染，不回放进模型上下文。 */
@@ -245,51 +245,7 @@ class StatefulAgentWorkflow @Inject constructor(
         data class CancelToolBatch(val toolCalls: List<ToolCall>) : AgentSideEffect
     }
 
-    private suspend fun getEffectiveProvider(sessionId: String?): AIProvider {
-        val config = resolveProviderConfig(sessionId)
-            ?: throw IllegalStateException("当前会话未配置模型，请先选择一个模型")
-        if (!config.hasUsableApiKey) throw IllegalStateException(
-            if (config.type.isSubscription) "请先登录「${config.name}」订阅账号" else "「${config.name}」未填写 API Key"
-        )
-        if (config.effectiveModel.isBlank()) throw IllegalStateException("「${config.name}」未选择模型")
-        return createStandaloneProvider(config, sessionId)
-    }
 
-    /**
-     * 解析当前生效的 provider 配置：优先用 session 绑定的 providerId/model，回退全局 active provider。
-     * session 绑定的 provider 不存在或已禁用时回退全局，保证老会话与异常数据不中断。
-     */
-    private suspend fun resolveProviderConfig(sessionId: String?): AIProviderConfig? {
-        if (sessionId != null) {
-            val session = sessionUseCase.getSessionById(sessionId)
-            val boundProviderId = session?.providerId
-            val boundModel = session?.model
-            if (!boundProviderId.isNullOrBlank()) {
-                val config = findProviderConfig(boundProviderId)
-                if (config == null && PluginProviderIds.isPluginId(boundProviderId)) {
-                    throw IllegalStateException(appContext.getString(R.string.plugin_provider_missing))
-                }
-                if (config != null && config.isEnabled && config.hasUsableApiKey) {
-                    // 绑定的模型可能已被移出该 provider 的模型列表，此时绑定失效、继续往下回退默认模型
-                    if (boundModel.isNullOrBlank()) return config
-                    if (boundModel in config.models) return config.copy(selectedModel = boundModel)
-                }
-            }
-        }
-        // 回退：新会话默认模型（主页空会话中选择后记忆）；未设置则返回 null，由调用方报错引导。
-        val defaultProviderId = defaultModelSettingsRepository.getDefaultProviderId()
-        val defaultModel = defaultModelSettingsRepository.getDefaultModel()
-        if (defaultProviderId.isNotBlank() && defaultModel.isNotBlank()) {
-            val config = findProviderConfig(defaultProviderId)
-            if (config == null && PluginProviderIds.isPluginId(defaultProviderId)) {
-                throw IllegalStateException(appContext.getString(R.string.plugin_default_provider_missing))
-            }
-            if (config != null && config.isEnabled && config.hasUsableApiKey && defaultModel in config.models) {
-                return config.copy(selectedModel = defaultModel)
-            }
-        }
-        return null
-    }
 
     override suspend fun compactSession(sessionId: String, onEvent: suspend (AgentEvent) -> Unit): Boolean {
         val config = resolveProviderConfig(sessionId)
@@ -308,238 +264,8 @@ class StatefulAgentWorkflow @Inject constructor(
         return result.compacted
     }
 
-    /** 插件提供商注册后就是普通提供商记录，直接查仓库即可。 */
-    private suspend fun findProviderConfig(id: String): AIProviderConfig? =
-        aiProviderRepository.getProviderById(id)
 
-    /**
-     * 根据 [config] 创建一个全新的、独立的 [AIProvider] 实例。
-     * 用于上下文压缩等独立请求场景，完全不占用或修改主对话所用的 Provider 单例。
-     * 同时把提供商级 LLM 缓存开关（Anthropic 断点 / OpenAI cache key）应用到实例。
-     */
-    private suspend fun createStandaloneProvider(config: AIProviderConfig, sessionId: String?): AIProvider {
-        val config = if (config.type.isSubscription) subscriptionAuthManager.ensureFresh(config) else config
-        val provider: AIProvider = when (config.type) {
-            ProviderType.ANTHROPIC -> AnthropicAdapter(anthropicApi).also {
-                it.cacheBreakpointsEnabled = config.anthropicCacheBreakpoints
-            }
-            ProviderType.GEMINI -> GeminiAdapter(geminiApi)
-            else -> OpenAIAdapter(openAIApi).also {
-                it.chatCacheKeyEnabled = config.openaiChatCacheKey
-            }
-        }
-        // 多 Key 模式下由轮换器决定本次用哪个 Key（会话内粘住，Key 不可用时切下一个并重发）。
-        val activeKeys = config.effectiveApiKeys
-        provider.apiKey = if (config.type.isSubscription) {
-            config.subscriptionAccessToken
-        } else {
-            keyRotator.activeKey(config, sessionId)
-                ?: throw IllegalStateException("「${config.name}」的 Key 均在冷却中，请稍后重试")
-        }
-        // 只有真正的多 Key 才需要自动切换：单 Key 冷却后没有可切换目标，只会把用户锁死一段时间。
-        val keySwitcher: (suspend (Throwable, String, Set<String>) -> KeySwitchOutcome?)? =
-            if (activeKeys.size > 1) {
-                { error, failedKey, triedKeys ->
-                    if (!error.isKeySwitchFailure(config.effectiveKeySwitchStatusCodes)) {
-                        null
-                    } else {
-                        val switched = keyRotator.reportFailure(config.id, sessionId, failedKey, triedKeys)
-                        if (switched == null) {
-                            throw AllKeysFailedException(
-                                "「${config.name}」的 ${activeKeys.size} 个 Key 均失败：${error.message ?: error.javaClass.simpleName}",
-                                error
-                            )
-                        }
-                        KeySwitchOutcome(switched.newKey, switched.newIndex, switched.total)
-                    }
-                }
-            } else {
-                null
-            }
-        provider.keySwitcher = keySwitcher
-        provider.baseUrl = config.baseUrl
-        provider.model = config.effectiveModel
-        provider.useFullUrl = config.useFullUrl
-        provider.useResponseApi = config.useResponseApi
-        provider.useResponseWebSocket = config.useResponseWebSocket
-        provider.providerId = config.id
-        provider.requestConcurrencyLimiter = requestConcurrencyLimiter
-        provider.maxConcurrentRequests = config.maxConcurrentRequests
-        provider.logSessionId = sessionId
-        provider.customHeaders = config.customHeaders
-        val metadata = modelMetadataService.resolve(config.id, config.type, config.effectiveModel)
-        // 模型元数据的输出上限（models.dev limit.output）：不传时 Anthropic 会把输出卡在 adapter 兜底值上。
-        provider.maxOutputTokens = metadata.outputTokens
-        provider.reasoningCapability = metadata.toReasoningCapability()
-        // 元数据说不接受自定义温度就不发该字段（kimi-k3、gpt-5 系带了直接 400）；允许的只发官方固定值。
-        provider.temperature = if (metadata.supportsCustomTemperature) fixedTemperature(config.effectiveModel) else null
-        provider.firstByteTimeoutMs = generalSettingsRepository.firstByteTimeoutMs()
-        provider.streamIdleTimeoutMs = generalSettingsRepository.streamIdleTimeoutMs()
-        provider.maxNetworkRetries = generalSettingsRepository.maxNetworkRetries()
-        provider.retryBaseDelayMs = generalSettingsRepository.retryBaseDelayMs().toLong()
-        provider.retryMaxDelayMs = generalSettingsRepository.retryMaxDelayMs().toLong()
-        if (config.type.isSubscription) {
-            (provider as OpenAIAdapter).applySubscriptionConfig(config, subscriptionAuthManager)
-        }
-        return provider
-    }
 
-    /** 核心 Reducer，接收旧状态与 Action，返回新状态以及触发的副作用列表 (纯函数) */
-    private fun reduce(
-        state: AgentSessionState,
-        action: AgentAction
-    ): Pair<AgentSessionState, List<AgentSideEffect>> {
-        var newState = state
-        val effects = mutableListOf<AgentSideEffect>()
-
-        when (action) {
-            is AgentAction.InitRequest -> {
-                newState = state.copy(messages = action.initialMessages)
-                effects.add(AgentSideEffect.CallLlm)
-            }
-            is AgentAction.LlmResponse -> {
-                val assistantMsg = AgentMessage.AssistantMessage(
-                    id = action.messageId,
-                    content = action.response.content,
-                    toolCalls = action.response.toolCalls,
-                    reasoning = action.response.reasoning ?: "",
-                    signature = action.response.signature ?: "",
-                    thinkingBlocksJson = action.response.thinkingBlocksJson ?: "",
-                    images = action.response.images,
-                    inputTokens = action.response.inputTokens
-                )
-                newState = state.copy(
-                    messages = state.messages + assistantMsg,
-                    iterations = state.iterations + 1
-                )
-                
-                if (action.response.toolCalls.isEmpty()) {
-                    if (action.response.isAborted) {
-                        // 拒答/上下文超限：正文可能为空，静默结束会让用户看到空白气泡以为卡死。
-                        newState = newState.copy(
-                            isFinished = true,
-                            error = action.response.stopDetail ?: "",
-                            errorCode = action.response.stopReason
-                        )
-                    } else if (action.response.isTruncated) {
-                        val continuation = AgentMessage.UserMessage(content = "Your response was truncated. Continue from where it stopped.")
-                        newState = newState.copy(messages = newState.messages + continuation)
-                        effects.add(AgentSideEffect.PersistUser(continuation))
-                        effects.add(AgentSideEffect.CallLlm)
-                    } else {
-                        newState = newState.copy(isFinished = true)
-                    }
-                } else {
-                    // 本批多个 tool_call：全部进入待权限队列，逐个弹窗收集批准；
-                    // 全部批准后才进入并行执行阶段（见 PermissionEvaluated / ToolBatchFinished）。
-                    val toolCalls = action.response.toolCalls.toList()
-                    newState = newState.copy(
-                        batchToolCalls = toolCalls,
-                        pendingPermissionCalls = toolCalls,
-                        approvedToolCalls = emptyList(),
-                        rejectedToolResults = emptyMap()
-                    )
-                    effects.add(AgentSideEffect.RequestPermission(toolCalls.first()))
-                }
-            }
-            is AgentAction.LlmError -> {
-                newState = state.copy(isFinished = true, error = action.error, errorCode = action.reasonCode)
-            }
-            is AgentAction.PermissionEvaluated -> {
-                if (action.approved) {
-                    // 批准：当前 toolCall 移入已批准集合；若还有待请求权限的则继续弹窗，否则开始并行执行。
-                    val remaining = newState.pendingPermissionCalls.filterNot { it.id == action.toolCall.id }
-                    val approved = newState.approvedToolCalls + action.toolCall
-                    newState = newState.copy(
-                        pendingPermissionCalls = remaining,
-                        approvedToolCalls = approved
-                    )
-                    if (remaining.isNotEmpty()) {
-                        effects.add(AgentSideEffect.RequestPermission(remaining.first()))
-                    } else {
-                        effects.add(AgentSideEffect.ExecuteToolBatch(approved))
-                    }
-                } else {
-                    val rawResult = ToolResult.Error(action.denyReason, action.errorCode).toTransportString()
-                    if (action.errorCode == USER_REJECTED_CODE) {
-                        // 模型一次可能返回多个 tool_calls。用户拒绝批次中任意一个 → 整批取消：
-                        // 按 batchToolCalls 原始顺序为所有调用补上 tool 响应（不重复不遗漏），
-                        // 否则 assistant(toolCalls=N) 后只有部分 tool 消息，OpenAI 会报 400
-                        // "insufficient tool messages following tool_calls"。
-                        val cancelled = newState.batchToolCalls.map { call ->
-                            AgentMessage.ToolResultMessage(
-                                id = call.id,
-                                toolName = call.name,
-                                result = ToolResult.Error(
-                                    "用户拒绝了本轮工具调用，该调用未执行。",
-                                    USER_REJECTED_CODE
-                                ).toTransportString()
-                            )
-                        }
-                        newState = state.copy(
-                            messages = state.messages + cancelled,
-                            batchToolCalls = emptyList(),
-                            pendingPermissionCalls = emptyList(),
-                            approvedToolCalls = emptyList(),
-                            isFinished = true
-                        )
-                        // 已批准未执行（已收到 ToolCallStarted）的工具需补发完成事件，
-                        // 否则 UI 与落库消息会一直停留在「执行中」。
-                        if (state.approvedToolCalls.isNotEmpty()) {
-                            effects.add(AgentSideEffect.CancelToolBatch(state.approvedToolCalls))
-                        }
-                        return newState to effects
-                    }
-                    // 策略/系统拒绝（如 PLAN 模式禁止执行）：记录拒绝结果，继续收集后续权限。
-                    val remaining = newState.pendingPermissionCalls.filterNot { it.id == action.toolCall.id }
-                    newState = newState.copy(
-                        pendingPermissionCalls = remaining,
-                        rejectedToolResults = newState.rejectedToolResults + (
-                            action.toolCall.id to ToolBatchResult(
-                                id = action.toolCall.id,
-                                toolName = action.toolCall.name,
-                                result = rawResult,
-                                isError = true
-                            )
-                        )
-                    )
-                    if (remaining.isNotEmpty()) {
-                        effects.add(AgentSideEffect.RequestPermission(remaining.first()))
-                    } else {
-                        effects.add(AgentSideEffect.ExecuteToolBatch(newState.approvedToolCalls))
-                    }
-                }
-            }
-            is AgentAction.ToolBatchFinished -> {
-                // 本批工具全部执行完，按 batchToolCalls 原始顺序组装 tool 响应：
-                // 优先取策略拒绝结果，其次取并行执行结果，保证与 assistant(toolCalls) 顺序一致。
-                val resultsById = action.results.associateBy { it.id }
-                val appendedMessages = mutableListOf<AgentMessage>()
-                newState.batchToolCalls.forEach { call ->
-                    val batchResult = newState.rejectedToolResults[call.id] ?: resultsById[call.id] ?: return@forEach
-                    appendedMessages.add(
-                        AgentMessage.ToolResultMessage(
-                            id = batchResult.id,
-                            toolName = batchResult.toolName,
-                            result = batchResult.result,
-                            images = batchResult.images,
-                            modelResult = modelToolResultText(batchResult.toolName, batchResult.result)
-                        )
-                    )
-                }
-                newState = state.copy(
-                    messages = state.messages + appendedMessages,
-                    batchToolCalls = emptyList(),
-                    pendingPermissionCalls = emptyList(),
-                    approvedToolCalls = emptyList(),
-                    rejectedToolResults = emptyMap()
-                )
-                effects.add(AgentSideEffect.CallLlm)
-            }
-        }
-        
-        return Pair(newState, effects)
-    }
 
     override fun executeEvents(
         userRequest: String,
@@ -1314,12 +1040,12 @@ class StatefulAgentWorkflow @Inject constructor(
      * 把下游事件频率压到 ~16/s；打字机渲染本身有 100ms 节流，少发中间态无感知。
      */
     internal class StreamAccumulator(
-        private val callStartElapsed: Long,
-        private val responseMessageId: String,
-        private val materialize: (StringBuilder) -> String = { it.toString() },
-        private val emit: suspend (AgentEvent) -> Unit
+        internal val callStartElapsed: Long,
+        internal val responseMessageId: String,
+        internal val materialize: (StringBuilder) -> String = { it.toString() },
+        internal val emit: suspend (AgentEvent) -> Unit
     ) {
-        private companion object {
+        internal companion object {
             // 流式增量推送节流：上游每个 chunk 都携带完整累积文本，逐条推送会让 ViewModel 端每秒重建几十次状态。
             // 按时间窗口合并，窗口内只保留最新累积文本，到窗口边界才发送。
             // 60ms 在长表格/大段流式时会显得滞后（表格行快速到达但 UI 要等窗口边界才重绘，
@@ -1337,15 +1063,15 @@ class StatefulAgentWorkflow @Inject constructor(
         var finalResponse: AIResponse? = null
         /** 请求发出到首个内容块的时间（思考与正文都算），速度采样的统一起点。 */
         var ttfbElapsed: Long? = null
-        private var requestStartElapsed = callStartElapsed
+        internal var requestStartElapsed = callStartElapsed
         var retryAttempts = 0
 
         // 只记脏标记、推送时才物化字符串：中间态不再每次增量都整串复制一份（长文本流式的内存抖动根因），
         // 到窗口边界/结束才经 materialize 生成一份交给下游。
-        private var textDirty = false
-        private var reasoningDirty = false
-        private var lastTextSentAt = 0L
-        private var lastReasoningSentAt = 0L
+        internal var textDirty = false
+        internal var reasoningDirty = false
+        internal var lastTextSentAt = 0L
+        internal var lastReasoningSentAt = 0L
 
         suspend fun onChunk(chunk: AIStreamChunk) {
             when (chunk) {
@@ -1404,12 +1130,12 @@ class StatefulAgentWorkflow @Inject constructor(
             flushReasoning()
         }
 
-        private fun markTtfb() {
+        internal fun markTtfb() {
             if (ttfbElapsed == null) ttfbElapsed = SystemClock.elapsedRealtime() - requestStartElapsed
         }
 
         /** 重试/换 Key 后重放：丢弃已推送内容，避免新旧文本拼接。 */
-        private fun reset() {
+        internal fun reset() {
             text.setLength(0)
             reasoning.setLength(0)
             textDirty = false
@@ -1420,147 +1146,26 @@ class StatefulAgentWorkflow @Inject constructor(
             ttfbElapsed = null
         }
 
-        private suspend fun flushText() {
+        internal suspend fun flushText() {
             if (!textDirty) return
             textDirty = false
             emit(AgentEvent.AssistantDelta(materialize(text), responseMessageId))
         }
 
-        private suspend fun flushReasoning() {
+        internal suspend fun flushReasoning() {
             if (!reasoningDirty) return
             reasoningDirty = false
             emit(AgentEvent.ReasoningDelta(materialize(reasoning), responseMessageId))
         }
     }
 
-    /**
-     * 清掉 [fromMessageId] 及其后所有 assistant 消息的 thinking 快照。
-     * 定位失败时清理全部（官方允许的变体）；thinking 文本本身保留，只去掉回传用的签名与快照。
-     */
-    private fun stripThinkingSnapshots(
-        messages: List<AgentMessage>,
-        fromMessageId: String?
-    ): Pair<List<AgentMessage>, List<String>> {
-        val start = fromMessageId
-            ?.let { id -> messages.indexOfFirst { it.id == id } }
-            ?.takeIf { it >= 0 }
-            ?: 0
-        val changedIds = mutableListOf<String>()
-        val stripped = messages.mapIndexed { index, message ->
-            if (
-                index >= start &&
-                message is AgentMessage.AssistantMessage &&
-                (message.signature.isNotEmpty() || message.thinkingBlocksJson.isNotEmpty())
-            ) {
-                changedIds.add(message.id)
-                message.copy(signature = "", thinkingBlocksJson = "")
-            } else {
-                message
-            }
-        }
-        return stripped to changedIds
-    }
 
-    private fun isContextOverflow(error: Throwable): Boolean {
-        if (error is StreamApiException && error.code == "context_window_exceeded") return true
-        val text = error.message.orEmpty().lowercase()
-        return listOf("context_length_exceeded", "context_window_exceeded", "maximum context length",
-            "prompt is too long", "input token limit").any { it in text }
-    }
 
-    private suspend fun runToolSync(tool: AgentTool?, toolCall: ToolCall, context: AgentContext): ToolRunResult {
-        val name = toolCall.name
-        if (tool == null) {
-            return ToolRunResult(ToolResult.Error("工具 $name 不存在", "TOOL_NOT_FOUND").toTransportString(), true)
-        }
-        return try {
-            // 工具实现在此被调用；工作流本身在主线程收集，故统一切到 IO——避免远程模式下工具里的
-            // 同步文件/网络 IO 阻塞主线程。依赖主线程的工具（浏览器）在自身实现内已切回 Main。
-            withContext(Dispatchers.IO) {
-                val result = tool.executeWithContext(toolCall.arguments, context)
-                val attachments = if (name in ATTACHMENT_TOOL_NAMES) extractAttachments(result) else emptyList()
-                val images = if (result is ToolResult.Success) result.images else emptyList()
-                val transportResult = if (attachments.isNotEmpty()) stripAttachments(result) else result
-                val processed = toolOutputStore.process(name, toolCall.id, transportResult)
-                ToolRunResult(processed.toTransportString(), processed is ToolResult.Error, attachments, images)
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            ToolRunResult(ToolResult.Error("工具执行失败: ${e.message}", "TOOL_EXECUTION_FAILED").toTransportString(), true)
-        }
-    }
 
-    private suspend fun activeModelSupportsVision(sessionId: String?): Boolean {
-        val config = resolveProviderConfig(sessionId) ?: return false
-        val metadata = modelMetadataService.resolve(config.id, config.type, config.effectiveModel)
-        return metadata.supportsVision
-    }
 
-    /**
-     * 发送前按模型视觉能力处理消息中的图片：
-     * - 支持 vision：原样返回。
-     * - 不支持：剥离所有图片（仅影响本次发送，不动持久化数据），历史/输入中的图片不会原样发给
-     *   非多模态模型导致请求失败；切回多模态模型后图片上下文仍可正常使用。
-     */
-    private fun sanitizeImagesForModel(
-        messages: List<AgentMessage>,
-        supportsVision: Boolean
-    ): List<AgentMessage> {
-        if (supportsVision) return messages
-        return messages.map { msg ->
-            when (msg) {
-                is AgentMessage.UserMessage ->
-                    if (msg.images.isEmpty()) msg
-                    else msg.copy(images = emptyList(), content = msg.content.ifBlank { appContext.getString(R.string.agent_image_omitted_unsupported) })
-                is AgentMessage.ToolResultMessage ->
-                    if (msg.images.isEmpty()) msg else msg.copy(images = emptyList())
-                is AgentMessage.AssistantMessage -> msg
-            }
-        }
-    }
 
-    /**
-     * 压缩轮专用 provider 解析。若用户配置了压缩专用模型且 provider 存在、已启用、有 apiKey，
-     * 则返回全新的独立 AIProvider 实例；否则返回 null（沿用当前聊天模型）。
-     */
-    private suspend fun resolveCompactionFallbackProvider(sessionId: String? = null): AIProvider? {
-        val providerId = compactionModelSettingsRepository.getCompactionProviderId().trim()
-        if (providerId.isEmpty()) return null
-        val model = compactionModelSettingsRepository.getCompactionModel().trim()
-        if (model.isEmpty()) return null
-        val config = aiProviderRepository.getProviderById(providerId) ?: return null
-        if (!config.isEnabled || !config.hasUsableApiKey) return null
-        return createStandaloneProvider(config.copy(selectedModel = model), sessionId)
-    }
 
-    /**
-     * 标题生成专用 provider 解析。若用户配置了标题总结专用模型且 provider 存在、已启用、有 apiKey，
-     * 则返回全新的独立 AIProvider 实例；否则返回 null（沿用当前聊天模型）。
-     */
-    private suspend fun resolveTitleFallbackProvider(sessionId: String?): AIProvider? {
-        val providerId = titleModelSettingsRepository.getTitleProviderId().trim()
-        if (providerId.isEmpty()) return null
-        val model = titleModelSettingsRepository.getTitleModel().trim()
-        if (model.isEmpty()) return null
-        val config = aiProviderRepository.getProviderById(providerId) ?: return null
-        if (!config.isEnabled || !config.hasUsableApiKey) return null
-        return createStandaloneProvider(config.copy(selectedModel = model), sessionId)
-    }
 
-    /**
-     * 优化输入专用模型存在且可用时返回独立的 [AIProvider] 实例（仅当配置了 providerId+model 且可用）；
-     * 否则返回 null（沿用当前聊天模型）。
-     */
-    private suspend fun resolveOptimizeFallbackProvider(sessionId: String?): AIProvider? {
-        val providerId = optimizeInputModelSettingsRepository.getOptimizeInputProviderId().trim()
-        if (providerId.isEmpty()) return null
-        val model = optimizeInputModelSettingsRepository.getOptimizeInputModel().trim()
-        if (model.isEmpty()) return null
-        val config = aiProviderRepository.getProviderById(providerId) ?: return null
-        if (!config.isEnabled || !config.hasUsableApiKey) return null
-        return createStandaloneProvider(config.copy(selectedModel = model), sessionId)
-    }
 
     /**
      * 为新建会话生成标题：默认跟随当前聊天模型，配置了标题总结专用模型则用之。
@@ -1764,154 +1369,13 @@ class StatefulAgentWorkflow @Inject constructor(
         return if (result.isNotBlank()) OptimizeResult.Success(result) else OptimizeResult.NoChange
     }
 
-    private suspend fun runToolStream(
-        tool: StreamingAgentTool, 
-        toolCall: ToolCall,
-        context: AgentContext,
-        onEvent: suspend (AgentEvent) -> Unit
-    ): ToolRunResult {
-        return try {
-            // 同 runToolSync：流式工具也可能在主线程收集上下文里被驱动，统一切 IO。
-            withContext(Dispatchers.IO) {
-                val live = StringBuilder()
-                var lastEmitMs = 0L
-                var finalResult: ToolResult? = null
-                tool.executeStream(toolCall.arguments, context).collect { ev ->
-                    when (ev) {
-                        is ToolStreamEvent.Progress -> {
-                            live.append(ev.chunk).append('\n')
-                            if (live.length > LIVE_TAIL_CHARS) {
-                                live.delete(0, live.length - LIVE_TAIL_CHARS)
-                            }
-                            val now = System.currentTimeMillis()
-                            if (now - lastEmitMs >= PROGRESS_INTERVAL_MS) {
-                                lastEmitMs = now
-                                onEvent(AgentEvent.ToolCallProgress(toolCall.id, toolCall.name, live.toString()))
-                            }
-                        }
-                        is ToolStreamEvent.Completed -> finalResult = ev.result
-                    }
-                }
-                val result = finalResult ?: ToolResult.Error("流式工具未返回结果", "MISSING_STREAM_RESULT")
-                val processed = toolOutputStore.process(toolCall.name, toolCall.id, result)
-                val images = if (result is ToolResult.Success) result.images else emptyList()
-                ToolRunResult(processed.toTransportString(), processed is ToolResult.Error, images = images)
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            ToolRunResult(ToolResult.Error("工具执行失败: ${e.message}", "TOOL_EXECUTION_FAILED").toTransportString(), true)
-        }
-    }
 
-    /**
-     * 把模型直出的图片（base64）落盘到 `~/.aiverse/generated-images/`，返回带容器路径的 images
-     * 与一一对应的 UI 附件（附件只带路径不含 base64，落库不撑爆数据库行）。
-     */
-    private suspend fun persistModelImages(images: List<AgentImage>): Pair<List<AgentImage>, List<AgentAttachment>> =
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            val persisted = mutableListOf<AgentImage>()
-            val attachments = mutableListOf<AgentAttachment>()
-            images.forEach { image ->
-                runCatching {
-                    val estimatedBytes = image.base64Data.length.toLong() * 3 / 4
-                    if (estimatedBytes > MAX_GENERATED_IMAGE_BYTES) return@runCatching
-                    val bytes = Base64.decode(image.base64Data, Base64.DEFAULT)
-                    if (bytes.isEmpty() || bytes.size > MAX_GENERATED_IMAGE_BYTES) return@runCatching
-                    val unique = "${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(8)}"
-                    val targetPath = "$GENERATED_IMAGE_DIR/gen_$unique.${extForMime(image.mimeType)}"
-                    fileAccess.writeBytes(targetPath, bytes, overwrite = false)
-                    val displayPath = fileAccess.toDisplayPath(targetPath)
-                    val localFile = fileAccess.copyToLocal(targetPath)
-                    persisted.add(image.copy(path = displayPath))
-                    attachments.add(
-                        AgentAttachment(
-                            fileName = targetPath.substringAfterLast('/'),
-                            containerPath = displayPath,
-                            localPath = localFile.absolutePath,
-                            mimeType = image.mimeType,
-                            sizeBytes = bytes.size.toLong(),
-                            isImage = true
-                        )
-                    )
-                }
-            }
-            persisted to attachments
-        }
 
-    private fun extForMime(mime: String): String = when (mime.lowercase()) {
-        "image/jpeg" -> "jpg"
-        "image/webp" -> "webp"
-        else -> "png"
-    }
 
-    private fun checkAndUpdateMode(toolCall: ToolCall, isError: Boolean, currentContext: AgentContext): Pair<AgentContext, Boolean> {
-        if (toolCall.name == "planMode" && !isError) {
-            val action = (toolCall.arguments["action"] as? JsonPrimitive)?.content?.trim()?.lowercase()
-                ?: toolCall.arguments["action"]?.toString()?.replace("\"", "")?.trim()?.lowercase()
-            when (action) {
-                // 进入 PLAN 时记住当前模式；退出时恢复到它（AUTO→PLAN 的规划往返结束后回到 AUTO 而非 BUILD）。
-                "enter" -> if (currentContext.mode != AgentMode.PLAN) {
-                    return currentContext.copy(mode = AgentMode.PLAN, modeBeforePlan = currentContext.mode) to true
-                }
-                "exit" -> if (currentContext.mode == AgentMode.PLAN) {
-                    return currentContext.copy(mode = currentContext.modeBeforePlan ?: AgentMode.BUILD) to true
-                }
-            }
-        }
-        return currentContext to false
-    }
 
-    /**
-     * 当前模式提醒：随最新用户消息注入（借鉴 opencode SessionReminders 的思路）。
-     * 模式提示词不进 system——一旦切换就要重建 system、打断前缀缓存；
-     * 改为消息级提醒：每次用户请求拼在最新用户消息末尾，位置在消息流尾部，前缀保持稳定。
-     */
-    private fun buildModeReminder(mode: AgentMode): String? = when (mode) {
-        AgentMode.PLAN -> promptProvider.resolvePrompt(MODE_REMINDER_PLAN_FILE)
-            .replace(LEADING_COMMENT, "")
-            .trim()
-            .let { "【模式提醒】$it" }
-        AgentMode.AUTO -> promptProvider.resolvePrompt(MODE_REMINDER_AUTO_FILE)
-            .replace(LEADING_COMMENT, "")
-            .trim()
-            .let { "【模式提醒】$it" }
-        AgentMode.EXPERT -> promptProvider.resolvePrompt(MODE_REMINDER_EXPERT_FILE)
-            .replace(LEADING_COMMENT, "")
-            .trim()
-            .let { "【模式提醒】$it" }
-        AgentMode.BUILD -> null
-    }
 
-    /**
-     * 取本次应注入的模式提醒：仅当模式与上次注入时不同（含首次）才返回文本并记录，否则为 null。
-     */
-    private fun takeModeReminderIfChanged(sessionId: String?, mode: AgentMode): String? {
-        if (sessionId == null) return buildModeReminder(mode)
-        if (lastInjectedMode[sessionId] == mode) return null
-        lastInjectedMode[sessionId] = mode
-        return buildModeReminder(mode)
-    }
 
-    /** 工具调用成功后写入 planMode 结果 data 的模式状态通知（当轮即可见）。 */
-    private fun buildModeSwitchNotice(mode: AgentMode): String = when (mode) {
-        AgentMode.PLAN -> promptProvider.resolvePrompt(MODE_REMINDER_PLAN_FILE)
-            .replace(LEADING_COMMENT, "")
-            .trim()
-        AgentMode.BUILD -> "【模式切换】" + appContext.getString(R.string.plan_mode_approved_build)
-        AgentMode.AUTO -> "【模式切换】" + appContext.getString(R.string.plan_mode_approved_auto)
-        AgentMode.EXPERT -> "【模式切换】" + appContext.getString(R.string.plan_mode_approved_expert)
-    }
 
-    /** 界面手动切换时写入模式通知 detail 的提示，区分计划审批与用户直接切换。 */
-    private fun buildExternalModeSwitchNotice(mode: AgentMode): String = when (mode) {
-        AgentMode.PLAN -> promptProvider.resolvePrompt(MODE_REMINDER_PLAN_FILE)
-            .replace(LEADING_COMMENT, "")
-            .trim()
-        AgentMode.BUILD -> "【模式切换】" + appContext.getString(R.string.plan_mode_external_build)
-        AgentMode.AUTO -> "【模式切换】" + appContext.getString(R.string.plan_mode_external_auto)
-        AgentMode.EXPERT -> "【模式切换】" + appContext.getString(R.string.plan_mode_external_expert)
-    }
 
     /**
      * 从展示型工具（sendFile / generateImage / editImage）结果的 `files` 数组提取文件卡片元数据
@@ -1919,7 +1383,7 @@ class StatefulAgentWorkflow @Inject constructor(
      * 与 SendFileTool 的同名构造。
      * 任一文件缺关键字段则整体返回空（与 sendFile 的原子语义一致）。
      */
-    private fun extractAttachments(result: ToolResult): List<AgentAttachment> {
+    internal fun extractAttachments(result: ToolResult): List<AgentAttachment> {
         val data = (result as? ToolResult.Success)?.data as? JsonObject ?: return emptyList()
         val files = data["files"] as? JsonArray ?: return emptyList()
         val attachments = files.mapNotNull { elem ->
@@ -1940,195 +1404,10 @@ class StatefulAgentWorkflow @Inject constructor(
         return if (attachments.size == files.size) attachments else emptyList()
     }
 
-    /** 从回传给模型的展示型工具结果（sendFile / generateImage / editImage）里剥离宿主本地路径（模型只应看到容器路径）。 */
-    private fun toolResultSuccessData(raw: String): JsonElement? {
-        val obj = runCatching { Json.parseToJsonElement(raw) as? JsonObject }.getOrNull() ?: return null
-        if ((obj["status"] as? JsonPrimitive)?.contentOrNull != "success") return null
-        return obj["data"]
-    }
 
-    private fun replaceToolResultData(raw: String, data: JsonElement): String {
-        val obj = runCatching { Json.parseToJsonElement(raw) as? JsonObject }.getOrNull() ?: return raw
-        return JsonObject(obj.toMutableMap().apply { this["data"] = data }).toString()
-    }
 
-    private fun stripAttachments(result: ToolResult): ToolResult {
-        val success = result as? ToolResult.Success ?: return result
-        val data = success.data as? JsonObject ?: return result
-        val strippedFiles = (data["files"] as? JsonArray)?.map { elem ->
-            val obj = elem as? JsonObject ?: return@map elem
-            JsonObject(obj.toMutableMap().apply { remove("local_path") })
-        } ?: return result
-        val strippedData = data.toMutableMap().apply {
-            this["files"] = JsonArray(strippedFiles)
-            this["files_attached"] = JsonPrimitive(true)
-        }
-        return ToolResult.Success(JsonObject(strippedData))
-    }
 
-    /** 执行插件委托的工具调用（无本地回退），透传 live 输出与进度。 */
-    private suspend fun runToolDelegate(
-        delegation: ToolDelegation,
-        runId: String,
-        toolCall: ToolCall,
-        onEvent: suspend (AgentEvent) -> Unit
-    ): ToolRunResult {
-        var lastProgressAt = 0L
-        val liveBuffer = StringBuilder()
-        return try {
-            val result = pluginHookDispatcher.executeDelegatedTool(
-                delegation = delegation,
-                runId = runId,
-                callId = toolCall.id,
-                toolName = toolCall.name,
-                arguments = JsonObject(toolCall.arguments),
-                onProgress = { live ->
-                    liveBuffer.append(live).append('\n')
-                    if (liveBuffer.length > LIVE_TAIL_CHARS) {
-                        liveBuffer.delete(0, liveBuffer.length - LIVE_TAIL_CHARS)
-                    }
-                    val now = SystemClock.elapsedRealtime()
-                    if (now - lastProgressAt >= PROGRESS_INTERVAL_MS) {
-                        lastProgressAt = now
-                        onEvent(
-                            AgentEvent.ToolCallProgress(
-                                id = toolCall.id,
-                                toolName = toolCall.name,
-                                accumulated = liveBuffer.toString()
-                            )
-                        )
-                    }
-                }
-            )
-            val processed = toolOutputStore.process(toolCall.name, toolCall.id, result)
-            ToolRunResult(processed.toTransportString(), processed is ToolResult.Error)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            ToolRunResult(
-                ToolResult.Error(
-                    appContext.getString(
-                        R.string.plugin_delegation_failed,
-                        delegation.hook.pluginId,
-                        e.message ?: "unknown"
-                    ),
-                    PLUGIN_DELEGATION_FAILED
-                ).toTransportString(),
-                isError = true
-            )
-        }
-    }
 
-    private suspend fun requestPermissionIfNeeded(
-        tool: AgentTool?,
-        callId: String,
-        arguments: Map<String, JsonElement>,
-        argsPreview: String,
-        mode: AgentMode,
-        sessionId: String?,
-        runId: String,
-        scope: String,
-        agentName: String?,
-        excludedPluginId: String? = null,
-        isSub: Boolean = false
-    ): PermissionCheckResult {
-        if (tool == null) {
-            return PermissionCheckResult(true)
-        }
-
-        // planMode 退出 PLAN 时，后续会有计划审查面板兜底用户决策，
-        // 此处权限弹窗冗余，直接放行；进入 PLAN 的方向无后续审查面板，仍走权限弹窗。
-        if (tool.name == "planMode" && mode == AgentMode.PLAN) {
-            val action = (arguments["action"] as? JsonPrimitive)?.contentOrNull?.trim()?.lowercase()
-            if (action == "exit") {
-                return PermissionCheckResult(true)
-            }
-        }
-
-        val eval = policyEngine.evaluate(tool, tool.name, arguments, mode, taskKey = runId)
-        if (eval.verdict == ToolPermissionPolicyEngine.Verdict.DENY) {
-            val reason = eval.denyReason ?: "该工具被项目安全规则策略禁止执行"
-            val code = if (mode == AgentMode.PLAN) "PLAN_MODE_REJECTED" else "SYSTEM_DENIED"
-            return PermissionCheckResult(false, reason, code)
-        }
-
-        if (tool.permissionPolicy == ToolPermissionPolicy.AUTO_APPROVE) {
-            return PermissionCheckResult(true)
-        }
-
-        // 子代理（专家模式子弹）无用户交互确认弹窗：白名单内写操作 ASK 自动放行；
-        // 高危宿主系统操作（Shizuku）与不可逆删除仍拦截，避免无人确认的越权执行。
-        // 手机控制拦截独立于 verdict：即使「始终免确认」把裁决变为 ALLOW，子代理仍不得操作宿主手机。
-        if (isSub) {
-            if (tool.name == ToolPermissionPolicyEngine.SHIZUKU_TOOL) {
-                return PermissionCheckResult(false, "子代理不允许执行宿主系统操作（Shizuku）", "SYSTEM_DENIED")
-            }
-            if (tool.name == ToolPermissionPolicyEngine.PHONE_CONTROL_TOOL) {
-                return PermissionCheckResult(false, "子代理不允许操作宿主手机（手机控制）", "SYSTEM_DENIED")
-            }
-            if (eval.verdict == ToolPermissionPolicyEngine.Verdict.ASK) {
-                return PermissionCheckResult(true)
-            }
-        }
-
-        return when (eval.verdict) {
-            ToolPermissionPolicyEngine.Verdict.ALLOW -> PermissionCheckResult(true)
-            ToolPermissionPolicyEngine.Verdict.DENY -> PermissionCheckResult(false)
-            ToolPermissionPolicyEngine.Verdict.ASK -> {
-                // 模式切换仍由本人确认；高危 ASK（Shizuku、elevate、配置修改、
-                // 删除子代理、危险 rm）同样进入代审核链。
-                if (tool.name != "planMode") {
-                    val review = pluginHookDispatcher.reviewPermission(
-                        runId = runId,
-                        sessionId = sessionId,
-                        mode = mode.name,
-                        scope = scope,
-                        agentName = agentName,
-                        callId = callId,
-                        toolName = tool.name,
-                        arguments = JsonObject(arguments),
-                        excludedPluginId = excludedPluginId
-                    )
-                    when (review.decision) {
-                        PermissionReviewDecision.ALLOW -> return PermissionCheckResult(true)
-                        PermissionReviewDecision.DENY -> return PermissionCheckResult(
-                            approved = false,
-                            denyReason = review.reason ?: appContext.getString(R.string.plugin_review_denied),
-                            errorCode = PLUGIN_REVIEW_DENIED
-                        )
-                        PermissionReviewDecision.PASS -> Unit
-                    }
-                }
-                val base = tool.buildPermissionRequest(callId, arguments, argsPreview)
-                val request = base.copy(
-                    title = eval.askTitle ?: base.title,
-                    rememberablePatterns = eval.rememberablePatterns,
-                    rememberDisabledReason = eval.rememberDisabledReason,
-                    sessionId = sessionId.orEmpty()
-                )
-                when (permissionManager.awaitApproval(request)) {
-                    PermissionChoice.REJECT -> PermissionCheckResult(false, "用户拒绝执行该工具", "USER_REJECTED")
-                    PermissionChoice.ONCE -> {
-                        if (tool.name == ToolPermissionPolicyEngine.PHONE_CONTROL_TOOL) {
-                            // 手机控制「本任务免确认」：本次确认后，同任务内后续调用不再重复弹窗。
-                            policyEngine.markPhoneControlTaskConfirmed(runId)
-                        }
-                        PermissionCheckResult(true)
-                    }
-                    PermissionChoice.ALWAYS -> {
-                        if (eval.rememberablePatterns.isNotEmpty()) {
-                            policyEngine.remember(tool.name, eval.rememberablePatterns, PermissionScope.PROJECT)
-                        }
-                        if (tool.name == ToolPermissionPolicyEngine.PHONE_CONTROL_TOOL) {
-                            // 手机控制不可记忆为「始终允许」，只记录本次任务已确认（TASK 免确认语义）。
-                            policyEngine.markPhoneControlTaskConfirmed(runId)
-                        }
-                        PermissionCheckResult(true)
-                    }
-                }
-            }
-        }
-    }
 }
 
 internal fun appendPlanModeNotice(rawToolResult: String, notice: String): String {

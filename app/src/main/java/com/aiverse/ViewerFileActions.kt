@@ -61,6 +61,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.rememberModalBottomSheetState
+import com.aiverse.feature.agent.presentation.appendInputDraft
+import com.aiverse.feature.agent.presentation.copyBrowseEntry
+import com.aiverse.feature.agent.presentation.cutBrowseEntry
+import com.aiverse.feature.agent.presentation.deleteBrowseEntry
+import com.aiverse.feature.agent.presentation.exportEntries
+import com.aiverse.feature.agent.presentation.renameBrowseEntry
+import com.aiverse.feature.agent.presentation.shareEntries
 
 /**
  * 全屏查看器里针对「单个文件」的操作菜单（issue #205）。

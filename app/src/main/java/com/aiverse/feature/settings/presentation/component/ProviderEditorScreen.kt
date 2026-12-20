@@ -118,6 +118,20 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 import com.aiverse.feature.settings.data.auth.SubscriptionCredentials
 import com.aiverse.feature.settings.data.auth.SubscriptionLoginStatus
 import com.aiverse.feature.settings.domain.model.defaultSubscriptionBaseUrl
+import com.aiverse.feature.settings.presentation.balanceConfigFor
+import com.aiverse.feature.settings.presentation.cancelSubscriptionLogin
+import com.aiverse.feature.settings.presentation.clearDashboardTestState
+import com.aiverse.feature.settings.presentation.clearTestResults
+import com.aiverse.feature.settings.presentation.fetchModels
+import com.aiverse.feature.settings.presentation.loadDashboardScripts
+import com.aiverse.feature.settings.presentation.loginSubscription
+import com.aiverse.feature.settings.presentation.resetFetchState
+import com.aiverse.feature.settings.presentation.resetSubscriptionLoginState
+import com.aiverse.feature.settings.presentation.resolveAutoModelMetadata
+import com.aiverse.feature.settings.presentation.resolveModelMetadata
+import com.aiverse.feature.settings.presentation.testDashboardScript
+import com.aiverse.feature.settings.presentation.testModel
+import com.aiverse.feature.settings.presentation.testProxy
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

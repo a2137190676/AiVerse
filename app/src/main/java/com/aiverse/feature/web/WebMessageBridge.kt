@@ -4,6 +4,8 @@ import com.aiverse.feature.agent.presentation.run.AgentRunManager
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.inject.Inject
 import javax.inject.Singleton
+import com.aiverse.feature.agent.presentation.run.enqueueAgentRequest
+import com.aiverse.feature.agent.presentation.run.start
 
 /**
  * Web 发消息桥：优先把网页端 POST 的消息转发给「当前注册的 AIAgentViewModel」，
