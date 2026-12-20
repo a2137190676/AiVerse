@@ -23,6 +23,7 @@ import io.mockk.mockk
 import java.nio.file.Files
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -60,7 +61,7 @@ class PluginRemoteRunWorkflowPersistenceTest {
         val dir = Files.createTempDirectory("plugin-workflow-run").toFile()
         val observer = RecordingObserver()
         val pluginManager = mockk<PluginManager>(relaxed = true) {
-            every { plugins } returns MutableStateFlow(emptyList())
+            every { plugins } returns emptyFlow()
         }
         val manager = PluginRemoteRunManager(
             providerRepository = mockk<AIProviderRepository>(relaxed = true),
