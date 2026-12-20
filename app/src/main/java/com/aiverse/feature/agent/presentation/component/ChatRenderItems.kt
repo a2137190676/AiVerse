@@ -395,7 +395,7 @@ internal fun flattenChatProcesses(items: List<ChatRenderItem>): List<ChatRenderI
 }
 
 /** 一轮任务：轮首用户消息 + 其后的全部消息（助手 / 工具 / 压缩卡片等）。 */
-private class ChatTurn(
+internal class ChatTurn(
     val key: String,
     val userMessage: AgentUIMessage,
     val messages: List<AgentUIMessage>,
