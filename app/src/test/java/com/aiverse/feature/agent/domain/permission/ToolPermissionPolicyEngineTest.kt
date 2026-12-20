@@ -418,6 +418,8 @@ class ToolPermissionPolicyEngineTest {
         assertTrue(denied("rm -rf /usr*"))
         assertTrue(denied("rm -rf /srv"))
         assertTrue(denied("rm -rf /mnt"))
+        assertTrue(denied("rm -rf /root/.aiverse"))
+        assertTrue(denied("rm -rf /root/.aiverse/tmp/.."))
     }
 
     @Test
@@ -425,6 +427,8 @@ class ToolPermissionPolicyEngineTest {
         assertTrue(!denied("rm -rf ~/workspace/build"))
         assertTrue(!denied("rm -rf ~/workspace/app/src"))
         assertTrue(!denied("rm -rf /tmp/build"))
+        assertTrue(!denied("rm -f /root/.aiverse/tmp/check_imports.py"))
+        assertTrue(!denied("rm -rf ~/.aiverse/tmp/scratch"))
     }
 
     @Test
@@ -447,6 +451,10 @@ class ToolPermissionPolicyEngineTest {
             ToolPermissionPolicyEngine.Verdict.DENY,
             e.evaluate(tool(ToolCapability.EXECUTE_COMMANDS), "Bash", bash("cat > /etc/passwd"), AgentMode.AUTO).verdict
         )
+        assertEquals(
+            ToolPermissionPolicyEngine.Verdict.DENY,
+            e.evaluate(tool(ToolCapability.EXECUTE_COMMANDS), "Bash", bash("echo \$(date) > /tmp/../etc/passwd"), AgentMode.AUTO).verdict
+        )
     }
 
     @Test
@@ -456,6 +464,17 @@ class ToolPermissionPolicyEngineTest {
             ToolPermissionPolicyEngine.Verdict.ALLOW,
             e.evaluate(tool(ToolCapability.EXECUTE_COMMANDS), "Bash", bash("echo \$(date)"), AgentMode.AUTO).verdict
         )
+        listOf(
+            "cat > /tmp/arch_scan.py <<'EOF'",
+            "git show HEAD:app/build.gradle.kts > /tmp/arch_prev.kt",
+            "rm -f /root/.aiverse/tmp/check_imports.py"
+        ).forEach { cmd ->
+            assertEquals(
+                "AUTO 模式不应误拦截常见安全命令: $cmd",
+                ToolPermissionPolicyEngine.Verdict.ALLOW,
+                e.evaluate(tool(ToolCapability.EXECUTE_COMMANDS), "Bash", bash(cmd), AgentMode.AUTO).verdict
+            )
+        }
     }
 
     @Test

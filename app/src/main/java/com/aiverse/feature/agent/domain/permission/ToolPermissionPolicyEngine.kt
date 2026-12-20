@@ -500,6 +500,8 @@ open class ToolPermissionPolicyEngine @Inject constructor(
             path in WORKSPACE_ROOT_TARGETS -> REASON_RM_WORKSPACE
             // 工作区子目录（构建产物等）属正常操作，置于系统目录判定之前放行
             path.startsWith("$HOME_DIR/workspace/") || path.startsWith("workspace/") -> null
+            // AI 临时目录（一次性脚本等）允许清理；家目录其余子树仍受系统目录保护。
+            path.startsWith("$HOME_DIR/.aiverse/tmp/") -> null
             path == "/tmp" || path == "/tmp/*" -> REASON_RM_TMP
             PROTECTED_SYSTEM_DIRS.any { path == it || path.startsWith("$it/") } -> REASON_RM_SYSTEM_DIR
             else -> null
