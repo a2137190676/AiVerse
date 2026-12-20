@@ -660,7 +660,7 @@ class PluginManager internal constructor(
         }
         if (manifest.id != record.id || manifest.version.toString() != record.version) return broken()
 
-        val content = when (val loaded = PluginContentLoader.load(dir, manifest)) {
+        val content = when (val loaded = PluginContentLoader.load(dir, manifest, record.installRevision)) {
             is ContentLoadResult.Failed -> null
             is ContentLoadResult.Ok -> loaded.content
         }

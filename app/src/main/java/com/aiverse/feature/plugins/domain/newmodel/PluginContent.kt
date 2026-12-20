@@ -27,6 +27,9 @@ import com.aiverse.feature.plugins.domain.PluginOverlaySnap
 import com.aiverse.feature.plugins.domain.PluginOverlaySurfaceRef
 import com.aiverse.feature.plugins.domain.PluginRuntimeRef
 import com.aiverse.feature.plugins.domain.PluginRuntimeTypes
+import com.aiverse.feature.plugins.domain.PluginExternalSessionHandlersRef
+import com.aiverse.core.theme.ThemePackAssetReader
+import com.aiverse.core.theme.ThemePackSpec
 import com.aiverse.feature.plugins.domain.PluginSessionSourceHandlersRef
 import com.aiverse.feature.plugins.domain.PluginToolRef
 import com.aiverse.feature.plugins.domain.PluginUiEntryKind
@@ -194,6 +197,19 @@ data class PluginSessionSourceDefinition(
 }
 
 
+/** 已解析的新版外部会话源定义（`contributes.sessions`）。 */
+data class PluginExternalSessionDefinition(
+    val pluginId: String,
+    val localId: String,
+    val title: LocalizedText,
+    val description: LocalizedText,
+    val handlers: PluginExternalSessionHandlersRef,
+    val runtime: PluginRuntime,
+    val pluginVersion: String
+) {
+    val key: String get() = pluginContributionName(pluginId, localId)
+}
+
 /** 已解析的插件执行后端定义；由适配器转成 ExecutionBackend。 */
 data class PluginExecutionBackendDefinition(
     val pluginId: String,
@@ -345,6 +361,15 @@ data class PluginLanguageServer(
     }
 }
 
+data class PluginTheme(
+    val pluginId: String,
+    val localId: String,
+    val spec: ThemePackSpec,
+    val installRevision: String?
+) {
+    val key: String get() = pluginContributionName(pluginId, localId)
+}
+
 data class PluginContent(
     val icon: PluginIcon? = null,
     val skills: List<PluginSkill> = emptyList(),
@@ -356,6 +381,8 @@ data class PluginContent(
     val hooks: List<PluginHook> = emptyList(),
     val mcp: List<PluginMcpServer> = emptyList(),
     val sessionSources: List<PluginSessionSourceDefinition> = emptyList(),
+    val sessions: List<PluginExternalSessionDefinition> = emptyList(),
+    val themes: List<PluginTheme> = emptyList(),
     val executionBackends: List<PluginExecutionBackendDefinition> = emptyList(),
     val workflows: List<PluginWorkflowDefinition> = emptyList(),
     val shizuku: PluginShizukuDefinition? = null,
@@ -394,7 +421,7 @@ object PluginContentLoader {
 
     private val WHITESPACE = Regex("\\s+")
 
-    fun load(dir: File, manifest: PluginManifest): ContentLoadResult {
+    fun load(dir: File, manifest: PluginManifest, installRevision: String? = null): ContentLoadResult {
         val errors = mutableListOf<PluginError>()
         val icon = manifest.icon?.let { loadIcon(dir, it, errors) }
         val skills = manifest.skills.mapNotNull { loadSkill(dir, manifest.id, it, errors) }
@@ -406,12 +433,25 @@ object PluginContentLoader {
             loadUiEntry(dir, manifest.id, manifest.version.toString(), it, errors)
         }
         val runtime = manifest.runtime?.let { loadRuntime(dir, manifest.id, it, errors) }
-        if ((manifest.tools.isNotEmpty() || manifest.hooks.isNotEmpty() || manifest.sessionSources.isNotEmpty() || manifest.executionBackends.isNotEmpty() || manifest.workflows.isNotEmpty()) && runtime == null) {
+        if ((manifest.tools.isNotEmpty() || manifest.hooks.isNotEmpty() || manifest.sessionSources.isNotEmpty() || manifest.sessions.isNotEmpty() || manifest.executionBackends.isNotEmpty() || manifest.workflows.isNotEmpty()) && runtime == null) {
             errors += PluginError(PluginErrorCode.CONTENT_INVALID, "runtime")
         }
         val tools = manifest.tools.mapNotNull { loadTool(dir, manifest.id, it, runtime, errors) }
         val hooks = manifest.hooks.mapNotNull { loadHook(manifest.id, it, runtime) }
         val mcp = manifest.mcp.flatMap { loadMcp(dir, manifest.id, it, errors) }
+        val themes = manifest.themes.mapNotNull { ref ->
+            val spec = try {
+                ThemePackAssetReader.read(dir, ref.file)
+            } catch (_: java.io.IOException) {
+                null
+            }
+            if (spec == null) {
+                errors += PluginError(PluginErrorCode.CONTENT_INVALID, ref.file)
+                null
+            } else {
+                PluginTheme(manifest.id, ref.id, spec, installRevision)
+            }
+        }
         val sessionSources = manifest.sessionSources.map { source ->
             PluginSessionSourceDefinition(
                 pluginId = manifest.id,
@@ -420,6 +460,21 @@ object PluginContentLoader {
                 handlers = source.handlers,
                 pluginVersion = manifest.version.toString()
             )
+        }
+        val sessions = if (runtime != null) {
+            manifest.sessions.map { session ->
+                PluginExternalSessionDefinition(
+                    pluginId = manifest.id,
+                    localId = session.id,
+                    title = session.title,
+                    description = session.description,
+                    handlers = session.handlers,
+                    runtime = runtime,
+                    pluginVersion = manifest.version.toString()
+                )
+            }
+        } else {
+            emptyList()
         }
         val executionBackends = if (runtime != null) {
             manifest.executionBackends.map { backend ->
@@ -539,6 +594,8 @@ object PluginContentLoader {
                     hooks = hooks,
                     mcp = mcp,
                     sessionSources = sessionSources,
+                    sessions = sessions,
+                    themes = themes,
                     executionBackends = executionBackends,
                     workflows = workflows,
                     shizuku = shizuku,

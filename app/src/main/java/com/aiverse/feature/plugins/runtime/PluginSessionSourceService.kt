@@ -61,21 +61,43 @@ class PluginSessionSourceService @Inject constructor(
     suspend fun requestRefresh() {
         pluginManager.ensureLoaded()
         for (source in activeSources()) {
-            val handler = source.handlers.refresh ?: run {
-                registry.setError(
-                    pluginId = source.pluginId,
-                    sourceId = source.key.substringAfterLast(':'),
-                    error = ERROR_REFRESH_UNSUPPORTED
-                )
+            val handler = source.handlers.refresh
+            if (handler == null) {
+                // 新版 sessions 允许不声明 refresh；由插件主动推送，不视为错误。
+                if (source.protocol != PluginSessionSource.PROTOCOL_SESSIONS) {
+                    registry.setError(
+                        pluginId = source.pluginId,
+                        sourceId = source.key.substringAfterLast(':'),
+                        error = ERROR_REFRESH_UNSUPPORTED
+                    )
+                }
                 continue
             }
             runCatching {
-                invoke(
-                    source = source,
-                    handler = handler,
-                    args = buildJsonObject { put("sourceId", source.key.substringAfterLast(':')) },
-                    timeoutMs = REFRESH_TIMEOUT_MS
-                )
+                val response = if (source.protocol == PluginSessionSource.PROTOCOL_SESSIONS) {
+                    invokeExternal(
+                        source = source,
+                        handler = handler,
+                        args = buildJsonObject {
+                            put("sourceId", source.key.substringAfterLast(':'))
+                            put("sourceKey", source.key)
+                        },
+                        timeoutMs = REFRESH_TIMEOUT_MS
+                    )
+                } else {
+                    invoke(
+                        source = source,
+                        handler = handler,
+                        args = buildJsonObject { put("sourceId", source.key.substringAfterLast(':')) },
+                        timeoutMs = REFRESH_TIMEOUT_MS
+                    )
+                }
+                if (source.protocol == PluginSessionSource.PROTOCOL_SESSIONS) {
+                    val parsed = parseSessions(source, response)
+                    if (parsed.isNotEmpty()) {
+                        registry.setSessions(source.pluginId, source.key.substringAfterLast(':'), parsed)
+                    }
+                }
             }.onFailure {
                 FileLogger.w(TAG, "sessionSource.refresh failed: ${source.key}", it)
                 registry.setError(
@@ -95,6 +117,7 @@ class PluginSessionSourceService @Inject constructor(
         val sessions = mutableListOf<PluginSessionSummary>()
         val errors = mutableListOf<String>()
         for (source in sources) {
+            if (source.protocol == PluginSessionSource.PROTOCOL_SESSIONS) continue
             try {
                 val response = invoke(
                     source = source,
@@ -124,26 +147,43 @@ class PluginSessionSourceService @Inject constructor(
     ): PluginSessionPage {
         val source = activeSources().firstOrNull { it.key == sourceKey }
             ?: throw IllegalStateException("PLUGIN_SESSION_SOURCE_NOT_FOUND")
-        val response = invoke(
-            source = source,
-            handler = source.handlers.readSession,
-            args = buildJsonObject {
-                put("sessionId", sessionId)
-                cursor?.let { put("cursor", it) }
-                put("maxMessages", maxMessages.coerceIn(1, 100))
-            }
-        )
+        val response = if (source.protocol == PluginSessionSource.PROTOCOL_SESSIONS) {
+            val prefix = "${source.key}|"
+            val rawSessionId = if (sessionId.startsWith(prefix)) sessionId.removePrefix(prefix) else sessionId
+            invokeExternal(
+                source = source,
+                handler = source.handlers.readSession,
+                args = buildJsonObject {
+                    put("sourceId", source.key.substringAfterLast(':'))
+                    put("sourceKey", source.key)
+                    put("sessionId", rawSessionId)
+                    cursor?.let { put("cursor", it) }
+                    put("maxMessages", maxMessages.coerceIn(1, 100))
+                }
+            )
+        } else {
+            invoke(
+                source = source,
+                handler = source.handlers.readSession,
+                args = buildJsonObject {
+                    put("sessionId", sessionId)
+                    cursor?.let { put("cursor", it) }
+                    put("maxMessages", maxMessages.coerceIn(1, 100))
+                }
+            )
+        }
         return parsePage(response, sessionId)
     }
 
     internal fun parsePage(response: JsonElement, sessionId: String): PluginSessionPage {
         val root = response as? JsonObject ?: throw IllegalStateException("PLUGIN_SESSION_INVALID_RESPONSE")
-        val messages = (root["messages"] as? JsonArray).orEmpty()
+        val messages = ((root["messages"] ?: root["items"]) as? JsonArray).orEmpty()
             .mapNotNull { parseMessage(it as? JsonObject) }
+        val sessionObj = root["session"] as? JsonObject
         return PluginSessionPage(
             sessionId = root.string("sessionId") ?: sessionId,
-            title = root.string("title").orEmpty(),
-            status = root.string("status").orEmpty(),
+            title = sessionObj?.string("title") ?: root.string("title").orEmpty(),
+            status = sessionObj?.string("status") ?: root.string("status").orEmpty(),
             messages = messages,
             hasMore = root.bool("hasMore") == true,
             nextCursor = root["nextCursor"]?.takeUnless { it is JsonNull }
@@ -170,6 +210,9 @@ class PluginSessionSourceService @Inject constructor(
             .take(MAX_ATTACHMENTS)
         val source = activeSources().firstOrNull { it.key == sourceKey }
             ?: throw IllegalStateException("PLUGIN_SESSION_SOURCE_NOT_FOUND")
+        if (source.protocol == PluginSessionSource.PROTOCOL_SESSIONS) {
+            throw IllegalStateException("PLUGIN_SESSION_SEND_UNSUPPORTED")
+        }
         val handler = source.handlers.sendMessage
             ?: throw IllegalStateException("PLUGIN_SESSION_SEND_UNSUPPORTED")
         return invoke(
@@ -198,12 +241,28 @@ class PluginSessionSourceService @Inject constructor(
      */
     suspend fun followSession(sourceKey: String, sessionId: String) {
         val source = activeSources().firstOrNull { it.key == sourceKey } ?: return
+        val watchHandler = source.externalHandlers?.watchMessages
         runCatching {
-            invoke(
-                source = source,
-                handler = HANDLER_FOLLOW,
-                args = buildJsonObject { put("sessionId", sessionId) }
-            )
+            if (source.protocol == PluginSessionSource.PROTOCOL_SESSIONS) {
+                if (watchHandler.isNullOrBlank()) return
+                val prefix = "${source.key}|"
+                val rawSessionId = if (sessionId.startsWith(prefix)) sessionId.removePrefix(prefix) else sessionId
+                invokeExternal(
+                    source = source,
+                    handler = watchHandler,
+                    args = buildJsonObject {
+                        put("sourceId", source.key.substringAfterLast(':'))
+                        put("sourceKey", source.key)
+                        put("sessionId", rawSessionId)
+                    }
+                )
+            } else {
+                invoke(
+                    source = source,
+                    handler = HANDLER_FOLLOW,
+                    args = buildJsonObject { put("sessionId", sessionId) }
+                )
+            }
         }.onFailure { FileLogger.w(TAG, "followSession failed: $sourceKey", it) }
     }
 
@@ -226,7 +285,7 @@ class PluginSessionSourceService @Inject constructor(
             .filter { it.isActive }
             .flatMap { plugin ->
                 val runtime = plugin.content?.runtime ?: return@flatMap emptyList()
-                plugin.content.sessionSources.map { definition ->
+                val legacy = plugin.content.sessionSources.map { definition ->
                     PluginSessionSource(
                         key = definition.key,
                         pluginId = plugin.id,
@@ -236,11 +295,47 @@ class PluginSessionSourceService @Inject constructor(
                         }.getOrNull()?.takeIf { it.isNotBlank() } ?: plugin.id,
                         title = definition.title.resolve(languageTag),
                         handlers = definition.handlers,
-                        runtime = runtime
+                        runtime = runtime,
+                        protocol = PluginSessionSource.PROTOCOL_LEGACY
                     )
                 }
+                val modern = plugin.content.sessions.map { definition ->
+                    PluginSessionSource(
+                        key = definition.key,
+                        pluginId = plugin.id,
+                        pluginVersion = definition.pluginVersion,
+                        pluginName = runCatching {
+                            plugin.manifest?.name?.resolve(languageTag)
+                        }.getOrNull()?.takeIf { it.isNotBlank() } ?: plugin.id,
+                        title = definition.title.resolve(languageTag).ifBlank { definition.localId },
+                        handlers = com.aiverse.feature.plugins.domain.PluginSessionSourceHandlersRef(
+                            listSessions = "",
+                            readSession = definition.handlers.readMessages,
+                            refresh = definition.handlers.refresh
+                        ),
+                        runtime = runtime,
+                        protocol = PluginSessionSource.PROTOCOL_SESSIONS,
+                        externalHandlers = definition.handlers
+                    )
+                }
+                legacy + modern
             }
     }
+
+    private suspend fun invokeExternal(
+        source: PluginSessionSource,
+        handler: String,
+        args: JsonObject,
+        timeoutMs: Long = SESSION_SOURCE_TIMEOUT_MS
+    ): JsonElement = runtimeManager.invoke(
+        pluginId = source.pluginId,
+        version = source.pluginVersion,
+        runtime = source.runtime,
+        handler = handler,
+        args = args,
+        method = "sessions.invoke",
+        timeoutMs = timeoutMs
+    )
 
     private suspend fun invoke(
         source: PluginSessionSource,
@@ -262,7 +357,9 @@ class PluginSessionSourceService @Inject constructor(
         val array = root["sessions"] as? JsonArray ?: return emptyList()
         return array.mapNotNull { raw ->
             val row = raw as? JsonObject ?: return@mapNotNull null
-            val sessionId = row.string("sessionId") ?: return@mapNotNull null
+            val prefix = "${source.key}|"
+            val rawId = row.string("sessionId") ?: row.string("id")
+            val sessionId = rawId?.let { if (it.startsWith(prefix)) it.removePrefix(prefix) else it } ?: return@mapNotNull null
             val hostName = row.string("hostName").orEmpty()
             val workspaceTitle = row.string("workspaceTitle").orEmpty()
             val group = row.string("group").orEmpty().ifBlank {
@@ -291,7 +388,8 @@ class PluginSessionSourceService @Inject constructor(
                     .mapNotNull { (it as? JsonPrimitive)?.contentOrNull },
                 providerId = row.string("providerId"),
                 model = row.string("model"),
-                executionMode = row.string("executionMode")
+                executionMode = row.string("executionMode"),
+                isPinned = row.bool("isPinned") == true || row.bool("pinned") == true
             )
         }
     }
@@ -311,8 +409,28 @@ class PluginSessionSourceService @Inject constructor(
         if (row == null) return null
         val id = row.string("id") ?: return null
         val role = row.string("role") ?: "assistant"
-        val blocks = (row["blocks"] as? JsonArray).orEmpty().mapNotNull { parseBlock(it as? JsonObject) }
-        if (blocks.isEmpty()) return null
+        val rawBlocks = row["blocks"] as? JsonArray
+        val blocks = if (rawBlocks != null) {
+            rawBlocks.mapNotNull { parseBlock(it as? JsonObject) }
+        } else {
+            buildList {
+                row.string("reasoning")?.takeIf { it.isNotBlank() }?.let { add(PluginMessageBlock.Reasoning(it)) }
+                val content = row.string("content") ?: row.string("text")
+                if (!content.isNullOrBlank()) add(PluginMessageBlock.Text(content))
+                (row["toolCalls"] as? JsonArray).orEmpty().forEach { tc ->
+                    val obj = tc as? JsonObject ?: return@forEach
+                    add(PluginMessageBlock.Tool(
+                        callId = obj.string("id") ?: obj.string("callId"),
+                        name = obj.string("name") ?: "tool",
+                        status = obj.string("status") ?: if (obj.bool("isError") == true) "error" else "success",
+                        input = jsonText(obj["arguments"] ?: obj["args"]),
+                        output = jsonText(obj["result"] ?: obj["output"])
+                    ))
+                }
+                row.string("toolResult")?.let { add(PluginMessageBlock.Notice(it)) }
+            }
+        }
+        if (blocks.isEmpty() && row.string("content").isNullOrBlank()) return null
         return PluginSessionMessage(
             id = id,
             role = role,
@@ -325,25 +443,27 @@ class PluginSessionSourceService @Inject constructor(
     private fun parseBlock(row: JsonObject?): PluginMessageBlock? {
         if (row == null) return null
         return when (row.string("type")) {
-            "text" -> row.string("text")?.takeIf { it.isNotBlank() }?.let(PluginMessageBlock::Text)
-            "reasoning" -> row.string("text")?.takeIf { it.isNotBlank() }?.let(PluginMessageBlock::Reasoning)
-            "tool" -> {
-                val name = row.string("name") ?: "tool"
+            "text" -> (row.string("text") ?: row.string("content"))?.takeIf { it.isNotBlank() }?.let(PluginMessageBlock::Text)
+            "reasoning", "thinking" -> (row.string("text") ?: row.string("content"))?.takeIf { it.isNotBlank() }?.let(PluginMessageBlock::Reasoning)
+            "tool", "tool_call", "toolcall" -> {
+                val name = row.string("name") ?: row.string("toolName") ?: "tool"
                 PluginMessageBlock.Tool(
-                    callId = row.string("callId"),
+                    callId = row.string("callId") ?: row.string("id"),
                     name = name,
-                    status = row.string("status") ?: "success",
-                    input = jsonText(row["input"]),
-                    output = blocksText(row["output"])
+                    status = row.string("status")?.ifBlank { null }
+                        ?: if (row.bool("isError") == true) "error" else "success",
+                    input = jsonText(row["arguments"] ?: row["args"] ?: row["input"]),
+                    output = blocksText(row["result"] ?: row["output"])
                 )
             }
-            "attachment" -> PluginMessageBlock.Attachment(
-                kind = row.string("kind"),
-                name = row.string("name"),
-                mimeType = row.string("mimeType"),
-                path = row.string("path")
+            "attachment", "file", "image" -> PluginMessageBlock.Attachment(
+                kind = row.string("kind") ?: row.string("type"),
+                name = row.string("name") ?: row.string("fileName"),
+                mimeType = row.string("mimeType") ?: row.string("mime"),
+                path = row.string("path") ?: row.string("url")
             )
-            "notice" -> row.string("text")?.takeIf { it.isNotBlank() }?.let(PluginMessageBlock::Notice)
+            "notice", "system", "info" -> (row.string("text") ?: row.string("content") ?: row.string("message"))
+                ?.takeIf { it.isNotBlank() }?.let(PluginMessageBlock::Notice)
             else -> row.string("text")?.takeIf { it.isNotBlank() }?.let(PluginMessageBlock::Text)
         }
     }

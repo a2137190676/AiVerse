@@ -6,6 +6,8 @@ import com.aiverse.feature.plugins.domain.InstalledPlugin
 import com.aiverse.feature.plugins.domain.PluginHookEvents
 import com.aiverse.feature.plugins.domain.PluginHookModes
 import com.aiverse.feature.plugins.domain.PluginManager
+import com.aiverse.feature.plugins.data.PluginChatDisplayPermissionRepository
+import com.aiverse.feature.plugins.data.matches
 import com.aiverse.feature.plugins.domain.newmodel.PluginHook
 import com.aiverse.feature.plugins.overlay.AppForegroundMonitor
 import javax.inject.Inject
@@ -63,7 +65,8 @@ class PluginHookDispatcher @Inject constructor(
     private val pluginManager: PluginManager,
     private val runtime: PluginRuntimeManager,
     private val appForegroundMonitor: AppForegroundMonitor,
-    private val observationBus: PluginObservationBus
+    private val observationBus: PluginObservationBus,
+    private val chatDisplayPermissions: PluginChatDisplayPermissionRepository
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -904,10 +907,13 @@ class PluginHookDispatcher @Inject constructor(
         if (targets.isEmpty()) return null
         var current = text
         val deadline = System.currentTimeMillis() + CHAT_DISPLAY_TOTAL_TIMEOUT_MS
+        val grants = chatDisplayPermissions.current()
         for ((version, hook) in targets) {
             val remaining = deadline - System.currentTimeMillis()
             if (remaining <= 0) break
             if (!isActiveHook(hook, PluginHookModes.TRANSFORM)) continue
+            val installed = pluginManager.plugins.value.firstOrNull { it.id == hook.pluginId } ?: continue
+            if (grants[hook.pluginId]?.matches(installed) != true) continue
             val payload = buildJsonObject {
                 put("sessionId", sessionId)
                 put("messageId", messageId)

@@ -70,6 +70,7 @@ import com.aiverse.core.watch.asDirtySignal
 import com.aiverse.feature.agent.domain.subagent.SubAgentDigester
 import com.aiverse.feature.agent.domain.workflow.AgentWorkflow
 import com.aiverse.feature.plugins.runtime.PluginChatDisplayService
+import com.aiverse.feature.plugins.runtime.PluginObservationEvents
 import com.aiverse.feature.terminal.domain.TabFinishedEvent
 import com.aiverse.feature.terminal.domain.TerminalKeepaliveService
 import com.aiverse.feature.terminal.domain.TerminalSessionManager
@@ -230,6 +231,7 @@ import com.aiverse.feature.agent.presentation.component.BalanceCapsuleState
 import com.aiverse.feature.agent.presentation.component.PendingUploadAttachment
 import com.aiverse.feature.agent.presentation.component.dedupKey
 import com.aiverse.feature.agent.presentation.component.RewindOption
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.merge
 
@@ -285,6 +287,7 @@ class AIAgentViewModel @Inject constructor(
     private val containerOsDetector: ContainerOsDetector,
     private val generalSettingsRepository: GeneralSettingsRepository,
     private val pluginChatDisplayService: PluginChatDisplayService,
+    private val pluginObservationEvents: PluginObservationEvents,
     private val keepaliveSettings: KeepaliveSettingsRepository,
     private val liveNotificationSettings: LiveNotificationSettingsRepository,
     private val agentLiveNotificationManager: AgentLiveNotificationManager,
@@ -1698,6 +1701,17 @@ class AIAgentViewModel @Inject constructor(
                 }
             )
         }.onEach { state ->
+            state.sessionId?.let { sid ->
+                if (sid != lastObservedPluginSessionId) {
+                    lastObservedPluginSessionId = sid
+                    pluginObservationEvents.sessionSelected(sid)
+                }
+                val sig = "${state.messages.size}:${state.messages.lastOrNull()?.id}:${state.messages.lastOrNull()?.content?.length}"
+                if (sig != lastObservedMessagesSignature) {
+                    lastObservedMessagesSignature = sig
+                    pluginObservationEvents.messagesChanged(sid, state.messages.size)
+                }
+            }
             pluginChatDisplayService.setSession(state.sessionId)
             state.messages.forEach { message ->
                 if (message.role == MessageRole.ASSISTANT && message.content.isNotBlank()) {
@@ -2657,6 +2671,13 @@ class AIAgentViewModel @Inject constructor(
 
     // endregion
 
+    @Volatile
+    private var lastObservedPluginSessionId: String? = null
+    @Volatile
+    private var observedApprovalId: String? = null
+    @Volatile
+    private var lastObservedMessagesSignature: String = ""
+
     val currentSessionMode: StateFlow<AgentMode> = currentSessionState.map { it?.mode ?: AgentMode.BUILD }
         .stateIn(viewModelScope, SharingStarted.Eagerly, AgentMode.BUILD)
 
@@ -3018,6 +3039,24 @@ class AIAgentViewModel @Inject constructor(
         // 插件会话列表首屏预热：插件清单同步后立即显示分组，会话数据由插件异步推送。
         viewModelScope.launch {
             pluginSessionSourceService.sessionGroups.collect { _pluginSessionGroups.value = it }
+        }
+        viewModelScope.launch {
+            currentSessionProviderModel.drop(1).collect { (providerId, model) ->
+                pluginObservationEvents.modelChanged(_currentSessionId.value, providerId, model)
+            }
+        }
+        viewModelScope.launch {
+            currentSessionMode.drop(1).collect { mode ->
+                pluginObservationEvents.modeChanged(_currentSessionId.value, mode.name)
+            }
+        }
+        viewModelScope.launch {
+            pendingToolPermission.map { it?.id }.distinctUntilChanged().collect { id ->
+                val prev = observedApprovalId
+                if (prev != null && prev != id) pluginObservationEvents.approvalChanged(prev, "resolved")
+                if (id != null) pluginObservationEvents.approvalChanged(id, "pending")
+                observedApprovalId = id
+            }
         }
         refreshPluginSessions()
     }
@@ -4602,6 +4641,7 @@ class AIAgentViewModel @Inject constructor(
     private suspend fun createAndUpsertSession(workspacePath: String): String {
         val s = createSession(workspacePath)
         sessionUseCase.upsertSession(s)
+        pluginObservationEvents.sessionCreated(s.id)
         return s.id
     }
 
