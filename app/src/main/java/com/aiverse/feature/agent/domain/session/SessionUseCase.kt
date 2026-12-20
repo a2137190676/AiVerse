@@ -49,7 +49,8 @@ class SessionUseCase @Inject constructor(
         providerId: String? = null,
         model: String? = null,
         reasoningEffort: String = ReasoningEffort.MEDIUM.name,
-        roleId: String? = null
+        roleId: String? = null,
+        mode: AgentMode = AgentMode.BUILD
     ): ChatSessionEntity {
         val now = System.currentTimeMillis()
         return ChatSessionEntity(
@@ -58,6 +59,7 @@ class SessionUseCase @Inject constructor(
             workspacePath = workspacePath,
             createdAt = now,
             updatedAt = now,
+            mode = mode.name,
             providerId = providerId,
             model = model,
             reasoningEffort = reasoningEffort,
