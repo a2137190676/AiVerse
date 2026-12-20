@@ -62,6 +62,11 @@ object PluginManifestParser {
     private val UI_ENTRY_WHEN_KEYS = setOf("extensions", "filenames")
     private val WORKSPACE_TOOL_KEYS = setOf("id", "title", "description", "icon", "category", "pageFile")
     private val SESSION_SOURCE_KEYS = setOf("id", "title", "handlers")
+    private val EXTERNAL_SESSION_KEYS = setOf("id", "title", "description", "handlers")
+    private val EXTERNAL_SESSION_HANDLER_KEYS = setOf(
+        "refresh", "readMessages", "createSession", "deleteSession", "renameSession", "pinSession",
+        "watchMessages", "readAttachment"
+    )
     private val SESSION_SOURCE_HANDLER_KEYS =
         setOf("listSessions", "readSession", "sendMessage", "interruptSession", "createSession", "refresh")
     private val SHIZUKU_KEYS = setOf("purpose")
@@ -209,7 +214,7 @@ object PluginManifestParser {
 
             val needsRuntime = parsedContributes != null && (
                 parsedContributes.tools.isNotEmpty() || parsedContributes.hooks.isNotEmpty() ||
-                    parsedContributes.sessionSources.isNotEmpty() ||
+                    parsedContributes.sessionSources.isNotEmpty() || parsedContributes.sessions.isNotEmpty() ||
                     parsedContributes.executionBackends.isNotEmpty() || parsedContributes.workflows.isNotEmpty() ||
                     parsedContributes.uiEntries.any { it.handler != null }
                 )
@@ -242,6 +247,8 @@ object PluginManifestParser {
                     sessionSources = contributes.sessionSources,
                     executionBackends = contributes.executionBackends,
                     workflows = contributes.workflows,
+                    sessions = contributes.sessions,
+                    themes = contributes.themes,
                     shizuku = contributes.shizuku,
                     ssh = contributes.ssh,
                     overlay = contributes.overlay,
@@ -490,6 +497,8 @@ object PluginManifestParser {
             val sessionSources: List<PluginSessionSourceRef>,
             val executionBackends: List<PluginExecutionBackendRef>,
             val workflows: List<PluginWorkflowRef>,
+            val sessions: List<PluginExternalSessionRef>,
+            val themes: List<PluginContributionRef>,
             val shizuku: PluginShizukuRef?,
             val ssh: PluginSshRef?,
             val overlay: PluginOverlayRef?,
@@ -517,6 +526,8 @@ object PluginManifestParser {
                 sessionSources = emptyList(),
                 executionBackends = emptyList(),
                 workflows = emptyList(),
+                sessions = emptyList(),
+                themes = emptyList(),
                 shizuku = null,
                 ssh = null,
                 overlay = null,
@@ -534,7 +545,7 @@ object PluginManifestParser {
             contributes.keys.filter {
                 it != "skills" && it != "agents" && it != "workspaceTools" && it != "uiEntries" &&
                     it != "tools" && it != "hooks" && it != "mcp" &&
-                    it != "sessionSources" && it != "executionBackends" && it != "workflows" && it != "shizuku" && it != "ssh" && it != "overlay" && it != "backup" &&
+                    it != "sessionSources" && it != "sessions" && it != "themes" && it != "executionBackends" && it != "workflows" && it != "shizuku" && it != "ssh" && it != "overlay" && it != "backup" &&
                     it != "modelAccess" && it != "providers" && it != "configPage" && it != "styleTokens" && it != "languages" &&
                     it != "completions" && it != "languageServers"
             }.forEach {
@@ -556,6 +567,10 @@ object PluginManifestParser {
             val executionBackends = readExecutionBackends(contributes["executionBackends"], "contributes.executionBackends")
                 ?: run { ok = false; emptyList() }
             val workflows = readWorkflows(contributes["workflows"], "contributes.workflows")
+                ?: run { ok = false; emptyList() }
+            val sessions = readExternalSessions(contributes["sessions"], "contributes.sessions")
+                ?: run { ok = false; emptyList() }
+            val themes = readContributionList(contributes["themes"], "contributes.themes", extension = ".json")
                 ?: run { ok = false; emptyList() }
             val shizuku = readShizuku(contributes["shizuku"], "contributes.shizuku")
                 ?: run {
@@ -612,7 +627,7 @@ object PluginManifestParser {
                     null
                 }
             if (ok && skills.isEmpty() && agents.isEmpty() && workspaceTools.isEmpty() && uiEntries.isEmpty() &&
-                tools.isEmpty() && hooks.isEmpty() && mcp.isEmpty() && sessionSources.isEmpty() && executionBackends.isEmpty() && workflows.isEmpty() &&
+                tools.isEmpty() && hooks.isEmpty() && mcp.isEmpty() && sessionSources.isEmpty() && sessions.isEmpty() && themes.isEmpty() && executionBackends.isEmpty() && workflows.isEmpty() &&
                 shizuku == null && ssh == null && overlay == null && backup == null && modelAccess == null &&
                 providers.isEmpty() &&
                 configPage == null && styleTokens == null && languages.isEmpty() && completions.isEmpty() &&
@@ -623,7 +638,7 @@ object PluginManifestParser {
             }
             return if (ok) Contributes(
                 skills, agents, workspaceTools, uiEntries, tools, hooks, mcp, sessionSources,
-                executionBackends, workflows,
+                executionBackends, workflows, sessions, themes,
                 shizuku, ssh, overlay, backup, modelAccess, providers, configPage, styleTokens, languages,
                 completions, languageServers
             ) else null
@@ -1155,6 +1170,88 @@ object PluginManifestParser {
             val compact = readOptional("compact")
             val generateTitle = readOptional("generateTitle")
             return if (ok && startTurn != null && cancelTurn != null) PluginWorkflowHandlersRef(startTurn, cancelTurn, compact, generateTitle) else null
+        }
+
+        /** 缺省视为空列表；每项声明一个新版外部会话源（`contributes.sessions`）。 */
+        private fun readExternalSessions(raw: JsonElement?, path: String): List<PluginExternalSessionRef>? {
+            if (raw == null) return emptyList()
+            val array = raw as? JsonArray ?: return null.also { invalid(path) }
+            if (array.size > MAX_WORKFLOWS) return null.also { invalid(path) }
+            val result = mutableListOf<PluginExternalSessionRef>()
+            var ok = true
+            array.forEachIndexed { index, element ->
+                val itemPath = "$path[$index]"
+                val item = element as? JsonObject
+                if (item == null) {
+                    invalid(itemPath)
+                    ok = false
+                    return@forEachIndexed
+                }
+                item.keys.filter { it !in EXTERNAL_SESSION_KEYS }.forEach {
+                    err(PluginErrorCode.UNSUPPORTED_FIELD, "$itemPath.$it")
+                    ok = false
+                }
+                val id = item["id"]?.stringOrNull()?.takeIf { LOCAL_ID.matches(it) }
+                val title = item["title"]?.let { parseLocalized(it, "$itemPath.title", MAX_NAME) }
+                val description = item["description"]?.let {
+                    parseLocalized(it, "$itemPath.description", MAX_DESCRIPTION)
+                } ?: LocalizedText.single("")
+                val handlersObj = item["handlers"] as? JsonObject
+                if (handlersObj == null) {
+                    invalid("$itemPath.handlers")
+                    ok = false
+                } else {
+                    handlersObj.keys.filter { it !in EXTERNAL_SESSION_HANDLER_KEYS }.forEach {
+                        err(PluginErrorCode.UNSUPPORTED_FIELD, "$itemPath.handlers.$it")
+                        ok = false
+                    }
+                }
+                fun handle(key: String, required: Boolean = false): String? {
+                    val rawHandler = handlersObj?.get(key) ?: run {
+                        if (required) invalid("$itemPath.handlers.$key")
+                        return null
+                    }
+                    val value = rawHandler.stringOrNull()
+                    if (value == null || !HANDLER_NAME.matches(value)) {
+                        invalid("$itemPath.handlers.$key")
+                        return null
+                    }
+                    return value
+                }
+                val readMessages = handle("readMessages", required = true)
+                val refresh = handle("refresh")
+                val createSession = handle("createSession")
+                val deleteSession = handle("deleteSession")
+                val renameSession = handle("renameSession")
+                val pinSession = handle("pinSession")
+                val watchMessages = handle("watchMessages")
+                val readAttachment = handle("readAttachment")
+                if (id == null) { invalid("$itemPath.id"); ok = false }
+                if (title == null) { invalid("$itemPath.title"); ok = false }
+                if (id != null && title != null && readMessages != null) {
+                    if (result.any { it.id == id }) {
+                        err(PluginErrorCode.DUPLICATE_ID, "$path.$id")
+                        ok = false
+                    } else {
+                        result += PluginExternalSessionRef(
+                            id = id,
+                            title = title,
+                            description = description,
+                            handlers = PluginExternalSessionHandlersRef(
+                                refresh = refresh,
+                                readMessages = readMessages,
+                                createSession = createSession,
+                                deleteSession = deleteSession,
+                                renameSession = renameSession,
+                                pinSession = pinSession,
+                                watchMessages = watchMessages,
+                                readAttachment = readAttachment
+                            )
+                        )
+                    }
+                }
+            }
+            return if (ok) result else null
         }
 
         /** 缺省视为空列表；每项声明一个外部会话源与五个可选 handler。 */

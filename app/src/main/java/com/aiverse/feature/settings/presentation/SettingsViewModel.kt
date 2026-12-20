@@ -105,6 +105,7 @@ import com.aiverse.feature.settings.data.repository.ProxyConfig
 import com.aiverse.feature.settings.data.repository.ProxySettingsRepository
 import com.aiverse.feature.settings.data.repository.ScreenOnSettingsRepository
 import com.aiverse.feature.settings.data.repository.StartupSessionMode
+import com.aiverse.feature.settings.domain.model.DefaultSessionMode
 import com.aiverse.feature.settings.data.repository.ThemePackageManager
 import com.aiverse.feature.settings.data.repository.ThemeSettingsRepository
 import com.aiverse.feature.settings.data.repository.ToolSafetySettingsRepository
@@ -761,6 +762,9 @@ class SettingsViewModel @Inject constructor(
     private val _startupSessionMode = MutableStateFlow(StartupSessionMode.RECENT_SESSION)
     val startupSessionMode: StateFlow<StartupSessionMode> = _startupSessionMode.asStateFlow()
 
+    private val _defaultSessionMode = MutableStateFlow(DefaultSessionMode.BUILD)
+    val defaultSessionMode: StateFlow<DefaultSessionMode> = _defaultSessionMode.asStateFlow()
+
     private val _firstByteTimeoutSec = MutableStateFlow(300)
     val firstByteTimeoutSec: StateFlow<Int> = _firstByteTimeoutSec.asStateFlow()
 
@@ -1358,6 +1362,12 @@ class SettingsViewModel @Inject constructor(
             launch {
                 generalSettingsRepository.startupSessionModeFlow.collectLatest {
                     _startupSessionMode.value = it
+                }
+            }
+
+            launch {
+                generalSettingsRepository.defaultSessionModeFlow.collectLatest {
+                    _defaultSessionMode.value = it
                 }
             }
 
@@ -3213,6 +3223,13 @@ class SettingsViewModel @Inject constructor(
     fun setStartupSessionMode(mode: StartupSessionMode) {
         viewModelScope.launch {
             generalSettingsRepository.setStartupSessionMode(mode)
+        }
+    }
+
+    /** 新会话的初始模式：固定 BUILD / PLAN / AUTO / EXPERT，或记住上次手动切换的模式。 */
+    fun setDefaultSessionMode(mode: DefaultSessionMode) {
+        viewModelScope.launch {
+            generalSettingsRepository.setDefaultSessionMode(mode)
         }
     }
 

@@ -118,7 +118,8 @@ Only these 5 keys are allowed inside `runtime`. `runtime` is mandatory when: `co
 | `uiEntries` | array ≤ 64 | Entries mounted into 13 host slots | only entries with a `handler` |
 | `hooks` | array ≤ 64 | Lifecycle hooks | yes |
 | `mcp` | array ≤ 64 | MCP server config files | no |
-| `sessionSources` | array ≤ 64 | External session sources | yes |
+| `sessionSources` | array ≤ 64 | External session sources (legacy protocol) | yes |
+| `sessions` | array ≤ 32 | External session sources (new `sessions.invoke` protocol) | yes |
 | `executionBackends` | array ≤ 32 | Plugin execution backends (filesystem, command, terminal, workspace) | yes |
 | `workflows` | array ≤ 32 | Plugin agent workflows (turns, cancel, compaction, titles) | yes |
 | `providers` | array ≤ 64 | OpenAI-compatible upstreams bundled by the plugin | no |
@@ -131,6 +132,7 @@ Only these 5 keys are allowed inside `runtime`. `runtime` is mandatory when: `co
 | `modelAccess` | object | Declares calling the user's configured providers | no |
 | `overlay` | object | Declares system overlays | no |
 | `styleTokens` | object | Purely decorative host appearance | no |
+| `themes` | array ≤ 64 | Theme packs (`schemaVersion: 1` JSON) | no |
 | `configPage` | string | Config page inside the plugin detail | no |
 
 Every `id` inside an array is a local ID: regex `^[A-Za-z][A-Za-z0-9_-]{0,63}$`, unique within its array (`DUPLICATE_ID`).

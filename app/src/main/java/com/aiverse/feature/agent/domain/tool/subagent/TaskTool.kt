@@ -19,6 +19,7 @@ import com.aiverse.feature.agent.domain.subagent.ResolvedSubagentModel
 import com.aiverse.feature.agent.domain.subagent.SubagentModelFallback
 import com.aiverse.feature.agent.domain.subagent.SubagentModelResolver
 import com.aiverse.feature.agent.domain.subagent.SubagentModelTier
+import com.aiverse.feature.agent.domain.subagent.SubagentTierFallbackNotice
 import com.aiverse.feature.agent.domain.subagent.SubagentTierSelection
 import com.aiverse.feature.agent.domain.tool.AbstractContextualTool
 import com.aiverse.feature.agent.domain.tool.ParameterType
@@ -68,6 +69,7 @@ class TaskTool @Inject constructor(
     private val agentDefinitionRepository: AgentDefinitionRepository,
     private val aiProviderRepository: AIProviderRepository,
     private val subagentTierSettings: SubagentTierSettingsRepository,
+    private val tierFallbackNotice: SubagentTierFallbackNotice,
     @param:ApplicationContext private val appContext: Context
 ) : AbstractContextualTool() {
 
@@ -91,7 +93,7 @@ class TaskTool @Inject constructor(
     }
 
     override val description: String
-        get() = "管理子代理：创建、发消息、读取结果、停止、删除、列出。子代理拥有独立上下文，按所选代理的工具集工作，不能嵌套创建子代理；每个会话最多同时运行 ${eventBus.maxRunning} 个（名额按会话独立计算，上限可在偏好设置里调整）。任务完成后会通知主会话，无需轮询；运行中也可能主动发消息。用 send 可追加指令或继续追问已完成的子代理。创建时可用 tier 按任务难度选择模型档位（light 只读探索与机械活 / standard 单文件修改与常规修复 / strong 跨模块重构与疑难排查）；档位是否可用取决于用户在设置里的配置，未配置时按继承处理。"
+        get() = "管理子代理：创建、发消息、读取结果、停止、删除、列出。子代理拥有独立上下文，按所选代理的工具集工作，不能嵌套创建子代理；每个会话最多同时运行 ${eventBus.maxRunning} 个（名额按会话独立计算，上限可在偏好设置里调整）。任务完成后会通知主会话，无需轮询；运行中也可能主动发消息。用 send 可追加指令或继续追问已完成的子代理。创建时可用 tier 按任务难度选择模型档位（light 只读探索与机械活 / standard 单文件修改与常规修复 / strong 跨模块重构与疑难排查）；档位是否可用取决于用户在设置里的配置，未配置时按继承处理。通知的 status 为 completed / error / stopped；error 附原生 error_code，用 send 重新唤起续跑后 run 递增。"
 
     /** tasks 数组中单个任务项的 JSON Schema */
     private val taskItemSchema: Map<String, Any> = mapOf(
@@ -357,7 +359,13 @@ class TaskTool @Inject constructor(
                         )
                     }
                     if (writeCapped) add(appContext.getString(R.string.tool_subagent_plan_readonly_warning))
-                    describeModelFallback(modelBinding)?.let { add(it) }
+                    val requestedTier = modelBinding.requestedTier
+                    val fallback = modelBinding.fallback
+                    if (requestedTier != null && fallback != null &&
+                        tierFallbackNotice.firstTime(parentSessionId, requestedTier, fallback, modelBinding.tier)
+                    ) {
+                        describeModelFallback(modelBinding)?.let { add(it) }
+                    }
                 }
 
                 createdList.add(

@@ -104,6 +104,8 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import com.aiverse.R
 import com.aiverse.core.theme.Brand
+import com.aiverse.core.theme.ThemeIcon
+import com.aiverse.core.theme.ThemeIconRole
 import com.aiverse.core.theme.Radius
 import com.aiverse.core.theme.Spacing
 import com.aiverse.core.theme.semanticColors
@@ -822,8 +824,9 @@ internal fun ChatInputBar(
                                 .padding(top = expandButtonTopOffset)
                                 .size(densityTokens.scale(32))
                         ) {
-                            Icon(
-                                FeatherIcons.Maximize,
+                            ThemeIcon(
+                                key = "chat.expandInput",
+                                imageVector = FeatherIcons.Maximize,
                                 contentDescription = stringResource(R.string.chat_input_expand),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(densityTokens.scale(18))
@@ -1341,6 +1344,7 @@ internal fun ChatInputBar(
                         UploadIconButton(
                             enabled = true,
                             icon = FeatherIcons.Plus,
+                            iconKey = "chat.add",
                             contentDescription = stringResource(R.string.chat_add_attachment),
                             onClick = { showAttachmentSheet = true }
                         )
@@ -1489,8 +1493,9 @@ private fun FullScreenInputDialog(
                         }
                     }
                     IconButton(onClick = onDismiss) {
-                        Icon(
-                            FeatherIcons.Minimize,
+                        ThemeIcon(
+                            key = "chat.collapseInput",
+                            imageVector = FeatherIcons.Minimize,
                             contentDescription = stringResource(R.string.common_collapse_action),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1577,19 +1582,31 @@ internal fun UploadIconButton(
     enabled: Boolean,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     contentDescription: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    iconKey: String? = null
 ) {
     IconButton(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier.size(32.dp)
     ) {
-        Icon(
-            icon,
-            contentDescription = contentDescription,
-            tint = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
-            modifier = Modifier.size(20.dp)
-        )
+        val tint = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+        if (iconKey != null && enabled) {
+            ThemeIcon(
+                key = iconKey,
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = tint,
+                modifier = Modifier.size(20.dp)
+            )
+        } else {
+            Icon(
+                icon,
+                contentDescription = contentDescription,
+                tint = tint,
+                modifier = Modifier.size(20.dp)
+            )
+        }
     }
 }
 
@@ -1634,11 +1651,13 @@ internal fun SendButton(
                     modifier = Modifier.size(18.dp)
                 )
             } else {
-                Icon(
-                    FeatherIcons.ArrowUp,
+                ThemeIcon(
+                    key = "chat.idleSend",
+                    imageVector = FeatherIcons.ArrowUp,
                     contentDescription = stringResource(R.string.chat_send),
                     tint = iconTint,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(18.dp),
+                    role = if (canSend) ThemeIconRole.NORMAL else ThemeIconRole.MUTED
                 )
             }
         }

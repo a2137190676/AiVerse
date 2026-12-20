@@ -41,6 +41,7 @@ definePlugin({
 | `definePlugin({ handlers })` | starts the NDJSON + binary IPC loop and routes `tool.invoke` / `hook.invoke` / `ui.invoke` / `backend.invoke` / `workflow.invoke` / `sessions.invoke` by `params.handler`; once per process |
 | `hostCall(method, params)` | calls a host method; params and return type inferred from `HostMethodMap` |
 | `emit(name, payload)` | pushes an event to the same plugin's open pages (`plugin.event`) |
+| `githubMirror()` / `githubUrl(url)` | Reads `AICODE_GITHUB_MIRROR` and applies the mirror to whitelisted GitHub URLs |
 | `log(message)` | writes to stderr, forwarded to the app log |
 | `permissions.request(options)` / `cancel(requestId)` | native permission card |
 | `sessionSource.setMessages(options)` / `pushEvent(options)` | session source pushes |

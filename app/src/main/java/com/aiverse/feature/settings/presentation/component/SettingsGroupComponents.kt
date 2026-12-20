@@ -54,6 +54,8 @@ import com.aiverse.core.theme.LocalIconColorful
 import com.aiverse.core.theme.LocalSurfaceGlassStyle
 import com.aiverse.core.theme.LocalUIDensityTokens
 import com.aiverse.core.theme.glassOr
+import com.aiverse.core.theme.ThemeIcon
+import com.aiverse.core.theme.ThemeIconRole
 import com.aiverse.core.theme.glassBorderOr
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.ChevronRight
@@ -286,6 +288,7 @@ internal fun settingsIconTint(icon: ImageVector): Color =
 @Composable
 internal fun SettingsRow(
     icon: ImageVector? = null,
+    iconKey: String? = null,
     title: String,
     onClick: (() -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
@@ -309,12 +312,23 @@ internal fun SettingsRow(
             leading()
             Spacer(Modifier.width(t.md))
         } else if (icon != null) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (LocalIconColorful.current) settingsIconTint(icon) else MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(t.iconSm)
-            )
+            val rowTint = if (LocalIconColorful.current) settingsIconTint(icon) else MaterialTheme.colorScheme.onSurface
+            if (iconKey != null) {
+                ThemeIcon(
+                    key = iconKey,
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = rowTint,
+                    modifier = Modifier.size(t.iconSm)
+                )
+            } else {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = rowTint,
+                    modifier = Modifier.size(t.iconSm)
+                )
+            }
             Spacer(Modifier.width(t.md))
         }
         Column(modifier = Modifier.weight(1f)) {
@@ -372,6 +386,7 @@ internal fun ModelSearchField(
     onQueryChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
+    iconKey: String? = null,
     trailing: (@Composable () -> Unit)? = null
 ) {
     val isLight = settingsLightMode()
@@ -389,12 +404,23 @@ internal fun ModelSearchField(
                 .padding(horizontal = t.md),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                FeatherIcons.Search,
-                contentDescription = null,
-                tint = MaterialTheme.semanticColors.subtleText,
-                modifier = Modifier.size(t.iconMd)
-            )
+            if (iconKey != null) {
+                ThemeIcon(
+                    key = iconKey,
+                    imageVector = FeatherIcons.Search,
+                    contentDescription = null,
+                    tint = MaterialTheme.semanticColors.subtleText,
+                    modifier = Modifier.size(t.iconMd),
+                    role = ThemeIconRole.MUTED
+                )
+            } else {
+                Icon(
+                    FeatherIcons.Search,
+                    contentDescription = null,
+                    tint = MaterialTheme.semanticColors.subtleText,
+                    modifier = Modifier.size(t.iconMd)
+                )
+            }
             Spacer(Modifier.width(t.sm))
             Box(modifier = Modifier.weight(1f)) {
                 if (query.isEmpty()) {

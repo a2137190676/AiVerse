@@ -36,7 +36,9 @@ data class PluginRecord(
     /** 依赖输入文件的 sha256；变化后需要重新准备。 */
     val dependenciesHash: String? = null,
     /** 每次安装独立生成，区分同版本、同清单甚至相同 ZIP 的重装。 */
-    val installRevision: String? = null
+    val installRevision: String? = null,
+    /** 依赖缓存指纹；为空表示未命中缓存。 */
+    val dependencyFingerprint: String? = null
 )
 
 @Serializable

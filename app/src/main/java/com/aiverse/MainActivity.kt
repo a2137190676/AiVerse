@@ -284,6 +284,7 @@ class MainActivity : ComponentActivity() {
     /** 插件配置页写入的外观覆盖值：与清单声明按字段合并后，覆盖值优先。 */
     @Inject
     lateinit var pluginStyleOverrides: com.aiverse.feature.plugins.data.PluginStyleOverrideStore
+    @Inject lateinit var pluginThemeRepository: com.aiverse.feature.plugins.data.PluginThemeRepository
 
     /** 环境安装是否成功：本地容器读 /.provisioned 标记（版本匹配才算完成）；远程模式用户自装，恒 true。 */
     private fun isContainerProvisioned(): Boolean =
@@ -414,6 +415,8 @@ class MainActivity : ComponentActivity() {
             val installedPlugins by pluginManager.plugins.collectAsStateWithLifecycle()
             // 配置页写入的运行时覆盖值：按字段压过同一插件的清单声明，清单声明再作为兜底。
             val styleOverrides by pluginStyleOverrides.tokens.collectAsStateWithLifecycle()
+            val selectedPluginTheme by pluginThemeRepository.selected.collectAsStateWithLifecycle(initialValue = null)
+            val pluginThemePack = selectedPluginTheme?.spec
             val pluginStyleTokens = remember(installedPlugins, styleOverrides) {
                 val merged = com.aiverse.feature.plugins.domain.PluginStyleTokensRef.mergeStyleTokens(
                     installedPlugins
@@ -504,7 +507,9 @@ class MainActivity : ComponentActivity() {
                 fieldCornerDp = effectiveFieldCorner,
                 bubbleCornerDp = effectiveBubbleCorner,
                 imageCornerDp = effectiveImageCorner,
-                pluginStyleTokens = pluginStyleTokens
+                pluginStyleTokens = pluginStyleTokens,
+                themePack = pluginThemePack,
+                themePackDir = selectedPluginTheme?.assetDir
             ) {
                 // 启动向导结束后的引导选择；由 LaunchGate 写入，下面 LaunchedEffect 消费。
                 var startOnboardingAfterWizard by remember { mutableStateOf<Boolean?>(null) }
@@ -537,7 +542,8 @@ class MainActivity : ComponentActivity() {
                                 pluginUpdateNotifier = this@MainActivity.pluginUpdateNotifier,
                                 fileTreeDisplayPrefs = fileTreeDisplayPrefs,
                                 pluginImportUrl = pendingPluginImportUrlState.value,
-                                pluginImportRequestVersion = pendingPluginImportVersion.intValue
+                                pluginImportRequestVersion = pendingPluginImportVersion.intValue,
+                                pluginThemeRepository = this@MainActivity.pluginThemeRepository
                             )
                             // 全局凭据弹窗：覆盖所有页面，命令行 git 缺凭据在任意页面都能弹。
                             com.aiverse.feature.credentials.presentation.component.GlobalCredentialDialogHost(
@@ -608,7 +614,8 @@ fun AppNavigation(
     pluginUpdateNotifier: com.aiverse.feature.plugins.domain.PluginUpdateNotifier,
     fileTreeDisplayPrefs: FileTreeDisplayPrefs,
     pluginImportUrl: String? = null,
-    pluginImportRequestVersion: Int = 0
+    pluginImportRequestVersion: Int = 0,
+    pluginThemeRepository: com.aiverse.feature.plugins.data.PluginThemeRepository? = null
 ) {
     val navController = rememberNavController()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -1277,6 +1284,10 @@ fun AppNavigation(
                             // 先声明即在下层，且 bgPath 为 null 时 ChatBackground 不绘制任何东西。
                             // 注意：navBody 在顶层 AppNavigation 内，只能用 settingsViewModel，拿不到 Activity 的 repository 成员。
                             val chatBgPath by settingsViewModel.backgroundImagePath.collectAsStateWithLifecycle()
+                            val selectedPluginThemeForBg by (pluginThemeRepository?.selected ?: kotlinx.coroutines.flow.flowOf(null)).collectAsStateWithLifecycle(initialValue = null)
+                            val pluginBgPath = selectedPluginThemeForBg?.let { theme ->
+                                theme.spec.background?.file?.let { java.io.File(theme.assetDir, it).takeIf(java.io.File::isFile)?.absolutePath }
+                            }
                             val chatBgMask by settingsViewModel.backgroundAlpha.collectAsStateWithLifecycle()
                             val chatBgMode by settingsViewModel.backgroundMode.collectAsStateWithLifecycle()
                             val chatBgPortraitHeight by settingsViewModel.backgroundPortraitHeight.collectAsStateWithLifecycle()
@@ -1287,7 +1298,7 @@ fun AppNavigation(
                                 AppThemeMode.LIGHT -> false
                             }
                             ChatBackground(
-                                backgroundPath = chatBgPath,
+                                backgroundPath = pluginBgPath ?: chatBgPath,
                                 mask = chatBgMask,
                                 mode = chatBgMode,
                                 portraitHeight = chatBgPortraitHeight,

@@ -108,6 +108,8 @@ internal fun PluginSettingsSection(
     val sshGranted by viewModel.sshGrantedPluginIds.collectAsStateWithLifecycle()
     val overlayGranted by viewModel.overlayGrantedPluginIds.collectAsStateWithLifecycle()
     val backupGranted by viewModel.backupGrantedPluginIds.collectAsStateWithLifecycle()
+    val chatDisplayGranted by viewModel.chatDisplayGrantedPluginIds.collectAsStateWithLifecycle()
+    val selectedPluginThemeKey by viewModel.selectedPluginThemeKey.collectAsStateWithLifecycle()
     val dependencyStates by viewModel.dependencyStates.collectAsStateWithLifecycle()
     val indexSources by viewModel.indexSources.collectAsStateWithLifecycle()
     val sourceError by viewModel.sourceError.collectAsStateWithLifecycle()
@@ -343,6 +345,11 @@ internal fun PluginSettingsSection(
                 onSetOverlayGranted = { viewModel.setOverlayGranted(selectedPlugin, it) },
                 backupGranted = selectedPlugin.id in backupGranted,
                 onSetBackupGranted = { viewModel.setBackupGranted(selectedPlugin, it) },
+                chatDisplayGranted = selectedPlugin.id in chatDisplayGranted,
+                onSetChatDisplayGranted = { viewModel.setChatDisplayGranted(selectedPlugin, it) },
+                selectedThemeKey = selectedPluginThemeKey,
+                onSelectPluginTheme = { viewModel.selectPluginTheme(it) },
+                onClearPluginTheme = { viewModel.clearPluginTheme() },
                 onInstallLanguageServers = { viewModel.installLanguageServers(selectedPlugin.id) }
             )
         }

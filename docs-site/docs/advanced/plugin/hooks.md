@@ -332,3 +332,5 @@ Transform Hook 不批准工具或绕过模式限制，改写参数后仍由宿�
 | `agent.permission.review` | `callId`, `toolName`, `arguments`, `appForeground` | `{ decision: "allow" \| "deny" \| "pass", reason? }` | 5 分钟 |
 
 只在宿主判定需要使用者确认（ASK）后、弹窗前运行；按插件顺序逐个询问，`allow` / `deny` 立即生效，`pass` 交给下一个，全部 `pass` 则回到 UI 确认。插件**不能审核自己提供的工具**。
+
+> `chat.message.display` 需在插件详情显式授权，默认关闭；同版本重装后授权失效。

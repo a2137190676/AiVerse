@@ -519,11 +519,18 @@ fun AIEditorTheme(
     imageCornerDp: Int = 12,
     /** 插件外观覆盖层：非空时覆盖同名字段（插件 > 用户设置 > 默认）；由 MainActivity 从插件域令牌映射而来。 */
     pluginStyleTokens: PluginStyleOverride? = null,
+    themePack: ThemePackSpec? = null,
+    themePackDir: File? = null,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
-    val themeColors = remember(darkTheme, preset, dynamicColor, context) {
-        if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    val themeColors = remember(darkTheme, preset, dynamicColor, context, themePack) {
+        val packedSeed = if (themePack != null) {
+            if (darkTheme) themePack.app?.dark?.toSeed() else themePack.app?.light?.toSeed()
+        } else null
+        if (packedSeed != null) {
+            deriveThemeColors(packedSeed, dark = darkTheme, glass = preset.id == "hyperos_glass")
+        } else if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val dynamicScheme =
                 if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
             deriveDynamicThemeColors(dynamicScheme, darkTheme)
@@ -531,6 +538,35 @@ fun AIEditorTheme(
             preset.dark
         } else {
             preset.light
+        }
+    }
+
+    val themeIcons = remember(themePack, themePackDir, darkTheme) {
+        val pack = themePack
+        if (pack == null) {
+            ThemeIconSet()
+        } else {
+            val entries = pack.icons.mapValues { (_, spec) ->
+                val hex = (if (darkTheme) spec.darkColor ?: spec.lightColor else spec.lightColor ?: spec.darkColor)
+                ThemeIconEntry(
+                    file = spec.file?.let { rel -> themePackDir?.let { File(it, rel) } },
+                    tint = hex?.let {
+                        runCatching { Color((0xFF000000L or it.removePrefix("#").toLong(16)).toInt()) }.getOrNull()
+                    }
+                )
+            }
+            val roleHex = if (darkTheme) pack.iconColors?.dark else pack.iconColors?.light
+            fun roleColor(hex: String?) = hex?.let {
+                runCatching { Color((0xFF000000L or it.removePrefix("#").toLong(16)).toInt()) }.getOrNull()
+            }
+            ThemeIconSet(
+                entries = entries,
+                colors = listOfNotNull(
+                    roleColor(roleHex?.normal)?.let { ThemeIconRole.NORMAL to it },
+                    roleColor(roleHex?.muted)?.let { ThemeIconRole.MUTED to it },
+                    roleColor(roleHex?.selected)?.let { ThemeIconRole.SELECTED to it }
+                ).toMap()
+            )
         }
     }
 
@@ -547,6 +583,8 @@ fun AIEditorTheme(
 
     CompositionLocalProvider(
         LocalAppSemanticColors provides themeColors.semanticColors,
+        LocalActiveThemePack provides themePack,
+        LocalThemeIcons provides themeIcons,
         LocalHyperOSStyle provides isHyperOS,
         LocalSurfaceGlassStyle provides isGlass,
         LocalIconColorful provides iconColorful,

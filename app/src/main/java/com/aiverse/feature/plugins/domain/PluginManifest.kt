@@ -299,6 +299,26 @@ data class PluginSessionSourceRef(
     val handlers: PluginSessionSourceHandlersRef
 )
 
+/** `contributes.sessions[].handlers` 声明上游新版外部会话源对应的 runtime handler。 */
+data class PluginExternalSessionHandlersRef(
+    val refresh: String? = null,
+    val readMessages: String,
+    val createSession: String? = null,
+    val deleteSession: String? = null,
+    val renameSession: String? = null,
+    val pinSession: String? = null,
+    val watchMessages: String? = null,
+    val readAttachment: String? = null
+)
+
+/** `contributes.sessions[]` 声明一个上游新版外部会话源（通过 `sessions.invoke` 调用）。 */
+data class PluginExternalSessionRef(
+    val id: String,
+    val title: LocalizedText,
+    val description: LocalizedText = LocalizedText.single(""),
+    val handlers: PluginExternalSessionHandlersRef
+)
+
 /**
  * `contributes.shizuku` 声明插件使用 Shizuku。使用者单独授权后，插件可在 Android 系统
  * 直接执行任意命令；声明只保留用途说明。
@@ -466,6 +486,8 @@ data class PluginManifest(
     val sessionSources: List<PluginSessionSourceRef> = emptyList(),
     val executionBackends: List<PluginExecutionBackendRef> = emptyList(),
     val workflows: List<PluginWorkflowRef> = emptyList(),
+    val sessions: List<PluginExternalSessionRef> = emptyList(),
+    val themes: List<PluginContributionRef> = emptyList(),
     val shizuku: PluginShizukuRef? = null,
     val ssh: PluginSshRef? = null,
     val overlay: PluginOverlayRef? = null,
@@ -483,7 +505,7 @@ data class PluginManifest(
     /** 清单声明的贡献总数。 */
     val contributionCount: Int
         get() = skills.size + agents.size + workspaceTools.size + uiEntries.size +
-            tools.size + hooks.size + mcp.size + sessionSources.size + executionBackends.size + workflows.size + (if (shizuku != null) 1 else 0) + (if (ssh != null) 1 else 0) +
+            tools.size + hooks.size + mcp.size + sessionSources.size + executionBackends.size + workflows.size + sessions.size + themes.size + (if (shizuku != null) 1 else 0) + (if (ssh != null) 1 else 0) +
             (if (overlay != null) 1 + overlay.surfaces.size else 0) + (if (backup != null) 1 else 0) +
             (if (modelAccess != null) 1 else 0) + (if (configPage != null) 1 else 0) +
             providers.size +

@@ -70,6 +70,7 @@ import com.aiverse.core.watch.asDirtySignal
 import com.aiverse.feature.agent.domain.subagent.SubAgentDigester
 import com.aiverse.feature.agent.domain.workflow.AgentWorkflow
 import com.aiverse.feature.plugins.runtime.PluginChatDisplayService
+import com.aiverse.feature.plugins.runtime.PluginObservationEvents
 import com.aiverse.feature.terminal.domain.TabFinishedEvent
 import com.aiverse.feature.terminal.domain.TerminalKeepaliveService
 import com.aiverse.feature.terminal.domain.TerminalSessionManager
@@ -230,6 +231,7 @@ import com.aiverse.feature.agent.presentation.component.BalanceCapsuleState
 import com.aiverse.feature.agent.presentation.component.PendingUploadAttachment
 import com.aiverse.feature.agent.presentation.component.dedupKey
 import com.aiverse.feature.agent.presentation.component.RewindOption
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.merge
 
@@ -285,6 +287,7 @@ class AIAgentViewModel @Inject constructor(
     private val containerOsDetector: ContainerOsDetector,
     private val generalSettingsRepository: GeneralSettingsRepository,
     private val pluginChatDisplayService: PluginChatDisplayService,
+    private val pluginObservationEvents: PluginObservationEvents,
     private val keepaliveSettings: KeepaliveSettingsRepository,
     private val liveNotificationSettings: LiveNotificationSettingsRepository,
     private val agentLiveNotificationManager: AgentLiveNotificationManager,
@@ -1698,6 +1701,17 @@ class AIAgentViewModel @Inject constructor(
                 }
             )
         }.onEach { state ->
+            state.sessionId?.let { sid ->
+                if (sid != lastObservedPluginSessionId) {
+                    lastObservedPluginSessionId = sid
+                    pluginObservationEvents.sessionSelected(sid)
+                }
+                val sig = "${state.messages.size}:${state.messages.lastOrNull()?.id}:${state.messages.lastOrNull()?.content?.length}"
+                if (sig != lastObservedMessagesSignature) {
+                    lastObservedMessagesSignature = sig
+                    pluginObservationEvents.messagesChanged(sid, state.messages.size)
+                }
+            }
             pluginChatDisplayService.setSession(state.sessionId)
             state.messages.forEach { message ->
                 if (message.role == MessageRole.ASSISTANT && message.content.isNotBlank()) {
@@ -2657,6 +2671,13 @@ class AIAgentViewModel @Inject constructor(
 
     // endregion
 
+    @Volatile
+    private var lastObservedPluginSessionId: String? = null
+    @Volatile
+    private var observedApprovalId: String? = null
+    @Volatile
+    private var lastObservedMessagesSignature: String = ""
+
     val currentSessionMode: StateFlow<AgentMode> = currentSessionState.map { it?.mode ?: AgentMode.BUILD }
         .stateIn(viewModelScope, SharingStarted.Eagerly, AgentMode.BUILD)
 
@@ -2958,14 +2979,24 @@ class AIAgentViewModel @Inject constructor(
                 // 立即确定并设置当前会话，确保首帧 UI 秒开、侧边栏立即出现新会话，彻底消除转圈卡顿。
                 // 「打开最近会话」有历史就直接进最近那个（按 updatedAt，不受置顶影响）；
                 // 「新开会话」复用还没发过消息的空会话（避免每次启动都堆一个空会话），其余情况新建。
+                val startupMode = generalSettingsRepository.startupSessionMode()
+                val emptyRecentSessionId = recent?.id?.takeIf {
+                    runningSaved == null && savedId == null &&
+                        startupMode == StartupSessionMode.NEW_SESSION && sessionUseCase.isSessionEmpty(it)
+                }
                 val targetId = when {
                     runningSaved != null -> runningSaved
                     recent == null -> createAndUpsertSession(path)
-                    generalSettingsRepository.startupSessionMode() == StartupSessionMode.RECENT_SESSION -> savedId ?: recent.id
+                    startupMode == StartupSessionMode.RECENT_SESSION -> savedId ?: recent.id
                     sessionUseCase.isSessionEmpty(recent.id) -> recent.id
                     else -> createAndUpsertSession(path)
                 }
                 updateSelectedSessionId(targetId)
+                // 显式固定了初始模式时，复用的空会话也要跟上，否则改完设置回到聊天页看到的仍是旧模式；
+                // 「记住上次选择」不动它：空会话自己的模式就是用户上次的选择。
+                if (targetId == emptyRecentSessionId) {
+                    syncExplicitDefaultMode(targetId)
+                }
 
                 // 异步回收多余的空会话（保留当前 targetId），在后台执行，不卡主线程与首帧渲染。
                 if (recent != null) {
@@ -3018,6 +3049,24 @@ class AIAgentViewModel @Inject constructor(
         // 插件会话列表首屏预热：插件清单同步后立即显示分组，会话数据由插件异步推送。
         viewModelScope.launch {
             pluginSessionSourceService.sessionGroups.collect { _pluginSessionGroups.value = it }
+        }
+        viewModelScope.launch {
+            currentSessionProviderModel.drop(1).collect { (providerId, model) ->
+                pluginObservationEvents.modelChanged(_currentSessionId.value, providerId, model)
+            }
+        }
+        viewModelScope.launch {
+            currentSessionMode.drop(1).collect { mode ->
+                pluginObservationEvents.modeChanged(_currentSessionId.value, mode.name)
+            }
+        }
+        viewModelScope.launch {
+            pendingToolPermission.map { it?.id }.distinctUntilChanged().collect { id ->
+                val prev = observedApprovalId
+                if (prev != null && prev != id) pluginObservationEvents.approvalChanged(prev, "resolved")
+                if (id != null) pluginObservationEvents.approvalChanged(id, "pending")
+                observedApprovalId = id
+            }
         }
         refreshPluginSessions()
     }
@@ -3656,6 +3705,8 @@ class AIAgentViewModel @Inject constructor(
             sessionUseCase.getEmptySessionOfWorkspace(ws)?.id
         }
         if (reusableId != null) {
+            // 显式固定了初始模式时，复用的空会话同步成该模式；「记住上次选择」不动它。
+            syncExplicitDefaultMode(reusableId)
             updateSelectedSessionId(reusableId)
             return@launch
         }
@@ -3675,6 +3726,8 @@ class AIAgentViewModel @Inject constructor(
         val sid = _currentSessionId.value ?: return
         viewModelScope.launch {
             sessionUseCase.updateMode(sid, mode.name)
+            // 只有用户在工具栏的主动切换才计入「上次选择」；AI 经 planMode 进出 PLAN 与 goal 强切 BUILD 都不算。
+            generalSettingsRepository.rememberUserMode(mode)
             // 工作期间切换：把新模式作为系统事件投递给运行中的 agent，本轮即时生效（见 StatefulAgentWorkflow）。
             // 连续切换时队列只保留最新一次，AI 只看到最终模式而非中间状态。
             // 空闲时无需投递——下一轮开轮会按新模式注入一次提醒。
@@ -4602,7 +4655,18 @@ class AIAgentViewModel @Inject constructor(
     private suspend fun createAndUpsertSession(workspacePath: String): String {
         val s = createSession(workspacePath)
         sessionUseCase.upsertSession(s)
+        pluginObservationEvents.sessionCreated(s.id)
         return s.id
+    }
+
+    /** 显式固定了新会话初始模式时，把复用的空会话同步成该模式；「记住上次选择」或无变化时不动。 */
+    private suspend fun syncExplicitDefaultMode(sessionId: String) {
+        val explicit = generalSettingsRepository.explicitSessionMode() ?: return
+        val session = sessionUseCase.getSessionById(sessionId) ?: return
+        val current = runCatching { AgentMode.valueOf(session.mode) }.getOrNull()
+        if (current != null && current != explicit) {
+            sessionUseCase.updateMode(sessionId, explicit.name)
+        }
     }
 
     /**
@@ -4616,8 +4680,8 @@ class AIAgentViewModel @Inject constructor(
     }
 
     /**
-     * 创建新会话并按「新会话默认模型」绑定 provider/model；未设置默认时回退全局 active provider。
-     * 所有新建会话的入口（冷启动、新建、删除兜底、ensureSession）都走这里。
+     * 创建新会话并按「新会话默认模型」绑定 provider/model、按「新会话默认模式」设定初始模式；
+     * 未设置默认模型时回退全局 active provider。所有新建会话的入口（冷启动、新建、删除兜底、ensureSession）都走这里。
      */
     private suspend fun createSession(workspacePath: String): ChatSessionEntity {
         val providerId = defaultModelSettingsRepository.getDefaultProviderId().takeIf { it.isNotBlank() }
@@ -4635,7 +4699,8 @@ class AIAgentViewModel @Inject constructor(
             providerId = providerId,
             model = model,
             reasoningEffort = effort,
-            roleId = roleId
+            roleId = roleId,
+            mode = generalSettingsRepository.newSessionMode()
         )
     }
 

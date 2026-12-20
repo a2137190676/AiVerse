@@ -241,8 +241,10 @@ class PluginManager internal constructor(
             val registry = loadRecords()
             val recovered = !registry.failed && recoverInterruptedInstall(registry.records)
             publish(registry.records.map { loadInstalled(it) })
+            val knownIds = registry.records.map { it.id }.toSet()
+            dependencyPreparer.cleanupCache(knownIds)
             // registry 或事务恢复失败时保留目录，避免把待恢复的备份当成孤儿。
-            if (recovered) sweepOrphans(registry.records.map { it.id }.toSet())
+            if (recovered) sweepOrphans(knownIds)
             loaded = true
             _isLoaded.value = true
         }
@@ -363,7 +365,20 @@ class PluginManager internal constructor(
     suspend fun prepareDependencies(pluginId: String): PluginDependencyResult = withContext(Dispatchers.IO) {
         val runtime = getPlugin(pluginId)?.content?.runtime
             ?: return@withContext PluginDependencyResult.Failed("插件未安装或未声明运行时")
-        dependencyPreparer.prepare(runtime)
+        val result = dependencyPreparer.prepare(runtime)
+        if (result is PluginDependencyResult.Ready) {
+            mutateRecords { current ->
+                current.map { plugin ->
+                    if (plugin.id != pluginId) plugin else plugin.copy(
+                        record = plugin.record.copy(
+                            dependenciesReady = true,
+                            dependenciesHash = result.hash.ifBlank { null }
+                        )
+                    )
+                }.also { next -> store.save(next.map { it.record }) }
+            }
+        }
+        result
     }
 
     /** 已安装插件的安装目录。 */
@@ -660,7 +675,7 @@ class PluginManager internal constructor(
         }
         if (manifest.id != record.id || manifest.version.toString() != record.version) return broken()
 
-        val content = when (val loaded = PluginContentLoader.load(dir, manifest)) {
+        val content = when (val loaded = PluginContentLoader.load(dir, manifest, record.installRevision)) {
             is ContentLoadResult.Failed -> null
             is ContentLoadResult.Ok -> loaded.content
         }

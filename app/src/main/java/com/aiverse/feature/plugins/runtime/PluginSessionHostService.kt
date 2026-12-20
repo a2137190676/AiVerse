@@ -3,9 +3,9 @@ package com.aiverse.feature.plugins.runtime
 import com.aiverse.feature.plugins.domain.PluginHostException
 import com.aiverse.feature.plugins.domain.PluginHostPaths
 import com.aiverse.feature.plugins.domain.PluginManager
-import com.aiverse.feature.plugins.domain.newmodel.PluginSessionSourceDefinition
 import com.aiverse.feature.plugins.domain.newmodel.pluginContributionName
 import com.aiverse.feature.plugins.domain.session.PluginSessionSummary
+import com.aiverse.feature.plugins.domain.LocalizedText
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -35,10 +35,10 @@ class PluginSessionHostService @Inject constructor(
 
     fun setSessions(pluginId: String, params: JsonObject): JsonElement {
         val (pluginName, source) = requireSource(pluginId, params)
-        val rawSessions = params["sessions"] as? JsonArray
+        val rawSessions = (params["sessions"] ?: params["items"]) as? JsonArray
             ?: throw PluginHostException("PARAM_INVALID", "sessions is required")
         val sourceKey = pluginContributionName(pluginId, source.localId)
-        val sourceTitle = source.title.resolve(Locale.getDefault().toLanguageTag())
+        val sourceTitle = source.title.resolve(Locale.getDefault().toLanguageTag()).ifBlank { source.localId }
         val sessions = rawSessions.mapNotNull { raw ->
             parseSession(raw as? JsonObject, pluginId, pluginName, source, sourceKey, sourceTitle)
         }.take(MAX_SESSIONS)
@@ -125,24 +125,41 @@ class PluginSessionHostService @Inject constructor(
         return ok()
     }
 
+    private data class ResolvedSource(
+        val localId: String,
+        val title: LocalizedText,
+        val pluginVersion: String
+    )
+
     private fun requireSource(
         pluginId: String,
         params: JsonObject
-    ): Pair<String, PluginSessionSourceDefinition> {
+    ): Pair<String, ResolvedSource> {
         pluginManager.ensureLoaded()
         val plugin = pluginManager.plugins.value.firstOrNull { it.id == pluginId && it.isActive }
             ?: throw PluginHostException("PLUGIN_INACTIVE", "plugin is not active: $pluginId")
-        val sourceId = PluginHostPaths.requireString(params, "sourceId").trim()
-        val source = plugin.content?.sessionSources.orEmpty().firstOrNull { it.localId == sourceId }
-            ?: throw PluginHostException("SESSION_SOURCE_NOT_FOUND", "session source not declared: $sourceId")
+        val rawSource = (params["sourceId"] ?: params["sourceKey"] as? JsonPrimitive)?.let {
+            (it as? JsonPrimitive)?.contentOrNull
+        }?.trim()?.takeIf { it.isNotEmpty() }
+            ?: throw PluginHostException("PARAM_MISSING", "missing parameter: sourceId")
+        val sourceId = rawSource.substringAfterLast(':')
+        val content = plugin.content ?: throw PluginHostException("SESSION_SOURCE_NOT_FOUND", "session source not declared: $sourceId")
+        val legacy = content.sessionSources.firstOrNull { it.localId == sourceId || it.key == rawSource }
+        val modern = content.sessions.firstOrNull { it.localId == sourceId || it.key == rawSource }
+        val source = when {
+            legacy != null -> ResolvedSource(legacy.localId, legacy.title, legacy.pluginVersion)
+            modern != null -> ResolvedSource(modern.localId, modern.title, modern.pluginVersion)
+            else -> throw PluginHostException("SESSION_SOURCE_NOT_FOUND", "session source not declared: $sourceId")
+        }
         val pluginName = runCatching {
             plugin.manifest?.name?.resolve(Locale.getDefault().toLanguageTag())
         }.getOrNull()?.takeIf { it.isNotBlank() } ?: plugin.id
+        val sourceTitle = source.title.resolve(Locale.getDefault().toLanguageTag()).ifBlank { source.localId }
         registry.ensureSource(
             pluginId = pluginId,
             pluginName = pluginName,
             sourceKey = pluginContributionName(pluginId, source.localId),
-            title = source.title.resolve(Locale.getDefault().toLanguageTag())
+            title = sourceTitle
         )
         return pluginName to source
     }
@@ -151,12 +168,15 @@ class PluginSessionHostService @Inject constructor(
         row: JsonObject?,
         pluginId: String,
         pluginName: String,
-        source: PluginSessionSourceDefinition,
+        source: ResolvedSource,
         sourceKey: String,
         sourceTitle: String
     ): PluginSessionSummary? {
         if (row == null) return null
-        val sessionId = row.string("sessionId")?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val prefix = "$sourceKey|"
+        val rawId = row.string("sessionId") ?: row.string("id")
+        val sessionId = rawId?.let { if (it.startsWith(prefix)) it.removePrefix(prefix) else it }
+            ?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val hostName = row.string("hostName").orEmpty()
         val workspaceTitle = row.string("workspaceTitle").orEmpty()
         val group = row.string("group").orEmpty().ifBlank {
@@ -185,7 +205,8 @@ class PluginSessionHostService @Inject constructor(
                 .mapNotNull { (it as? JsonPrimitive)?.contentOrNull },
             providerId = row.string("providerId"),
             model = row.string("model"),
-            executionMode = row.string("executionMode")
+            executionMode = row.string("executionMode"),
+            isPinned = row.bool("isPinned") == true || row.bool("pinned") == true
         )
     }
 

@@ -1,5 +1,6 @@
 package com.aiverse.feature.plugins.domain.session
 
+import com.aiverse.feature.plugins.domain.PluginExternalSessionHandlersRef
 import com.aiverse.feature.plugins.domain.PluginSessionSourceHandlersRef
 import com.aiverse.feature.plugins.domain.newmodel.PluginRuntime
 import kotlinx.serialization.json.JsonElement
@@ -12,8 +13,16 @@ data class PluginSessionSource(
     val pluginName: String,
     val title: String,
     val handlers: PluginSessionSourceHandlersRef,
-    val runtime: PluginRuntime
-)
+    val runtime: PluginRuntime,
+    /** 旧版 `sessionSources` 为 `legacy`（ui.invoke）；新版 `sessions` 为 `sessions`（sessions.invoke）。 */
+    val protocol: String = PROTOCOL_LEGACY,
+    val externalHandlers: PluginExternalSessionHandlersRef? = null
+) {
+    companion object {
+        const val PROTOCOL_LEGACY = "legacy"
+        const val PROTOCOL_SESSIONS = "sessions"
+    }
+}
 
 /** 外部会话列表的一行。sessionId 是插件返回的 opaque 值，App 只保存与回传。 */
 data class PluginSessionSummary(
@@ -36,7 +45,8 @@ data class PluginSessionSummary(
     val providerId: String? = null,
     val model: String? = null,
     /** 外部会话执行模式：宿主主导（默认，空）或远程提供商流式（"remote"）。 */
-    val executionMode: String? = null
+    val executionMode: String? = null,
+    val isPinned: Boolean = false
 )
 
 sealed interface PluginMessageBlock {

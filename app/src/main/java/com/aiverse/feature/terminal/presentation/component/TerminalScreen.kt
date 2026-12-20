@@ -82,6 +82,7 @@ import com.aiverse.feature.terminal.domain.RunState
 import com.aiverse.feature.terminal.domain.TerminalTab
 import com.aiverse.feature.terminal.domain.font.TerminalFontManager
 import com.aiverse.feature.terminal.domain.model.TerminalThemePreset
+import com.aiverse.core.theme.LocalActiveThemePack
 import com.aiverse.feature.terminal.presentation.TerminalViewModel
 import com.termux.terminal.TerminalColors
 import com.termux.terminal.TextStyle
@@ -152,14 +153,27 @@ fun TerminalScreen(
     val bgArgb = MaterialTheme.colorScheme.background.toArgb()
     val fgArgb = MaterialTheme.colorScheme.onBackground.toArgb()
     val primaryArgb = MaterialTheme.colorScheme.primary.toArgb()
-    val effectiveTheme = remember(terminalSettings.theme, isDark, bgArgb, fgArgb, primaryArgb) {
-        TerminalThemePreset.resolve(
-            preset = terminalSettings.theme,
-            isDark = isDark,
-            backgroundArgb = bgArgb,
-            foregroundArgb = fgArgb,
-            cursorArgb = primaryArgb
-        )
+    val pluginTerminalTheme = LocalActiveThemePack.current?.terminal
+    val effectiveTheme = remember(terminalSettings.theme, isDark, bgArgb, fgArgb, primaryArgb, pluginTerminalTheme) {
+        if (pluginTerminalTheme != null) {
+            fun argb(hex: String): Int = (0xFF000000L or hex.trim().removePrefix("#").toLong(16)).toInt()
+            TerminalThemePreset(
+                id = "plugin_theme",
+                nameRes = 0,
+                background = argb(pluginTerminalTheme.background),
+                foreground = argb(pluginTerminalTheme.foreground),
+                cursor = argb(pluginTerminalTheme.cursor),
+                ansiColors = pluginTerminalTheme.ansi.map(::argb).toIntArray()
+            )
+        } else {
+            TerminalThemePreset.resolve(
+                preset = terminalSettings.theme,
+                isDark = isDark,
+                backgroundArgb = bgArgb,
+                foregroundArgb = fgArgb,
+                cursorArgb = primaryArgb
+            )
+        }
     }
 
     Scaffold(
