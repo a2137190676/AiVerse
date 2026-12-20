@@ -1,5 +1,6 @@
 package com.aiverse.feature.plugins.presentation
 
+import com.aiverse.feature.plugins.runtime.PluginDependencyUiState
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.background

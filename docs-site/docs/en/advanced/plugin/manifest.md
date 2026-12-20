@@ -147,7 +147,7 @@ Every `id` inside an array is a local ID: regex `^[A-Za-z][A-Za-z0-9_-]{0,63}$`,
 
 ### External session sources
 
-Two contributions coexist: legacy `sessionSources` (up to 64 items, `tool.invoke`, requires `handlers.listSessions` and `handlers.readSession`) and new `sessions` (up to 32 items, `sessions.invoke`). Each `sessions` item allows only `id`, `title` (required localized text ≤ 80), `description?` (≤ 600), and required `handlers` with `readMessages` required plus optional `refresh`, `watchMessages`, `readAttachment`, `createSession`, `deleteSession`, `renameSession`, `pinSession`. Both require `runtime`; `sessions` uses `^1.1.0`. Currently only `refresh` and `readMessages` (plus notification-only `watchMessages`) are wired; the other new handlers are parsed but not called yet. Full protocol, response shapes, limits and push APIs: [External Session Source Protocol](/en/advanced/plugin/session).
+Two contributions coexist: legacy `sessionSources` (up to 64 items, `tool.invoke`, requires `handlers.listSessions` and `handlers.readSession`) and new `sessions` (up to 32 items, `sessions.invoke`). Each `sessions` item allows only `id`, `title` (required localized text ≤ 80), `description?` (≤ 600), and required `handlers` with `readMessages` required plus optional `refresh`, `watchMessages`, `readAttachment`, `createSession`, `deleteSession`, `renameSession`, `pinSession`. Both require `runtime`; `sessions` uses `^1.1.0`. `refresh`, `readMessages`, `readAttachment`, `createSession`, `deleteSession`, `renameSession`, and `pinSession` are wired; `watchMessages` remains notification-only. Full protocol, response shapes, limits and push APIs: [External Session Source Protocol](/en/advanced/plugin/session).
 
 ### Theme packs
 

@@ -43,6 +43,8 @@ import com.aiverse.feature.plugins.domain.PluginErrorCode
 import com.aiverse.feature.plugins.domain.PluginInstallOrigin
 import com.aiverse.feature.plugins.domain.PluginInstallResult
 import com.aiverse.feature.plugins.domain.PluginManager
+import com.aiverse.feature.plugins.runtime.PluginDependencyCoordinator
+import com.aiverse.feature.plugins.runtime.PluginDependencyUiState
 import com.aiverse.feature.plugins.domain.PluginPreview
 import com.aiverse.feature.plugins.domain.PluginPreviewResult
 import com.aiverse.feature.plugins.domain.BuiltinCapability
@@ -51,7 +53,6 @@ import com.aiverse.feature.plugins.domain.newmodel.PluginPage
 import com.aiverse.feature.plugins.domain.newmodel.PluginUiEntry
 import com.aiverse.feature.plugins.overlay.PluginOverlayManager
 import com.aiverse.feature.plugins.overlay.AppForegroundMonitor
-import com.aiverse.feature.plugins.runtime.PluginDependencyResult
 import com.aiverse.feature.plugins.runtime.PluginChatService
 import com.aiverse.feature.plugins.runtime.PluginHttpService
 import com.aiverse.feature.plugins.runtime.PluginIntrospectionService
@@ -148,13 +149,6 @@ sealed interface PluginImportState {
     ) : PluginImportState
 }
 
-/** 依赖准备的界面状态；按插件 ID 隔离。 */
-data class PluginDependencyUiState(
-    val running: Boolean = false,
-    val ready: Boolean? = null,
-    val message: String? = null
-)
-
 /** 开发者目录里的一个插件项目；安装/重载按目录重新打包。 */
 data class PluginDevProject(
     val dirName: String,
@@ -215,6 +209,7 @@ class PluginsViewModel @Inject constructor(
     private val commandEngine: CommandEngine,
     private val eventBus: PluginEventBus,
     private val pluginRuntimeManager: PluginRuntimeManager,
+    private val dependencyCoordinator: PluginDependencyCoordinator,
     private val pluginHookDispatcher: PluginHookDispatcher,
     private val pluginTerminalRunner: PluginTerminalRunner,
     private val pluginProviderRegistrar: PluginProviderRegistrar,
@@ -418,7 +413,6 @@ class PluginsViewModel @Inject constructor(
     private val _exportResult = MutableSharedFlow<Result<File>>(extraBufferCapacity = 1)
     val exportResult: SharedFlow<Result<File>> = _exportResult.asSharedFlow()
 
-    private val _dependencyStates = MutableStateFlow<Map<String, PluginDependencyUiState>>(emptyMap())
     /** 当前选中的插件主题包 key；无选中时为 null。 */
     val selectedPluginThemeKey: StateFlow<String?> = pluginThemeRepository.selected
         .map { it?.key }
@@ -432,7 +426,7 @@ class PluginsViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) { pluginThemeRepository.clear() }
     }
 
-    val dependencyStates: StateFlow<Map<String, PluginDependencyUiState>> = _dependencyStates.asStateFlow()
+    val dependencyStates: StateFlow<Map<String, PluginDependencyUiState>> = dependencyCoordinator.states
 
     private val _devMode = MutableStateFlow(false)
     val devMode: StateFlow<Boolean> = _devMode.asStateFlow()
@@ -1140,27 +1134,8 @@ class PluginsViewModel @Inject constructor(
         File(manager.devDir, dirName).walkTopDown().filter { it.isFile }
             .maxOfOrNull { it.lastModified() } ?: 0L
 
-    /** 准备依赖：在本地容器、插件安装目录执行；同一插件不并发启动两次。 */
-    fun prepareDependencies(id: String) {
-        if (_dependencyStates.value[id]?.running == true) return
-        _dependencyStates.update { it + (id to PluginDependencyUiState(running = true)) }
-        viewModelScope.launch(Dispatchers.IO) {
-            // TODO(P2): manager.prepareDependencies 待 AiVerse PluginManager 落地；
-            // 依赖准备目前由 com.aiverse.feature.plugins.runtime.PluginDependencyPreparer 独立提供。
-            val state = when (val result = manager.prepareDependencies(id)) {
-                is PluginDependencyResult.Ready -> PluginDependencyUiState(ready = true)
-                is PluginDependencyResult.MissingRuntime ->
-                    PluginDependencyUiState(ready = false, message = result.message)
-                is PluginDependencyResult.Failed -> PluginDependencyUiState(
-                    ready = false,
-                    message = if (result.code == "STATE_NOT_SAVED") {
-                        context.getString(R.string.plugins_dependencies_state_not_saved)
-                    } else result.message
-                )
-            }
-            _dependencyStates.update { it + (id to state) }
-        }
-    }
+    /** 准备依赖：交给应用级协调器，离开页面后继续执行。 */
+    fun prepareDependencies(id: String) = dependencyCoordinator.start(id)
 
     /** 插件专属数据目录；槽位入口与桥必须使用同一落点。 */
     fun dataDirFor(pluginId: String): File = manager.dataDirFor(pluginId)

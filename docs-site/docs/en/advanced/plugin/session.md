@@ -58,10 +58,13 @@ JSON-RPC `method: "sessions.invoke"` with `params: { handler, args }`; SDK `defi
 | `refresh` | When the host refreshes the session list (20 s timeout) | `{sourceId, sourceKey}` | If it returns `{sessions:[...]}` and non-empty, replaces that source's session list. Omitting `refresh` is allowed; the plugin may push updates proactively |
 | `readMessages` | Opening / paging conversation history (60 s timeout) | `{sourceId, sourceKey, sessionId, cursor?, maxMessages}`; `maxMessages` clamped 1–100 | `{messages | items: [...], sessionId?, title?, status?, hasMore?, nextCursor?}` |
 | `watchMessages` | Once when starting to follow a session (60 s timeout) | `{sourceId, sourceKey, sessionId}` | Host currently **ignores the return value**; the call is only a notification. Push incremental updates via `host.sessions.*` or refresh with `readMessages`. `ExternalSessionWatchEvent` / `afterCursor` in SDK types are not wired into the host yet |
-| `readAttachment` | Not called by the current host | `{sourceId, sourceKey, sessionId, messageId, attachmentId, offset?, maxBytes?}` (SDK type contract) | Not wired |
-| `createSession` / `deleteSession` / `renameSession` / `pinSession` | Not called by the current host (only parsed/allowed in the manifest) | — | Not wired |
+| `readAttachment` | Reads an attachment block from loaded messages | `{sourceId, sourceKey, sessionId, messageId, attachmentId, offset?, maxBytes?}` | `{data, offset, size, eof, mimeType}` (`data` is Base64; chunk default/max 256 KiB) |
+| `createSession` | Creates an external session | `{sourceId, sourceKey, title?}` | Returns `{session}` or a session object; sidebar updates |
+| `deleteSession` | Deletes an external session | `{sourceId, sourceKey, sessionId}` | Returns `{ok?}`/`{deleted?}`; sidebar removes it |
+| `renameSession` | Renames an external session | `{sourceId, sourceKey, sessionId, title}` | Returns `{session?}`; sidebar updates title |
+| `pinSession` | Pins/unpins an external session | `{sourceId, sourceKey, sessionId, pinned}` | Returns `{session?}`; sidebar updates pin state |
 
-> In short, the new path actually connected today is `refresh` + `readMessages` (plus the notification call to `watchMessages`). Create/delete/rename/pin/readAttachment have only manifest and type support; runtime calls are coming later. Sending messages in new `sessions` opens with `PLUGIN_SESSION_SEND_UNSUPPORTED`; only legacy `sessionSources` supports `sendMessage` / `interruptSession`.
+> The new `sessions` path now supports listing, history, attachment reads, and session management; `watchMessages` remains a notification call whose return value is ignored. Sending in new `sessions` opens with `PLUGIN_SESSION_SEND_UNSUPPORTED`; only legacy `sessionSources` supports `sendMessage` / `interruptSession`.
 
 ### Session summary and page format
 

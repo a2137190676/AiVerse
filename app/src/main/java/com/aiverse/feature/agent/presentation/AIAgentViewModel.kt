@@ -3259,6 +3259,49 @@ class AIAgentViewModel @Inject constructor(
         }
     }
 
+    /** 重命名插件会话；插件返回新标题后同步侧栏。 */
+    fun renamePluginSession(session: PluginSessionSummary, title: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                pluginSessionSourceService.renameSession(session.sourceKey, session.sessionId, title.trim())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                FileLogger.w(TAG, "重命名插件会话失败: ${session.id}", e)
+            }
+        }
+    }
+
+    /** 置顶/取消置顶插件会话。 */
+    fun togglePinPluginSession(session: PluginSessionSummary) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                pluginSessionSourceService.pinSession(session.sourceKey, session.sessionId, !session.isPinned)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                FileLogger.w(TAG, "置顶插件会话失败: ${session.id}", e)
+            }
+        }
+    }
+
+    /** 删除插件会话；若正在查看它，先退出到进入前的本地会话。 */
+    fun deletePluginSession(session: PluginSessionSummary) {
+        val wasActive = _activePluginSession.value?.id == session.id
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val ok = pluginSessionSourceService.deleteSession(session.sourceKey, session.sessionId)
+                if (ok && wasActive) {
+                    withContext(Dispatchers.Main) { closePluginSession() }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                FileLogger.w(TAG, "删除插件会话失败: ${session.id}", e)
+            }
+        }
+    }
+
     /** 打开一个插件会话：切到外部 id、拉首页快照；remote+running 时启动远端「仅订阅」跟随。 */
     fun openPluginSession(session: PluginSessionSummary) {
         // 插件之间互切时保留最初进入插件前的本地会话，close 后仍能回到原处。

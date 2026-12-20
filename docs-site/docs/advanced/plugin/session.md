@@ -60,10 +60,13 @@ description: "contributes.sessions 新版外部会话源与旧版 sessionSources
 | `refresh` | 宿主刷新会话列表时（20 秒超时） | `{sourceId, sourceKey}` | 若返回 `{sessions:[...]}` 且非空，宿主直接替换该来源的会话列表；没声明 `refresh` 不算错误，可由插件主动推送 |
 | `readMessages` | 打开/翻页读取会话历史（60 秒超时） | `{sourceId, sourceKey, sessionId, cursor?, maxMessages}`，`maxMessages` 钳制 1–100 | `{messages | items: [...], sessionId?, title?, status?, hasMore?, nextCursor?}` |
 | `watchMessages` | 开始跟随某会话时调用一次（60 秒超时） | `{sourceId, sourceKey, sessionId}` | 当前宿主**忽略返回值**，调用结果仅作为通知；增量更新请通过 `host.sessions.*` 推送或让前端继续 `readMessages` 刷新。SDK 类型里的 `ExternalSessionWatchEvent` / `afterCursor` 目前未接入宿主 |
-| `readAttachment` | 当前宿主尚未调用 | `{sourceId, sourceKey, sessionId, messageId, attachmentId, offset?, maxBytes?}`（SDK 类型约定） | 未接入 |
-| `createSession` / `deleteSession` / `renameSession` / `pinSession` | 当前宿主尚未调用（仅解析并允许声明） | — | 未接入 |
+| `readAttachment` | 读取已加载消息中的附件块 | `{sourceId, sourceKey, sessionId, messageId, attachmentId, offset?, maxBytes?}` | `{data, offset, size, eof, mimeType}`（`data` 为 Base64，单块默认且最大 256 KiB） |
+| `createSession` | 新建外部会话 | `{sourceId, sourceKey, title?}` | 返回 `{session}` 或会话对象，宿主同步侧栏 |
+| `deleteSession` | 删除外部会话 | `{sourceId, sourceKey, sessionId}` | 返回 `{ok?}`/`{deleted?}`，宿主移除侧栏项 |
+| `renameSession` | 重命名外部会话 | `{sourceId, sourceKey, sessionId, title}` | 返回 `{session?}`，宿主更新标题 |
+| `pinSession` | 置顶/取消置顶 | `{sourceId, sourceKey, sessionId, pinned}` | 返回 `{session?}`，宿主更新置顶状态 |
 
-> 也就是说：本轮真正接通的新版路径是 `refresh` + `readMessages`（以及 `watchMessages` 的通知调用）；创建/删除/改名/置顶/附件读取目前只完成了清单与类型，运行时调用还在后续版本。旧版 `sessionSources` 的 `sendMessage` / `interruptSession` 仍只走旧协议，新版 `sessions` 打开发送会报 `PLUGIN_SESSION_SEND_UNSUPPORTED`。
+> 新版 `sessions` 的列表、历史、附件读取与会话管理均已接通；`watchMessages` 仍作为通知调用并忽略返回值。旧版 `sessionSources` 的 `sendMessage` / `interruptSession` 仍只走旧协议，新版 `sessions` 打开发送会报 `PLUGIN_SESSION_SEND_UNSUPPORTED`。
 
 ### 会话摘要与会话页格式
 
