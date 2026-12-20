@@ -47,6 +47,7 @@ enum class SubAgentEventType {
  * @property type 事件类型。
  * @property detail 附加说明：SPAWNED 为任务指令；COMPLETED/FAILED 为子代理最终输出/错误信息；
  *   MESSAGE_FROM_PARENT / MESSAGE_FROM_SUB 为消息正文。
+ * @property errorCode FAILED 时工作流给出的原生错误码（如 input_budget_exceeded、refusal），没有则为 null。
  */
 data class SubAgentEvent(
     val subSessionId: String,
@@ -56,7 +57,9 @@ data class SubAgentEvent(
     /** peer 消息的目标子代理会话 id（仅 [SubAgentEventType.MESSAGE_FROM_PEER] 用）。 */
     val targetSubSessionId: String = "",
     /** 消息序号（全局自增，调度器只认 id+seq，不解析文字名字）。 */
-    val seq: Long = 0
+    val seq: Long = 0,
+    /** FAILED 时工作流给出的原生错误码，透传到父代理通知的 error_code。 */
+    val errorCode: String? = null
 )
 
 /**
