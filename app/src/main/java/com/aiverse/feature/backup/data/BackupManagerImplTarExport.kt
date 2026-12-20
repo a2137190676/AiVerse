@@ -371,7 +371,7 @@ import javax.inject.Singleton
             .distinctBy { it.canonicalPath }
             .forEach { file ->
                 val rel = file.relativeTo(scriptsRoot).invariantSeparatorsPath
-                writeTarFileEntry(tar, "$BackupManagerImpl.PROVIDER_SCRIPT_PREFIX$rel", file)
+                writeTarFileEntry(tar, "${BackupManagerImpl.PROVIDER_SCRIPT_PREFIX}$rel", file)
             }
     }
 
@@ -462,7 +462,7 @@ import javax.inject.Singleton
             walkDirectory(pluginData) { file, relParts ->
                 writeTarEntry(
                     tar,
-                    "$BackupManagerImpl.SETTINGS_PLUGIN_DATA_PREFIX${relParts.joinToString("/")}",
+                    "${BackupManagerImpl.SETTINGS_PLUGIN_DATA_PREFIX}${relParts.joinToString("/")}",
                     file.readBytes()
                 )
             }

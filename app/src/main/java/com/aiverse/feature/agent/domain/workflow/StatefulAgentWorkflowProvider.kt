@@ -351,7 +351,7 @@ import com.aiverse.feature.agent.domain.provider.applySubscriptionConfig
                     val bytes = Base64.decode(image.base64Data, Base64.DEFAULT)
                     if (bytes.isEmpty() || bytes.size > StatefulAgentWorkflow.MAX_GENERATED_IMAGE_BYTES) return@runCatching
                     val unique = "${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(8)}"
-                    val targetPath = "$StatefulAgentWorkflow.GENERATED_IMAGE_DIR/gen_$unique.${extForMime(image.mimeType)}"
+                    val targetPath = "${StatefulAgentWorkflow.GENERATED_IMAGE_DIR}/gen_$unique.${extForMime(image.mimeType)}"
                     fileAccess.writeBytes(targetPath, bytes, overwrite = false)
                     val displayPath = fileAccess.toDisplayPath(targetPath)
                     val localFile = fileAccess.copyToLocal(targetPath)

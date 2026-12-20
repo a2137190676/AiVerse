@@ -579,7 +579,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
                 if (top.length) out.children = top;
                 if (budgetHit) out.budgetExceeded = true;
                 return JSON.stringify(out);
-            })($maxDepth, $BrowserManager.MAX_BACKBONE_NODES)
+            })($maxDepth, ${BrowserManager.MAX_BACKBONE_NODES})
         """.trimIndent()
         val result = tab.webView.evaluateJavascriptSync(js)
         unescapeJsString(result)
@@ -747,7 +747,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
             val image = screenshot(tabId) ?: return@withContext null
             val resolvedTabId = tabId ?: activeTabId
             val timestamp = System.currentTimeMillis()
-            val savePath = "$BrowserManager.SCREENSHOT_DIR/screenshot_${timestamp}_$resolvedTabId.jpg"
+            val savePath = "${BrowserManager.SCREENSHOT_DIR}/screenshot_${timestamp}_$resolvedTabId.jpg"
             try {
                 val bytes = Base64.decode(image.base64Data, Base64.DEFAULT)
                 fileAccess.writeBytes(savePath, bytes, overwrite = true)

@@ -530,7 +530,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
                     return (0.299 * r + 0.587 * g + 0.114 * b) < 128;
                 }
 
-                var id = '$BrowserManager.NIGHT_STYLE_ID';
+                var id = '${BrowserManager.NIGHT_STYLE_ID}';
                 var styleEl = document.getElementById(id);
 
                 if (isDark(bg)) {
@@ -549,7 +549,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
         } else {
             """
             (function(){
-                var id = '$BrowserManager.NIGHT_STYLE_ID';
+                var id = '${BrowserManager.NIGHT_STYLE_ID}';
                 var el = document.getElementById(id);
                 if (el && el.parentNode) el.parentNode.removeChild(el);
                 try {
@@ -691,7 +691,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 
     internal suspend fun BrowserManager.newTab(url: String? = null): String = withContext(Dispatchers.Main) {
         if (tabs.size >= BrowserManager.MAX_TABS) {
-            throw IllegalStateException("已达到最大标签页数量限制 ($BrowserManager.MAX_TABS)")
+            throw IllegalStateException("已达到最大标签页数量限制 (${BrowserManager.MAX_TABS})")
         }
         val id = "tab-${tabSeq++}"
         val tab = createTabInternal(id, url)
