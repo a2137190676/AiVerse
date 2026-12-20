@@ -58,13 +58,15 @@ JSON-RPC `method: "sessions.invoke"` with `params: { handler, args }`; SDK `defi
 | `refresh` | When the host refreshes the session list (20 s timeout) | `{sourceId, sourceKey}` | If it returns `{sessions:[...]}` and non-empty, replaces that source's session list. Omitting `refresh` is allowed; the plugin may push updates proactively |
 | `readMessages` | Opening / paging conversation history (60 s timeout) | `{sourceId, sourceKey, sessionId, cursor?, maxMessages}`; `maxMessages` clamped 1–100 | `{messages | items: [...], sessionId?, title?, status?, hasMore?, nextCursor?}` |
 | `watchMessages` | Once when starting to follow a session (60 s timeout) | `{sourceId, sourceKey, sessionId}` | Host currently **ignores the return value**; the call is only a notification. Push incremental updates via `host.sessions.*` or refresh with `readMessages`. `ExternalSessionWatchEvent` / `afterCursor` in SDK types are not wired into the host yet |
-| `readAttachment` | Reads an attachment block from loaded messages | `{sourceId, sourceKey, sessionId, messageId, attachmentId, offset?, maxBytes?}` | `{data, offset, size, eof, mimeType}` (`data` is Base64; chunk default/max 256 KiB) |
+| `readAttachment` | Reads an attachment block from loaded messages (the block needs a stable `id`) | `{sourceId, sourceKey, sessionId, messageId, attachmentId, offset?, maxBytes?}` | `{data, offset, size, eof, mimeType}` (`data` is Base64; chunk default/max 256 KiB, attachment max 32 MiB) |
 | `createSession` | Creates an external session | `{sourceId, sourceKey, title?}` | Returns `{session}` or a session object; sidebar updates |
 | `deleteSession` | Deletes an external session | `{sourceId, sourceKey, sessionId}` | Returns `{ok?}`/`{deleted?}`; sidebar removes it |
 | `renameSession` | Renames an external session | `{sourceId, sourceKey, sessionId, title}` | Returns `{session?}`; sidebar updates title |
 | `pinSession` | Pins/unpins an external session | `{sourceId, sourceKey, sessionId, pinned}` | Returns `{session?}`; sidebar updates pin state |
 
 > The new `sessions` path now supports listing, history, attachment reads, and session management; `watchMessages` remains a notification call whose return value is ignored. Sending in new `sessions` opens with `PLUGIN_SESSION_SEND_UNSUPPORTED`; only legacy `sessionSources` supports `sendMessage` / `interruptSession`.
+>
+> `readAttachment` only accepts attachment blocks from already-loaded messages in the current source and session. Each attachment block must provide a stable `id` (≤ 256 chars) and may declare total bytes in `size`; otherwise the host accumulates chunks and rejects attachments over 32 MiB. The host never accepts plugin-supplied `path` / `url` and never reuses caches across sessions. The chat UI maps external historical attachments to real attachment cards; clicking reads chunks of 256 KiB and verifies session identity, invalidating caches after a session switch, source removal, or plugin version change. When `readAttachment` is absent, the attachment lacks an `id`, or the source cannot read attachments, it stays as the text fallback `[Attachment: file name]`.
 
 ### Session summary and page format
 
@@ -86,7 +88,7 @@ Each `sessions` entry in a `refresh` response may provide:
 
 - `messages` (or `items`): each item needs at least `id` and `role` (default `assistant`), optional `createdAt?`, `status?` (default `done`), `blocks?`.
 - Without `blocks`, flat fields are converted into blocks: `reasoning?`, `content` / `text`, `toolCalls?: [{id|callId, name, status, arguments|args, result|output}]`, `toolResult?`.
-- Block types: `text`; `reasoning` / `thinking`; `tool` / `tool_call`; `attachment` / `file` / `image` (`kind?`, `name?`/`fileName?`, `mimeType?`, `path?`/`url?`); `notice` / `system` / `info`; unknown types carrying `text` become text blocks.
+- Block types: `text`; `reasoning` / `thinking`; `tool` / `tool_call`; `attachment` / `file` / `image` (`kind?`, `name?`/`fileName?`, `mimeType?`, `path?`/`url?`, `id?`, `size?`); `notice` / `system` / `info`; unknown types carrying `text` become text blocks. `id` is the stable attachment ID and `size` is optional total bytes; reading an attachment must use `id`, never `path` / `url`.
 - Response returns `sessionId`, `title` (also `session.title`), `status` (also `session.status`), `hasMore`, `nextCursor`.
 
 ### Pushing UI state: `host.sessionSource.*` / `host.sessions.*`
@@ -131,7 +133,7 @@ SDK `index.ts` exports a typed `sessions` helper: `sessions.upsert(sourceId, ses
   - `sendMessage`: `{sessionId, message, operationId, attachments?}`; text ≤ 32,000 chars, up to 8 attachments; returns acceptance; the plugin fetches/pushes content afterwards.
   - `interruptSession`: `{sessionId}`.
 - Legacy live-follow calls `sessionSource.follow` (`{sessionId}`) and `sessionSource.unfollow` on leave; they are not declared in the manifest.
-- `createSession` is parsed but `PluginSessionSourceService` does not invoke it currently.
+- `createSession`: called with `{title?}`; returns `{session}` or a session object and updates the sidebar group (shared implementation with the new `sessions` path).
 - Push APIs are shared with the new protocol above.
 
 ## Timeouts and errors

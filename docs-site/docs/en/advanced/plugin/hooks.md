@@ -30,14 +30,16 @@ Dispatched asynchronously; the return value is only used for logging and never a
 | `backup.import.finished` | after a successful restore (requires `backup`, granted, and a non-empty section for this plugin) | `dir` (`data://` path of the staging directory), `files` (count), `stats` |
 | `app.foreground.changed` | app foreground/background state changed | `isForeground` |
 | `workspace.changed` | active workspace changed | `previousWorkspaceKey`, `workspaceKey`, `backendId` |
-| `chat.session.created` | a chat session was created | `sessionId` |
+| `chat.session.created` | a chat session was created | `sessionId`, `source` (`user` / `plugin`) |
 | `chat.session.selected` | the active chat session changed | `sessionId` |
-| `chat.model.changed` | the active model changed | `sessionId`, `providerId`, `model` |
-| `chat.mode.changed` | the active chat mode changed | `sessionId`, `mode` |
-| `chat.messages.changed` | the session message list changed | `sessionId`, `messageCount` |
-| `chat.approval.changed` | an approval state changed | `callId`, `status` |
+| `chat.model.changed` | the active model changed | `sessionId`, `providerId`, `model`, `previousProviderId`, `previousModel` |
+| `chat.mode.changed` | the active chat mode changed | `sessionId`, `mode`, `previousMode`, `source` (`user` / `agent` / `goal`) |
+| `chat.messages.changed` | the session message list changed (batched for 80ms) | `sessionId` |
+| `chat.approval.changed` | an approval state changed | `sessionId`, `requestId`, `kind` (`tool` / `question` / `plan`), `status` (`pending` / `resolved` / `cancelled`) |
 
 At most 8 hook RPCs run concurrently; a hook that fails 3 times in a row is circuit-broken for 60 seconds.
+
+`chat.*` observation events are dispatched only for sessions in the current workspace: events for another workspace, or from a background run bound to another workspace, are dropped instead of leaking into the foreground project. Consecutive `chat.messages.changed` notifications for the same session are coalesced within 80ms. Plugin pages can receive the same observation events through `aicode.events.on`, but only while visible and in the matching workspace (see [page bridge events](/en/advanced/plugin/page#events)).
 
 ### transform (4, must declare `mode: "transform"` explicitly)
 
@@ -54,7 +56,7 @@ The host waits at the interception point; multiple hooks run sequentially and ea
 - `agent.http.before` fires on every actual send (retries and key switches may repeat it); keep it idempotent. Sensitive headers appear only as the placeholder <code v-pre>{{Token}}</code>; the host restores the real value only if the plugin returns the placeholder untouched and the URL still targets the original origin. Returned `url` ≤ 4096, `headers` ≤ 64 entries with values ≤ 8192, `body` ≤ 4 MiB.
 - The returned JSON as a whole is ≤ 256 KiB and only whitelisted fields are accepted.
 
-> Payloads above follow the host's actual dispatch (`PluginObservationEvents.kt` / `PluginHookDispatcher.kt`). The SDK `types/host.d.ts` `PluginObservationPayloads` currently declares extra fields that the host does not send, such as `source`, `previousProviderId`, `previousModel`, `previousMode`, `requestId`, and `kind`; obtain those from other host APIs if needed.
+> Payloads above follow the host's actual dispatch (`PluginObservationEvents.kt` / `PluginHookDispatcher.kt`) and match the SDK `types/host.d.ts` `PluginObservationPayloads`.
 
 ### `chat.message.display` authorization and protocol
 

@@ -134,7 +134,13 @@ main {
 
 ### 事件
 
-进程用 SDK `emit(name, payload)`（即 `plugin.event` 通知）推送的事件，宿主转发给同插件已打开的页面：`aicode.events.on(handler)` 收到 `{ name, payload }`；宿主也会推送运行状态（`chat.run.started` / `chat.run.finished`）与页面生命周期（`ui.lifecycle`）事件。返回取消订阅函数。
+进程用 SDK `emit(name, payload)`（即 `plugin.event` 通知）推送的事件，宿主转发给同插件已打开的页面：`aicode.events.on(handler)` 收到 `{ name, payload }`。宿主还会推送：
+
+- 运行状态：`chat.run.started` / `chat.run.finished`；
+- 页面生命周期：`ui.lifecycle`；
+- 只读观察事件：`app.foreground.changed`、`workspace.changed`、`chat.session.created`、`chat.session.selected`、`chat.model.changed`、`chat.mode.changed`、`chat.messages.changed`、`chat.approval.changed`。
+
+观察事件与同名的进程侧 `observe` Hook 共用 payload（见 [Hooks](./hooks#只读观察事件)）；宿主只把事件投递给当前可见且属于当前工作区的页面（`app.foreground.changed` 不受工作区限制）。页面隐藏或工作区不匹配时事件会被丢弃、不排队，恢复显示后应重新读取当前状态。返回取消订阅函数。
 
 ## 槽位与入口渲染
 

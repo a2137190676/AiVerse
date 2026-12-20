@@ -60,13 +60,15 @@ description: "contributes.sessions 新版外部会话源与旧版 sessionSources
 | `refresh` | 宿主刷新会话列表时（20 秒超时） | `{sourceId, sourceKey}` | 若返回 `{sessions:[...]}` 且非空，宿主直接替换该来源的会话列表；没声明 `refresh` 不算错误，可由插件主动推送 |
 | `readMessages` | 打开/翻页读取会话历史（60 秒超时） | `{sourceId, sourceKey, sessionId, cursor?, maxMessages}`，`maxMessages` 钳制 1–100 | `{messages | items: [...], sessionId?, title?, status?, hasMore?, nextCursor?}` |
 | `watchMessages` | 开始跟随某会话时调用一次（60 秒超时） | `{sourceId, sourceKey, sessionId}` | 当前宿主**忽略返回值**，调用结果仅作为通知；增量更新请通过 `host.sessions.*` 推送或让前端继续 `readMessages` 刷新。SDK 类型里的 `ExternalSessionWatchEvent` / `afterCursor` 目前未接入宿主 |
-| `readAttachment` | 读取已加载消息中的附件块 | `{sourceId, sourceKey, sessionId, messageId, attachmentId, offset?, maxBytes?}` | `{data, offset, size, eof, mimeType}`（`data` 为 Base64，单块默认且最大 256 KiB） |
+| `readAttachment` | 读取已加载消息中的附件块（附件块需带稳定 `id`） | `{sourceId, sourceKey, sessionId, messageId, attachmentId, offset?, maxBytes?}` | `{data, offset, size, eof, mimeType}`（`data` 为 Base64，单块默认且最大 256 KiB，单附件上限 32 MiB） |
 | `createSession` | 新建外部会话 | `{sourceId, sourceKey, title?}` | 返回 `{session}` 或会话对象，宿主同步侧栏 |
 | `deleteSession` | 删除外部会话 | `{sourceId, sourceKey, sessionId}` | 返回 `{ok?}`/`{deleted?}`，宿主移除侧栏项 |
 | `renameSession` | 重命名外部会话 | `{sourceId, sourceKey, sessionId, title}` | 返回 `{session?}`，宿主更新标题 |
 | `pinSession` | 置顶/取消置顶 | `{sourceId, sourceKey, sessionId, pinned}` | 返回 `{session?}`，宿主更新置顶状态 |
 
 > 新版 `sessions` 的列表、历史、附件读取与会话管理均已接通；`watchMessages` 仍作为通知调用并忽略返回值。旧版 `sessionSources` 的 `sendMessage` / `interruptSession` 仍只走旧协议，新版 `sessions` 打开发送会报 `PLUGIN_SESSION_SEND_UNSUPPORTED`。
+>
+> `readAttachment` 只接受当前来源、当前会话中**已加载消息**的附件块；附件块必须提供稳定的 `id`（≤ 256 字符），可用 `size` 声明总字节数，缺省按读取块累计，超过 32 MiB 拒绝。宿主不接受插件给出的 `path` / `url`，也不会跨会话复用缓存。聊天页会把外部历史附件映射为真实附件卡片，点击时按 256 KiB 分块回读并校验会话身份；会话切换、来源移除或插件版本变化后旧缓存失效。未声明 `readAttachment`、附件缺少 `id` 或来源不支持读取时，附件保持 `[附件：文件名]` 文本降级。
 
 ### 会话摘要与会话页格式
 
@@ -88,7 +90,7 @@ description: "contributes.sessions 新版外部会话源与旧版 sessionSources
 
 - `messages`（也接受 `items`）数组，每项至少 `id` 与 `role`（缺省 `assistant`）；`createdAt?`、`status?`（缺省 `done`）、`blocks?`。
 - 没有 `blocks` 时兼容扁平字段：`reasoning?`、`content` / `text`、`toolCalls?: [{id|callId, name, status, arguments|args, result|output}]`、`toolResult?` → 自动组装成块。
-- `blocks` 块类型：`text`、`reasoning` / `thinking`、`tool` / `tool_call`、`attachment` / `file` / `image`（`kind?`、`name?`/`fileName?`、`mimeType?`、`path?`/`url?`）、`notice` / `system` / `info`；未知类型若带 `text` 按文本块。
+- `blocks` 块类型：`text`、`reasoning` / `thinking`、`tool` / `tool_call`、`attachment` / `file` / `image`（`kind?`、`name?`/`fileName?`、`mimeType?`、`path?`/`url?`、`id?`、`size?`）、`notice` / `system` / `info`；未知类型若带 `text` 按文本块。`id` 是稳定附件 ID，`size` 是可选的总字节数；读取附件必须使用 `id`，不能使用 `path` / `url`。
 - 返回 `sessionId`、`title`（也接受 `session.title`）、`status`（也接受 `session.status`）、`hasMore`、`nextCursor`。
 
 ### 推送界面状态：`host.sessionSource.*` / `host.sessions.*`
@@ -133,7 +135,7 @@ SDK 在 `index.ts` 导出了 `sessions` 辅助对象，均有类型签名：`ses
   - `sendMessage`：`{sessionId, message, operationId, attachments?}`；消息文本 ≤ 32,000 字符，附件最多 8 个；返回受理结果，消息内容由插件继续拉取/推送。
   - `interruptSession`：`{sessionId}`。
 - 旧版实时跟随由宿主调用 `sessionSource.follow` handler（`{sessionId}`），离开会话调用 `sessionSource.unfollow`（`{sessionId}`），不是清单声明的方法。
-- `createSession` handler 会被解析，但当前 `PluginSessionSourceService` 没有发起对应调用。
+- `createSession`：宿主调用 `{title?}`，返回 `{session}` 或会话对象；创建后同步侧栏分组（与新版 `sessions` 共用实现）。
 - 推送接口与新版共用上表 `host.sessionSource.*` / `host.sessions.*`。
 
 ## 超时与错误
