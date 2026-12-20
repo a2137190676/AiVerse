@@ -22,22 +22,26 @@ Dispatched asynchronously; the return value is only used for logging and never a
 | `agent.tool.started` | a tool call starts executing | `callId`, `toolName` |
 | `agent.tool.finished` | a tool call ends | `callId`, `toolName`, `status`, `durationMs` |
 | `agent.compaction` | context was compacted | `compacted`, `estimatedInputTokens` |
-| `plugin.installed` | install or version replacement finished | `pluginId`, `version`, `installedAt` |
+| `plugin.installed` | install or version replacement finished | `pluginId`, `version`, `installedAt`, `previousVersion` (`null` on first install) |
 | `plugin.enabled` | after enabling takes effect | `pluginId`, `version` |
 | `plugin.disabled` | before disabling takes effect; awaited synchronously (≤ 10 s) | `pluginId`, `version` |
 | `plugin.uninstalled` | before uninstalling; install and data directories still accessible; awaited synchronously (≤ 10 s) | `pluginId`, `version` |
 | `backup.export.before` | before a full backup is written to the archive (requires `backup`, granted) | `dir` (`data://` path of the staging directory; write files to export there) |
 | `backup.import.finished` | after a successful restore (requires `backup`, granted, and a non-empty section for this plugin) | `dir` (`data://` path of the staging directory), `files` (count), `stats` |
 | `app.foreground.changed` | app foreground/background state changed | `isForeground` |
-| `workspace.changed` | active workspace changed | `previousWorkspaceKey`, `workspaceKey`, `backendId` |
-| `chat.session.created` | a chat session was created | `sessionId` |
+| `workspace.changed` | active workspace changed | `previousWorkspaceKey`, `workspaceKey`, `backendId` (the keys and `backendId` are `null` when there is no workspace) |
+| `chat.session.created` | a chat session was created | `sessionId`, `source` (the host currently only emits `user`; plugin-created sessions are not dispatched yet, and the SDK type reserves `plugin`) |
 | `chat.session.selected` | the active chat session changed | `sessionId` |
-| `chat.model.changed` | the active model changed | `sessionId`, `providerId`, `model` |
-| `chat.mode.changed` | the active chat mode changed | `sessionId`, `mode` |
-| `chat.messages.changed` | the session message list changed | `sessionId`, `messageCount` |
-| `chat.approval.changed` | an approval state changed | `callId`, `status` |
+| `chat.model.changed` | the active model changed | `sessionId`, `providerId`, `model`, `previousProviderId`, `previousModel` (values may be `null`) |
+| `chat.mode.changed` | the active chat mode changed | `sessionId`, `mode`, `previousMode`, `source` (the host currently only emits `user`; the SDK type reserves `agent` / `goal`) |
+| `chat.messages.changed` | the session message list changed (batched for 80ms) | `sessionId` |
+| `chat.approval.changed` | a tool approval state changed | `sessionId`, `requestId`, `kind` (the host currently only emits `tool`; the SDK type reserves `question` / `plan`), `status` (the host currently only emits `pending` / `resolved`; the SDK type reserves `cancelled`) |
 
 At most 8 hook RPCs run concurrently; a hook that fails 3 times in a row is circuit-broken for 60 seconds.
+
+`workspace.changed` exposes `previousWorkspaceKey` / `workspaceKey` as opaque SHA-256 digests derived from the workspace's `backendId`, ID and path — never treat them as paths.
+
+`chat.*` observation events are dispatched only for sessions in the current workspace: events for another workspace, or from a background run bound to another workspace, are dropped instead of leaking into the foreground project. Consecutive `chat.messages.changed` notifications for the same session are coalesced within 80ms. Plugin pages can receive the same observation events through `aicode.events.on`, but only while visible and in the matching workspace (see [page bridge events](/en/advanced/plugin/page#events)).
 
 ### transform (4, must declare `mode: "transform"` explicitly)
 
@@ -54,7 +58,7 @@ The host waits at the interception point; multiple hooks run sequentially and ea
 - `agent.http.before` fires on every actual send (retries and key switches may repeat it); keep it idempotent. Sensitive headers appear only as the placeholder <code v-pre>{{Token}}</code>; the host restores the real value only if the plugin returns the placeholder untouched and the URL still targets the original origin. Returned `url` ≤ 4096, `headers` ≤ 64 entries with values ≤ 8192, `body` ≤ 4 MiB.
 - The returned JSON as a whole is ≤ 256 KiB and only whitelisted fields are accepted.
 
-> Payloads above follow the host's actual dispatch (`PluginObservationEvents.kt` / `PluginHookDispatcher.kt`). The SDK `types/host.d.ts` `PluginObservationPayloads` currently declares extra fields that the host does not send, such as `source`, `previousProviderId`, `previousModel`, `previousMode`, `requestId`, and `kind`; obtain those from other host APIs if needed.
+> Payloads above follow the host's actual dispatch (`PluginObservationEvents.kt` / `PluginHookDispatcher.kt`). Their field shapes align with the SDK `types/host.d.ts` `PluginObservationPayloads`, while the host currently emits only the subset of SDK enum values noted above.
 
 ### `chat.message.display` authorization and protocol
 

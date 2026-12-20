@@ -832,7 +832,7 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
     internal suspend fun AIAgentViewModel.createAndUpsertSession(workspacePath: String): String {
         val s = createSession(workspacePath)
         sessionUseCase.upsertSession(s)
-        pluginObservationEvents.sessionCreated(s.id)
+        pluginObservationEvents.sessionCreated(s.id, "user", workspacePath)
         return s.id
     }
 

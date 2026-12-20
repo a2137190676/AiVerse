@@ -16,6 +16,8 @@ import com.aiverse.feature.agent.data.local.dao.AgentMessageDao
 import com.aiverse.feature.agent.data.local.dao.ChatSessionDao
 import com.aiverse.feature.agent.domain.checkpoint.CheckpointManager
 import com.aiverse.feature.agent.domain.container.LinuxContainerEngine
+import com.aiverse.feature.agent.domain.container.BackendExecutionContext
+import com.aiverse.feature.agent.domain.container.ExecutionBackendRegistry
 import com.aiverse.feature.agent.data.local.dao.RoleDao
 import com.aiverse.feature.agent.domain.model.Role
 import com.aiverse.feature.agent.domain.model.AgentContext
@@ -74,6 +76,9 @@ import com.aiverse.feature.settings.data.repository.GeneralSettingsRepository
 import com.aiverse.feature.settings.data.repository.KeepaliveSettingsRepository
 import com.aiverse.feature.settings.data.repository.LiveNotificationSettingsRepository
 import com.aiverse.feature.terminal.domain.TabFinishedEvent
+import com.aiverse.feature.workspace.data.repository.WorkspaceRepository
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import com.aiverse.feature.terminal.domain.TerminalKeepaliveService
 import com.aiverse.feature.terminal.domain.TerminalSessionManager
 import com.aiverse.feature.terminal.domain.TerminalSessionProvider
@@ -156,6 +161,8 @@ class AgentRunManager @Inject constructor(
     internal val agentNotificationCenter: AgentNotificationCenter,
     internal val agentDefinitionRepository: AgentDefinitionRepository,
     internal val roleDao: RoleDao,
+    internal val workspaceRepository: WorkspaceRepository,
+    internal val backendRegistry: ExecutionBackendRegistry,
     @ApplicationContext internal val context: Context
 ) {
 

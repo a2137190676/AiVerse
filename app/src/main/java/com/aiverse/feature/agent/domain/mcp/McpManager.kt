@@ -6,9 +6,11 @@ import com.aiverse.feature.agent.domain.container.LinuxContainerEngine
 import com.aiverse.feature.agent.domain.mcp.auth.McpOAuthException
 import com.aiverse.feature.agent.domain.mcp.auth.McpOAuthManager
 import com.aiverse.feature.agent.domain.tool.ToolRegistry
+import com.aiverse.feature.plugins.domain.PluginManager
 import com.aiverse.feature.settings.data.repository.ContainerSettingsRepository
 import com.aiverse.feature.settings.data.repository.ExecutionMode
 import com.aiverse.feature.settings.data.repository.GeneralSettingsRepository
+import dagger.Lazy
 import com.aiverse.feature.workspace.data.repository.WorkspaceRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -20,7 +22,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -48,6 +52,15 @@ data class McpConnectedTool(
     val inputSchema: JsonElement
 )
 
+/** 合并用户 MCP 与插件贡献：保持用户顺序在前，插件项追加在后，同名时用户配置优先。 */
+internal fun mergePluginMcpServers(
+    userServers: List<McpServerConfig>,
+    pluginServers: List<McpServerConfig>
+): List<McpServerConfig> {
+    val userNames = userServers.map { it.name }.toSet()
+    return userServers + pluginServers.filter { it.name !in userNames }
+}
+
 // reloadMutex 串行化重连，避免设置页连点导致并发注册/反注册竞态。
 @Singleton
 class McpManager @Inject constructor(
@@ -58,8 +71,10 @@ class McpManager @Inject constructor(
     private val workspaceRepository: WorkspaceRepository,
     private val containerSettingsRepository: ContainerSettingsRepository,
     private val generalSettingsRepository: GeneralSettingsRepository,
-    private val oauthManager: McpOAuthManager
+    private val oauthManager: McpOAuthManager,
+    private val pluginManagerLazy: Lazy<PluginManager>
 ) {
+    private val pluginManager: PluginManager get() = pluginManagerLazy.get()
     private companion object {
         const val TAG = "McpManager"
     }
@@ -72,6 +87,18 @@ class McpManager @Inject constructor(
 
     private val _statuses = MutableStateFlow<List<McpServerStatus>>(emptyList())
     val statuses: StateFlow<List<McpServerStatus>> = _statuses.asStateFlow()
+
+    /** 用户配置 + 生效插件贡献；同名时用户配置优先，插件 server 使用 `plugin__` 命名空间。 */
+    private suspend fun effectiveServers(): List<McpServerConfig> {
+        val userServers = configRepository.getEffectiveServers()
+        val userNames = userServers.map { it.name }.toSet()
+        val pluginServers = pluginManager.activeMcpServers().map { it.config }
+        val conflicts = pluginServers.filter { it.name in userNames }
+        if (conflicts.isNotEmpty()) {
+            FileLogger.w(TAG, "插件 MCP server 与用户配置同名，跳过插件项: ${conflicts.joinToString { it.name }}")
+        }
+        return mergePluginMcpServers(userServers, pluginServers)
+    }
 
     fun start() {
         // 跟随当前工作区切换自动重载（首帧立即发射当前值，等价启动即重连；
@@ -87,6 +114,18 @@ class McpManager @Inject constructor(
                 FileLogger.i(TAG, "检测到 MCP 配置文件外部变更，自动重载")
                 reload()
             }
+        }
+        // 插件安装/启用/更新/卸载时，同步重连插件贡献的 MCP server。
+        scope.launch {
+            pluginManager.plugins
+                .map { plugins ->
+                    plugins.filter { it.isActive }
+                        .flatMap { it.content?.mcp ?: emptyList() }
+                        .map { it.config }
+                }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { reload() }
         }
         // 「MCP 工具按需加载」开关变化：自动重载，使裁剪/全量注册立即生效（drop(1) 跳过启动首帧）。
         scope.launch {
@@ -120,7 +159,7 @@ class McpManager @Inject constructor(
     }
 
     suspend fun reload() = reloadMutex.withLock {
-        val servers = configRepository.getEffectiveServers()
+        val servers = effectiveServers()
         FileLogger.i(TAG, "重新加载 MCP 配置，共 ${servers.size} 个 server")
 
         teardown()
@@ -288,7 +327,7 @@ class McpManager @Inject constructor(
      * 配置中不存在该 name 时静默返回。
      */
     suspend fun reloadServer(name: String) = reloadMutex.withLock {
-        val cfg = configRepository.getEffectiveServers().firstOrNull { it.name == name } ?: return@withLock
+        val cfg = effectiveServers().firstOrNull { it.name == name } ?: return@withLock
         teardownServer(name)
         if (_statuses.value.none { it.name == name }) {
             _statuses.value = _statuses.value + McpServerStatus(name, McpServerStatus.State.CONNECTING)
@@ -307,7 +346,7 @@ class McpManager @Inject constructor(
      * 提示「下次会话生效」；本方法让新会话真正连上未连接的 server，不打断已连接的工具。
      */
     suspend fun reconnectUnconnected() = reloadMutex.withLock {
-        val servers = configRepository.getEffectiveServers().filter { it.enabled }
+        val servers = effectiveServers().filter { it.enabled }
         for (cfg in servers) {
             val connected = synchronized(activeClients) { activeClients.containsKey(cfg.name) }
             if (connected) continue
@@ -360,7 +399,7 @@ class McpManager @Inject constructor(
      * 旧进程钉在旧容器的 rootfs 上，必须 teardown 后才能用新容器拉起；单个 server 失败不影响其它。
      */
     private suspend fun reloadStdioServers() = reloadMutex.withLock {
-        val servers = configRepository.getEffectiveServers().filter { it.enabled && it.isStdio }
+        val servers = effectiveServers().filter { it.enabled && it.isStdio }
         if (servers.isEmpty()) return@withLock
         FileLogger.i(TAG, "容器配置变化，重建 ${servers.size} 个 stdio MCP server")
         for (cfg in servers) {
@@ -387,7 +426,7 @@ class McpManager @Inject constructor(
 
     /** 触发某个 server 的 OAuth 授权；成功后重连使其工具可用。 */
     suspend fun authorize(name: String): Result<Unit> {
-        val cfg = configRepository.getEffectiveServers().firstOrNull { it.name == name }
+        val cfg = effectiveServers().firstOrNull { it.name == name }
             ?: return Result.failure(McpOAuthException("未找到 MCP server: $name"))
         return runCatching {
             oauthManager.authorize(cfg)
@@ -397,7 +436,7 @@ class McpManager @Inject constructor(
 
     /** 退出登录：清除该 server 的令牌并重连（将再次变为需要授权）。 */
     suspend fun logout(name: String) {
-        val cfg = configRepository.getEffectiveServers().firstOrNull { it.name == name } ?: return
+        val cfg = effectiveServers().firstOrNull { it.name == name } ?: return
         oauthManager.logout(cfg)
         reloadServer(name)
     }

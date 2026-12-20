@@ -118,7 +118,7 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 
 ### executionBackends
 
-每项声明一个执行后端：`id`、`title`（兼容 `name`）、`description?`、`capabilities?` 与必填 `handlers`。`capabilities` 支持 `filesystem`（默认 true）、`command`（默认 true）、`terminal`、`fileWatch`、`portForward`、`isRemoteEnvironment`（默认 true）、`workspaceDiscovery`（`scan` / `register` / `hybrid`）和 `projectConfigLocation`（`workspaceDir` / `appPrivateDir`）；启用 `filesystem` / `command` / `terminal` 时必须分别提供 `handlers.fs` / `handlers.exec` / `handlers.terminal`。`handlers` 还支持 `execStream`、`execHealth`、`workspaceList`、`workspaceCreate`、`workspaceDelete`、`workspaceSelect`。
+每项声明一个执行后端：`id`、`title`（兼容 `name`）、`description?`、`capabilities?` 与必填 `handlers`。`capabilities` 支持 `filesystem`（默认 true）、`command`（默认 true）、`terminal`、`fileWatch`、`portForward`、`isRemoteEnvironment`（默认 true）、`workspaceDiscovery`（`scan` / `register` / `hybrid`）和 `projectConfigLocation`（`workspaceDir` / `appPrivateDir`）；启用 `filesystem` / `command` / `terminal` 时必须分别提供 `handlers.fs` / `handlers.exec` / `handlers.terminal`；`projectConfigLocation` 为 `workspaceDir` 时 `isRemoteEnvironment` 必须为 `false`。`handlers` 还支持 `execStream`、`execHealth`、`workspaceList`、`workspaceCreate`、`workspaceDelete`、`workspaceSelect`。
 
 > **当前支持范围**：`execStream` / `execHealth` 已真正启用；`workspaceList` / `workspaceCreate` / `workspaceDelete` / `workspaceSelect` 已接入 `WorkspaceRepository` 生命周期；`fileWatch` / `portForward` 按清单原值透传能力位，但执行后端协议暂无对应 handler，文件监听仍走页面桥 `fs.watch` / 本地 `host.ports.*`。完整协议见[插件执行后端](/advanced/plugin/execution-backends)。
 
@@ -385,7 +385,7 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 - 数组最多 **32** 项；每项只允许 `id`、`title`、`description`、`handlers`，未知字段报 `UNSUPPORTED_FIELD`。
 - `title` 必填本地化 ≤ 80；`description` 可选 ≤ 600（缺省空串）。
 - `handlers` 必填，只允许 `readMessages`（**必填**）、`refresh`、`watchMessages`、`readAttachment`、`createSession`、`deleteSession`、`renameSession`、`pinSession`；handler 名匹配 `^[A-Za-z][A-Za-z0-9_.-]{0,63}$`。
-- 当前接通状态：`refresh` 与 `readMessages` 真正调用，`watchMessages` 只作为通知调用并忽略返回值；创建/删除/改名/置顶/附件读取仅完成清单与类型解析，运行时尚未调用。完整入参、响应结构与 `host.sessions.*` 推送见[外部会话源协议](/advanced/plugin/session)。
+- 当前接通状态：`refresh`、`readMessages`、`readAttachment`、`createSession`、`deleteSession`、`renameSession`、`pinSession` 已接入调用；`watchMessages` 作为通知调用并忽略返回值。完整入参、响应结构与 `host.sessions.*` 推送见[外部会话源协议](/advanced/plugin/session)。
 
 ### 主动授权请求
 
@@ -579,7 +579,7 @@ if (result.decision === 'allow') {
 | `chat.session.menu` | 会话长按菜单，删除项之前 |
 | `files.tree.menu` | 文件树文件/目录长按菜单，插件项在删除之前 |
 | `editor.selection.menu` | 代码编辑器选中文本后的浮动菜单 |
-| `backup.data` | 备份页「选择导出数据」组末尾（当前尚未挂载导出项），只接受数据选项 |
+| `backup.data` | 备份页「选择导出数据」组末尾，只接受数据选项；授权后显示并参与导出 |
 
 同一插件在每个槽位最多声明 2 个入口（`backup.data` 最多 1 个）；超出会在安装时拒绝。入口顺序由宿主决定：宿主自己的项始终在前，插件项按插件显示名与声明顺序排列，插件不能指定排序或插入位置。
 
@@ -676,7 +676,7 @@ if (result.decision === 'allow') {
 
 声明不会自动获得授权。使用者需在插件详情中单独开启「备份与还原事件」授权，停用期间不派发，重新启用后恢复；卸载插件会撤销授权。
 
-`backup.data` 槽位目前只完成清单解析与安装校验，宿主尚未提供可挂载的导出项，因此声明后不会显示在备份页；后续接入导出项后才会出现勾选开关并参与导出。暂存目录、备份区段与事件 payload 见[备份与还原事件](/advanced/plugin/hooks#备份与还原事件)。
+`backup.data` 槽位在插件已启用、声明 `contributes.backup` 并取得使用者授权后显示在备份页「选择导出数据」中，勾选后参与导出与还原。暂存目录、备份区段与事件 payload 见[备份与还原事件](/advanced/plugin/hooks#备份与还原事件)。
 
 ## 会被拒绝的声明方式
 

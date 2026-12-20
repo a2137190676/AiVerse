@@ -67,6 +67,37 @@ class PluginSessionRegistryTest {
     }
 
     @Test
+    fun upsertUpdateFind_keepSidebarInSync() {
+        val registry = PluginSessionRegistry()
+        registry.syncSources(listOf(source()))
+        val initial = PluginSessionSummary(
+            id = "test.remote:ds-harness|session-1",
+            sessionId = "session-1",
+            sourceKey = "test.remote:ds-harness",
+            sourceTitle = "DS Harness",
+            pluginId = "test.remote",
+            pluginName = "Test Remote",
+            pluginVersion = "1.0.0",
+            title = "Session 1",
+            status = "idle",
+            running = false,
+            updatedAt = 1L,
+            group = "Host · Workspace",
+            hostName = "Host",
+            workspaceTitle = "Workspace"
+        )
+        registry.upsertSessions("test.remote", "ds-harness", listOf(initial))
+        assertEquals("Session 1", registry.findSession(initial.id)?.title)
+
+        registry.updateSession(initial.sourceKey, "session-1") { it.copy(title = "Renamed", isPinned = true) }
+        assertEquals("Renamed", registry.findSession(initial.id)?.title)
+        assertEquals(true, registry.findSession(initial.id)?.isPinned)
+
+        registry.removeSessions("test.remote", "ds-harness", setOf("session-1"))
+        assertNull(registry.findSession(initial.id))
+    }
+
+    @Test
     fun thinking_isScopedToSummaryId() {
         val registry = PluginSessionRegistry()
         registry.setThinking("test.remote:ds-harness", "session-1", "正在读取文件…")

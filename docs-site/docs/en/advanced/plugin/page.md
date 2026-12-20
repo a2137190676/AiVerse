@@ -134,7 +134,13 @@ Pages do **not** get port mappings (`host.ports.*` is process-only).
 
 ### Events
 
-Events pushed by the process via the SDK `emit(name, payload)` (the `plugin.event` notification) are forwarded to the same plugin's open pages: `aicode.events.on(handler)` receives `{ name, payload }`. The host also pushes run-state (`chat.run.started` / `chat.run.finished`) and page-lifecycle (`ui.lifecycle`) events. Returns an unsubscribe function.
+Events pushed by the process via the SDK `emit(name, payload)` (the `plugin.event` notification) are forwarded to the same plugin's open pages: `aicode.events.on(handler)` receives `{ name, payload }`. The host also pushes:
+
+- Run state: `chat.run.started` / `chat.run.finished`;
+- Page lifecycle: `ui.lifecycle`;
+- Read-only observation events: `app.foreground.changed`, `workspace.changed`, `chat.session.created`, `chat.session.selected`, `chat.model.changed`, `chat.mode.changed`, `chat.messages.changed`, `chat.approval.changed`.
+
+Observation events share their payload with the process-side `observe` hooks of the same name (see [Hooks](./hooks)). The host delivers them only to pages that are currently visible and belong to the current workspace (`app.foreground.changed` is exempt from the workspace check). Events are dropped without queueing while a page is hidden or in another workspace, so pages should re-read current state after becoming visible again. Returns an unsubscribe function.
 
 ## Slots and entry rendering
 
@@ -203,4 +209,4 @@ A page entry can declare `"presentation": "sheet"` to render inside a native bot
 - `mode: "fixed"`: the drawer stays at the `initial` fraction of screen height.
 - Dismiss paths: tap the scrim, press the back button, or call `aicode.ui.close()` from the page. The drawer ignores drag gestures, and the top drag handle is purely decorative (it responds to neither dragging nor tapping) — do not use it as a dismiss entry. Vertical scrolling stays with the WebView instead of being swallowed by the drawer. The drawer opens directly at the height declared in the manifest, with no partially-expanded first stage.
 
-`backup.data` is a data slot: manifest parsing and install validation support it, but the host currently has no export item to mount, so declaring it does not show anything on the backup page. Declaring it has two prerequisites: `contributes.backup` must be declared and the hooks must include `backup.export.before`.
+`backup.data` is a data slot: once backup permission is granted it appears under "Choose data to export" and participates in export/restore. Declaring it has two prerequisites: `contributes.backup` must be declared and the hooks must include `backup.export.before`.

@@ -1,6 +1,7 @@
 package com.aiverse.feature.plugins.runtime
 
 import com.aiverse.core.util.FileLogger
+import com.aiverse.feature.agent.domain.session.SessionUseCase
 import com.aiverse.feature.agent.domain.tool.ToolResult
 import com.aiverse.feature.plugins.domain.InstalledPlugin
 import com.aiverse.feature.plugins.domain.PluginHookEvents
@@ -10,6 +11,8 @@ import com.aiverse.feature.plugins.data.PluginChatDisplayPermissionRepository
 import com.aiverse.feature.plugins.data.matches
 import com.aiverse.feature.plugins.domain.newmodel.PluginHook
 import com.aiverse.feature.plugins.overlay.AppForegroundMonitor
+import com.aiverse.feature.workspace.data.repository.WorkspaceRepository
+import com.aiverse.feature.workspace.domain.model.Workspace
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -38,6 +41,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
+import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
@@ -65,7 +69,9 @@ class PluginHookDispatcher @Inject constructor(
     private val pluginManager: PluginManager,
     private val runtime: PluginRuntimeManager,
     private val appForegroundMonitor: AppForegroundMonitor,
-    private val observationBus: PluginObservationBus,
+    private val observations: PluginObservationEvents,
+    private val workspaces: WorkspaceRepository,
+    private val sessions: SessionUseCase,
     private val chatDisplayPermissions: PluginChatDisplayPermissionRepository
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -82,11 +88,45 @@ class PluginHookDispatcher @Inject constructor(
         scope.launch {
             appForegroundMonitor.isForeground.drop(1).collect { foreground ->
                 val payload = buildJsonObject { put("isForeground", foreground) }
+                observations.publishPage(PluginHookEvents.APP_FOREGROUND_CHANGED, payload)
                 dispatch(PluginHookEvents.APP_FOREGROUND_CHANGED, payload)
             }
         }
         scope.launch {
-            observationBus.events.collect { (event, payload) -> dispatch(event, payload) }
+            var previous = workspaces.current.value
+            workspaces.current.collect { workspace ->
+                if (workspace == previous) return@collect
+                val prev = previous
+                previous = workspace
+                val name = PluginHookEvents.WORKSPACE_CHANGED
+                val payload = buildJsonObject {
+                    put("previousWorkspaceKey", workspaceKeyElement(prev))
+                    put("workspaceKey", workspaceKeyElement(workspace))
+                    put("backendId", workspace?.backendId)
+                }
+                observations.publishPage(name, payload, observations.workspaceRefOf(workspace))
+                dispatch(name, payload)
+            }
+        }
+        scope.launch {
+            observations.changes.collect { event ->
+                if (!observations.hasPageObservers() && hooksFor(event.name, PluginHookModes.OBSERVE).isEmpty()) {
+                    return@collect
+                }
+                val activeWorkspace = workspaces.current.value ?: return@collect
+                if (observations.workspaceRefOf(activeWorkspace) != event.workspaceRef) return@collect
+                val session = try {
+                    sessions.getSessionById(event.sessionId)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    FileLogger.w(TAG, "会话事件归属检查失败: ${e.javaClass.simpleName}")
+                    null
+                } ?: return@collect
+                if (session.workspacePath != activeWorkspace.path) return@collect
+                observations.publishPage(event.name, event.payload, event.workspaceRef)
+                dispatch(event.name, event.payload)
+            }
         }
     }
 
@@ -94,6 +134,13 @@ class PluginHookDispatcher @Inject constructor(
 
     /** 各 hook 的连续失败与熔断状态；`agent.permission.review` 的 allow/deny 不计入失败。 */
     val hookHealth: StateFlow<Map<String, HookHealth>> = _hookHealth.asStateFlow()
+
+    private fun workspaceKeyElement(workspace: Workspace?): JsonElement {
+        if (workspace == null) return JsonNull
+        val input = observations.workspaceKeyInput(workspace)
+        val digest = MessageDigest.getInstance("SHA-256").digest(input.toByteArray())
+        return JsonPrimitive(digest.joinToString("") { "%02x".format(it) })
+    }
 
     /**
      * 按 [PluginManager.plugins] 的列表实例身份缓存 hook 索引，插件集合不变时不再重扫。

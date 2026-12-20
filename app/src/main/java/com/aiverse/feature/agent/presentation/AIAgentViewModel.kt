@@ -121,7 +121,9 @@ import com.aiverse.feature.agent.presentation.run.ReasoningDurationEvent
 import com.aiverse.feature.agent.presentation.notification.AgentApprovalNotificationManager.ApprovalKind
 import com.aiverse.feature.agent.presentation.component.toolRunningLabelRes
 import com.aiverse.feature.agent.presentation.component.formatTokenCount
+import com.aiverse.feature.plugins.domain.session.PluginMessageBlock
 import com.aiverse.feature.plugins.domain.session.PluginSessionAttachment
+import com.aiverse.feature.plugins.domain.session.PluginSessionMessage
 import com.aiverse.feature.plugins.domain.session.PluginSessionGroup
 import com.aiverse.feature.plugins.domain.session.PluginSessionSummary
 import com.aiverse.feature.plugins.presentation.PluginSessionUiMapper
@@ -382,6 +384,12 @@ class AIAgentViewModel @Inject constructor(
 
     /** 插件会话更早一页的游标；只存在内存里，不落库。 */
     internal var pluginNextCursor: JsonElement? = null
+
+    /** 当前插件会话已加载的原始消息，用于校验历史附件身份与声明大小。 */
+    internal var pluginRawMessages: List<PluginSessionMessage> = emptyList()
+
+    /** 每次打开/切换插件会话递增，旧代际加载出的附件缓存与点击回调全部失效。 */
+    internal var pluginSelectionGeneration = 0L
 
     /** 插件会话当前选中的 provider/model（仅内存，插件会话不对应 Room 行）。 */
     internal val _pluginSessionProviderModel = MutableStateFlow<Pair<String?, String?>>(null to null)
@@ -812,13 +820,14 @@ class AIAgentViewModel @Inject constructor(
         }.onEach { state ->
             state.sessionId?.let { sid ->
                 if (sid != lastObservedPluginSessionId) {
+                    val previousSid = lastObservedPluginSessionId
                     lastObservedPluginSessionId = sid
-                    pluginObservationEvents.sessionSelected(sid)
+                    pluginObservationEvents.sessionSelected(previousSid, sid)
                 }
                 val sig = "${state.messages.size}:${state.messages.lastOrNull()?.id}:${state.messages.lastOrNull()?.content?.length}"
                 if (sig != lastObservedMessagesSignature) {
                     lastObservedMessagesSignature = sig
-                    pluginObservationEvents.messagesChanged(sid, state.messages.size)
+                    pluginObservationEvents.messagesChanged(sid)
                 }
             }
             pluginChatDisplayService.setSession(state.sessionId)
@@ -980,6 +989,10 @@ class AIAgentViewModel @Inject constructor(
 
         /** 插件会话每页消息数（与独立插件会话面板保持一致）。 */
         const val PLUGIN_SESSION_PAGE_SIZE = 50
+
+        /** 外部会话历史附件按块回读的上限与单块大小（与 PluginSessionSourceService 保持一致）。 */
+        const val PLUGIN_ATTACHMENT_CHUNK_BYTES = 256 * 1024
+        const val MAX_PLUGIN_ATTACHMENT_BYTES = 32L * 1024 * 1024
 
         /** 发送后首次刷新延迟与轮询间隔/次数：插件 sendMessage 只代表入队。 */
         const val PLUGIN_SEND_REFRESH_DELAY_MS = 700L

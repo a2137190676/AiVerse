@@ -1118,3 +1118,107 @@ body:has(.v-mobile-menu.open){overflow:hidden;}
   .v-mobile-panel { animation: none; }
   .aivh-btn:hover, .aivh-feat:hover { transform: none; }
 }
+
+/* ---------- v3.5 顶栏翻新：对齐新官网 topbar（品牌砖 + 图标按钮，无文字搜索胶囊） ---------- */
+:root { --vp-nav-height: 64px; }
+.VPNav {
+  background: var(--aivh-surface) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom: 1px solid var(--aivh-line);
+}
+.VPNavBar { height: 64px !important; background: var(--aivh-surface) !important; }
+.VPNavBar .wrapper { height: 64px !important; }
+.VPNavBar .container { max-width: 1120px !important; padding: 0 10px 0 14px !important; }
+.VPNavBarTitle .title {
+  gap: 10px !important;
+  font-size: 21px !important;
+  font-weight: 720 !important;
+  letter-spacing: -.02em !important;
+}
+.VPNavBarTitle .title::before {
+  width: 34px !important; height: 34px !important;
+  border: 0 !important; border-radius: 11px !important;
+  background-color: #B0F1D6 !important;
+  background-image: url(/assets/logo-light.png) !important;
+  background-position: center !important; background-size: 100% 100% !important; background-repeat: no-repeat !important;
+  box-shadow: 0 1px 2px rgba(32, 33, 30, .08) !important;
+}
+.dark .VPNavBarTitle .title::before {
+  background-color: #14513F !important;
+  background-image: url(/assets/logo-dark.png) !important;
+}
+
+/* 搜索：42px 透明圆形图标按钮，不显示 Search / 快捷键文字 */
+.VPNavBarSearch { padding-left: 0 !important; margin-left: auto; }
+.VPNavBarSearch .DocSearch-Button {
+  width: 42px !important; height: 42px !important; min-width: 0 !important;
+  padding: 0 !important; justify-content: center !important;
+  border: 0 !important; border-radius: 50% !important;
+  background: transparent !important; box-shadow: none !important;
+  transition: background .15s, color .15s, transform .12s var(--aiv-ease);
+}
+.VPNavBarSearch .DocSearch-Button:hover {
+  background: color-mix(in srgb, var(--aivh-text) 8%, transparent) !important;
+}
+.VPNavBarSearch .DocSearch-Button:active { transform: scale(.92); }
+.VPNavBarSearch .DocSearch-Button-Container { gap: 0 !important; }
+.VPNavBarSearch .DocSearch-Button-Placeholder,
+.VPNavBarSearch .DocSearch-Button-Keys { display: none !important; }
+.VPNavBarSearch .DocSearch-Search-Icon { width: 22px !important; height: 22px !important; color: var(--aivh-text-2) !important; }
+
+/* 右侧所有工具按钮统一为 42px 透明圆形（与官网 .icon-btn 一致） */
+.VPNavBarTranslations .button,
+.VPNavBarExtra .button,
+.VPNavBarAppearance .VPSwitchAppearance,
+.VPNavBarSocialLinks .VPSocialLink,
+.VPNavBarHamburger {
+  width: 42px !important; height: 42px !important; min-width: 42px !important;
+  margin: 0 !important; padding: 0 !important;
+  border: 0 !important; border-radius: 50% !important;
+  background: transparent !important; box-shadow: none !important;
+  color: var(--aivh-text-2) !important;
+  transition: background .15s, color .15s, transform .12s var(--aiv-ease) !important;
+}
+.VPNavBarTranslations .button:hover,
+.VPNavBarExtra .button:hover,
+.VPNavBarAppearance .VPSwitchAppearance:hover,
+.VPNavBarSocialLinks .VPSocialLink:hover,
+.VPNavBarHamburger:hover {
+  border: 0 !important;
+  background: color-mix(in srgb, var(--aivh-text) 8%, transparent) !important;
+  color: var(--aivh-text) !important;
+}
+.VPNavBarTranslations .button:active,
+.VPNavBarAppearance .VPSwitchAppearance:active,
+.VPNavBarSocialLinks .VPSocialLink:active,
+.VPNavBarHamburger:active { transform: scale(.92); }
+.VPNavBarTranslations .button .option-icon { font-size: 21px !important; }
+.VPNavBarExtra .button .icon { font-size: 21px !important; }
+.VPNavBarAppearance .VPSwitchAppearance .icon { width: 22px !important; height: 22px !important; }
+.VPNavBarAppearance .VPSwitchAppearance .icon [class^="vpi-"] { top: 4px !important; left: 4px !important; width: 14px !important; height: 14px !important; }
+.VPNavBarSocialLinks .VPSocialLink > [class^="vpi-social-"] { width: 21px !important; height: 21px !important; }
+.VPNavBarHamburger { display: flex; justify-content: center; align-items: center; margin-left: 2px !important; }
+.VPNavBarHamburger .container { width: 17px !important; height: 14px !important; }
+.VPNavBarHamburger .top, .VPNavBarHamburger .middle, .VPNavBarHamburger .bottom {
+  width: 17px !important; height: 2px !important; border-radius: 2px; transform: none !important;
+}
+.VPNavBarHamburger .top { top: 0 !important; left: 0 !important; }
+.VPNavBarHamburger .middle { top: 6px !important; left: 0 !important; }
+.VPNavBarHamburger .bottom { top: 12px !important; left: 0 !important; }
+
+/* 中屏/手机也显示 GitHub 与主题切换按钮（替代折叠的“更多”菜单） */
+@media (max-width: 1279.98px) {
+  .VPNavBarAppearance,
+  .VPNavBarSocialLinks { display: flex !important; align-items: center; }
+  .VPNavBarExtra { display: none !important; }
+}
+@media (max-width: 767.98px) {
+  .VPNavBar .container { padding: 0 10px 0 14px !important; }
+  .VPNavBarTitle .title { font-size: 20px !important; }
+  .VPNavBarSearch .DocSearch-Button-Placeholder { display: none !important; }
+}
+
+/* 覆盖旧版移动端强制显示 Search 文案的更高优先级规则 */
+.VPNavBarSearch .DocSearch-Button .DocSearch-Button-Placeholder,
+.VPNavBarSearch .DocSearch-Button .DocSearch-Button-Keys { display: none !important; }

@@ -49,6 +49,7 @@ import com.aiverse.feature.backup.domain.WorkspaceBackupMeta
 import com.aiverse.feature.backup.domain.toMetadata
 import com.aiverse.feature.credentials.data.repository.FileCredentialRepository
 import com.aiverse.feature.plugins.domain.PluginManager
+import com.aiverse.feature.plugins.runtime.PluginBackupArchiveService
 import java.util.Locale
 import com.aiverse.feature.settings.data.local.dao.AIProviderDao
 import com.aiverse.feature.settings.data.local.entity.AIProviderEntity
@@ -134,6 +135,7 @@ class BackupManagerImpl @Inject constructor(
     internal val favoriteRepository: FavoriteRepository,
     internal val skillRepository: SkillRepository,
     internal val pluginManager: PluginManager,
+    internal val pluginArchive: PluginBackupArchiveService,
     internal val welcomeEntriesRepository: WelcomeEntriesRepository,
     internal val roleDao: RoleDao,
     internal val defaultModelSettingsRepository: DefaultModelSettingsRepository,
@@ -155,21 +157,31 @@ class BackupManagerImpl @Inject constructor(
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
     }.getOrDefault("")
 
-    override suspend fun export(password: CharArray?, options: BackupOptions, output: OutputStream) {
+    override suspend fun export(
+        password: CharArray?,
+        options: BackupOptions,
+        output: OutputStream,
+        pluginIds: Set<String>
+    ) {
         withContext(Dispatchers.IO) {
             val pw = password?.takeIf { it.isNotEmpty() }
-            if (pw == null) {
-                writeTarGz(output, options)
-                return@withContext
-            }
-            val temp = createTempFile()
+            val sections = pluginArchive.prepareExport(pluginIds)
             try {
-                FileOutputStream(temp).buffered().use { writeTarGz(it, options) }
-                FileInputStream(temp).buffered().use { input ->
-                    BackupCrypto.encryptStream(input, output, pw)
+                if (pw == null) {
+                    writeTarGz(output, options, sections)
+                    return@withContext
+                }
+                val temp = createTempFile()
+                try {
+                    FileOutputStream(temp).buffered().use { writeTarGz(it, options, sections) }
+                    FileInputStream(temp).buffered().use { input ->
+                        BackupCrypto.encryptStream(input, output, pw)
+                    }
+                } finally {
+                    temp.delete()
                 }
             } finally {
-                temp.delete()
+                pluginArchive.cleanupExport(sections)
             }
         }
     }
@@ -582,6 +594,9 @@ class BackupManagerImpl @Inject constructor(
         const val WORKSPACE_PREFIX = "workspaces/"
         const val SKILL_PREFIX = "skills/"
         const val PLUGIN_PREFIX = "plugins/"
+        const val PLUGIN_FILE_PREFIX = "plugin-files/"
+        const val MAX_PLUGIN_FILE_BYTES = 8L * 1024 * 1024
+        const val MAX_PLUGIN_TOTAL_BYTES = 64L * 1024 * 1024
         const val CUSTOM_PROMPT_PREFIX = "customPrompts/"
         const val MEDIA_PREFIX = "media/"
         /** 供应商自定义面板引用的本地脚本，按 `~/.aiverse/scripts` 下的相对路径入包。 */

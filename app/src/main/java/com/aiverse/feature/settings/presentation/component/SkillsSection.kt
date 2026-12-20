@@ -87,12 +87,19 @@ internal fun SkillsSection(
 ) {
     val t = LocalUIDensityTokens.current
     // 只在数据变化时分组，避免每次重组都产生两份新 List。
-    val (projectSkills, globalSkills) = remember(entries) {
-        entries.filter { it.scope == SkillScope.PROJECT } to entries.filter { it.scope == SkillScope.GLOBAL }
+    val (projectSkills, globalSkills, pluginSkills) = remember(entries) {
+        Triple(
+            entries.filter { it.scope == SkillScope.PROJECT },
+            entries.filter { it.scope == SkillScope.GLOBAL },
+            entries.filter { it.scope == SkillScope.PLUGIN }
+        )
     }
 
     var showBatchDeleteConfirm by remember { mutableStateOf(false) }
-    val allKeys = remember(entries) { entries.map { skillSelectionKey(it) } }
+    // 插件技能只读、不可通过技能页批量删除，剔除出全选键集
+    val allKeys = remember(entries) {
+        entries.filter { it.scope != SkillScope.PLUGIN }.map { skillSelectionKey(it) }
+    }
     val keyToEntry = remember(entries) { entries.associateBy { skillSelectionKey(it) } }
 
     // 列表刷新后剔除已消失的选中项；全空了就退出多选。
@@ -103,6 +110,7 @@ internal fun SkillsSection(
 
     var projectExpanded by rememberSaveable { mutableStateOf(true) }
     var globalExpanded by rememberSaveable { mutableStateOf(true) }
+    var pluginExpanded by rememberSaveable { mutableStateOf(true) }
     val allSelected = selection.selectedCount > 0 && selection.selectedCount == allKeys.size
     val selectedEntries: List<SkillUiEntry> = selection.selectedKeys.mapNotNull { keyToEntry[it] }
 
@@ -249,6 +257,34 @@ internal fun SkillsSection(
                     }
                 }
             }
+
+            if (pluginSkills.isNotEmpty()) {
+                item(key = "plugin-header", contentType = "header") {
+                    CollapsibleGroupHeader(
+                        text = stringResource(R.string.skills_group_plugin),
+                        expanded = pluginExpanded,
+                        onToggle = { pluginExpanded = !pluginExpanded }
+                    )
+                }
+                if (pluginExpanded) {
+                    itemsIndexed(
+                        items = pluginSkills,
+                        key = { _, entry -> "plugin:${entry.name}" },
+                        contentType = { _, _ -> "skill-row" }
+                    ) { _, entry ->
+                        LazyGroupItem {
+                            SkillRow(
+                                entry = entry,
+                                onDelete = {},
+                                onClick = { onOpenDetail(entry) },
+                                selectionMode = false,
+                                selected = false,
+                                onToggleSelect = {}
+                            )
+                        }
+                    }
+                }
+            }
         }
         }
         }
@@ -328,11 +364,14 @@ private fun SkillRow(
     onLongPressSelect: () -> Unit = {}
 ) {
     val t = LocalUIDensityTokens.current
+    val isPlugin = entry.scope == SkillScope.PLUGIN
     // 行背景由 SwipeToDeleteRow 提供，这里不再重复画一层，省一次整行绘制。
     SwipeToDeleteRow(
         onDelete = onDelete,
         onClick = onClick,
-        selectionMode = selectionMode,
+        deleteEnabled = !isPlugin,
+        selectable = !isPlugin,
+        selectionMode = selectionMode && !isPlugin,
         selected = selected,
         onToggleSelect = onToggleSelect,
         onLongClick = onLongPressSelect

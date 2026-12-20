@@ -49,6 +49,7 @@ import com.aiverse.feature.backup.domain.WorkspaceBackupMeta
 import com.aiverse.feature.backup.domain.toMetadata
 import com.aiverse.feature.credentials.data.repository.FileCredentialRepository
 import com.aiverse.feature.plugins.domain.PluginManager
+import com.aiverse.feature.plugins.runtime.PluginBackupArchiveService
 import java.util.Locale
 import com.aiverse.feature.settings.data.local.dao.AIProviderDao
 import com.aiverse.feature.settings.data.local.entity.AIProviderEntity
@@ -88,6 +89,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
@@ -107,9 +110,24 @@ import javax.inject.Singleton
 // 从 BackupManagerImpl 拆出的扩展函数：备份恢复导入
 
     internal suspend fun BackupManagerImpl.restoreFromTar(tar: TarArchiveInputStream, selectedWorkspaces: Set<String>?): RestoreStats {
+        val importedPluginData = mutableSetOf<String>()
+        try {
+            return restoreFromTarInner(tar, selectedWorkspaces, importedPluginData)
+        } finally {
+            pluginArchive.cleanupImport(importedPluginData)
+        }
+    }
+
+    internal suspend fun BackupManagerImpl.restoreFromTarInner(
+        tar: TarArchiveInputStream,
+        selectedWorkspaces: Set<String>?,
+        importedPluginData: MutableSet<String>
+    ): RestoreStats {
         val restoreMapping = mutableMapOf<String, Workspace>()
         val restoredSkills = mutableSetOf<String>()
         val restoredPlugins = mutableSetOf<String>()
+        val pluginImportDirs = mutableMapOf<String, String?>()
+        val pluginImportBytes = mutableMapOf<String, Long>()
         var metadata: BackupMetadata? = null
         var stats = RestoreStats()
         var entry = tar.nextEntry
@@ -193,8 +211,17 @@ import javax.inject.Singleton
                         stats += restoreWorkspaceEntry(tar, entry.name, selectedWorkspaces, restoreMapping)
                     } else if (entry.name.startsWith(BackupManagerImpl.SKILL_PREFIX)) {
                         restoreSkillEntry(tar, entry.name)?.let { restoredSkills += it }
+                    } else if (entry.name.startsWith(BackupManagerImpl.PLUGIN_FILE_PREFIX)) {
+                        restorePluginEntry(tar, entry.name.removePrefix(BackupManagerImpl.PLUGIN_FILE_PREFIX))?.let { restoredPlugins += it }
                     } else if (entry.name.startsWith(BackupManagerImpl.PLUGIN_PREFIX)) {
-                        restorePluginEntry(tar, entry.name)?.let { restoredPlugins += it }
+                        if (metadata?.pluginDataSections == true || metadata?.plugins.isNullOrEmpty()) {
+                            restorePluginDataEntry(
+                                tar, entry, importedPluginData, pluginImportDirs, pluginImportBytes
+                            )
+                        } else {
+                            // 旧版 AiVerse 备份把插件文件放在 plugins/ 下；保留兼容。
+                            restorePluginEntry(tar, entry.name.removePrefix(BackupManagerImpl.PLUGIN_PREFIX))?.let { restoredPlugins += it }
+                        }
                     } else if (entry.name.startsWith(BackupManagerImpl.CUSTOM_PROMPT_PREFIX)) {
                         if (restoreCustomPromptEntry(tar, entry.name)) stats += RestoreStats(customPrompts = 1)
                     } else if (entry.name.startsWith(BackupManagerImpl.MEDIA_PREFIX)) {
@@ -216,7 +243,58 @@ import javax.inject.Singleton
         }
         FileLogger.i(BackupManagerImpl.TAG, "tar 解析完成，开始还原元数据段")
         applyRestoredWorkspaceAliases(meta, restoreMapping)
-        return stats + RestoreStats(skills = restoredSkills.size, plugins = restoredPlugins.size) + restoreMeta(meta, restoreMapping)
+        val finalStats = stats + RestoreStats(skills = restoredSkills.size, plugins = restoredPlugins.size) +
+            restoreMeta(meta, restoreMapping)
+        pluginArchive.finishImport(importedPluginData, restoreStatsJson(finalStats))
+        return finalStats
+    }
+
+    /** 还原 `plugins/<id>/<相对路径>` 插件数据区段到 backup-import 暂存目录，由插件在 hook 中写回真实路径。 */
+    private suspend fun BackupManagerImpl.restorePluginDataEntry(
+        tar: TarArchiveInputStream,
+        entry: TarArchiveEntry,
+        imported: MutableSet<String>,
+        dirs: MutableMap<String, String?>,
+        bytesByPlugin: MutableMap<String, Long>
+    ) {
+        if (entry.isDirectory) return
+        val segments = entry.name.removePrefix(BackupManagerImpl.PLUGIN_PREFIX).split("/", limit = 2)
+        if (segments.size != 2) return
+        val pluginId = segments[0]
+        val relative = segments[1]
+        if (!pluginArchive.isValidSectionPath(relative)) return
+        val dir = if (dirs.containsKey(pluginId)) {
+            dirs[pluginId]
+        } else {
+            pluginArchive.importTarget(pluginId).also { dirs[pluginId] = it }
+        } ?: return
+        val size = entry.size
+        if (size < 0 || size > BackupManagerImpl.MAX_PLUGIN_FILE_BYTES) return
+        val used = bytesByPlugin[pluginId] ?: 0L
+        if (used + size > BackupManagerImpl.MAX_PLUGIN_TOTAL_BYTES) return
+        val bytes = tar.readBytes()
+        if (!pluginArchive.writeImportFile(dir, relative, bytes)) return
+        bytesByPlugin[pluginId] = used + bytes.size
+        imported += pluginId
+    }
+
+    private fun BackupManagerImpl.restoreStatsJson(stats: RestoreStats) = buildJsonObject {
+        put("providers", stats.providers)
+        put("remoteConnections", stats.remoteConnections)
+        put("remoteMounts", stats.remoteMounts)
+        put("chatSessions", stats.chatSessions)
+        put("agentMessages", stats.agentMessages)
+        put("todoItems", stats.todoItems)
+        put("mcpServers", stats.mcpServers)
+        put("globalPermissionRules", stats.globalPermissionRules)
+        put("workspaceFiles", stats.workspaceFiles)
+        put("memories", stats.memories)
+        put("favorites", stats.favorites)
+        put("skills", stats.skills)
+        put("plugins", stats.plugins)
+        put("roles", stats.roles)
+        put("customPrompts", stats.customPrompts)
+        put("mediaFiles", stats.mediaFiles)
     }
 
     /**
@@ -480,11 +558,11 @@ import javax.inject.Singleton
     }
 
     /**
-     * 还原单个脚本插件文件条目：`plugins/<id>/<相对路径>`。
+     * 还原单个脚本插件文件条目：`plugin-files/<id>/<相对路径>`。
      * 逐文件写回插件目录（同名插件覆盖，plugin.json 在插件根）；成功返回插件 id（供去重计数），失败返回 null。
      */
-    internal fun BackupManagerImpl.restorePluginEntry(tar: TarArchiveInputStream, name: String): String? {
-        val parts = name.removePrefix(BackupManagerImpl.PLUGIN_PREFIX).split('/')
+    internal fun BackupManagerImpl.restorePluginEntry(tar: TarArchiveInputStream, relativePath: String): String? {
+        val parts = relativePath.split('/')
         if (parts.size < 2) return null
         val id = parts[0]
         val relParts = parts.drop(1)

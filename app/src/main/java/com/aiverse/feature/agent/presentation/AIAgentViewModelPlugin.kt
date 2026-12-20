@@ -120,7 +120,9 @@ import com.aiverse.feature.agent.presentation.run.ReasoningDurationEvent
 import com.aiverse.feature.agent.presentation.notification.AgentApprovalNotificationManager.ApprovalKind
 import com.aiverse.feature.agent.presentation.component.toolRunningLabelRes
 import com.aiverse.feature.agent.presentation.component.formatTokenCount
+import com.aiverse.feature.plugins.domain.session.PluginMessageBlock
 import com.aiverse.feature.plugins.domain.session.PluginSessionAttachment
+import com.aiverse.feature.plugins.domain.session.PluginSessionMessage
 import com.aiverse.feature.plugins.domain.session.PluginSessionGroup
 import com.aiverse.feature.plugins.domain.session.PluginSessionSummary
 import com.aiverse.feature.plugins.presentation.PluginSessionUiMapper
@@ -270,12 +272,61 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
         }
     }
 
+    /** 重命名插件会话；插件返回新标题后同步侧栏。 */
+    fun renamePluginSession(session: PluginSessionSummary, title: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                pluginSessionSourceService.renameSession(session.sourceKey, session.sessionId, title.trim())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                FileLogger.w(AIAgentViewModel.TAG, "重命名插件会话失败: ${session.id}", e)
+            }
+        }
+    }
+
+    /** 置顶/取消置顶插件会话。 */
+    fun togglePinPluginSession(session: PluginSessionSummary) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                pluginSessionSourceService.pinSession(session.sourceKey, session.sessionId, !session.isPinned)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                FileLogger.w(AIAgentViewModel.TAG, "置顶插件会话失败: ${session.id}", e)
+            }
+        }
+    }
+
+    /** 删除插件会话；若正在查看它，先退出到进入前的本地会话。 */
+    fun deletePluginSession(session: PluginSessionSummary) {
+        val wasActive = _activePluginSession.value?.id == session.id
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val ok = pluginSessionSourceService.deleteSession(session.sourceKey, session.sessionId)
+                if (ok && wasActive) {
+                    withContext(Dispatchers.Main) { closePluginSession() }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                FileLogger.w(AIAgentViewModel.TAG, "删除插件会话失败: ${session.id}", e)
+            }
+        }
+    }
+
     /** 打开一个插件会话：切到外部 id、拉首页快照；remote+running 时启动远端「仅订阅」跟随。 */
     internal fun AIAgentViewModel.openPluginSession(session: PluginSessionSummary) {
         // 插件之间互切时保留最初进入插件前的本地会话，close 后仍能回到原处。
-        if (_activePluginSession.value == null) {
+        val previousSession = _activePluginSession.value
+        if (previousSession == null) {
             localSessionIdBeforePlugin = _currentSessionId.value
+        } else if (previousSession.id != session.id) {
+            val oldDir = pluginAttachmentCacheDir(previousSession, pluginSelectionGeneration)
+            viewModelScope.launch(Dispatchers.IO) { oldDir.deleteRecursively() }
         }
+        pluginSelectionGeneration += 1
+        pluginRawMessages = emptyList()
         pluginLoadJob?.cancel()
         pluginNextCursor = null
         pluginSnapshotRevision = null
@@ -333,7 +384,8 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
                 )
             }
             if (_activePluginSession.value?.id != session.id) return
-            val converted = PluginSessionUiMapper.toUiMessages(page.messages)
+            val converted = PluginSessionUiMapper.toUiMessages(page.messages, pluginAttachmentContext(session))
+            pluginRawMessages = if (append) page.messages + pluginRawMessages else page.messages
             pluginNextCursor = page.nextCursor
             _pluginMessagesState.update { current ->
                 current.copy(
@@ -425,6 +477,137 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
         }
     }
 
+    private fun AIAgentViewModel.pluginAttachmentContext(session: PluginSessionSummary): PluginSessionUiMapper.AttachmentContext =
+        PluginSessionUiMapper.AttachmentContext(
+            sourceKey = session.sourceKey,
+            pluginId = session.pluginId,
+            sessionId = session.id,
+            selectionToken = pluginSelectionToken(session),
+            readSupported = pluginSessionSourceService.supportsAttachmentRead(session.sourceKey)
+        )
+
+    private fun AIAgentViewModel.pluginSelectionToken(session: PluginSessionSummary): String =
+        "${session.sourceKey}#${session.pluginId}@${session.pluginVersion}#${session.id}#$pluginSelectionGeneration"
+
+    private fun AIAgentViewModel.pluginAttachmentCacheDir(
+        session: PluginSessionSummary,
+        generation: Long
+    ): File = pluginAttachmentCacheDir(session.sourceKey, session.id, generation.toString())
+
+    private fun AIAgentViewModel.pluginAttachmentCacheDir(
+        sourceKey: String,
+        sessionId: String,
+        selectionToken: String
+    ): File {
+        val key = UUID.nameUUIDFromBytes("$sourceKey\u0000$sessionId\u0000$selectionToken".toByteArray())
+        return File(context.cacheDir, "plugin-session-attachments/$key")
+    }
+
+    private fun AIAgentViewModel.loadedPluginAttachmentBlock(attachment: AgentAttachment): PluginMessageBlock.Attachment? {
+        val message = pluginRawMessages.firstOrNull { it.id == attachment.externalMessageId } ?: return null
+        return message.blocks.filterIsInstance<PluginMessageBlock.Attachment>()
+            .firstOrNull { it.id == attachment.externalAttachmentId }
+    }
+
+    /** 外部历史附件是否仍属于当前打开的会话与已加载消息；供点击时二次确认。 */
+    fun isExternalAttachmentCurrent(attachment: AgentAttachment): Boolean {
+        if (!attachment.hasExternalSource) return false
+        val active = _activePluginSession.value ?: return false
+        if (active.id != attachment.externalSessionId || active.sourceKey != attachment.externalSourceKey) {
+            return false
+        }
+        if (attachment.externalPluginId != active.pluginId) return false
+        if (attachment.externalSelectionToken != pluginSelectionToken(active)) return false
+        val registered = pluginSessionRegistry.findSession(active.id) ?: return false
+        if (registered.pluginId != attachment.externalPluginId) return false
+        val source = pluginSessionSourceService.findSource(active.sourceKey) ?: return false
+        if (source.pluginId != attachment.externalPluginId ||
+            source.externalHandlers?.readAttachment.isNullOrBlank()
+        ) return false
+        return loadedPluginAttachmentBlock(attachment) != null
+    }
+
+    /**
+     * 用户点击外部历史附件后按块回读并落到私有缓存；失败返回 null，由 UI 提示，不写入聊天历史。
+     * 每次读取前后都校验会话身份与当前已加载消息块，避免会话 A/B 切换或来源移除后复用旧缓存。
+     */
+    suspend fun loadExternalAttachment(attachment: AgentAttachment): File? = withContext(Dispatchers.IO) {
+        if (!attachment.hasExternalSource || !isExternalAttachmentCurrent(attachment)) return@withContext null
+        val sourceKey = attachment.externalSourceKey ?: return@withContext null
+        val pluginId = attachment.externalPluginId ?: return@withContext null
+        val sessionId = attachment.externalSessionId ?: return@withContext null
+        val messageId = attachment.externalMessageId ?: return@withContext null
+        val attachmentId = attachment.externalAttachmentId ?: return@withContext null
+        val source = pluginSessionSourceService.findSource(sourceKey) ?: return@withContext null
+        if (source.pluginId != pluginId || source.externalHandlers?.readAttachment.isNullOrBlank()) {
+            return@withContext null
+        }
+        val block = loadedPluginAttachmentBlock(attachment) ?: return@withContext null
+        val declaredSize = (block.size ?: 0L).takeIf { it > 0L }
+            ?: attachment.sizeBytes.takeIf { it > 0L }
+        if ((declaredSize ?: 0L) > AIAgentViewModel.MAX_PLUGIN_ATTACHMENT_BYTES) return@withContext null
+        val selectionToken = pluginSelectionToken(_activePluginSession.value ?: return@withContext null)
+        if (attachment.externalSelectionToken != selectionToken) return@withContext null
+        val dir = pluginAttachmentCacheDir(sourceKey, sessionId, selectionToken)
+        if (!dir.isDirectory && !dir.mkdirs()) return@withContext null
+        val file = File(dir, "attachment-${UUID.randomUUID()}")
+        try {
+            file.outputStream().use { output ->
+                var offset = 0L
+                var totalSize = declaredSize ?: 0L
+                while (true) {
+                    val chunk = pluginSessionSourceService.readAttachment(
+                        sourceKey = sourceKey,
+                        sessionId = sessionId,
+                        messageId = messageId,
+                        attachmentId = attachmentId,
+                        offset = offset,
+                        maxBytes = AIAgentViewModel.PLUGIN_ATTACHMENT_CHUNK_BYTES
+                    )
+                    if (!isExternalAttachmentCurrent(attachment)) {
+                        throw IllegalStateException("plugin session changed")
+                    }
+                    if (chunk.offset != offset) throw IllegalStateException("attachment offset mismatch")
+                    if (chunk.size > AIAgentViewModel.MAX_PLUGIN_ATTACHMENT_BYTES) {
+                        throw IllegalStateException("attachment too large")
+                    }
+                    if (totalSize == 0L) totalSize = chunk.size
+                    if (chunk.size > 0L && totalSize != chunk.size) {
+                        throw IllegalStateException("attachment size changed")
+                    }
+                    if (chunk.data.isEmpty() && !chunk.eof) throw IllegalStateException("empty attachment chunk")
+                    output.write(chunk.data)
+                    offset += chunk.data.size
+                    if (offset > AIAgentViewModel.MAX_PLUGIN_ATTACHMENT_BYTES) throw IllegalStateException("attachment too large")
+                    if (chunk.eof) {
+                        if (offset == 0L) throw IllegalStateException("empty attachment")
+                        if (totalSize > 0L && offset != totalSize) {
+                            throw IllegalStateException("attachment ended early")
+                        }
+                        break
+                    }
+                }
+            }
+            if (!isExternalAttachmentCurrent(attachment)) {
+                file.delete()
+                return@withContext null
+            }
+            val latestSource = pluginSessionSourceService.findSource(sourceKey)
+            if (latestSource?.pluginId != pluginId || latestSource.externalHandlers?.readAttachment.isNullOrBlank()) {
+                file.delete()
+                return@withContext null
+            }
+            file
+        } catch (e: CancellationException) {
+            file.delete()
+            throw e
+        } catch (e: Exception) {
+            file.delete()
+            FileLogger.w(AIAgentViewModel.TAG, "读取插件会话附件失败: ${attachment.fileName}", e)
+            null
+        }
+    }
+
     /** 发送时本地乐观插入用户气泡，避免「消息消失」；快照刷新后会被真实消息覆盖。 */
     internal fun AIAgentViewModel.appendOptimisticUserMessage(session: PluginSessionSummary, message: String) {
         if (_activePluginSession.value?.id != session.id) return
@@ -489,7 +672,13 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
             "snapshot" -> {
                 val page = event["page"] as? JsonObject ?: return
                 val parsed = pluginSessionSourceService.parsePage(page, session.sessionId)
-                val messages = PluginSessionUiMapper.toUiMessages(parsed.messages)
+                pluginSessionSourceService.registerWatchAttachments(
+                    session.sourceKey,
+                    session.sessionId,
+                    parsed.messages
+                )
+                pluginRawMessages = parsed.messages
+                val messages = PluginSessionUiMapper.toUiMessages(parsed.messages, pluginAttachmentContext(session))
                 pluginNextCursor = parsed.nextCursor
                 pluginSnapshotRevision = revision ?: pluginSnapshotRevision
                 _pluginMessagesState.update {
@@ -499,7 +688,18 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
             }
             "message" -> {
                 val parsed = pluginSessionSourceService.parseMessage(event["message"] as? JsonObject) ?: return
-                val messages = PluginSessionUiMapper.toUiMessages(parsed)
+                pluginSessionSourceService.registerWatchAttachments(
+                    session.sourceKey,
+                    session.sessionId,
+                    listOf(parsed)
+                )
+                val existingRawIndex = pluginRawMessages.indexOfFirst { it.id == parsed.id }
+                pluginRawMessages = if (existingRawIndex >= 0) {
+                    pluginRawMessages.toMutableList().also { it[existingRawIndex] = parsed }
+                } else {
+                    pluginRawMessages + parsed
+                }
+                val messages = PluginSessionUiMapper.toUiMessages(parsed, pluginAttachmentContext(session))
                 val ids = messages.mapTo(HashSet()) { it.id }
                 _pluginMessagesState.update { state ->
                     state.copy(
@@ -611,7 +811,8 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
                     )
                 }
                 if (_activePluginSession.value?.id != session.id) return
-                val converted = PluginSessionUiMapper.toUiMessages(page.messages)
+                val converted = PluginSessionUiMapper.toUiMessages(page.messages, pluginAttachmentContext(session))
+                pluginRawMessages = page.messages
                 pluginNextCursor = page.nextCursor
                 _pluginMessagesState.update { current ->
                     current.copy(
@@ -646,6 +847,10 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
      */
     internal fun AIAgentViewModel.clearPluginSessionState(restoreLocalSessionId: Boolean) {
         val previousLocalSessionId = localSessionIdBeforePlugin
+        _activePluginSession.value?.let { session ->
+            val dir = pluginAttachmentCacheDir(session, pluginSelectionGeneration)
+            viewModelScope.launch(Dispatchers.IO) { dir.deleteRecursively() }
+        }
         pluginLoadJob?.cancel()
         pluginLoadJob = null
         stopPluginStream()
@@ -654,6 +859,7 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
         _pluginSessionError.value = null
         _pluginSessionProviderModel.value = null to null
         pluginNextCursor = null
+        pluginRawMessages = emptyList()
         localSessionIdBeforePlugin = null
         if (restoreLocalSessionId) {
             updateSelectedSessionId(previousLocalSessionId)

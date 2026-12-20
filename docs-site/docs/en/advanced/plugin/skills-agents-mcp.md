@@ -37,6 +37,7 @@ Rules:
 - the host names plugin skills `plugin-id:content-id`, for example `community.demo-kit:project-notes`; the `name` inside the file is ignored;
 - `description` decides when the AI loads the skill and is flattened into one line of the system prompt; state **when to use it**, not just a feature name;
 - the body must not be empty;
+- when enabled, the skill appears in the system-prompt skill list and the `/` command menu, and in the **From Plugins** group under **Settings → Skills**; it can be viewed but not edited, deleted, or batch-selected there, and follows plugin enable/disable state;
 - skills must not hardcode the plugin install path; over SSH the plugin still lives on the phone, so remote commands cannot reach scripts inside the package. Wrap package logic in a plugin tool when it must be called;
 - skill bodies are capped at 512 KiB.
 
@@ -81,6 +82,8 @@ Available fields:
 | `disallowedTools` | Tool denylist taking precedence over the allowlist; supports `mcp__server__*` wildcards |
 | `inject` | Prompt fragments to inject: `base`, `mainRules`, `skills`, `memory`, `projectRules` |
 | `reasoningEffort` | Reasoning effort `low`, `medium`, `high`; omitted inherits the main session |
+
+When enabled, plugin subagents appear in the **From Plugins** group under **Settings → Subagents**; they can be viewed but not edited, deleted, or batch-selected there, and follow plugin enable/disable state.
 
 Two hard limits:
 
@@ -142,7 +145,7 @@ Manifest declaration:
 
 Behavior:
 
-- HTTP and stdio are both supported; stdio starts a process in the current workspace's container or SSH backend;
+- HTTP and stdio are both supported; stdio starts a process in the current workspace's container or SSH backend; installing, enabling, disabling or updating a plugin automatically reloads the merged MCP configuration;
 - the install preview shows MCP names and connection targets;
 - contributed server names are namespaced as `plugin__{plugin-id}__{contribution-id}__{original-server-name}`, never overwriting configurations the user created in **Settings → MCP**; on name conflicts the user's configuration wins;
 - tools appear in the AI tool list as `mcp__<namespaced-server>__<tool>`;

@@ -7,6 +7,7 @@ import com.aiverse.feature.agent.domain.container.RemoteSshConnection
 import com.aiverse.feature.plugins.domain.PluginFileWatchSource
 import com.aiverse.feature.plugins.domain.PluginHostPaths
 import com.aiverse.feature.plugins.domain.PluginWatchTarget
+import com.aiverse.feature.plugins.runtime.PluginObservationEvents
 import com.aiverse.feature.settings.data.repository.ExecutionMode
 import com.aiverse.feature.settings.data.repository.ExecutionModeHolder
 import com.aiverse.feature.workspace.data.repository.WorkspaceRepository
@@ -42,7 +43,8 @@ class PluginPageEnvironment @Inject constructor(
     private val remoteRepository: RemoteRepository,
     private val pathMapper: WorkspacePathMapper,
     private val homeResolver: PathHomeResolver,
-    private val watchSource: PluginFileWatchSource
+    private val watchSource: PluginFileWatchSource,
+    private val observations: PluginObservationEvents
 ) {
     /** 当前远程连接的轻量身份；AiVerse 用多挂载模型，取列表中的当前连接。 */
     private data class RemoteIdentity(val host: String, val port: Int, val username: String)
@@ -77,6 +79,9 @@ class PluginPageEnvironment @Inject constructor(
             .digest(identity.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it.toInt() and 0xff) }
     }
+
+    /** 当前工作区观察身份；插件页面只接收属于自己工作区的观察事件。 */
+    fun workspaceRef(): PluginObservationEvents.WorkspaceRef? = observations.captureWorkspaceRef()
 
     fun workspaceName(): String = workspaceRepository.currentPath()
         .trimEnd('/')

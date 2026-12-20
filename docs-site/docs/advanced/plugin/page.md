@@ -134,7 +134,13 @@ main {
 
 ### 事件
 
-进程用 SDK `emit(name, payload)`（即 `plugin.event` 通知）推送的事件，宿主转发给同插件已打开的页面：`aicode.events.on(handler)` 收到 `{ name, payload }`；宿主也会推送运行状态（`chat.run.started` / `chat.run.finished`）与页面生命周期（`ui.lifecycle`）事件。返回取消订阅函数。
+进程用 SDK `emit(name, payload)`（即 `plugin.event` 通知）推送的事件，宿主转发给同插件已打开的页面：`aicode.events.on(handler)` 收到 `{ name, payload }`。宿主还会推送：
+
+- 运行状态：`chat.run.started` / `chat.run.finished`；
+- 页面生命周期：`ui.lifecycle`；
+- 只读观察事件：`app.foreground.changed`、`workspace.changed`、`chat.session.created`、`chat.session.selected`、`chat.model.changed`、`chat.mode.changed`、`chat.messages.changed`、`chat.approval.changed`。
+
+观察事件与同名的进程侧 `observe` Hook 共用 payload（见 [Hooks](./hooks#只读观察事件)）；宿主只把事件投递给当前可见且属于当前工作区的页面（`app.foreground.changed` 不受工作区限制）。页面隐藏或工作区不匹配时事件会被丢弃、不排队，恢复显示后应重新读取当前状态。返回取消订阅函数。
 
 ## 槽位与入口渲染
 
@@ -203,4 +209,4 @@ main {
 - `mode: "fixed"`：按 `initial` 比例固定抽屉高度。
 - 关闭路径：点遮罩、返回键，或页面调 `aicode.ui.close()`；抽屉不响应拖拽手势，顶部拖拽手柄只作视觉提示，既不能拖动也不能点击，不要把它当关闭入口。竖向滑动全部交给 WebView，避免原生滚动被抽屉手势吞掉。抽屉直接按清单高度展开，没有「先半屏、上滑再展开」的中间态。
 
-`backup.data` 是数据槽：清单解析与安装校验都支持，但宿主目前没有可挂载的导出项，声明后不会显示在备份页。声明它还有两个前置条件：同时声明 `contributes.backup`，且 hooks 里有 `backup.export.before`。
+`backup.data` 是数据槽：授权后会显示在备份页「选择导出数据」中并参与导出/还原。声明它还有两个前置条件：同时声明 `contributes.backup`，且 hooks 里有 `backup.export.before`。

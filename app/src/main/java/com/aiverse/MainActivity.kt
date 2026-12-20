@@ -204,6 +204,9 @@ import com.aiverse.feature.agent.presentation.cutBrowseEntry
 import com.aiverse.feature.agent.presentation.cutEntries
 import com.aiverse.feature.agent.presentation.deleteBrowseEntry
 import com.aiverse.feature.agent.presentation.deleteSession
+import com.aiverse.feature.agent.presentation.togglePinPluginSession
+import com.aiverse.feature.agent.presentation.renamePluginSession
+import com.aiverse.feature.agent.presentation.deletePluginSession
 import com.aiverse.feature.agent.presentation.deleteSessions
 import com.aiverse.feature.agent.presentation.enqueueAgentRequest
 import com.aiverse.feature.agent.presentation.exportEntries
@@ -1105,6 +1108,9 @@ fun AppNavigation(
             onSelectPluginSession = { session ->
                 closeDrawerThen { agentViewModel.openPluginSession(session) }
             },
+            onDeletePluginSession = { session -> agentViewModel.deletePluginSession(session) },
+            onRenamePluginSession = { session, title -> agentViewModel.renamePluginSession(session, title) },
+            onTogglePinPluginSession = { session -> agentViewModel.togglePinPluginSession(session) },
             agentStates = agentStates,
             awaitingPermissionSessionIds = awaitingPermissionSessionIds,
             awaitingQuestionSessionIds = awaitingQuestionSessionIds,

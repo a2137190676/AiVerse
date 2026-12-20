@@ -23,6 +23,7 @@ import com.aiverse.core.theme.Spacing
 import com.aiverse.feature.agent.presentation.component.MarkdownContent
 import com.aiverse.feature.agent.presentation.component.MarkdownRenderCache
 import com.aiverse.feature.settings.presentation.SkillUiEntry
+import com.aiverse.feature.agent.domain.skill.SkillScope
 
 /**
  * 技能详情页：分组卡片——「是否启用」开关行、「摘要」描述卡、「正文」指令卡（Markdown 渲染）。
@@ -42,6 +43,19 @@ internal fun SkillDetailSection(
             .padding(bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
+        if (entry.scope == SkillScope.PLUGIN) {
+            val pluginId = entry.name.substringBefore(':', "")
+            SettingsGroup {
+                Text(
+                    text = stringResource(R.string.plugins_item_readonly_hint, pluginId),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Spacing.lg, vertical = 12.dp)
+                )
+            }
+        }
         // 卡片 1：是否启用（开关行）
         SettingsGroup {
             Row(

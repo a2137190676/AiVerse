@@ -49,6 +49,8 @@ import com.aiverse.feature.backup.domain.WorkspaceBackupMeta
 import com.aiverse.feature.backup.domain.toMetadata
 import com.aiverse.feature.credentials.data.repository.FileCredentialRepository
 import com.aiverse.feature.plugins.domain.PluginManager
+import com.aiverse.feature.plugins.runtime.PluginBackupArchiveService
+import com.aiverse.feature.workspace.domain.FileReadTooLargeException
 import java.util.Locale
 import com.aiverse.feature.settings.data.local.dao.AIProviderDao
 import com.aiverse.feature.settings.data.local.entity.AIProviderEntity
@@ -129,7 +131,11 @@ import javax.inject.Singleton
         }
     }
 
-    internal suspend fun BackupManagerImpl.writeTarGz(output: OutputStream, options: BackupOptions) {
+    internal suspend fun BackupManagerImpl.writeTarGz(
+        output: OutputStream,
+        options: BackupOptions,
+        pluginSections: List<PluginBackupArchiveService.Section>
+    ) {
         val stream = object : FilterOutputStream(output) {
             override fun write(bytes: ByteArray, offset: Int, length: Int) {
                 out.write(bytes, offset, length)
@@ -156,6 +162,7 @@ import javax.inject.Singleton
                     if (options.plugins) {
                         writePluginEntries(tar)
                     }
+                    writePluginDataSections(tar, pluginSections)
                     if (options.appSettings) {
                         writeSettingsEntries(tar)
                     }
@@ -280,6 +287,7 @@ import javax.inject.Singleton
         favorites = if (options.favorites) favoriteRepository.getAllOnce().map { it.toDto() } else emptyList(),
         skills = if (options.skills) collectSkillMetas() else emptyList(),
         plugins = if (options.plugins) collectPluginMetas() else emptyList(),
+        pluginDataSections = true,
         customPromptFileCount = if (options.customPrompts) collectCustomPromptFileCount() else 0,
         mediaFileCount = if (options.mediaFiles) collectMediaFileCount() else 0,
         includesAppSettings = options.appSettings
@@ -432,7 +440,34 @@ import javax.inject.Singleton
     internal fun BackupManagerImpl.writePluginEntries(tar: TarArchiveOutputStream) {
         pluginManager.installedPlugins().forEach { plugin ->
             pluginManager.collectPluginFiles(plugin.id).forEach { (rel, bytes) ->
-                writeTarEntry(tar, "${BackupManagerImpl.PLUGIN_PREFIX}${plugin.id}/$rel", bytes)
+                writeTarEntry(tar, "${BackupManagerImpl.PLUGIN_FILE_PREFIX}${plugin.id}/$rel", bytes)
+            }
+        }
+    }
+
+    /** 把插件通过 backup.export.before 写入暂存目录的数据打包为 `plugins/<id>/…` 区段。 */
+    internal fun BackupManagerImpl.writePluginDataSections(
+        tar: TarArchiveOutputStream,
+        sections: List<PluginBackupArchiveService.Section>
+    ) {
+        sections.forEach { section ->
+            var total = 0L
+            for (relative in pluginArchive.listExportFiles(section)) {
+                if (!pluginArchive.isValidSectionPath(relative)) continue
+                val remaining = BackupManagerImpl.MAX_PLUGIN_TOTAL_BYTES - total
+                if (remaining <= 0L) break
+                val limit = minOf(BackupManagerImpl.MAX_PLUGIN_FILE_BYTES, remaining)
+                val bytes = try {
+                    pluginArchive.readExportFile(section, relative, limit)
+                } catch (e: FileReadTooLargeException) {
+                    FileLogger.w(BackupManagerImpl.TAG, "跳过超过读取上限的插件数据文件: ${section.pluginId}/$relative (${limit}B)")
+                    continue
+                } catch (e: Exception) {
+                    FileLogger.w(BackupManagerImpl.TAG, "读取插件数据文件失败: ${section.pluginId}/$relative", e)
+                    continue
+                }
+                writeTarEntry(tar, "${BackupManagerImpl.PLUGIN_PREFIX}${section.pluginId}/$relative", bytes)
+                total += bytes.size
             }
         }
     }
