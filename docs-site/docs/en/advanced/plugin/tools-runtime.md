@@ -337,8 +337,14 @@ Or:
 }
 ```
 
-Tapping **Prepare dependencies** on the plugin detail makes the host create an isolated cache keyed by the fingerprint of the dependency files and lockfile, then link it into the plugin install directory; replacing code never deletes reusable `node_modules` or Python virtualenvs. npm installs `dependencies` only, never `devDependencies`: `npm ci --omit=dev` with a lockfile and `npm install --omit=dev` without. Build-time SDK, TypeScript and bundlers can therefore live in `devDependencies` and need no runtime registry publication, while libraries actually needed at runtime belong in `dependencies` and must be external at build time. The Python runtime prefers the interpreter of the cached virtualenv. Preparation runs in the plugin's own terminal tab (hidden by default), keeps running after leaving the plugin page, persists its result across refreshes and restarts, and never lets a stale task overwrite the state of a newer install if the plugin was replaced or uninstalled meanwhile. When the container lacks node/npm or python3 the host only points to "Environment install" in the terminal and never installs system packages automatically.
+Tapping **Prepare dependencies** on the plugin detail uses the dependency cache:
 
+- **Fingerprint cache**: the host hashes `runtime.type`, tool, the dependency manifest file and sibling `package-lock.json` / `npm-shrinkwrap.json` / `requirements.lock` contents into a fingerprint. Cache lives at `aiverseDir/dependencies/<pluginId>/<fingerprint>` with a `.complete` marker.
+- **Hit and reuse**: on a cache hit, the host links the cached `node_modules` / `.venv` directly into the plugin install directory and skips installation; replacing code never deletes reusable dependencies. On a miss it installs in `dependencies/.staging/`, then commits the cache and cleans old/orphan entries.
+- **npm**: the host writes a staging `package.json` containing only production `dependencies` and runs `npm install --no-save --package-lock=false --no-audit --no-fund`. Build-time SDKs, TypeScript, bundlers and `devDependencies` therefore never enter runtime; runtime libraries must be listed in `dependencies` and marked external at build time.
+- **pip**: runs `python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check -r <file>`. The Python runtime prefers the cached virtualenv interpreter.
+- `node_modules` / `.venv` in the plugin install directory may be symlinks into the cache; **never include them in the release zip** (sideload packaging also skips them).
+- Preparation runs in the plugin's own terminal tab (hidden by default), keeps running after leaving the plugin page, and persists its result across refreshes and restarts; a stale task cannot overwrite a newer install's state. When the container lacks node/npm or python3 the host only points to "Environment install" in the terminal and never installs system packages automatically.
 ## Resident and auto start
 
 Long-running services (a local provider or file watcher, for example) should set `resident: true` and declare an `app.started` hook:

@@ -139,11 +139,15 @@ Every `id` inside an array is a local ID: regex `^[A-Za-z][A-Za-z0-9_-]{0,63}$`,
 
 `executionBackends` items take `id`, `title` (or legacy `name`), `description?`, `capabilities?` and required `handlers`. Capabilities: `filesystem` (default true), `command` (default true), `terminal`, `fileWatch`, `portForward`, `isRemoteEnvironment` (default true), `workspaceDiscovery` (`scan` / `register` / `hybrid`), `projectConfigLocation` (`workspaceDir` / `appPrivateDir`). Enabling `filesystem`, `command` or `terminal` requires `handlers.fs`, `handlers.exec` or `handlers.terminal` respectively; optional handlers include `execStream`, `execHealth`, `workspaceList`, `workspaceCreate`, `workspaceDelete`, `workspaceSelect`.
 
-> **Current support**: `execStream` / `execHealth`, `workspaceList` / `workspaceCreate` / `workspaceDelete` / `workspaceSelect` are wired into the host execution backend and workspace lifecycle; `fileWatch` / `portForward` capability flags are parsed but their helper services are not enabled yet.
+> **Current support**: `execStream` / `execHealth` are now live; `workspaceList` / `workspaceCreate` / `workspaceDelete` / `workspaceSelect` are wired into `WorkspaceRepository` lifecycle; `fileWatch` / `portForward` pass their manifest values through as capability bits, but the execution-backend protocol has no handler for them yet (file watching still uses page bridge `fs.watch` / local `host.ports.*`). Full protocol: [Plugin Execution Backends](/en/advanced/plugin/execution-backends).
 
 `workflows` items take `id`, `title`, `description?`, `capabilities?` and required `handlers.startTurn` / `handlers.cancelTurn`. Capabilities: `streaming` (default true), `tools` (default true), `compaction`, `titleGeneration`, `attachments`; optional handlers are `compact` and `generateTitle`.
 
-> **Current support**: `workflow.invoke` is dispatched by `definePlugin()` and supports binary-IPC streaming events; `startTurn` receives ordinary attachments from the turn, provider/model information and recent conversation history. Attachment handles remain valid only for the current turn; reading them after `startTurn` returns throws `ATTACHMENT_EXPIRED`.
+> **Current support**: `workflow.invoke` is dispatched by `definePlugin()` and supports binary-IPC streaming events; `startTurn` receives ordinary files and images, `providerId` / `model` / `reasoningEffort`, and up to 20 `recentMessages`. Attachment handles expire with the turn (reading after the turn ends or `startTurn` returns throws `ATTACHMENT_EXPIRED`). On the binary stream path the host ignores a generator return value, so yield terminal events explicitly. Full protocol: [Plugin Agent Workflows](/en/advanced/plugin/workflows).
+
+### External session sources
+
+Two contributions coexist: legacy `sessionSources` (up to 64 items, `tool.invoke`, requires `handlers.listSessions` and `handlers.readSession`) and new `sessions` (up to 32 items, `sessions.invoke`). Each `sessions` item allows only `id`, `title` (required localized text ≤ 80), `description?` (≤ 600), and required `handlers` with `readMessages` required plus optional `refresh`, `watchMessages`, `readAttachment`, `createSession`, `deleteSession`, `renameSession`, `pinSession`. Both require `runtime`; `sessions` uses `^1.1.0`. Currently only `refresh` and `readMessages` (plus notification-only `watchMessages`) are wired; the other new handlers are parsed but not called yet. Full protocol, response shapes, limits and push APIs: [External Session Source Protocol](/en/advanced/plugin/session).
 
 ### Theme packs
 

@@ -337,8 +337,14 @@ definePlugin({
 }
 ```
 
-在插件详情页点击「准备依赖」，宿主会按依赖输入文件和 lockfile 的指纹创建独立缓存，并在插件安装目录中建立引用；代码替换不会删除可复用的 `node_modules` 或 Python 虚拟环境。npm 只安装 `dependencies`，不会安装 `devDependencies`；使用 lockfile 时执行 `npm ci --omit=dev`，没有 lockfile 时执行 `npm install --omit=dev`。因此构建期 SDK、TypeScript 和 bundler 可以放在 `devDependencies`，不要求发布到运行时 npm registry；运行时实际需要的库必须放在 `dependencies`，并在构建时 external。Python runtime 会优先使用缓存虚拟环境中的解释器。准备命令在插件自己的终端标签里执行（终端默认隐藏这类标签），离开插件页后继续运行；准备结果会保存，刷新或重启后仍可识别；准备期间若插件已替换或卸载，旧任务的结果不会覆盖新安装的状态。容器缺少 node/npm 或 python3 时仅提示前往终端执行「环境安装」，不会自动安装系统包。
+在插件详情页点击「准备依赖」时，宿主按依赖缓存准备第三方库：
 
+- **指纹缓存**：按 `runtime.type`、tool、依赖清单文件及其同目录的 `package-lock.json` / `npm-shrinkwrap.json` / `requirements.lock` 内容哈希生成指纹，缓存目录为 `aiverseDir/dependencies/<pluginId>/<fingerprint>`，完成后写入 `.complete` 标记。
+- **命中与复用**：命中缓存时直接把 `node_modules` / `.venv` 链接进插件安装目录，跳过安装；代码替换不会删除可复用的依赖。未命中时在 `dependencies/.staging/` 中安装，成功后提交缓存并清理旧/孤立缓存。
+- **npm**：在 staging 中生成仅含生产 `dependencies` 的 `package.json`，执行 `npm install --no-save --package-lock=false --no-audit --no-fund`。因此构建期 SDK、TypeScript、bundler 和 `npm ci --omit=dev` 等开发依赖不会进入运行时；运行时需要的库必须放在 `dependencies`，并在构建时 external。
+- **pip**：执行 `python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check -r <file>`。Python runtime 优先使用缓存虚拟环境中的解释器。
+- 插件安装目录里的 `node_modules` / `.venv` 可能是指向缓存的符号链接，**不要打包进发布 zip**（侧载/打包本身也会跳过它们）。
+- 准备命令在插件自己的终端标签里执行（终端默认隐藏这类标签），离开插件页后继续运行；准备结果会持久化保存，刷新或重启后仍可识别；准备期间若插件已替换或卸载，旧任务的结果不会覆盖新安装的状态。容器缺少 node/npm 或 python3 时仅提示前往终端执行「环境安装」，不会自动安装系统包。
 ## 常驻与自启动
 
 需要长期运行的服务（例如本地提供商、文件监听）应设置 `resident: true`，并声明 `app.started` hook：

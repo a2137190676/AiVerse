@@ -121,16 +121,18 @@ Only affects providers the calling plugin registered itself; `providerId` accept
 | `host.tools.pending` | `sessionId` | pending approval requests initiated by this plugin: `{ approval }` |
 | `host.tools.resolve` | `requestId`, `choice` | relays the user's choice (only for requests this plugin initiated) |
 
-### Session source pushes `host.sessionSource.*` (6, requires `sessionSources`)
+### Session source pushes `host.sessionSource.*` (6, requires `sessionSources` or `sessions`)
 
 | Method | Params | Behaviour |
 | --- | --- | --- |
-| `host.sessionSource.setSessions` | `sourceId`, `sessions: [{ sessionId, title, updatedAt?, ... }]` | Replaces this source's session list in the sidebar; the host diffs by id and repaints only changed entries |
-| `host.sessionSource.setMessages` | `sourceId`, `sessionId`, `page: { messages, hasMore? }`, `revision?` | Backfills one external session's message page; `messages` holds at most 100 entries |
-| `host.sessionSource.pushEvent` | `sourceId`, `sessionId`, `type`, `callId?`, ... | Pushes one stream event; `type` is `message`, `turn-end`, `tool-start`, `tool-output`, or `tool-end`; tool events require `callId` |
+| `host.sessionSource.setSessions` | `sourceId`, `sessions: [{ sessionId, title, updatedAt?, ... }]` | Replaces this source's session list in the sidebar (up to 1000 items); the host diffs by id and repaints only changed entries |
+| `host.sessionSource.setMessages` | `sourceId`, `sessionId`, `page: { messages, hasMore? }`, `revision?` | Backfills one external session's message page; `messages` holds at most 100 entries and ≤ 4 MiB serialized, otherwise `PARAM_INVALID` |
+| `host.sessionSource.pushEvent` | `sourceId`, `sessionId`, `type`, `callId?`, ... | Pushes one stream event; `type` is `message`, `turn-end`, `tool-start`, `tool-output`, or `tool-end`; tool events require `callId`; payloads over 1 MiB are rejected |
 | `host.sessionSource.setLoading` | `sourceId`, `loading` (boolean) | Marks whether the session source group is loading |
 | `host.sessionSource.setThinking` | `sourceId`, `sessionId`, `visible` (boolean), `text?` | Controls the waiting bubble and text |
-| `host.sessionSource.setError` | `sourceId`, `error` | Shows or clears the group error; pass `null` to clear |
+| `host.sessionSource.setError` | `sourceId`, `error` | Shows or clears the group error (≤ 1000 chars); pass `null` to clear |
+
+Both naming families support legacy `sessionSources` and new `sessions` sources; `sourceId` also accepts a full `sourceKey` (matched by its last segment). Full protocol and limits: [External Session Source Protocol](/en/advanced/plugin/session).
 
 Older upstream names map one-to-one onto these and behave identically, so plugins written against the upstream docs work unchanged: `host.sessions.upsert` and `host.sessions.replaceAll` (both equivalent to `setSessions`), `host.sessions.remove`, `host.sessions.setLoading`, `host.sessions.setError`, `host.sessions.setThinking`.
 

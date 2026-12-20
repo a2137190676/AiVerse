@@ -120,13 +120,13 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 
 每项声明一个执行后端：`id`、`title`（兼容 `name`）、`description?`、`capabilities?` 与必填 `handlers`。`capabilities` 支持 `filesystem`（默认 true）、`command`（默认 true）、`terminal`、`fileWatch`、`portForward`、`isRemoteEnvironment`（默认 true）、`workspaceDiscovery`（`scan` / `register` / `hybrid`）和 `projectConfigLocation`（`workspaceDir` / `appPrivateDir`）；启用 `filesystem` / `command` / `terminal` 时必须分别提供 `handlers.fs` / `handlers.exec` / `handlers.terminal`。`handlers` 还支持 `execStream`、`execHealth`、`workspaceList`、`workspaceCreate`、`workspaceDelete`、`workspaceSelect`。
 
-> **当前支持范围**：`execStream` / `execHealth`、`workspaceList` / `workspaceCreate` / `workspaceDelete` / `workspaceSelect` 已接入宿主执行后端与工作区生命周期；`fileWatch` / `portForward` 仍会解析能力位但暂不启用对应后台服务。
+> **当前支持范围**：`execStream` / `execHealth` 已真正启用；`workspaceList` / `workspaceCreate` / `workspaceDelete` / `workspaceSelect` 已接入 `WorkspaceRepository` 生命周期；`fileWatch` / `portForward` 按清单原值透传能力位，但执行后端协议暂无对应 handler，文件监听仍走页面桥 `fs.watch` / 本地 `host.ports.*`。完整协议见[插件执行后端](/advanced/plugin/execution-backends)。
 
 ### workflows
 
 每项声明一个插件 Agent 工作流：`id`、`title`、`description?`、`capabilities?` 与必填 `handlers.startTurn` / `handlers.cancelTurn`。`capabilities` 支持 `streaming`（默认 true）、`tools`（默认 true）、`compaction`、`titleGeneration`、`attachments`（按需在 `handlers` 提供 `compact` / `generateTitle`）。
 
-> **当前支持范围**：`workflow.invoke` 已由 SDK 的 `definePlugin()` 路由，并支持二进制 IPC 流式事件；`startTurn` 会收到本轮普通附件、模型与供应商信息以及最近历史消息。附件句柄仍只在当前轮次有效，`startTurn` 返回并结束本轮后读取会抛 `ATTACHMENT_EXPIRED`。
+> **当前支持范围**：`workflow.invoke` 已由 SDK 的 `definePlugin()` 路由，并支持二进制 IPC 流式事件；`startTurn` 会收到本轮普通附件与图片、`providerId` / `model` / `reasoningEffort` 以及最多 20 条 `recentMessages`。附件句柄只在当前轮次有效，轮次结束或 `startTurn` 返回后读取会抛 `ATTACHMENT_EXPIRED`。二进制流路径下生成器 `return` 值不被宿主消费，需显式 `yield` 终止事件。完整协议见[插件 Agent 工作流](/advanced/plugin/workflows)。
 
 ### completions
 
@@ -321,7 +321,7 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 
 插件 provider 的请求会自动携带 `X-AiCode-Session-Id` 请求头，值为当前 App 会话 ID，插件网关可用它把请求路由到对应会话。
 
-### sessionSources
+### sessionSources（旧版）
 
 `sessionSources` 声明外部会话源，用于侧栏展示插件或远端系统托管的会话分组、读取历史消息、发送消息、中断会话与刷新列表。必须提供 `runtime`。
 
@@ -358,6 +358,34 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 | `handlers.refresh` | 否 | 宿主触发列表刷新时调用的 handler |
 
 协议字段、返回结构与插件侧推送方法见[外部会话源协议](/advanced/plugin/session#会话源协议)。
+
+### sessions（新版）
+
+`sessions` 声明新版外部会话源，通过 JSON-RPC `sessions.invoke` 调用 handler，与旧版 `sessionSources` 可共存，必须提供 `runtime`。
+
+```json
+{
+  "contributes": {
+    "sessions": [
+      {
+        "id": "remote",
+        "title": {"default": "Remote Agents"},
+        "description": "可选说明",
+        "handlers": {
+          "refresh": "sessions.refresh",
+          "readMessages": "sessions.read",
+          "watchMessages": "sessions.watch"
+        }
+      }
+    ]
+  }
+}
+```
+
+- 数组最多 **32** 项；每项只允许 `id`、`title`、`description`、`handlers`，未知字段报 `UNSUPPORTED_FIELD`。
+- `title` 必填本地化 ≤ 80；`description` 可选 ≤ 600（缺省空串）。
+- `handlers` 必填，只允许 `readMessages`（**必填**）、`refresh`、`watchMessages`、`readAttachment`、`createSession`、`deleteSession`、`renameSession`、`pinSession`；handler 名匹配 `^[A-Za-z][A-Za-z0-9_.-]{0,63}$`。
+- 当前接通状态：`refresh` 与 `readMessages` 真正调用，`watchMessages` 只作为通知调用并忽略返回值；创建/删除/改名/置顶/附件读取仅完成清单与类型解析，运行时尚未调用。完整入参、响应结构与 `host.sessions.*` 推送见[外部会话源协议](/advanced/plugin/session)。
 
 ### 主动授权请求
 
@@ -772,7 +800,7 @@ if (result.decision === 'allow') {
 | `dependencies` | 否 | `tool` 为 `npm`（`file` 须 `.json`）或 `pip`（`file` 须 `.txt`） |
 | `resident` | 否 | `true` 时进程不参与空闲回收；停用、卸载、版本替换、App 退出仍会关闭 |
 
-`runtime` 内只允许这 5 个键。何时必须声明：`contributes.tools` 非空、`contributes.hooks` 非空、`contributes.sessionSources` 非空、或 `uiEntries` 中任一入口带 `handler`。
+`runtime` 内只允许这 5 个键。何时必须声明：`contributes.tools`、`contributes.hooks`、`contributes.sessionSources`、`contributes.sessions`、`contributes.executionBackends`、`contributes.workflows` 任一非空，或 `uiEntries` 中任一入口带 `handler`；纯 `themes` 不需要。
 
 ## 贡献类型总表
 

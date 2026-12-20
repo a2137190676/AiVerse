@@ -38,17 +38,24 @@ definePlugin({
 
 | 导出 | 作用 |
 | --- | --- |
-| `definePlugin({ handlers })` | 启动 NDJSON + 二进制 IPC 消息循环，按 `params.handler` 路由 `tool.invoke` / `hook.invoke` / `ui.invoke` / `backend.invoke` / `workflow.invoke` / `sessions.invoke`；每进程只能调用一次 |
+| `definePlugin({ handlers })` | 启动 NDJSON + 二进制 IPC 消息循环（优先 IPC `PluginIpcServer`，不可用回退 NDJSON），按 `params.handler` 路由 `tool.invoke` / `hook.invoke` / `ui.invoke` / `backend.invoke` / `workflow.invoke` / `sessions.invoke` 六种方法；`workflow.invoke` handler 可返回异步生成器；每进程只能调用一次 |
 | `hostCall(method, params)` | 调用宿主方法，入参与返回值按 `HostMethodMap` 自动推导 |
-| `emit(name, payload)` | 向同插件已打开页面推送事件（`plugin.event`） |
-| `githubMirror()` / `githubUrl(url)` | 读取 `AICODE_GITHUB_MIRROR` 并把白名单 GitHub 地址套上镜像 |
+| `emit(name, payload?, rawPayload?)` | 向同插件已打开页面推送事件（`plugin.event`）；第三个参数可带 `Uint8Array` 走二进制事件 |
+| `emitWorkflowEvent(turnId, event)` | 以 `workflow.event` 通知发送一个工作流事件 |
+| `githubMirror()` / `githubUrl(url, mirror?)` | 读取 `AICODE_GITHUB_MIRROR` 并把白名单 GitHub 地址套上镜像；`api.github.com` 不改写 |
 | `log(message)` | 写 stderr，宿主转入应用日志 |
 | `permissions.request(options)` / `cancel(requestId)` | 原生授权卡片 |
+| `workspaces.upsert/set/remove(backendId, …)` | `host.workspaces.*` 的类型化封装 |
+| `sessions.upsert/remove/replaceAll/setLoading/setError/setThinking/requestQuestion/cancelQuestion` | `host.sessions.*` 类型化封装 |
 | `sessionSource.setMessages(options)` / `pushEvent(options)` | 会话源推送 |
+| `workflows.readAttachment(attachmentId, turnId, options?)` | 工作流附件分块读取封装 |
 | `toolDelegate(generator)` | 包装委托执行 handler |
-| `attachBinary` / `sendBinary` 等 IPC 工具 | 在 `backend.invoke` / `workflow.invoke` 中发送或接收二进制载荷与流式事件（由 `definePlugin` 自动接管时通常无需手写） |
+| `createEventCoalescer({windowMs?, send, merge?})` | 按 key + 时间窗合并高频 `emit` 事件，返回 `CoalescedEventSender`（`push` / `flush` / `dispose`），默认窗口 16ms，带 `rawPayload` 不合并 |
+| `PluginIpcServer`、`binaryResult`、`isBinaryResult`、`encodeFrame`、`FrameDecoder`、`PluginRequestContext` | 二进制 IPC 服务与帧工具；详见[二进制 IPC 与流式传输](/advanced/plugin/binary-ipc) |
 
 SDK 只做进程侧；页面侧类型通过 `@jieapi/plugin-sdk/page` 与 `@jieapi/plugin-sdk/page/vue` 引入。
+
+> 源码新增了上述能力，但 `@jieapi/plugin-sdk` 的 `package.json` 版本号目前仍是 **0.2.0**；`pluginApi` 对应 `^1.1.0`，权限/授权声明按源码能力写即可。
 
 ## 示例插件
 

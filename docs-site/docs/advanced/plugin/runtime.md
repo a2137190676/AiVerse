@@ -39,7 +39,7 @@ description: "AiVerse 文档「运行时进程协议与委托执行」：宿主�
 
 ### 二进制 IPC 与流式事件
 
-除 stdin/stdout NDJSON 外，宿主会在 `~/.aiverse/ipc/` 创建 Unix domain socket，并把 socket 路径与一次性随机令牌通过 `AICODE_IPC_SOCKET` / `AICODE_IPC_TOKEN` 注入进程。执行后端（`backend.invoke`）与工作流流式调用优先走二进制 IPC：元数据是 JSON，文件内容、终端输出和流式事件可以带原始二进制帧，避免 Base64 与逐行 JSON 的开销。路径超过 Unix socket 长度限制或连接不可用时，宿主自动回退到 NDJSON，插件无需显式切换；SDK 的 `definePlugin()` 会同时处理两种传输。
+除 stdin/stdout NDJSON 外，宿主会在 `~/.aiverse/ipc/` 创建 Unix domain socket，并把 socket 路径与一次性随机令牌通过 `AICODE_IPC_SOCKET` / `AICODE_IPC_TOKEN` 注入进程。执行后端（`backend.invoke`）与工作流流式调用优先走二进制 IPC：元数据是 JSON，文件内容、终端输出和流式事件可以带原始二进制帧，避免 Base64 与逐行 JSON 的开销。路径超过 Unix socket 长度限制或连接不可用时，宿主自动回退到 NDJSON，插件无需显式切换；SDK 的 `definePlugin()` 会同时处理两种传输。握手、16 字节帧头、流控限额、`binaryResult` / `AsyncIterable` 与工作流 30 分钟超时详见[二进制 IPC 与流式传输](/advanced/plugin/binary-ipc)。
 
 handler 返回值序列化为 `result`；返回 `undefined` 时宿主收到 `null`；抛错转成 `error`。进程写到 stderr 的内容会转入应用日志；handler 还可返回 `logs` 数组（≤ 50 行、单行 500 字符）主动写日志。
 

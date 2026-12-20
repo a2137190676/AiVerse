@@ -1,41 +1,148 @@
 ---
-description: "AiVerse 文档「外部会话源协议」：宿主以 ui.invoke 调用 sessionSources[].handlers 里声明的 handler 名，单次超时 60 秒（refresh 20 秒）。"
+description: "contributes.sessions 新版外部会话源与旧版 sessionSources、host.sessions/sessionSource 推送与限额。"
 ---
 
 # 外部会话源协议
 
-## 会话源协议
+规则来源：`domain/PluginManifestParser.kt`、`domain/session/PluginSessionModels.kt`、`runtime/PluginSessionSourceService.kt`、`runtime/PluginSessionHostService.kt`、`runtime/PluginSessionRegistry.kt` 与 SDK `types/host.d.ts`。
 
-宿主以 `ui.invoke` 调用 `sessionSources[].handlers` 里声明的 handler 名，单次超时 60 秒（`refresh` 20 秒）。
+插件可以把外部服务（如远端主机或第三方聊天）的会话接进 AiVerse 侧栏。当前源码同时支持两套协议：
 
-### 宿主 → 插件
+| 贡献键 | 协议 | 调用方式 | 现状 |
+|---|---|---|---|
+| `contributes.sessionSources` | 旧版（legacy） | `tool.invoke` / `params.handler` | 原有能力保留 |
+| `contributes.sessions` | 新版（sessions） | `sessions.invoke` / `params.handler` | 本轮新增；SDK 已放行 `sessions.invoke` |
 
-| handler | `args` | 插件应返回 |
-| --- | --- | --- |
-| `listSessions` | `sourceId`, `offset: 0`, `limit: 200` | `{ sessions: [{ sessionId, title, status?, running?, updatedAt?, hostName?, workspaceTitle?, group?, capabilities?, providerId?, model?, executionMode? }], errors?: [{ message }] }` |
-| `readSession` | `sourceId`, `sessionId`, `cursor?`, `maxMessages`（1–100） | `{ sessionId, title?, status?, hasMore?, messages: [{ id, role?, createdAt?, status?, blocks: [...] }] }` |
-| `sendMessage` | `sourceId`, `sessionId`, `message`（≤ 32000）, `operationId`（幂等键）, `attachments?`（≤ 8 条） | 任意 JSON，表示已接受 |
-| `interruptSession` | `sourceId`, `sessionId` | 任意 JSON |
-| `createSession` | 由插件自定义 | 任意 JSON |
-| `refresh` | `sourceId` | 立即返回，随后用 `host.sessionSource.setSessions` 异步推送 |
-| `sessionSource.follow` | `sessionId` | 开始实时跟随时调用；插件随后用 `pushEvent` 推增量 |
-| `sessionSource.unfollow` | `sessionId` | 离开会话时调用 |
+同一插件可以同时声明两类条目，宿主会各自建分组。
 
-`sessionSource.follow` / `unfollow` 不在清单里声明，宿主直接按这两个名字调用进程 handler；未实现时静忽略并退化为轮询。
+## 一、新版 `contributes.sessions`
 
-`attachments[]` 每项为 `{ name, mimeType, size, path }`：只给元信息与一个只读路径，不内联文件字节。
-插件要用内容时自己 `host.fs.readBinary(path)` 读取，单条消息最多 8 个附件；没有附件时该字段不出现。
-纯附件消息的 `message` 可能为空串，插件应优先看 `attachments`。
+### 清单形状
 
-消息块 `blocks[].type`：`text`（`text`）、`reasoning`（`text`）、`tool`（`name`, `callId`, `status`, `input`, `output`）、`attachment`（`kind`, `name`, `mimeType`, `path`）、`notice`（`text`）；未知类型按 `text` 处理。
+```json
+{
+  "contributes": {
+    "sessions": [
+      {
+        "id": "remote",
+        "title": { "default": "Remote Agents", "zh-CN": "远程代理" },
+        "description": "可选说明",
+        "handlers": {
+          "refresh": "sessions.refresh",
+          "readMessages": "sessions.read",
+          "watchMessages": "sessions.watch",
+          "readAttachment": "sessions.attachment",
+          "createSession": "sessions.create",
+          "deleteSession": "sessions.delete",
+          "renameSession": "sessions.rename",
+          "pinSession": "sessions.pin"
+        }
+      }
+    ]
+  }
+}
+```
 
-### 插件 → 宿主（`host.sessionSource.*`）
+- `sessions` 数组最多 **32** 项；每项只允许 `id`、`title`、`description`、`handlers`，未知字段报 `UNSUPPORTED_FIELD`。
+- `id` 规则 `^[A-Za-z][A-Za-z0-9_-]{0,63}$`，数组内唯一；完整 sourceKey 为 `<pluginId>:<localId>`，宿主展示会话 id 为 `<sourceKey>|<rawSessionId>`。
+- `title` 必填本地化文本 ≤ 80；`description` 可选 ≤ 600，缺省空串。
+- `handlers` 必填对象，只允许以下 8 个键，值必须匹配 handler 名正则 `^[A-Za-z][A-Za-z0-9_.-]{0,63}$`：
+  - **`readMessages` 必填**（宿主读取会话分页历史）。
+  - 可选：`refresh`、`watchMessages`、`readAttachment`、`createSession`、`deleteSession`、`renameSession`、`pinSession`。
+- `sessions` 属于需要进程的贡献：清单声明了非空 `sessions` 时必须提供 `runtime`（`needsRuntime` 包含它）。`engines.pluginApi` 建议 `^1.1.0`，旧宿主会把 `sessions` 当未知贡献拒绝。
 
-| 方法 | 入参 |
-| --- | --- |
-| `setSessions` | `sourceId`, `sessions`（≤ 1000，字段同上） |
-| `setLoading` | `sourceId`, `loading` |
-| `setError` | `sourceId`, `error`（字符串或对象，≤ 1000） |
-| `setThinking` | `sourceId`, `sessionId`, `visible`, `text?`（≤ 200） |
-| `setMessages` | `sourceId`, `sessionId`, `page: { messages: [...], hasMore? }`, `revision?` |
-| `pushEvent` | `sourceId`, `sessionId`, `type`: `message` \| `turn-end` \| `tool-start` \| `tool-output` \| `tool-end`（`tool-*` 须带 `callId`） |
+### 宿主调用
+
+调用形式是 JSON-RPC `method: "sessions.invoke"` + `params: { handler, args }`；SDK `definePlugin()` 已支持。每个 handler 的 `args` 都带 `sourceId`（局部 id）与 `sourceKey`（`<pluginId>:<localId>`），`sessionId` 均为去掉 `<sourceKey>\|` 前缀的原始 id。
+
+| handler | 何时调用 | 入参 | 返回值 / 现行为 |
+|---|---|---|---|
+| `refresh` | 宿主刷新会话列表时（20 秒超时） | `{sourceId, sourceKey}` | 若返回 `{sessions:[...]}` 且非空，宿主直接替换该来源的会话列表；没声明 `refresh` 不算错误，可由插件主动推送 |
+| `readMessages` | 打开/翻页读取会话历史（60 秒超时） | `{sourceId, sourceKey, sessionId, cursor?, maxMessages}`，`maxMessages` 钳制 1–100 | `{messages | items: [...], sessionId?, title?, status?, hasMore?, nextCursor?}` |
+| `watchMessages` | 开始跟随某会话时调用一次（60 秒超时） | `{sourceId, sourceKey, sessionId}` | 当前宿主**忽略返回值**，调用结果仅作为通知；增量更新请通过 `host.sessions.*` 推送或让前端继续 `readMessages` 刷新。SDK 类型里的 `ExternalSessionWatchEvent` / `afterCursor` 目前未接入宿主 |
+| `readAttachment` | 当前宿主尚未调用 | `{sourceId, sourceKey, sessionId, messageId, attachmentId, offset?, maxBytes?}`（SDK 类型约定） | 未接入 |
+| `createSession` / `deleteSession` / `renameSession` / `pinSession` | 当前宿主尚未调用（仅解析并允许声明） | — | 未接入 |
+
+> 也就是说：本轮真正接通的新版路径是 `refresh` + `readMessages`（以及 `watchMessages` 的通知调用）；创建/删除/改名/置顶/附件读取目前只完成了清单与类型，运行时调用还在后续版本。旧版 `sessionSources` 的 `sendMessage` / `interruptSession` 仍只走旧协议，新版 `sessions` 打开发送会报 `PLUGIN_SESSION_SEND_UNSUPPORTED`。
+
+### 会话摘要与会话页格式
+
+`refresh` 响应里的 `sessions` 每项可给：
+
+| 字段 | 说明 |
+|---|---|
+| `sessionId` / `id` | 原始会话 id（带 `<sourceKey>\|` 前缀会被自动剥离） |
+| `title` | 缺省显示占位「…」 |
+| `status` | 缺省由 `running` 决定 `running` / `idle`；`running: true` 优先 |
+| `updatedAt` | 毫秒时间戳 |
+| `group` | 缺省 `hostName · workspaceTitle · sourceTitle` 拼出 |
+| `hostName` / `workspaceTitle` | 用于默认分组 |
+| `capabilities` | 字符串数组，原样透传给界面 |
+| `providerId` / `model` / `executionMode` | 透传 |
+| `isPinned` / `pinned` | 置顶标记 |
+
+`readMessages` 响应统一用 `parsePage` 解析：
+
+- `messages`（也接受 `items`）数组，每项至少 `id` 与 `role`（缺省 `assistant`）；`createdAt?`、`status?`（缺省 `done`）、`blocks?`。
+- 没有 `blocks` 时兼容扁平字段：`reasoning?`、`content` / `text`、`toolCalls?: [{id|callId, name, status, arguments|args, result|output}]`、`toolResult?` → 自动组装成块。
+- `blocks` 块类型：`text`、`reasoning` / `thinking`、`tool` / `tool_call`、`attachment` / `file` / `image`（`kind?`、`name?`/`fileName?`、`mimeType?`、`path?`/`url?`）、`notice` / `system` / `info`；未知类型若带 `text` 按文本块。
+- 返回 `sessionId`、`title`（也接受 `session.title`）、`status`（也接受 `session.status`）、`hasMore`、`nextCursor`。
+
+### 推送界面状态：`host.sessionSource.*` / `host.sessions.*`
+
+两套方法名都指向同一实现，且都会校验 `sourceId` 必须是本插件已启用的 `sessionSources` **或** `sessions` 条目（`sourceKey` 也接受，取最后一段）：
+
+| 方法 | 入参 | 说明 |
+|---|---|---|
+| `host.sessions.upsert` / `replaceAll` / `host.sessionSource.setSessions` | `{sourceId, sessions \| items}` | 整体替换该来源的会话列表，单项最多 1000 条；等价实现 |
+| `host.sessions.remove` | `{sourceId, sessionIds}` | 移除指定 sessionId |
+| `host.sessions.setLoading` / `host.sessionSource.setLoading` | `{sourceId, loading}` | 来源加载态 |
+| `host.sessions.setError` / `host.sessionSource.setError` | `{sourceId, error}` | 来源错误文案（≤ 1000 字符） |
+| `host.sessions.setThinking` / `host.sessionSource.setThinking` | `{sourceId, sessionId, visible, text?}` | 「正在思考」文案（≤ 200，缺省「…」） |
+| `host.sessionSource.setMessages` | `{sourceId, sessionId, page: {messages: [...], ...}, revision?}` | 以 `snapshot` 事件发布整页消息；超过 100 条或序列化 > 4 MiB 报 `PARAM_INVALID` |
+| `host.sessionSource.pushEvent` | `{sourceId, sessionId, type, ...}` | `type` 仅 `tool-start` / `tool-output` / `tool-end` / `message` / `turn-end`；`tool-*` 必须有 `callId`；整体 > 1 MiB 拒绝 |
+| `host.sessions.requestQuestion` / `cancelQuestion` | 见 [host-api.md](/advanced/plugin/host-api) | 原生结构化问答卡 |
+
+SDK 在 `index.ts` 导出了 `sessions` 辅助对象，均有类型签名：`sessions.upsert(sourceId, sessions)`、`sessions.remove(sourceId, sessionIds)`、`sessions.replaceAll(sourceId, sessions)`、`sessions.setLoading(sourceId, loading)`、`sessions.setError(sourceId, error?)`、`sessions.setThinking(sourceId, sessionId, visible, text?)`、`sessions.requestQuestion(params)`、`sessions.cancelQuestion(params)`；`host.sessionSource.setMessages` / `pushEvent` 对应 SDK 导出的 `sessionSource.setMessages(options)` / `sessionSource.pushEvent(options)`。
+
+## 二、旧版 `contributes.sessionSources`
+
+```json
+{
+  "id": "remote",
+  "title": { "default": "Remote" },
+  "handlers": {
+    "listSessions": "sessions.list",
+    "readSession": "sessions.read",
+    "refresh": "sessions.refresh",
+    "sendMessage": "sessions.send",
+    "interruptSession": "sessions.interrupt",
+    "createSession": "sessions.create"
+  }
+}
+```
+
+- 只允许 `id`、`title`、`handlers`；`handlers` 只允许 `listSessions`、`readSession`、`sendMessage`、`interruptSession`、`createSession`、`refresh`，其中 `listSessions` 与 `readSession` 必填。数组上限 64 项。
+- 宿主用 `tool.invoke` 按 `params.handler` 调这些 handler；入参：
+  - `listSessions`：`{offset: 0, limit: 200}` → `{sessions:[...], errors?:[...]}`。
+  - `readSession`：`{sessionId, cursor?, maxMessages}` → 同上的会话页结构。
+  - `refresh`：`{sourceId}`（20 秒超时）；插件随后用 `host.sessionSource.setSessions` 推送。
+  - `sendMessage`：`{sessionId, message, operationId, attachments?}`；消息文本 ≤ 32,000 字符，附件最多 8 个；返回受理结果，消息内容由插件继续拉取/推送。
+  - `interruptSession`：`{sessionId}`。
+- 旧版实时跟随由宿主调用 `sessionSource.follow` handler（`{sessionId}`），离开会话调用 `sessionSource.unfollow`（`{sessionId}`），不是清单声明的方法。
+- `createSession` handler 会被解析，但当前 `PluginSessionSourceService` 没有发起对应调用。
+- 推送接口与新版共用上表 `host.sessionSource.*` / `host.sessions.*`。
+
+## 超时与错误
+
+| 场景 | 超时 / 行为 |
+|---|---|
+| `refresh` | 20 秒；失败把 `PLUGIN_SESSION_REFRESH_FAILED:<原因>` 写入来源错误 |
+| 其它新版 handler、旧版 handler | 60 秒 |
+| 未声明 `refresh` 的旧版来源 | 标记错误 `PLUGIN_SESSION_REFRESH_UNSUPPORTED`；新版允许省略 |
+| 来源不存在 / 插件未启用 | `PLUGIN_SESSION_SOURCE_NOT_FOUND` / `PLUGIN_INACTIVE` |
+| 新版会话 `sendMessage` | `PLUGIN_SESSION_SEND_UNSUPPORTED` |
+| 未声明旧版 `sendMessage` / `interruptSession` | `PLUGIN_SESSION_SEND_UNSUPPORTED` / `PLUGIN_SESSION_INTERRUPT_UNSUPPORTED` |
+| 无效响应（非对象） | `PLUGIN_SESSION_INVALID_RESPONSE` |
+
+插件停用后来源不再出现在列表，外部消息也不会写入 Room 数据库；切换插件版本/重装会重建该来源分组。

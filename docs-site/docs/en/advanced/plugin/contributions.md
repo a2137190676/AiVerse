@@ -128,11 +128,11 @@ Rules: exactly one of `page` / `handler`; **at most 2 entries per slot**, array 
 | Field | Required | Notes |
 | --- | --- | --- |
 | `id` | yes | Local ID |
-| `event` | yes | One of the 18 events |
+| `event` | yes | One of the 27 events |
 | `handler` | yes | Process handler name |
 | `mode` | no | `observe` (default), `transform`, `review`; **must exactly match the event's mode** |
 
-Payloads, return values and timeouts: [hooks: 18 events](./hooks#hooks-18-events). `backup.*` events also require `contributes.backup`.
+Payloads, return values and timeouts: [hooks: 27 events](./hooks#hooks-27-events). `backup.*` events also require `contributes.backup`.
 
 ### 7. mcp — MCP servers
 
@@ -208,7 +208,7 @@ The entry id is `plugin:<pluginId>:<localId>` and is marked as a plugin entry in
 | `handlers.listSessions` / `readSession` | yes | Process handler names |
 | `handlers.sendMessage` / `interruptSession` / `createSession` / `refresh` | no | The corresponding action is unavailable when omitted |
 
-Effect: a group for this source appears in the sidebar; the host calls the handlers above via `ui.invoke` to fetch sessions and messages and never writes external messages into the local database. Protocol: [Session source protocol](./session#session-source-protocol).
+Effect: a group for this source appears in the sidebar; legacy `sessionSources` (up to 64 items) invokes the handlers above via `tool.invoke` and never writes external messages into the local database. The newer `sessions` contribution (up to 32 items, `readMessages` required, invoked via `sessions.invoke`, may coexist with legacy) and both protocols are documented in [External Session Source Protocol](/en/advanced/plugin/session).
 
 ## The five authorization declarations
 

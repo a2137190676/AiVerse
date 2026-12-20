@@ -156,7 +156,39 @@ main {
 | `editor.selection.menu` | 代码编辑器选中文本后的浮动菜单 | 只接受 `handler` | 2 |
 | `backup.data` | 备份页「选择导出数据」 | 只接受数据选项（仅 `id` / `title` / `icon`） | 1 |
 
-12 个界面槽位已全部接入宿主 UI；入口只在插件启用时出现，排序由宿主决定。`files.tree.menu` 与 `editor.selection.menu` 的动作会带上下文：前者 `path` / `isDirectory`，后者 `selection` / `language` / `lineStart` / `lineEnd`。
+12 个界面槽位已全部接入宿主 UI；入口只在插件启用时出现，排序由宿主决定。`files.tree.menu` 与 `editor.selection.menu` 的动作会带上下文：前者 `path` / `isDirectory`，后者除了 `selection` / `language` / `lineStart` / `lineEnd`，还带编辑器结构化字段，并可返回 `edits` 回写文档，见[编辑器动作上下文与回写](#编辑器动作上下文与回写)。
+
+### 编辑器动作上下文与回写（edits）
+
+`editor.selection.menu` 的动作入口（`handler`）在原有 `path`、`selection`、`language`、`lineStart`、`lineEnd` 之外新增字段：
+
+| 字段 | 说明 |
+|---|---|
+| `editorSessionId` | 发起动作的编辑器会话 id（插件原样回传用） |
+| `documentVersion` | 动作发起时的文档版本号；回写时版本不一致会拒绝（`STALE`） |
+| `startColumn` / `endColumn` | 选区起止列号（1 基；end 半开） |
+| `selectionTruncated` | 选区超过 16,000 字符时 `selection` 被截断（`MAX_PLUGIN_SELECTION_CHARS`） |
+| `documentText` | 当前文档全文；超过 1,048,576 字符时为 `null`（`MAX_PLUGIN_DOCUMENT_CHARS`） |
+| `documentTruncated` | 全文是否因过大未传递 |
+| `lineCount` | 当前文档行数 |
+| `dirty` | 编辑器是否有未保存修改 |
+
+动作 handler 的返回值除 `message` 外可带 `edits`，把文本替换直接写回发起动作的编辑器：
+
+```json
+{
+  "message": "已整理 2 处",
+  "edits": [
+    { "startLine": 3, "startColumn": 1, "endLine": 3, "endColumn": 12, "newText": "new line start" }
+  ]
+}
+```
+
+- 行列都是 **1 基**，`end` 为**半开**区间（替换到 `endLine` / `endColumn` 之前）；`newText` 可为空字符串表示删除。
+- 限制：最多 **100** 条 edit；单条 `newText` ≤ 1 MiB；全部 `newText` 字符合计 ≤ 2 MiB；所有字段缺失或 `edits` 为 `null` / 空数组视为不修改；声明了 `edits` 但结构非法（缺字段、非整数行列、行列 < 1、end 早于 start、超限）整批作废。
+- 宿主按区间从后往前应用 edits；任一区间越界（行/列超出文档）或区间彼此重叠，**整批放弃、不做部分写入**；写入前校验 `documentVersion` 是否仍等于当前版本，过期返回失败。编辑器浮层/离开后找不到会话则 `NO_SESSION`。
+- 失败时界面提示 `plugin_runtime_failed`；成功时若返回 `message` 会以 Toast 展示。
+- `edits` 只对 `editor.selection.menu` 的动作入口生效；其他槽位动作返回 `edits` 会被忽略（`onEdits` 未提供时视为失败提示）。
 
 动作入口可在清单里带 `picker: { "items": [{ "id", "label", "description?" }] }`：点击入口先弹宿主单选选择器，选中后把 `selected`（选中项 id）作为 handler 参数传入；取消则不执行。清单 `items` 只是出厂静态兜底，运行时也可经 `aicode.askUser.pick` / `host.askUser.pick` 现生成选项。
 

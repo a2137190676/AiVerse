@@ -121,20 +121,22 @@ description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程�
 | `host.tools.pending` | `sessionId` | 本插件发起的待审批请求 `{ approval }` |
 | `host.tools.resolve` | `requestId`, `choice` | 回传使用者的选择（仅限本插件发起的请求） |
 
-### 会话源推送 `host.sessionSource.*`（6，需声明 `sessionSources`）
+### 会话源推送 `host.sessionSource.*`（6，需声明 `sessionSources` 或 `sessions`）
 
 | 方法 | 参数 | 行为 |
 | --- | --- | --- |
-| `host.sessionSource.setSessions` | `sourceId`, `sessions: [{ sessionId, title, updatedAt?, ... }]` | 覆盖本会话源在侧栏的列表；宿主按 id 做增量 Diff，只有变化项才重绘 |
-| `host.sessionSource.setMessages` | `sourceId`, `sessionId`, `page: { messages, hasMore? }`, `revision?` | 回填某个外部会话的消息分页；`messages` 最多 100 条 |
-| `host.sessionSource.pushEvent` | `sourceId`, `sessionId`, `type`, `callId?`, ... | 推送一条流式事件；`type` 为 `message`、`turn-end`、`tool-start`、`tool-output`、`tool-end`，工具事件需要 `callId` |
+| `host.sessionSource.setSessions` | `sourceId`, `sessions: [{ sessionId, title, updatedAt?, ... }]` | 覆盖本会话源在侧栏的列表（最多 1000 条）；宿主按 id 做增量 Diff，只有变化项才重绘 |
+| `host.sessionSource.setMessages` | `sourceId`, `sessionId`, `page: { messages, hasMore? }`, `revision?` | 回填某个外部会话的消息分页；`messages` 最多 100 条，序列化后 ≤ 4 MiB，超限报 `PARAM_INVALID` |
+| `host.sessionSource.pushEvent` | `sourceId`, `sessionId`, `type`, `callId?`, ... | 推送一条流式事件；`type` 为 `message`、`turn-end`、`tool-start`、`tool-output`、`tool-end`，工具事件需要 `callId`，整体 > 1 MiB 拒绝 |
 | `host.sessionSource.setLoading` | `sourceId`, `loading`（布尔） | 标记会话源分组是否在加载 |
 | `host.sessionSource.setThinking` | `sourceId`, `sessionId`, `visible`（布尔）, `text?` | 控制会话等待思考气泡展示与文案 |
-| `host.sessionSource.setError` | `sourceId`, `error` | 显示或清除分组错误；传 `null` 清除 |
+| `host.sessionSource.setError` | `sourceId`, `error` | 显示或清除分组错误（≤ 1000 字符）；传 `null` 清除 |
+
+两套命名都同时支持旧版 `sessionSources` 与新版 `sessions` 来源，`sourceId` 也可传完整 `sourceKey`（取最后一段匹配）。完整协议与限制见[外部会话源协议](/advanced/plugin/session)。
 
 ### 上游会话源别名 `host.sessions.*`（6）
 
-与 `host.sessionSource.*` 一一对应的旧命名，行为完全一致，按上游文档写的插件可直接调用：
+与 `host.sessionSource.*` 一一对应的旧命名（`host.sessions.replaceAll` 也等价，`sourceId` 校验纳入新版 `sessions`），行为完全一致，按上游文档写的插件可直接调用：
 
 `host.sessions.upsert`、`host.sessions.replaceAll`（都等价于 `setSessions`）、`host.sessions.remove`、`host.sessions.setLoading`、`host.sessions.setError`、`host.sessions.setThinking`。
 

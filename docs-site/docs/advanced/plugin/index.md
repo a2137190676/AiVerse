@@ -17,7 +17,7 @@ description: "AiVerse 文档「插件开发」：本文按 AiVerse 当前源码�
 | `plugin.json` 顶层允许的键 | 15 | 含可选的 `$schema`、`configPage`、`styleTokens`、`icon` |
 | `contributes` 允许的键 | 23 | 16 个数组 + 6 个对象 + `configPage` 字符串 |
 | 宿主槽位 `slot` | 13 | 12 个界面槽 + 1 个数据槽 |
-| hook 事件 | 18 | 14 个 observe、3 个 transform、1 个 review |
+| hook 事件 | 27 | 22 个 observe、4 个 transform、1 个 review |
 | 进程侧 `host.*` 方法 | 105 | 插件进程通过 stdout 发起，含 `host.sessions.*` 与 `host.log` 上游兼容别名 |
 | 页面桥分支 | 100 | 含 8 个页面专属能力与 3 个 `style.*` 运行时外观令牌 |
 | 样式令牌字段 | 20 | 6 圆角、5 透明度、1 尺寸、1 阴影、7 颜色 |
@@ -32,7 +32,7 @@ plugin.zip
   → 读取引用文件（HTML / Markdown / JSON 存在性与大小）
   → 安装预览 → 使用者确认 → 写入 plugins/<id>/
   → 启用后按贡献类型分别生效：
-      tools / hooks / sessionSources / 动作入口 → 按需启动插件进程（JSON-RPC over stdio）
+      tools / hooks / sessionSources / sessions / executionBackends / workflows / 动作入口 → 按需启动插件进程（优先二进制 IPC，回退 NDJSON）
       页面类入口 → 宿主 WebView 加载 HTML，经页面桥调用宿主
       skills / agents / mcp / themes / styleTokens → 纯声明式，直接注册
       提供商 → 清单里的 contributes.providers 由启用时写入；运行时 host.providers.register 再改地址、补模型
@@ -67,7 +67,7 @@ plugin.zip
 | 跑通项目 | [入门与交付](./start)<br>包结构、安装限制、打包侧载、商店更新与排错 |
 | 编写声明 | [清单字段与贡献类型](./manifest)<br>[贡献与授权声明](./contributions) |
 | 对接运行时 | [运行时协议与委托执行](./runtime)<br>[进程侧 host.* 接口](./host-api)<br>[页面桥与槽位入口](./page) |
-| 专项能力 | [生命周期 Hooks](./hooks)<br>[外部会话源协议](./session)<br>[工具链、SDK 与示例插件](./sdk) |
+| 专项能力 | [生命周期 Hooks](./hooks)<br>[外部会话源协议](./session)<br>[插件执行后端](./execution-backends)<br>[插件 Agent 工作流](./workflows)<br>[主题包插件](./themes)<br>[二进制 IPC 与流式传输](./binary-ipc)<br>[工具链、SDK 与示例插件](./sdk) |
 | 分能力详解 | [AI 工具与运行时](./tools-runtime)<br>[模型句柄与流式调用](./model-handles)<br>[页面与宿主接口](./ui-pages)<br>[页面样式、组件与事件](./ui-components) |
 | 专项接入 | [系统浮层](./overlay)<br>[Shizuku 与插件提供商](./shizuku-providers)<br>[技能、子代理与 MCP](./skills-agents-mcp) |
 | 工程化 | [TypeScript + Vue 开发与构建](./source-build)<br>[打包、导入与排错](./packaging) |
@@ -82,11 +82,13 @@ plugin.zip
 | 添加工作区工具、设置页、菜单动作或配置页 | `workspaceTools`、`uiEntries`、`configPage` | [插件页面与宿主接口](./ui-pages)<br>[页面桥与槽位入口](./page) |
 | 读写文件、运行命令、管理会话、保存密钥或请求网络 | 进程 `host.*` / 页面桥 | [进程侧 host.* 接口](./host-api)<br>[页面桥与槽位入口](./page) |
 | 使用样式令牌、组件、插件事件与文件订阅 | `aicode-*`、`events`、`fs.watch` | [页面样式、组件与事件](./ui-components)<br>[页面桥与槽位入口](./page) |
-| 发布 App 配色、图标、终端/编辑器配色或背景 | `themes`（`schemaVersion: 1` JSON） | [主题包清单](./manifest#themes)<br>[纯资源主题包](./packaging#纯资源主题包) |
+| 发布 App 配色、图标、终端/编辑器配色或背景 | `themes`（`schemaVersion: 1` JSON） | [插件主题包](./themes)<br>[主题包清单](./manifest#themes)<br>[纯资源主题包](./packaging#纯资源主题包) |
+| 让模型读写远端文件、执行命令或共享终端 | `executionBackends` + `runtime` | [插件执行后端](./execution-backends)<br>[进程侧 host.* 接口](./host-api) |
+| 用插件进程驱动一整轮对话、流式输出工作流事件 | `workflows` + `runtime` | [插件 Agent 工作流](./workflows)<br>[二进制 IPC 与流式传输](./binary-ipc) |
 | 直接调用已配置的模型并编排工具循环 | `modelAccess` + `model.*` | [模型句柄与流式调用](./model-handles) |
 | 创建 App 外的悬浮窗口 | `overlay` | [系统浮层](./overlay) |
 | 执行 Android 命令或接入上游模型服务 | `shizuku` + `providers`（或 `host.providers.register`） | [Shizuku 与插件提供商](./shizuku-providers) |
-| 接入外部会话列表与历史消息 | `sessionSources` + `runtime` | [外部会话源协议](./session) |
+| 接入外部会话列表与历史消息 | `sessionSources` / `sessions` + `runtime` | [外部会话源协议](./session) |
 
 ## 信任与授权
 

@@ -17,7 +17,7 @@ Code and identifiers are in English. "Host" means the AiVerse app itself; "proce
 | Keys allowed at the top level of `plugin.json` | 15 | Includes optional `$schema`, `configPage`, `styleTokens`, `icon` |
 | Keys allowed in `contributes` | 23 | 16 arrays + 6 objects + the `configPage` string |
 | Host slots (`slot`) | 13 | 12 UI slots + 1 data slot |
-| Hook events | 18 | 14 observe, 3 transform, 1 review |
+| Hook events | 27 | 22 observe, 4 transform, 1 review |
 | Process-side `host.*` methods | 105 | Issued by the plugin process over stdout, including the `host.sessions.*` and `host.log` upstream-compatible aliases |
 | Page bridge branches | 100 | Includes 8 page-only capabilities and 3 `style.*` runtime appearance tokens |
 | Style token fields | 20 | 6 radius, 5 opacity, 1 size, 1 shadow, 7 colors |
@@ -32,7 +32,7 @@ plugin.zip
   → read referenced files (HTML / Markdown / JSON existence and size)
   → install preview → user confirms → written to plugins/<id>/
   → once enabled, each contribution type takes effect separately:
-      tools / hooks / sessionSources / action entries → process started on demand (JSON-RPC over stdio)
+      tools / hooks / sessionSources / sessions / executionBackends / workflows / action entries → process started on demand (binary IPC first, NDJSON fallback)
       page entries → host WebView loads the HTML, calls the host through the page bridge
       skills / agents / mcp / themes / styleTokens → purely declarative, registered directly
       providers → registered at runtime via host.providers.register, added and removed with the plugin
@@ -68,7 +68,7 @@ The manifest also provides `contributes.executionBackends` (plugin execution bac
 | Wire up the runtime | [Runtime Protocol & Delegated Execution](./runtime)<br>[AI Tools and Plugin Runtime](./tools-runtime)<br>[Process-side host.* API](./host-api) |
 | Build pages | [Plugin Pages and Host Interfaces](./ui-pages)<br>[Page Styles, Components and Events](./ui-components)<br>[Page Bridge & Slot Entries](./page) |
 | Specific capabilities | [Lifecycle Hooks](./hooks)<br>[Model Handles and Streaming Calls](./model-handles)<br>[System Overlays](./overlay)<br>[Shizuku and Plugin Providers](./shizuku-providers)<br>[Skills, Subagents and MCP](./skills-agents-mcp) |
-| Sessions and toolchain | [External Session Source Protocol](./session)<br>[Toolchain, SDK & Sample Plugins](./sdk) |
+| Sessions and toolchain | [External Session Source Protocol](./session)<br>[Plugin Execution Backends](./execution-backends)<br>[Plugin Agent Workflows](./workflows)<br>[Theme Pack Plugins](./themes)<br>[Binary IPC and Streaming](./binary-ipc)<br>[Toolchain, SDK & Sample Plugins](./sdk) |
 | Ship it | [Packaging, Import and Troubleshooting](./packaging) |
 
 ## Capability Index
@@ -81,11 +81,13 @@ The manifest also provides `contributes.executionBackends` (plugin execution bac
 | Add workspace tools, settings pages, menu actions or a config page | `workspaceTools`, `uiEntries`, `configPage` | [Plugin Pages and Host Interfaces](./ui-pages)<br>[Page Bridge & Slot Entries](./page) |
 | Read/write files, run commands, manage sessions, store secrets or make network requests | process `host.*` / page bridge | [Process-side host.* API](./host-api)<br>[Page Bridge & Slot Entries](./page) |
 | Use style tokens, components, plugin events and file watching | `aicode-*`, `events`, `fs.watch` | [Page Styles, Components and Events](./ui-components)<br>[Page Bridge & Slot Entries](./page) |
-| Publish App colors, icons, terminal/editor colors or a background | `themes` (`schemaVersion: 1` JSON) | [Theme pack manifest](./manifest#theme-packs)<br>[Pure-resource theme pack](./packaging#pure-resource-theme-pack) |
+| Publish App colors, icons, terminal/editor colors or a background | `themes` (`schemaVersion: 1` JSON) | [Theme Pack Plugins](./themes)<br>[Theme pack manifest](./manifest#theme-packs)<br>[Pure-resource theme pack](./packaging#pure-resource-theme-pack) |
+| Let a model read/write remote files, run commands or share terminals | `executionBackends` + `runtime` | [Plugin Execution Backends](./execution-backends)<br>[Process-side host.* API](./host-api) |
+| Drive a whole turn from the plugin process and stream workflow events | `workflows` + `runtime` | [Plugin Agent Workflows](./workflows)<br>[Binary IPC and Streaming](./binary-ipc) |
 | Call configured models directly and orchestrate tool loops | `modelAccess` + `model.*` | [Model Handles and Streaming Calls](./model-handles) |
 | Create floating windows outside the app | `overlay` | [System Overlays](./overlay) |
 | Run Android commands or connect upstream model services | `shizuku` + `host.providers.register` | [Shizuku and Plugin Providers](./shizuku-providers) |
-| Connect external session lists and history messages | `sessionSources` + `runtime` | [External Session Source Protocol](./session) |
+| Connect external session lists and history messages | `sessionSources` / `sessions` + `runtime` | [External Session Source Protocol](./session) |
 
 ## Trust & Authorization
 
