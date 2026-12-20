@@ -377,9 +377,7 @@ object PluginWebViewFactory {
                     setResponseHeaders(mapOf("Cache-Control" to "no-store"))
                 }
             }
-            // 宿主 UI 资产（aicode.js / vue.global.prod.js 等）由 AiVerse 内置；当前未内置。
-            // TODO(P3b): AiVerse 尚未内置 plugin-ui/ 资产。宿主接入 aicode.js 并随 APK 分发后，
-            //  打开下面的 plugin-ui 读取逻辑；在此之前页面贡献由 PluginWebPanelScreen 降级提示。
+            // 宿主 UI 资产（aicode.js / vue.global.prod.js 等）随 APK 的 assets/plugin-ui 分发。
             if (path.isBlank() || path.startsWith("/") || path.split('/').any { it == ".." || it == "." }) {
                 return null
             }

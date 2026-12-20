@@ -8,15 +8,7 @@ import dagger.Lazy
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/**
- * 插件贡献的技能来源。内容来自手机端插件包，不经 FileAccessProvider，
- * 因此不会写入远程服务器的技能目录，SSH 模式下同样可用。
- *
- * TODO(适配): [PluginManager] 在此引用的是 AiVerse 同包下的同名类。现有旧 PluginManager（QuickJS
- * 脚本插件）没有 activeSkills()/allSkills()/activeAgents()/allAgents()/revision 这些成员，需要由 P2
- * 提供基于贡献清单的新 PluginManager（或扩展旧类补齐这些 API）才能编译；本文件按现有结构写好
- * 类型引用，方法缺失的编译问题待 P2 落地后自然消除。
- */
+/** 插件贡献的技能来源；内容来自插件包，不写入远程服务器技能目录，SSH 模式下同样可用。 */
 @Singleton
 class PluginSkillSource @Inject constructor(
     private val managerLazy: Lazy<PluginManager>

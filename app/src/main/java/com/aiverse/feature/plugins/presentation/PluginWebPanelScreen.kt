@@ -370,7 +370,6 @@ fun PluginWebPanelScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    // TODO(资源): 需补 strings 键 plugin_web_page_failed / plugin_web_page_retry（双语）。
                     text = stringResource(R.string.plugin_web_page_failed),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -410,8 +409,6 @@ private fun UnsupportedPageContent(modifier: Modifier, applySystemBarInsets: Boo
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            // TODO(资源): 需补 strings 键 plugin_page_unsupported（双语）；
-            //  当前 AiVerse 未内置 plugin-ui/ 资产，页面贡献降级为明确提示。
             text = stringResource(R.string.plugin_page_unsupported),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant

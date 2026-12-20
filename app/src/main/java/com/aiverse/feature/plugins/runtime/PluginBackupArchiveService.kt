@@ -95,18 +95,15 @@ class PluginBackupArchiveService @Inject constructor(
         runCatching { fileAccess.listFilesRecursive(section.directory, MAX_DEPTH) }.getOrDefault(emptyList())
 
     /**
-     * 读取导出暂存文件。[maxBytes] 是调用方给出的单文件大小上限；超限与不存在都返回明确错误，
-     * 不伪造成功。AiVerse 的 [FileAccessProvider.readBytes] 没有 maxBytes 重载，先做大小检查再读。
+     * 读取导出暂存文件。[maxBytes] 是调用方给出的单文件大小上限；使用带上限的读取入口，
+     * 在读取过程中同时限制大小，避免先查后读期间文件被替换而绕过上限。
      */
     fun readExportFile(section: Section, relativePath: String, maxBytes: Long): ByteArray {
         val path = section.directory + "/" + relativePath
         if (!fileAccess.isFile(path)) {
             throw PluginProcessException("NOT_FOUND", "not a file: $relativePath")
         }
-        if (fileAccess.fileSize(path) > maxBytes) {
-            throw PluginProcessException("TOO_LARGE", "file too large: $relativePath")
-        }
-        return fileAccess.readBytes(path)
+        return fileAccess.readBytes(path, maxBytes)
     }
 
     /**

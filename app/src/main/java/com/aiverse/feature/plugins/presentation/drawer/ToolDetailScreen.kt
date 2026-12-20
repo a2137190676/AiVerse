@@ -33,9 +33,6 @@ import compose.icons.feathericons.ArrowLeft
  *
  * 页面统一由插件自己的 HTML 实现，宿主只提供标题栏与返回操作，
  * WebView 容器与设置页、插件配置页共用 [PluginWebPanelScreen]。
- *
- * TODO(P3b): [PluginWebPanelScreen] 当前 `hostUiAssetsAvailable = false`（默认），
- * 宿主内置 plugin-ui/ 资产后由 P3b 置 true 恢复完整页面贡献。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

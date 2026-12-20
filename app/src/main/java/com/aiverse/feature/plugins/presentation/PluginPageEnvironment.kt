@@ -1,9 +1,6 @@
 package com.aiverse.feature.plugins.presentation
 
 import com.aiverse.feature.agent.domain.container.RemoteSshConnection
-// TODO(P2/P3): PluginFileWatchSource 由新插件宿主（com.aiverse.feature.plugins.domain）提供，
-// 该类型尚未落地；
-// P3d 页面环境接入时补齐 domain 层类型后即可直接编译。
 import com.aiverse.feature.plugins.domain.PluginFileWatchSource
 import com.aiverse.feature.plugins.domain.PluginHostPaths
 import com.aiverse.feature.plugins.domain.PluginWatchTarget
@@ -31,9 +28,6 @@ import kotlinx.serialization.json.put
 /**
  * 插件页面宿主环境：当前执行环境（本地 PRoot 容器 / 远程 SSH）下的路径空间、
  * 文件监听与页面环境身份。
- *
- * TODO(P2/P3): 依赖的 [PluginFileWatchSource] 由插件域补齐（位于 feature.plugin.domain）；
- * P3d 页面桥接入前，本类只作为页面环境的类型骨架存在。
  */
 @Singleton
 class PluginPageEnvironment @Inject constructor(

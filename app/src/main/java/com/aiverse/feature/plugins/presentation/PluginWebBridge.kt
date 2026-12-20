@@ -653,12 +653,7 @@ class PluginWebBridge(
         }
     }
 
-    /**
-     * `providers.*` 依赖的宿主提供商维护服务。
-     *
-     * TODO(wiring): 该服务已就位，但页面宿主（PluginsViewModel.createWebBridge）尚未把它传进桥。
-     * 桥的构造参数给了默认 null 以不破坏既有调用点；宿主接入后此处即自动生效，无需再改分支。
-     */
+    /** `providers.*` 依赖的宿主提供商维护服务。 */
     private fun requireProviderService(): PluginProviderService =
         providerService
             ?: throw PluginHostException("METHOD_UNSUPPORTED", "provider maintenance is not wired on this page host")
