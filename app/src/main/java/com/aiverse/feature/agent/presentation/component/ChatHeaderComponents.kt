@@ -82,6 +82,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import com.aiverse.core.theme.LocalHyperOSStyle
+import com.aiverse.core.theme.ThemeIcon
 import com.aiverse.core.theme.LocalSurfaceGlassStyle
 import com.aiverse.core.theme.LocalUIDensityTokens
 import com.aiverse.core.theme.glassBorderOr
@@ -484,6 +485,7 @@ private fun HeaderOverflowMenu(
         AppMenuItem(
             label = stringResource(R.string.chat_new_session),
             icon = FeatherIcons.Plus,
+            iconKey = "chat.new",
             onClick = {
                 menuExpanded = false
                 onNewChat()
@@ -500,6 +502,7 @@ private fun HeaderOverflowMenu(
         AppMenuItem(
             label = stringResource(R.string.chat_open_git),
             icon = FeatherIcons.GitBranch,
+            iconKey = "navigation.git",
             onClick = {
                 menuExpanded = false
                 onNavigateToGit()
@@ -508,6 +511,7 @@ private fun HeaderOverflowMenu(
         AppMenuItem(
             label = stringResource(R.string.chat_open_terminal),
             icon = FeatherIcons.Terminal,
+            iconKey = "navigation.terminal",
             onClick = {
                 menuExpanded = false
                 onNavigateToTerminal()
@@ -529,6 +533,7 @@ private fun HeaderOverflowMenu(
     ) {
         CompactHeaderIconButton(
             icon = FeatherIcons.MoreHorizontal,
+            iconKey = "chat.overflow",
             contentDescription = stringResource(R.string.chat_header_more),
             tint = com.aiverse.core.theme.pluginIconColorOr(MaterialTheme.colorScheme.onSurfaceVariant),
             onClick = { menuExpanded = true },
@@ -758,6 +763,7 @@ internal fun contextRingColor(progress: Float): Color = when {
 @Composable
 private fun CompactHeaderIconButton(
     icon: ImageVector,
+    iconKey: String? = null,
     contentDescription: String,
     tint: Color,
     onClick: () -> Unit,
@@ -783,12 +789,22 @@ private fun CompactHeaderIconButton(
                 ),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                icon,
-                contentDescription = contentDescription,
-                tint = tint,
-                modifier = Modifier.size(18.dp)
-            )
+            if (iconKey != null) {
+                ThemeIcon(
+                    key = iconKey,
+                    imageVector = icon,
+                    contentDescription = contentDescription,
+                    tint = tint,
+                    modifier = Modifier.size(18.dp)
+                )
+            } else {
+                Icon(
+                    icon,
+                    contentDescription = contentDescription,
+                    tint = tint,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
     }
 }

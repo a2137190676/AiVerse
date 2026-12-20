@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import com.aiverse.core.theme.ThemeIcon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
@@ -103,6 +104,7 @@ fun AppMenuItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
+    iconKey: String? = null,
     iconTint: Color = Color.Unspecified,
     trailing: @Composable (() -> Unit)? = null,
     checked: Boolean? = null,
@@ -113,6 +115,7 @@ fun AppMenuItem(
         onClick = onClick,
         modifier = modifier,
         icon = icon,
+        iconKey = iconKey,
         iconTint = iconTint,
         trailing = trailing,
         checked = checked,
@@ -129,6 +132,7 @@ fun AppMenuItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
+    iconKey: String? = null,
     iconTint: Color = Color.Unspecified,
     trailing: @Composable (() -> Unit)? = null,
     checked: Boolean? = null,
@@ -186,12 +190,23 @@ fun AppMenuItem(
         if (hasLeadingSlot) {
             Box(modifier = Modifier.width(t.iconMd), contentAlignment = Alignment.Center) {
                 if (icon != null) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = if (enabled) resolvedIconTint else resolvedIconTint.copy(alpha = 0.38f),
-                        modifier = Modifier.size(t.iconMd)
-                    )
+                    val itemTint = if (enabled) resolvedIconTint else resolvedIconTint.copy(alpha = 0.38f)
+                    if (iconKey != null) {
+                        ThemeIcon(
+                            key = iconKey,
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = itemTint,
+                            modifier = Modifier.size(t.iconMd)
+                        )
+                    } else {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = itemTint,
+                            modifier = Modifier.size(t.iconMd)
+                        )
+                    }
                 }
             }
         }

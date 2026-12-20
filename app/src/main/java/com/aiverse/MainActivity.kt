@@ -508,7 +508,8 @@ class MainActivity : ComponentActivity() {
                 bubbleCornerDp = effectiveBubbleCorner,
                 imageCornerDp = effectiveImageCorner,
                 pluginStyleTokens = pluginStyleTokens,
-                themePack = pluginThemePack
+                themePack = pluginThemePack,
+                themePackDir = selectedPluginTheme?.assetDir
             ) {
                 // 启动向导结束后的引导选择；由 LaunchGate 写入，下面 LaunchedEffect 消费。
                 var startOnboardingAfterWizard by remember { mutableStateOf<Boolean?>(null) }
