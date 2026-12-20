@@ -1531,12 +1531,31 @@ fun AIChatPanel(
     var attachmentSheet by remember { mutableStateOf<AgentAttachment?>(null) }
     val attachmentOpener = remember(viewModel.fileAccess, context) {
         AttachmentOpener { attachment ->
-            when {
-                isChatPreviewableDocument(attachment.fileName, attachment.mimeType) -> attachmentSheet = attachment
-                isPdfFile(attachment.fileName, attachment.mimeType) -> pdfViewerState.show(
-                    pdfViewerRequest(attachment.fileName, attachment.containerPath, attachment.localPath)
-                )
-                else -> scope.launch { openSentAttachment(context, attachment, viewModel.fileAccess) }
+            if (attachment.hasExternalSource) {
+                scope.launch {
+                    val file = viewModel.loadExternalAttachment(attachment)
+                    if (file == null || !viewModel.isExternalAttachmentCurrent(attachment)) {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.chat_attachment_load_failed),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        openSentAttachment(
+                            context,
+                            attachment.copy(localPath = file.absolutePath, containerPath = ""),
+                            viewModel.fileAccess
+                        )
+                    }
+                }
+            } else {
+                when {
+                    isChatPreviewableDocument(attachment.fileName, attachment.mimeType) -> attachmentSheet = attachment
+                    isPdfFile(attachment.fileName, attachment.mimeType) -> pdfViewerState.show(
+                        pdfViewerRequest(attachment.fileName, attachment.containerPath, attachment.localPath)
+                    )
+                    else -> scope.launch { openSentAttachment(context, attachment, viewModel.fileAccess) }
+                }
             }
         }
     }

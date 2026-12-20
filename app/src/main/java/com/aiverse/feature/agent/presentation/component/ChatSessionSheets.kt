@@ -68,7 +68,8 @@ internal fun SessionActionSheet(
     onExport: () -> Unit,
     onBatchSelect: () -> Unit,
     onDelete: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    isExternal: Boolean = false
 ) {
     val t = LocalUIDensityTokens.current
     val sheetState = rememberModalBottomSheetState()
@@ -110,24 +111,26 @@ internal fun SessionActionSheet(
                     onRename()
                 }
             )
-            SheetActionRow(
-                icon = FeatherIcons.Download,
-                label = stringResource(R.string.chat_export_session),
-                tint = MaterialTheme.colorScheme.onSurface,
-                onClick = {
-                    onDismiss()
-                    onExport()
-                }
-            )
-            SheetActionRow(
-                icon = FeatherIcons.CheckSquare,
-                label = stringResource(R.string.chat_batch_select),
-                tint = MaterialTheme.colorScheme.onSurface,
-                onClick = {
-                    onDismiss()
-                    onBatchSelect()
-                }
-            )
+            if (!isExternal) {
+                SheetActionRow(
+                    icon = FeatherIcons.Download,
+                    label = stringResource(R.string.chat_export_session),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    onClick = {
+                        onDismiss()
+                        onExport()
+                    }
+                )
+                SheetActionRow(
+                    icon = FeatherIcons.CheckSquare,
+                    label = stringResource(R.string.chat_batch_select),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    onClick = {
+                        onDismiss()
+                        onBatchSelect()
+                    }
+                )
+            }
             SheetActionRow(
                 icon = FeatherIcons.Trash2,
                 label = stringResource(R.string.common_delete),

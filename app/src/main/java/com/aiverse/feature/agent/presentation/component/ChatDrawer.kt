@@ -163,6 +163,9 @@ fun ChatDrawerContent(
     pluginSessionGroups: List<PluginSessionGroup> = emptyList(),
     currentPluginSessionId: String? = null,
     onSelectPluginSession: (PluginSessionSummary) -> Unit = {},
+    onDeletePluginSession: (PluginSessionSummary) -> Unit = {},
+    onRenamePluginSession: (PluginSessionSummary, String) -> Unit = { _, _ -> },
+    onTogglePinPluginSession: (PluginSessionSummary) -> Unit = {},
     agentStates: Map<String, AgentUIState>,
     awaitingPermissionSessionIds: Set<String> = emptySet(),
     awaitingQuestionSessionIds: Set<String> = emptySet(),
@@ -245,6 +248,9 @@ fun ChatDrawerContent(
     var pendingDelete by remember { mutableStateOf<ChatSession?>(null) }
     var pendingRename by remember { mutableStateOf<ChatSession?>(null) }
     var menuSession by remember { mutableStateOf<ChatSession?>(null) }
+    var menuPluginSession by remember { mutableStateOf<PluginSessionSummary?>(null) }
+    var pendingPluginDelete by remember { mutableStateOf<PluginSessionSummary?>(null) }
+    var pendingPluginRename by remember { mutableStateOf<PluginSessionSummary?>(null) }
     val listState = rememberLazyListState()
 
     // 侧栏插件槽位（drawer.footer / chat.session.menu / files.tree.menu）：复用聊天页同一套入口数据与动作通道。
@@ -464,6 +470,7 @@ fun ChatDrawerContent(
                     pluginSessionGroups = pluginSessionGroups,
                     currentPluginSessionId = currentPluginSessionId,
                     onSelectPluginSession = onSelectPluginSession,
+                    onLongClickPluginSession = { menuPluginSession = it },
                     agentStates = agentStates,
                     awaitingPermissionSessionIds = awaitingPermissionSessionIds,
                     awaitingQuestionSessionIds = awaitingQuestionSessionIds,
@@ -684,6 +691,79 @@ fun ChatDrawerContent(
         )
     }
 
+    menuPluginSession?.let { session ->
+        SessionActionSheet(
+            session = session.asChatSession(),
+            pluginEntries = emptyList(),
+            languageTag = pluginLanguageTag,
+            onOpenPage = { _, _ -> },
+            onRunAction = { _, _ -> },
+            onTogglePin = {
+                menuPluginSession = null
+                onTogglePinPluginSession(session)
+            },
+            onRename = {
+                menuPluginSession = null
+                pendingPluginRename = session
+            },
+            onExport = {},
+            onBatchSelect = {},
+            onDelete = {
+                menuPluginSession = null
+                pendingPluginDelete = session
+            },
+            onDismiss = { menuPluginSession = null },
+            isExternal = true
+        )
+    }
+
+    pendingPluginDelete?.let { session ->
+        AlertDialog(
+            onDismissRequest = { pendingPluginDelete = null },
+            title = { Text(stringResource(R.string.chat_delete_session)) },
+            text = { Text(stringResource(R.string.chat_delete_session_confirm, session.title)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDeletePluginSession(session)
+                    pendingPluginDelete = null
+                }) { Text(stringResource(R.string.common_delete), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingPluginDelete = null }) { Text(stringResource(R.string.common_cancel)) }
+            }
+        )
+    }
+
+    pendingPluginRename?.let { session ->
+        var renameText by remember(session.id) { mutableStateOf(session.title) }
+        AlertDialog(
+            onDismissRequest = { pendingPluginRename = null },
+            title = { Text(stringResource(R.string.chat_rename_session)) },
+            text = {
+                AppTextField(
+                    value = renameText,
+                    onValueChange = { renameText = it },
+                    singleLine = true,
+                    label = stringResource(R.string.chat_session_name),
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = dialogTextFieldColors()
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onRenamePluginSession(session, renameText)
+                        pendingPluginRename = null
+                    },
+                    enabled = renameText.isNotBlank() && renameText != session.title
+                ) { Text(stringResource(R.string.common_rename)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingPluginRename = null }) { Text(stringResource(R.string.common_cancel)) }
+            }
+        )
+    }
+
     activePluginPage?.let { page ->
         PluginPageShell(
             page = page,
@@ -778,6 +858,7 @@ private fun SessionListTab(
     pluginSessionGroups: List<PluginSessionGroup>,
     currentPluginSessionId: String?,
     onSelectPluginSession: (PluginSessionSummary) -> Unit,
+    onLongClickPluginSession: (PluginSessionSummary) -> Unit,
     agentStates: Map<String, AgentUIState>,
     awaitingPermissionSessionIds: Set<String>,
     awaitingQuestionSessionIds: Set<String>,
@@ -799,6 +880,7 @@ private fun SessionListTab(
             pluginSessionGroups = pluginSessionGroups,
             currentPluginSessionId = currentPluginSessionId,
             onSelectPluginSession = onSelectPluginSession,
+            onLongClickPluginSession = onLongClickPluginSession,
             agentStates = agentStates,
             awaitingPermissionSessionIds = awaitingPermissionSessionIds,
             awaitingQuestionSessionIds = awaitingQuestionSessionIds,
@@ -823,6 +905,7 @@ private fun SessionListContent(
     pluginSessionGroups: List<PluginSessionGroup>,
     currentPluginSessionId: String?,
     onSelectPluginSession: (PluginSessionSummary) -> Unit,
+    onLongClickPluginSession: (PluginSessionSummary) -> Unit,
     agentStates: Map<String, AgentUIState>,
     awaitingPermissionSessionIds: Set<String>,
     awaitingQuestionSessionIds: Set<String>,
@@ -898,7 +981,7 @@ private fun SessionListContent(
                         selected = !selectionMode && currentPluginSessionId == pluginSession.id,
                         isExecuting = pluginSession.running,
                         onClick = { onSelectPluginSession(pluginSession) },
-                        onLongClick = {}
+                        onLongClick = { onLongClickPluginSession(pluginSession) }
                     )
                 }
             }

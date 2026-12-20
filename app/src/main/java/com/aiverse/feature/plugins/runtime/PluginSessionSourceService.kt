@@ -4,12 +4,14 @@ import com.aiverse.core.util.FileLogger
 import com.aiverse.feature.plugins.domain.PluginManager
 import com.aiverse.feature.plugins.domain.session.PluginMessageBlock
 import com.aiverse.feature.plugins.domain.session.PluginSessionAttachment
+import com.aiverse.feature.plugins.domain.session.PluginSessionAttachmentChunk
 import com.aiverse.feature.plugins.domain.session.PluginSessionGroup
 import com.aiverse.feature.plugins.domain.session.PluginSessionListResult
 import com.aiverse.feature.plugins.domain.session.PluginSessionMessage
 import com.aiverse.feature.plugins.domain.session.PluginSessionPage
 import com.aiverse.feature.plugins.domain.session.PluginSessionSource
 import com.aiverse.feature.plugins.domain.session.PluginSessionSummary
+import java.util.Base64
 import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
@@ -39,6 +41,22 @@ class PluginSessionSourceService @Inject constructor(
     private val runtimeManager: PluginRuntimeManager,
     private val registry: PluginSessionRegistry
 ) {
+    private data class AttachmentIdentity(
+        val pluginId: String,
+        val sourceKey: String,
+        val sessionId: String,
+        val messageId: String,
+        val attachmentId: String,
+        val mimeType: String?,
+        val size: Long
+    )
+
+    private val attachmentLock = Any()
+    private val attachmentIndex = object : LinkedHashMap<String, AttachmentIdentity>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, AttachmentIdentity>?): Boolean =
+            size > MAX_TRACKED_ATTACHMENTS
+    }
+
     /** 侧栏直接消费的插件分组；插件清单同步后立即出现占位，会话列表由插件异步推送。 */
     val sessionGroups: StateFlow<List<PluginSessionGroup>>
         get() = registry.groups
@@ -172,7 +190,11 @@ class PluginSessionSourceService @Inject constructor(
                 }
             )
         }
-        return parsePage(response, sessionId)
+        val page = parsePage(response, sessionId)
+        if (source.protocol == PluginSessionSource.PROTOCOL_SESSIONS) {
+            rememberAttachments(source, stripCompositePrefix(source.key, sessionId), page.messages)
+        }
+        return page
     }
 
     internal fun parsePage(response: JsonElement, sessionId: String): PluginSessionPage {
@@ -233,6 +255,200 @@ class PluginSessionSourceService @Inject constructor(
         val handler = source.handlers.interruptSession
             ?: throw IllegalStateException("PLUGIN_SESSION_INTERRUPT_UNSUPPORTED")
         invoke(source, handler, buildJsonObject { put("sessionId", sessionId) })
+    }
+
+    /** 新建外部会话。旧版 `sessionSources` 与新版 `sessions` 均支持 createSession。 */
+    suspend fun createSession(sourceKey: String, title: String? = null): PluginSessionSummary {
+        val source = requireSource(sourceKey)
+        if (source.protocol == PluginSessionSource.PROTOCOL_LEGACY) {
+            val handler = source.handlers.createSession
+                ?: throw IllegalStateException("PLUGIN_SESSION_CREATE_UNSUPPORTED")
+            val response = invoke(
+                source = source,
+                handler = handler,
+                args = buildJsonObject {
+                    title?.trim()?.takeIf { it.isNotEmpty() }?.let { put("title", it) }
+                }
+            )
+            val root = response as? JsonObject
+                ?: throw IllegalStateException("PLUGIN_SESSION_INVALID_RESPONSE")
+            val row = (root["session"] as? JsonObject) ?: root
+            val summary = parseSingleSession(source, row)
+                ?: throw IllegalStateException("PLUGIN_SESSION_INVALID_RESPONSE")
+            registry.upsertSessions(source.pluginId, source.key.substringAfterLast(':'), listOf(summary))
+            return summary
+        }
+        val handler = source.externalHandlers?.createSession
+            ?: throw IllegalStateException("PLUGIN_SESSION_CREATE_UNSUPPORTED")
+        val response = invokeSessionsSource(
+            source = source,
+            handler = handler,
+            args = buildJsonObject {
+                put("sourceId", localIdOf(source))
+                put("sourceKey", source.key)
+                title?.trim()?.takeIf { it.isNotEmpty() }?.let { put("title", it) }
+            }
+        )
+        val root = response as? JsonObject
+            ?: throw IllegalStateException("PLUGIN_SESSION_INVALID_RESPONSE")
+        val row = (root["session"] as? JsonObject) ?: root
+        val summary = parseSingleSession(source, row)
+            ?: throw IllegalStateException("PLUGIN_SESSION_INVALID_RESPONSE")
+        registry.upsertSessions(source.pluginId, localIdOf(source), listOf(summary))
+        return summary
+    }
+
+    suspend fun deleteSession(sourceKey: String, sessionId: String): Boolean {
+        val source = requireSource(sourceKey)
+        val handler = source.externalHandlers?.deleteSession
+            ?: throw IllegalStateException("PLUGIN_SESSION_DELETE_UNSUPPORTED")
+        val rawSessionId = stripCompositePrefix(source.key, sessionId)
+        val response = invokeSessionsSource(
+            source = source,
+            handler = handler,
+            args = buildJsonObject {
+                put("sourceId", localIdOf(source))
+                put("sourceKey", source.key)
+                put("sessionId", rawSessionId)
+            }
+        )
+        val root = response as? JsonObject
+        val ok = root?.bool("ok") ?: root?.bool("deleted") ?: true
+        if (ok) {
+            registry.removeSessions(source.pluginId, localIdOf(source), setOf(rawSessionId))
+            forgetAttachments(source.key, rawSessionId)
+        }
+        return ok
+    }
+
+    suspend fun renameSession(sourceKey: String, sessionId: String, title: String): PluginSessionSummary? {
+        require(title.isNotBlank()) { "PLUGIN_SESSION_TITLE_EMPTY" }
+        val source = requireSource(sourceKey)
+        val handler = source.externalHandlers?.renameSession
+            ?: throw IllegalStateException("PLUGIN_SESSION_RENAME_UNSUPPORTED")
+        val rawSessionId = stripCompositePrefix(source.key, sessionId)
+        val response = invokeSessionsSource(
+            source = source,
+            handler = handler,
+            args = buildJsonObject {
+                put("sourceId", localIdOf(source))
+                put("sourceKey", source.key)
+                put("sessionId", rawSessionId)
+                put("title", title)
+            }
+        )
+        val root = response as? JsonObject
+        val sessionObj = root?.get("session") as? JsonObject
+        val resolvedTitle = sessionObj?.string("title") ?: root?.string("title") ?: title
+        val resolvedUpdatedAt = sessionObj?.long("updatedAt") ?: root?.long("updatedAt")
+        val compositeId = "${source.key}|$rawSessionId"
+        val existing = registry.findSession(compositeId)
+        if (existing != null) {
+            registry.updateSession(source.key, rawSessionId) { current ->
+                current.copy(title = resolvedTitle, updatedAt = resolvedUpdatedAt ?: current.updatedAt)
+            }
+        } else if (sessionObj != null) {
+            parseSingleSession(source, sessionObj)?.let {
+                registry.upsertSessions(source.pluginId, localIdOf(source), listOf(it))
+            }
+        }
+        return registry.findSession(compositeId)
+    }
+
+    suspend fun pinSession(sourceKey: String, sessionId: String, pinned: Boolean): PluginSessionSummary? {
+        val source = requireSource(sourceKey)
+        val handler = source.externalHandlers?.pinSession
+            ?: throw IllegalStateException("PLUGIN_SESSION_PIN_UNSUPPORTED")
+        val rawSessionId = stripCompositePrefix(source.key, sessionId)
+        val response = invokeSessionsSource(
+            source = source,
+            handler = handler,
+            args = buildJsonObject {
+                put("sourceId", localIdOf(source))
+                put("sourceKey", source.key)
+                put("sessionId", rawSessionId)
+                put("pinned", pinned)
+                put("isPinned", pinned)
+            }
+        )
+        val root = response as? JsonObject
+        val sessionObj = root?.get("session") as? JsonObject
+        val resolvedPinned = sessionObj?.bool("isPinned") ?: sessionObj?.bool("pinned")
+            ?: root?.bool("isPinned") ?: root?.bool("pinned") ?: pinned
+        val compositeId = "${source.key}|$rawSessionId"
+        val existing = registry.findSession(compositeId)
+        if (existing != null) {
+            registry.updateSession(source.key, rawSessionId) { current ->
+                current.copy(isPinned = resolvedPinned)
+            }
+        } else if (sessionObj != null) {
+            parseSingleSession(source, sessionObj)?.let {
+                registry.upsertSessions(source.pluginId, localIdOf(source), listOf(it))
+            }
+        }
+        return registry.findSession(compositeId)
+    }
+
+    /** 查找当前启用且声明了该 sourceKey 的会话来源；插件停用或来源移除后返回 null。 */
+    fun findSource(sourceKey: String): PluginSessionSource? =
+        activeSources().firstOrNull { it.key == sourceKey }
+
+    /** 该来源是否提供历史附件读取；未声明时 UI 保持文本降级。 */
+    fun supportsAttachmentRead(sourceKey: String): Boolean =
+        findSource(sourceKey)?.externalHandlers?.readAttachment?.isNotBlank() == true
+
+    /**
+     * 按块读取已加载历史消息中的附件。只接受当前来源、当前会话与已登记的消息附件身份；
+     * 不接受插件给出的 path / url。
+     */
+    suspend fun readAttachment(
+        sourceKey: String,
+        sessionId: String,
+        messageId: String,
+        attachmentId: String,
+        offset: Long = 0L,
+        maxBytes: Int = MAX_ATTACHMENT_CHUNK_BYTES
+    ): PluginSessionAttachmentChunk {
+        val source = requireSource(sourceKey)
+        val rawSessionId = stripCompositePrefix(source.key, sessionId)
+        val handler = source.externalHandlers?.readAttachment
+            ?: throw IllegalStateException("PLUGIN_SESSION_ATTACHMENT_UNSUPPORTED")
+        if (messageId.isBlank() || messageId.length > MAX_ATTACHMENT_ID_CHARS ||
+            attachmentId.isBlank() || attachmentId.length > MAX_ATTACHMENT_ID_CHARS
+        ) {
+            throw IllegalStateException("PLUGIN_SESSION_ATTACHMENT_NOT_FOUND")
+        }
+        if (offset < 0) throw IllegalStateException("PLUGIN_SESSION_PARAM_INVALID")
+        val key = attachmentKey(source.key, rawSessionId, messageId, attachmentId)
+        val identity = synchronized(attachmentLock) { attachmentIndex[key] }
+            ?: throw IllegalStateException("PLUGIN_SESSION_ATTACHMENT_NOT_FOUND")
+        if (identity.pluginId != source.pluginId) {
+            throw IllegalStateException("PLUGIN_SESSION_ATTACHMENT_NOT_FOUND")
+        }
+        val chunkLimit = maxBytes.coerceIn(1, MAX_ATTACHMENT_CHUNK_BYTES)
+        val response = invokeSessionsSource(
+            source = source,
+            handler = handler,
+            args = buildJsonObject {
+                put("sourceId", localIdOf(source))
+                put("sourceKey", source.key)
+                put("sessionId", rawSessionId)
+                put("messageId", messageId)
+                put("attachmentId", attachmentId)
+                put("offset", offset)
+                put("maxBytes", chunkLimit)
+            },
+            timeoutMs = ATTACHMENT_READ_TIMEOUT_MS
+        )
+        return parseAttachmentChunk(response, identity, offset, chunkLimit)
+    }
+
+    /** 实时订阅块若携带本地历史中没有的附件，也登记到同一索引。 */
+    fun registerWatchAttachments(sourceKey: String, sessionId: String, messages: List<PluginSessionMessage>) {
+        if (messages.isEmpty()) return
+        val source = activeSources().firstOrNull { it.key == sourceKey } ?: return
+        if (!source.handlers.readSession.isNotBlank()) return
+        rememberAttachments(source, stripCompositePrefix(source.key, sessionId), messages)
     }
 
     /**
@@ -321,6 +537,152 @@ class PluginSessionSourceService @Inject constructor(
                 legacy + modern
             }
     }
+
+    private fun localIdOf(source: PluginSessionSource): String = source.key.substringAfterLast(':')
+
+    private fun requireSource(sourceKey: String): PluginSessionSource =
+        activeSources().firstOrNull { it.key == sourceKey }
+            ?: throw IllegalStateException("PLUGIN_SESSION_SOURCE_NOT_FOUND")
+
+    private fun stripCompositePrefix(sourceKey: String, sessionId: String): String {
+        val prefix = "$sourceKey|"
+        return if (sessionId.startsWith(prefix)) sessionId.removePrefix(prefix) else sessionId
+    }
+
+    private suspend fun invokeSessionsSource(
+        source: PluginSessionSource,
+        handler: String,
+        args: JsonObject,
+        timeoutMs: Long = SESSION_SOURCE_TIMEOUT_MS
+    ): JsonElement = runtimeManager.invoke(
+        pluginId = source.pluginId,
+        version = source.pluginVersion,
+        runtime = source.runtime,
+        handler = handler,
+        args = args,
+        method = "sessions.invoke",
+        timeoutMs = timeoutMs
+    )
+
+    private fun parseSingleSession(source: PluginSessionSource, row: JsonObject): PluginSessionSummary? {
+        val prefix = "${source.key}|"
+        val rawId = row.string("sessionId") ?: row.string("id") ?: return null
+        val sessionId = if (rawId.startsWith(prefix)) rawId.removePrefix(prefix) else rawId
+        if (sessionId.isBlank()) return null
+        val hostName = row.string("hostName").orEmpty()
+        val workspaceTitle = row.string("workspaceTitle").orEmpty()
+        val group = row.string("group").orEmpty().ifBlank {
+            listOf(hostName, workspaceTitle).filter { it.isNotBlank() }.joinToString(" · ")
+                .ifBlank { source.title }
+        }
+        val status = row.string("status").orEmpty().ifBlank {
+            if (row.bool("running") == true) "running" else "idle"
+        }
+        return PluginSessionSummary(
+            id = "${source.key}|$sessionId",
+            sessionId = sessionId,
+            sourceKey = source.key,
+            sourceTitle = source.title,
+            pluginId = source.pluginId,
+            pluginName = source.pluginName,
+            pluginVersion = source.pluginVersion,
+            title = row.string("title").orEmpty().ifBlank { PluginSessionHostService.UNTITLED_SESSION },
+            status = status,
+            running = row.bool("running") == true || status == "running",
+            updatedAt = row.long("updatedAt"),
+            group = group.take(200),
+            hostName = hostName.take(200),
+            workspaceTitle = workspaceTitle.take(200),
+            capabilities = (row["capabilities"] as? JsonArray).orEmpty()
+                .mapNotNull { (it as? JsonPrimitive)?.contentOrNull },
+            providerId = row.string("providerId"),
+            model = row.string("model"),
+            executionMode = row.string("executionMode"),
+            isPinned = row.bool("isPinned") == true || row.bool("pinned") == true
+        )
+    }
+
+    private fun rememberAttachments(
+        source: PluginSessionSource,
+        rawSessionId: String,
+        messages: List<PluginSessionMessage>
+    ) {
+        if (source.externalHandlers?.readAttachment.isNullOrBlank()) return
+        synchronized(attachmentLock) {
+            for (message in messages) {
+                message.blocks.filterIsInstance<PluginMessageBlock.Attachment>().forEach { block ->
+                    val attachmentId = block.id?.trim()?.takeIf { it.isNotEmpty() } ?: return@forEach
+                    if (attachmentId.length > MAX_ATTACHMENT_ID_CHARS) return@forEach
+                    val key = attachmentKey(source.key, rawSessionId, message.id, attachmentId)
+                    attachmentIndex[key] = AttachmentIdentity(
+                        pluginId = source.pluginId,
+                        sourceKey = source.key,
+                        sessionId = rawSessionId,
+                        messageId = message.id,
+                        attachmentId = attachmentId,
+                        mimeType = block.mimeType,
+                        size = block.size ?: 0L
+                    )
+                }
+            }
+        }
+    }
+
+    private fun forgetAttachments(sourceKey: String, rawSessionId: String) {
+        synchronized(attachmentLock) {
+            attachmentIndex.entries.removeAll {
+                it.value.sourceKey == sourceKey && it.value.sessionId == rawSessionId
+            }
+        }
+    }
+
+    private fun parseAttachmentChunk(
+        element: JsonElement,
+        identity: AttachmentIdentity,
+        requestOffset: Long,
+        maxBytes: Int
+    ): PluginSessionAttachmentChunk {
+        val obj = element as? JsonObject
+            ?: throw IllegalStateException("PLUGIN_SESSION_ATTACHMENT_INVALID")
+        val raw = obj.string("data") ?: obj.string("base64") ?: obj.string("contentBase64")
+            ?: throw IllegalStateException("PLUGIN_SESSION_ATTACHMENT_INVALID")
+        val bytes = try {
+            Base64.getDecoder().decode(raw)
+        } catch (e: IllegalArgumentException) {
+            throw IllegalStateException("PLUGIN_SESSION_ATTACHMENT_INVALID")
+        }
+        if (bytes.size > maxBytes) throw IllegalStateException("PLUGIN_SESSION_ATTACHMENT_INVALID")
+        val returnedOffset = obj.long("offset") ?: requestOffset
+        if (returnedOffset != requestOffset) throw IllegalStateException("PLUGIN_SESSION_ATTACHMENT_INVALID")
+        val totalSize = obj.long("size") ?: obj.long("totalBytes") ?: identity.size
+        if (totalSize < 0 || totalSize > MAX_ATTACHMENT_BYTES) {
+            throw IllegalStateException("PLUGIN_SESSION_ATTACHMENT_TOO_LARGE")
+        }
+        val eof = obj.bool("eof") ?: (totalSize > 0L && requestOffset + bytes.size >= totalSize)
+        val end = requestOffset + bytes.size
+        if (totalSize > 0L && end > totalSize) throw IllegalStateException("PLUGIN_SESSION_ATTACHMENT_INVALID")
+        if (eof) {
+            if (totalSize > 0L && end != totalSize) throw IllegalStateException("PLUGIN_SESSION_ATTACHMENT_INVALID")
+        } else {
+            if (bytes.isEmpty()) throw IllegalStateException("PLUGIN_SESSION_ATTACHMENT_INVALID")
+            if (totalSize > 0L && end >= totalSize) throw IllegalStateException("PLUGIN_SESSION_ATTACHMENT_INVALID")
+        }
+        val mimeType = (obj.string("mimeType") ?: identity.mimeType).orEmpty().trim().take(120)
+        return PluginSessionAttachmentChunk(
+            data = bytes,
+            offset = requestOffset,
+            size = totalSize,
+            eof = eof,
+            mimeType = mimeType.ifBlank { null }
+        )
+    }
+
+    private fun attachmentKey(
+        sourceKey: String,
+        sessionId: String,
+        messageId: String,
+        attachmentId: String
+    ): String = "$sourceKey\u0000$sessionId\u0000$messageId\u0000$attachmentId"
 
     private suspend fun invokeExternal(
         source: PluginSessionSource,
@@ -460,7 +822,9 @@ class PluginSessionSourceService @Inject constructor(
                 kind = row.string("kind") ?: row.string("type"),
                 name = row.string("name") ?: row.string("fileName"),
                 mimeType = row.string("mimeType") ?: row.string("mime"),
-                path = row.string("path") ?: row.string("url")
+                path = row.string("path") ?: row.string("url"),
+                id = row.string("id") ?: row.string("attachmentId"),
+                size = row.long("size")
             )
             "notice", "system", "info" -> (row.string("text") ?: row.string("content") ?: row.string("message"))
                 ?.takeIf { it.isNotBlank() }?.let(PluginMessageBlock::Notice)
@@ -502,6 +866,11 @@ class PluginSessionSourceService @Inject constructor(
 
         /** 单条消息最多携带的附件数；与输入框的 pending 上限一致。 */
         private const val MAX_ATTACHMENTS = 8
+        private const val MAX_TRACKED_ATTACHMENTS = 1024
+        private const val MAX_ATTACHMENT_CHUNK_BYTES = 256 * 1024
+        private const val MAX_ATTACHMENT_BYTES = 32L * 1024 * 1024
+        private const val MAX_ATTACHMENT_ID_CHARS = 256
+        private const val ATTACHMENT_READ_TIMEOUT_MS = 30_000L
 
         private const val HANDLER_FOLLOW = "sessionSource.follow"
         private const val HANDLER_UNFOLLOW = "sessionSource.unfollow"

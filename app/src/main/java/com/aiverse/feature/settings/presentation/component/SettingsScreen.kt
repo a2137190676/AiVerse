@@ -354,6 +354,7 @@ fun SettingsScreen(
     // 直接从插件快照算入口，不走 PluginManager.ensureLoaded：组合期间不能同步读盘。
     val pluginsViewModel: PluginsViewModel = androidx.hilt.navigation.compose.hiltViewModel()
     val plugins by pluginsViewModel.plugins.collectAsStateWithLifecycle()
+    val backupGrantedPluginIds by pluginsViewModel.backupGrantedPluginIds.collectAsStateWithLifecycle()
     val pluginRuntimeStatus by pluginsViewModel.runtimeStatus.collectAsStateWithLifecycle()
     // 运行时状态取决于容器 rootfs 与初始化标记：从终端返回或切回前台后重检，避免顶栏停在旧值。
     val runtimeLifecycleOwner = LocalLifecycleOwner.current
@@ -375,6 +376,14 @@ fun SettingsScreen(
                 plugin.content?.uiEntries.orEmpty().mapNotNull { entry ->
                     entry.page?.copy(pluginVersion = plugin.record.version)
                 }
+            }
+    }
+    // 备份页「选择导出数据」组末尾的插件数据选项。
+    val backupDataEntries = remember(plugins, pluginLanguageTag) {
+        plugins.filter { it.isActive }
+            .sortedBy { it.displayName(pluginLanguageTag) }
+            .flatMap { plugin ->
+                plugin.content?.uiEntries.orEmpty().filter { it.slot == PluginUiSlots.BACKUP_DATA }
             }
     }
     var activePluginPage by remember { mutableStateOf<PluginPage?>(null) }
@@ -859,6 +868,9 @@ fun SettingsScreen(
             current == SettingsSection.Backup ->
                 BackupScreen(
                     viewModel = androidx.hilt.navigation.compose.hiltViewModel(),
+                    pluginDataEntries = backupDataEntries,
+                    backupGrantedPluginIds = backupGrantedPluginIds,
+                    languageTag = pluginLanguageTag,
                     onNavigateBack = { section = SettingsSection.Menu }
                 )
 

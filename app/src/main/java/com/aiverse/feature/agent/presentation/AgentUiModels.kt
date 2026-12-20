@@ -237,8 +237,18 @@ data class AgentAttachment(
     val localPath: String,
     val mimeType: String,
     val sizeBytes: Long,
-    val isImage: Boolean
-)
+    val isImage: Boolean,
+    /** 外部插件会话历史附件：由宿主按加载时的消息/附件身份向来源插件按块读取。 */
+    val externalSourceKey: String? = null,
+    val externalPluginId: String? = null,
+    val externalSessionId: String? = null,
+    val externalMessageId: String? = null,
+    val externalAttachmentId: String? = null,
+    val externalSelectionToken: String? = null
+) {
+    val hasExternalSource: Boolean
+        get() = !externalSourceKey.isNullOrBlank() && !externalAttachmentId.isNullOrBlank()
+}
 
 enum class MessageRole {
     USER, ASSISTANT, TOOL

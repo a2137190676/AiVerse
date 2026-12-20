@@ -1,6 +1,7 @@
 package com.aiverse.feature.plugins.presentation
 
 import com.aiverse.feature.agent.domain.model.ChatSession
+import com.aiverse.feature.agent.presentation.AgentAttachment
 import com.aiverse.feature.agent.presentation.AgentUIMessage
 import com.aiverse.feature.agent.presentation.MessageRole
 import com.aiverse.feature.plugins.domain.session.PluginMessageBlock
@@ -16,19 +17,37 @@ import com.aiverse.feature.plugins.domain.session.PluginSessionSummary
  */
 object PluginSessionUiMapper {
 
+    /** 外部会话历史附件映射上下文；缺失或来源不支持读取时附件保持文本降级。 */
+    data class AttachmentContext(
+        val sourceKey: String,
+        val pluginId: String,
+        val sessionId: String,
+        val selectionToken: String,
+        val readSupported: Boolean
+    )
+
     /**
      * 一条插件消息可展开成多条 UI 消息：正文/思考合成一条气泡，工具 block 各自成条。
-     * 保持与插件会话旧展示逻辑一致，接入 AIChatPanel 后观感不变。
+     * 支持附件读取的来源把附件 block 映射为真实附件卡片，其余保持文本降级。
      */
-    fun toUiMessages(message: PluginSessionMessage): List<AgentUIMessage> {
+    fun toUiMessages(
+        message: PluginSessionMessage,
+        attachmentContext: AttachmentContext? = null
+    ): List<AgentUIMessage> {
+        val attachments = mutableListOf<AgentAttachment>()
         val text = buildString {
             for (block in message.blocks) {
                 when (block) {
                     is PluginMessageBlock.Text -> append(block.text)
                     is PluginMessageBlock.Notice -> append(block.text)
-                    is PluginMessageBlock.Attachment -> append(
-                        "\n[附件${block.name?.let { "：$it" } ?: ""}]"
-                    )
+                    is PluginMessageBlock.Attachment -> {
+                        val mapped = attachmentContext?.let { block.toAgentAttachment(message.id, it) }
+                        if (mapped != null) {
+                            attachments += mapped
+                        } else {
+                            append("\n[附件${block.name?.let { "：$it" } ?: ""}]")
+                        }
+                    }
                     is PluginMessageBlock.Reasoning, is PluginMessageBlock.Tool -> Unit
                 }
             }
@@ -47,12 +66,13 @@ object PluginSessionUiMapper {
         }
         val timestamp = message.createdAt ?: System.currentTimeMillis()
         val result = mutableListOf<AgentUIMessage>()
-        if (text.isNotEmpty() || reasoning != null || message.blocks.isEmpty()) {
+        if (text.isNotEmpty() || reasoning != null || message.blocks.isEmpty() || attachments.isNotEmpty()) {
             result += AgentUIMessage(
                 id = message.id,
                 role = role,
                 content = text,
                 timestamp = timestamp,
+                attachments = attachments,
                 reasoning = reasoning
             )
         }
@@ -70,9 +90,36 @@ object PluginSessionUiMapper {
         return result
     }
 
+    private fun PluginMessageBlock.Attachment.toAgentAttachment(
+        messageId: String,
+        context: AttachmentContext
+    ): AgentAttachment? {
+        if (!context.readSupported) return null
+        val attachmentId = id?.trim().orEmpty()
+        if (attachmentId.isEmpty()) return null
+        val mime = mimeType.orEmpty()
+        return AgentAttachment(
+            fileName = name.orEmpty(),
+            containerPath = path.orEmpty(),
+            localPath = "",
+            mimeType = mime,
+            sizeBytes = size ?: 0L,
+            isImage = kind.equals("image", ignoreCase = true) || mime.startsWith("image/", ignoreCase = true),
+            externalSourceKey = context.sourceKey,
+            externalPluginId = context.pluginId,
+            externalSessionId = context.sessionId,
+            externalMessageId = messageId,
+            externalAttachmentId = attachmentId,
+            externalSelectionToken = context.selectionToken
+        )
+    }
+
     /** 批量转换；对话流按返回顺序拼接（翻页时由调用方决定 prepend / append）。 */
-    fun toUiMessages(messages: List<PluginSessionMessage>): List<AgentUIMessage> =
-        messages.flatMap { toUiMessages(it) }
+    fun toUiMessages(
+        messages: List<PluginSessionMessage>,
+        attachmentContext: AttachmentContext? = null
+    ): List<AgentUIMessage> =
+        messages.flatMap { toUiMessages(it, attachmentContext) }
 
     /**
      * 按 pluginId 分组。`groupBy` 使用 LinkedHashMap，组顺序与组内会话顺序都保持
