@@ -85,6 +85,10 @@ import java.util.Date
 import java.util.Locale
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PushPin
+import com.aiverse.feature.agent.presentation.deleteSessions
+import com.aiverse.feature.agent.presentation.exportSession
+import com.aiverse.feature.agent.presentation.renameSession
+import com.aiverse.feature.agent.presentation.togglePinSession
 
 /**
  * 会话管理设置二级页：按工作区分组列出全部会话，支持搜索 / 作用域筛选 / 多选批量操作 /

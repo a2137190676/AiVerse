@@ -67,6 +67,31 @@ import compose.icons.feathericons.RefreshCw
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import com.aiverse.feature.agent.domain.tool.browser.addBookmark
+import com.aiverse.feature.agent.domain.tool.browser.attachContainerView
+import com.aiverse.feature.agent.domain.tool.browser.captureScreenshotToWorkspace
+import com.aiverse.feature.agent.domain.tool.browser.clearBrowserCache
+import com.aiverse.feature.agent.domain.tool.browser.clearFileChooserLauncher
+import com.aiverse.feature.agent.domain.tool.browser.clearHistory
+import com.aiverse.feature.agent.domain.tool.browser.clearHomepage
+import com.aiverse.feature.agent.domain.tool.browser.closeTab
+import com.aiverse.feature.agent.domain.tool.browser.detachContainerView
+import com.aiverse.feature.agent.domain.tool.browser.getHistory
+import com.aiverse.feature.agent.domain.tool.browser.goBack
+import com.aiverse.feature.agent.domain.tool.browser.goForward
+import com.aiverse.feature.agent.domain.tool.browser.listBookmarks
+import com.aiverse.feature.agent.domain.tool.browser.navigate
+import com.aiverse.feature.agent.domain.tool.browser.newTab
+import com.aiverse.feature.agent.domain.tool.browser.onFileChooserResult
+import com.aiverse.feature.agent.domain.tool.browser.reload
+import com.aiverse.feature.agent.domain.tool.browser.removeBookmark
+import com.aiverse.feature.agent.domain.tool.browser.resolveDialogFromUi
+import com.aiverse.feature.agent.domain.tool.browser.selectTab
+import com.aiverse.feature.agent.domain.tool.browser.setFileChooserLauncher
+import com.aiverse.feature.agent.domain.tool.browser.setHomepage
+import com.aiverse.feature.agent.domain.tool.browser.setUserAgent
+import com.aiverse.feature.agent.domain.tool.browser.toggleDevTools
+import com.aiverse.feature.agent.domain.tool.browser.toggleNightMode
 
 private const val TAG = "BrowserScreen"
 

@@ -46,6 +46,8 @@ import compose.icons.feathericons.Trash2
 import androidx.compose.ui.res.stringResource
 import com.aiverse.R
 import com.aiverse.feature.settings.domain.model.defaultSubscriptionBaseUrl
+import com.aiverse.feature.settings.presentation.refreshBalanceFor
+import com.aiverse.feature.settings.presentation.updateBalanceConfig
 
 internal fun defaultProviderBaseUrl(type: ProviderType): String = when (type) {
     ProviderType.ANTHROPIC -> "https://api.anthropic.com/"
