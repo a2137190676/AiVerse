@@ -15,11 +15,11 @@ Code and identifiers are in English. "Host" means the AiVerse app itself; "proce
 | Item | Count | Notes |
 | --- | --- | --- |
 | Keys allowed at the top level of `plugin.json` | 15 | Includes optional `$schema`, `configPage`, `styleTokens`, `icon` |
-| Keys allowed in `contributes` | 19 | 12 arrays + 6 objects + the `configPage` string |
+| Keys allowed in `contributes` | 23 | 16 arrays + 6 objects + the `configPage` string |
 | Host slots (`slot`) | 13 | 12 UI slots + 1 data slot |
 | Hook events | 18 | 14 observe, 3 transform, 1 review |
-| Process-side `host.*` methods | 104 | Issued by the plugin process over stdout, including 6 upstream aliases and 4 placeholder methods |
-| Page bridge branches | 99 | Includes 7 page-only capabilities and 3 `style.*` runtime appearance tokens |
+| Process-side `host.*` methods | 105 | Issued by the plugin process over stdout, including the `host.sessions.*` and `host.log` upstream-compatible aliases |
+| Page bridge branches | 100 | Includes 8 page-only capabilities and 3 `style.*` runtime appearance tokens |
 | Style token fields | 20 | 6 radius, 5 opacity, 1 size, 1 shadow, 7 colors |
 | Bundled sample plugins | 12 | `plugins/samples/` |
 
@@ -34,7 +34,7 @@ plugin.zip
   → once enabled, each contribution type takes effect separately:
       tools / hooks / sessionSources / action entries → process started on demand (JSON-RPC over stdio)
       page entries → host WebView loads the HTML, calls the host through the page bridge
-      skills / agents / mcp / styleTokens → purely declarative, registered directly
+      skills / agents / mcp / themes / styleTokens → purely declarative, registered directly
       providers → registered at runtime via host.providers.register, added and removed with the plugin
 ```
 
@@ -56,7 +56,7 @@ The host runs build output only and the developer owns the source. For skills, s
 | Custom tools / actions | `contributes.tools`, `contributes.uiEntries[].handler` | The plugin process implements tools or entry actions | On-demand process start, JSON-RPC calls, timeouts and circuit breaking |
 | Declarative resources | `contributes.skills`, `agents`, `mcp`, `languages`, `completions`, `languageServers` | Provide skills, subagents, MCP configs, grammars and completions | Install validation, registration and plugin-scoped namespacing |
 
-The manifest also provides `contributes.executionBackends` (plugin execution backends) and `contributes.workflows` (plugin agent workflows); binary IPC, streaming commands/health checks, the full plugin workspace lifecycle, workflow ordinary attachments and conversation context are wired in (see the [runtime protocol](/en/advanced/plugin/runtime)). The legacy `sessions` contribution type is not provided; external session sources use `sessionSources`.
+The manifest also provides `contributes.executionBackends` (plugin execution backends), `contributes.workflows` (plugin agent workflows) and `contributes.themes` (plugin theme packs); binary IPC, streaming commands/health checks, the full plugin workspace lifecycle, workflow ordinary attachments and conversation context are wired in (see the [runtime protocol](/en/advanced/plugin/runtime)). External session sources support both `sessionSources` and the newer `sessions` (`sessions.invoke`) protocol.
 
 ## Reading Path
 
@@ -81,6 +81,7 @@ The manifest also provides `contributes.executionBackends` (plugin execution bac
 | Add workspace tools, settings pages, menu actions or a config page | `workspaceTools`, `uiEntries`, `configPage` | [Plugin Pages and Host Interfaces](./ui-pages)<br>[Page Bridge & Slot Entries](./page) |
 | Read/write files, run commands, manage sessions, store secrets or make network requests | process `host.*` / page bridge | [Process-side host.* API](./host-api)<br>[Page Bridge & Slot Entries](./page) |
 | Use style tokens, components, plugin events and file watching | `aicode-*`, `events`, `fs.watch` | [Page Styles, Components and Events](./ui-components)<br>[Page Bridge & Slot Entries](./page) |
+| Publish App colors, icons, terminal/editor colors or a background | `themes` (`schemaVersion: 1` JSON) | [Theme pack manifest](./manifest#theme-packs)<br>[Pure-resource theme pack](./packaging#pure-resource-theme-pack) |
 | Call configured models directly and orchestrate tool loops | `modelAccess` + `model.*` | [Model Handles and Streaming Calls](./model-handles) |
 | Create floating windows outside the app | `overlay` | [System Overlays](./overlay) |
 | Run Android commands or connect upstream model services | `shizuku` + `host.providers.register` | [Shizuku and Plugin Providers](./shizuku-providers) |

@@ -126,7 +126,7 @@ AI 在对话中引用代码时会把路径写成可点击的链接（带下划�
 
 内置了这些语言：Kotlin、Java、Python、JavaScript/JSX、TypeScript/TSX、JSON/JSONC、YAML、Shell、Go、Rust、C/C++、CSS、XML、HTML、Markdown、PHP、Lua。`.kts` 按 Kotlin 高亮。未识别的类型按纯文本显示，不影响编辑。
 
-配色用的是 VS Code 默认主题（深色 Dark+ / 浅色 Light+），随应用主题自动切换，编辑过程中切主题不会丢失未保存的内容。
+配色默认使用 VS Code 默认主题（深色 Dark+ / 浅色 Light+），随应用主题自动切换；如果当前启用了提供编辑器配色的插件主题包，则以主题包配色为准（可在「设置 → 外观 → 插件主题包 → 编辑器」切换回内置）。编辑过程中切主题不会丢失未保存的内容。
 
 ### 编辑器设置
 

@@ -44,7 +44,7 @@ description: "AiVerse Docs — Manifest Fields & Contribution Types: complete pl
 | `license` | yes | ≤ 100 characters |
 | `icon` | no | Built-in icon name, or an in-package `.png` / `.webp` path |
 | `engines` | yes | Must be `{ "pluginApi": "range" }` |
-| `runtime` | conditional | Required when `tools` / `hooks` / `sessionSources` / `executionBackends` / `workflows` are non-empty, or any `uiEntries` item has a `handler` |
+| `runtime` | conditional | Required when `tools` / `hooks` / `sessionSources` / `sessions` / `executionBackends` / `workflows` are non-empty, or any `uiEntries` item has a `handler` |
 | `contributes` | no | The contribution set; **may be omitted entirely** (e.g. a pure-appearance plugin that only uses top-level `styleTokens`) |
 | `configPage` | no | Config page HTML path; may also be written as `contributes.configPage` |
 | `styleTokens` | no | Style tokens; may also be written as `contributes.styleTokens` (when both exist, `contributes` wins) |
@@ -103,11 +103,11 @@ If `icon` ends with `.png` / `.webp` it is treated as an in-package bitmap (must
 | `dependencies` | no | `tool` is `npm` (`file` must be `.json`) or `pip` (`file` must be `.txt`) |
 | `resident` | no | When `true` the process is exempt from idle recycling; it is still closed on disable, uninstall, version replacement or app exit |
 
-Only these 5 keys are allowed inside `runtime`. `runtime` is mandatory when: `contributes.tools`, `contributes.hooks`, `contributes.sessionSources`, `contributes.executionBackends`, or `contributes.workflows` is non-empty, or any `uiEntries` item has a `handler`.
+Only these 5 keys are allowed inside `runtime`. `runtime` is mandatory when: `contributes.tools`, `contributes.hooks`, `contributes.sessionSources`, `contributes.sessions`, `contributes.executionBackends`, or `contributes.workflows` is non-empty, or any `uiEntries` item has a `handler`.
 
 ## Contribution types
 
-`contributes` is an object whose allowed keys are **exactly these 21**; any other key is rejected with `UNSUPPORTED_CONTRIBUTION`. Writing `contributes` with all items empty is also invalid.
+`contributes` is an object whose allowed keys are **exactly these 23**; any other key is rejected with `UNSUPPORTED_CONTRIBUTION`. Writing `contributes` with all items empty is also invalid.
 
 | Key | Shape | Purpose | Needs runtime |
 | --- | --- | --- | --- |

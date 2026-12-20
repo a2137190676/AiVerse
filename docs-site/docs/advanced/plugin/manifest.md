@@ -25,9 +25,10 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 | `license` | 是 | 许可证名称，最多 100 字符 |
 | `icon` | 否 | 插件列表与详情图标：内置图标名，或包内 `.png` / `.webp` 相对路径 |
 | `engines` | 是 | 目前仅接受 `{"pluginApi": "版本范围"}` |
-| `runtime` | 有工具、Hook 或动作型入口时必填 | 业务进程的入口与启动方式 |
-| `contributes` | 是 | 提供的内容，至少一项 |
+| `runtime` | 有 `tools` / `hooks` / `sessionSources` / `sessions` / `executionBackends` / `workflows` 或带 `handler` 的 `uiEntries` 时必填 | 业务进程的入口与启动方式 |
+| `contributes` | 否 | 提供的内容，至少一项；只靠顶层 `styleTokens` 的纯外观插件可整体省略 |
 | `configPage` | 否 | 插件配置页，包内 HTML 相对路径；也可声明在 `contributes.configPage` 中 |
+| `styleTokens` | 否 | 样式令牌；也可写在 `contributes.styleTokens`（两处都写时以 `contributes` 为准） |
 
 ### 插件图标
 
@@ -661,7 +662,7 @@ if (result.decision === 'allow') {
 | `repository` 不是 https、包含账号或查询参数 | `FIELD_INVALID` |
 | 技能/子代理的 `file` 不是 `.md` | `FIELD_INVALID` |
 | 工具 `inputSchema` 不是 `.json` 或根不是 object | `FIELD_INVALID` / `CONTENT_INVALID` |
-| 存在 `tools`、`hooks`、`sessionSources` 或带 `handler` 的 `uiEntries` 但未声明 `runtime` | `FIELD_MISSING` |
+| 存在 `tools`、`hooks`、`sessionSources`、`sessions`、`executionBackends`、`workflows` 或带 `handler` 的 `uiEntries` 但未声明 `runtime` | `FIELD_MISSING` |
 | hook 的 `event` 不在支持列表，或 `mode` 与事件不匹配 | `FIELD_INVALID` |
 | `languageServers` 的命令首项是路径，或参数包含 `/`、`\`、`..`、控制字符 | `FIELD_INVALID` |
 | `languageServers` 的 `extensions` / `filenames` 都为空，或 JSON 参数超过 32 KiB | `FIELD_INVALID` |
@@ -712,7 +713,7 @@ if (result.decision === 'allow') {
 | `license` | 是 | ≤ 100 字符 |
 | `icon` | 否 | 内置图标名，或包内 `.png` / `.webp` 相对路径 |
 | `engines` | 是 | 只能是 `{ "pluginApi": "范围" }` |
-| `runtime` | 条件必填 | 有 `tools` / `hooks` / `sessionSources` / `executionBackends` / `workflows`，或 `uiEntries` 里有带 `handler` 的入口时必填 |
+| `runtime` | 条件必填 | 有 `tools` / `hooks` / `sessionSources` / `sessions` / `executionBackends` / `workflows`，或 `uiEntries` 里有带 `handler` 的入口时必填 |
 | `contributes` | 否 | 贡献集合；**可以整体省略**（例如只靠顶层 `styleTokens` 做纯外观插件） |
 | `configPage` | 否 | 配置页 HTML 路径；也可写在 `contributes.configPage` |
 | `styleTokens` | 否 | 样式令牌；也可写在 `contributes.styleTokens`（两处都写时以 `contributes` 为准） |
@@ -722,7 +723,7 @@ if (result.decision === 'allow') {
 - `id` 正则：`^[\p{L}][\p{L}\p{N}_-]{0,31}\.[\p{L}][\p{L}\p{N}_-]{0,31}$`，两段各 ≤ 32 字符，允许 Unicode 字母；
 - `publisher` 正则：`^[a-z][a-z0-9-]{0,31}$`，只允许小写 ASCII，且必须等于 `id` 第一段；
 - 因此 `id` 第一段实际仍受 `publisher` 约束，只能是 `yhdmgf` 这类小写 ASCII；第二段（插件名）可以用中文；
-- `id` 同时是安装目录名；商店侧要求第一段是作者名，`aicode.*` 为官方保留。
+- `id` 同时是安装目录名；商店侧要求第一段是作者名，`aiverse.*` 为官方保留。
 
 ### 本地化文本
 

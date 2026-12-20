@@ -23,13 +23,13 @@ The directory name is free, but the **install directory is named after the manif
 
 ### Path constraints
 
-Every value in the manifest that points at a file inside the package (`runtime.entry`, `dependencies.file`, `inputSchema`, `file`, `page`, `pageFile`, image paths in `icon`, `configPage`, overlay `page`) must:
+Every value in the manifest that points at a file inside the package (`runtime.entry`, `dependencies.file`, `inputSchema`, `file`, `page`, `pageFile`, image paths in `icon`, `configPage`, overlay `page`, plus theme JSON and theme image paths) must:
 
 - be non-empty, ≤ 200 characters, and at most 8 levels deep when split on `/`;
 - not start with `/` and contain no `\` or control characters;
 - have no empty segment and no `.` or `..` segment.
 
-Extensions are also fixed per type: pages `.html` / `.htm`, skills and agents `.md`, tool schemas and MCP `.json`, JavaScript entries `.js` / `.mjs` / `.cjs`, Python entries `.py`, npm dependency files `.json`, pip dependency files `.txt`. At install time the host also checks that the file exists and lies inside the package.
+Extensions are also fixed per type: pages `.html` / `.htm`, skills and agents `.md`, tool schemas, MCP and theme JSON `.json`, JavaScript entries `.js` / `.mjs` / `.cjs`, Python entries `.py`, npm dependency files `.json`, pip dependency files `.txt`, theme icons `.png` / `.webp`, and theme backgrounds `.png` / `.jpg` / `.jpeg` / `.webp`. At install time the host also checks that the file exists and lies inside the package.
 
 ### Archive limits
 
@@ -37,10 +37,10 @@ Each item is checked during install; exceeding any one rejects the whole package
 
 | Item | Limit |
 | --- | --- |
-| Archive | 16 MiB |
-| Entries | 512 |
-| Single entry | 4 MiB |
-| Total extracted size | 32 MiB |
+| Archive | 64 MiB |
+| Entries | 2000 |
+| Single entry | 32 MiB |
+| Total extracted size | 128 MiB |
 | Entry names | No duplicates (case-insensitive); no escaping paths |
 
 Symbolic links and permission bits in the ZIP are ignored; every entry is written as a plain file. Per-content-type limits:
@@ -55,6 +55,9 @@ Symbolic links and permission bits in the ZIP are ignored; every entry is writte
 | Tool JSON Schema | 256 KiB |
 | MCP config | 256 KiB |
 | Manifest icon bitmap | 256 KiB |
+| Theme JSON | 128 KiB |
+| Theme icon image | 256 KiB |
+| Theme background image | 4 MiB |
 
 ## Packaging, install, sideloading and dependencies
 
@@ -115,7 +118,7 @@ The "official" mark is decided by whether `author` is on the official allowlist,
 
 ### Download and install
 
-If the entry has `package_url` it is downloaded directly; otherwise the host tries two layers in order: first it looks for `{id}_{version}.zip` among the repository's release assets via the GitHub Releases API (this covers the AiCode plugin ecosystem's publishing style, whatever the tag format), and only if that misses does it fall back to the **`packages/` directory on the `main` branch** via the Contents API (when the entry has no `version`, the highest `{id}_*.zip`). Package downloads are accelerated through the mirror prefix configured in the plugin store: the CDN node by default, falling back to a backup mirror then direct access; leave the mirror blank to connect directly. Archives are ≤ 16 MiB. Before installing, the manifest `publisher` must equal the entry `author`, and the manifest `repository` must match the entry; otherwise the install is refused.
+If the entry has `package_url` it is downloaded directly; otherwise the host tries two layers in order: first it looks for `{id}_{version}.zip` among the repository's release assets via the GitHub Releases API (this covers the AiCode plugin ecosystem's publishing style, whatever the tag format), and only if that misses does it fall back to the **`packages/` directory on the `main` branch** via the Contents API (when the entry has no `version`, the highest `{id}_*.zip`). Package downloads are accelerated through the mirror prefix configured in the plugin store: the CDN node by default, falling back to a backup mirror then direct access; leave the mirror blank to connect directly. Archives are ≤ 64 MiB. Before installing, the manifest `publisher` must equal the entry `author`, and the manifest `repository` must match the entry; otherwise the install is refused.
 
 ### Uploading to the store
 

@@ -250,6 +250,18 @@ description: "AiVerse 文档「贡献与授权声明」：介绍插件清单中 
 
 `surfaces` 至少 1 个、最多 3 个。声明只定义默认外观；真正显示由进程调用 `host.overlay.create`（或页面 `aicode.overlay.create`）。浮层页面用 `aicode.overlay.postMessage` 发给进程（进程收到 `overlay.message` handler，`args` 为 `{overlayId, payload}`），进程用 `host.overlay.postMessage` 回传，页面用 `aicode.overlay.onMessage` 接收。可见性策略 `setVisibilityPolicy` 取 `foreground` / `background` / `always`。
 
+### 10. themes —— 插件主题包
+
+```json
+{
+  "themes": [
+    { "id": "paper", "file": "themes/paper.json" }
+  ]
+}
+```
+
+`file` 是 ZIP 根目录下的主题 JSON，最多 64 项，每项 `id` 唯一。主题包只提供 App 配色、图标、终端配色、编辑器配色与聊天背景，不需要 `runtime`，也不会申请额外授权；安装并启用后由使用者在「设置 → 外观」的「主题包」分组选择。字段与图片限制见[主题包清单](./manifest#themes)。
+
 ## styleTokens 与 configPage
 
 ### styleTokens —— 纯装饰外观

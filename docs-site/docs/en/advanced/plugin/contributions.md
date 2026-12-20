@@ -250,6 +250,18 @@ Effect: a group for this source appears in the sidebar; the host calls the handl
 
 `surfaces`: at least 1, at most 3. The declaration only defines the default appearance; an overlay is actually shown when the process calls `host.overlay.create` (or a page calls `aicode.overlay.create`). Overlay pages send to the process with `aicode.overlay.postMessage` (the process receives an `overlay.message` handler with `args` = `{overlayId, payload}`); the process sends back with `host.overlay.postMessage` and the page receives it via `aicode.overlay.onMessage`. Visibility policy for `setVisibilityPolicy` is `foreground` / `background` / `always`.
 
+### 10. themes — plugin theme packs
+
+```json
+{
+  "themes": [
+    { "id": "paper", "file": "themes/paper.json" }
+  ]
+}
+```
+
+`file` is a theme JSON relative to the ZIP root; up to 64 items, each with a unique `id`. Theme packs only provide App colors, icons, terminal colors, editor colors and a chat background. They need no `runtime` and request no extra permission; after installing and enabling, the user selects them in the **Theme pack** group of **Settings → Appearance**. See the [theme pack manifest](./manifest#theme-packs) for fields and image limits.
+
 ## styleTokens and configPage
 
 ### styleTokens — purely decorative appearance

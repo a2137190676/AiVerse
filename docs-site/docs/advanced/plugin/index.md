@@ -15,11 +15,11 @@ description: "AiVerse 文档「插件开发」：本文按 AiVerse 当前源码�
 | 项目 | 数量 | 说明 |
 | --- | --- | --- |
 | `plugin.json` 顶层允许的键 | 15 | 含可选的 `$schema`、`configPage`、`styleTokens`、`icon` |
-| `contributes` 允许的键 | 19 | 12 个数组 + 6 个对象 + `configPage` 字符串 |
+| `contributes` 允许的键 | 23 | 16 个数组 + 6 个对象 + `configPage` 字符串 |
 | 宿主槽位 `slot` | 13 | 12 个界面槽 + 1 个数据槽 |
 | hook 事件 | 18 | 14 个 observe、3 个 transform、1 个 review |
-| 进程侧 `host.*` 方法 | 104 | 插件进程通过 stdout 发起，含 6 个上游别名与 4 个占位方法 |
-| 页面桥分支 | 99 | 含 7 个页面专属能力与 3 个 `style.*` 运行时外观令牌 |
+| 进程侧 `host.*` 方法 | 105 | 插件进程通过 stdout 发起，含 `host.sessions.*` 与 `host.log` 上游兼容别名 |
+| 页面桥分支 | 100 | 含 8 个页面专属能力与 3 个 `style.*` 运行时外观令牌 |
 | 样式令牌字段 | 20 | 6 圆角、5 透明度、1 尺寸、1 阴影、7 颜色 |
 | 内置示例插件 | 12 | `plugins/samples/` |
 
@@ -34,7 +34,7 @@ plugin.zip
   → 启用后按贡献类型分别生效：
       tools / hooks / sessionSources / 动作入口 → 按需启动插件进程（JSON-RPC over stdio）
       页面类入口 → 宿主 WebView 加载 HTML，经页面桥调用宿主
-      skills / agents / mcp / styleTokens → 纯声明式，直接注册
+      skills / agents / mcp / themes / styleTokens → 纯声明式，直接注册
       提供商 → 清单里的 contributes.providers 由启用时写入；运行时 host.providers.register 再改地址、补模型
 ```
 
@@ -58,7 +58,7 @@ plugin.zip
 | 自定义工具 / 动作 | `contributes.tools`、`contributes.uiEntries[].handler` | 插件进程实现工具或入口动作 | 进程按需启动、JSON-RPC 调用、超时与熔断 |
 | 声明式资源 | `contributes.skills`、`agents`、`mcp`、`languages`、`completions`、`languageServers` | 提供技能、子代理、MCP 配置、语法与词表 | 安装校验、注册与按插件隔离命名 |
 
-此外，清单还提供 `contributes.executionBackends`（插件执行后端）与 `contributes.workflows`（插件 Agent 工作流）两个贡献类型；二进制 IPC、流式命令/健康检查、插件工作区完整生命周期、工作流普通附件与历史上下文均已接入，见[运行时协议](/advanced/plugin/runtime)。旧版 `sessions` 贡献类型不再提供，外部会话源统一使用 `sessionSources`。
+此外，清单还提供 `contributes.executionBackends`（插件执行后端）、`contributes.workflows`（插件 Agent 工作流）与 `contributes.themes`（插件主题包）等贡献类型；二进制 IPC、流式命令/健康检查、插件工作区完整生命周期、工作流普通附件与历史上下文均已接入，见[运行时协议](/advanced/plugin/runtime)。外部会话源同时支持 `sessionSources` 与新版 `sessions`（`sessions.invoke`）协议。
 
 ## 阅读路径
 
@@ -82,6 +82,7 @@ plugin.zip
 | 添加工作区工具、设置页、菜单动作或配置页 | `workspaceTools`、`uiEntries`、`configPage` | [插件页面与宿主接口](./ui-pages)<br>[页面桥与槽位入口](./page) |
 | 读写文件、运行命令、管理会话、保存密钥或请求网络 | 进程 `host.*` / 页面桥 | [进程侧 host.* 接口](./host-api)<br>[页面桥与槽位入口](./page) |
 | 使用样式令牌、组件、插件事件与文件订阅 | `aicode-*`、`events`、`fs.watch` | [页面样式、组件与事件](./ui-components)<br>[页面桥与槽位入口](./page) |
+| 发布 App 配色、图标、终端/编辑器配色或背景 | `themes`（`schemaVersion: 1` JSON） | [主题包清单](./manifest#themes)<br>[纯资源主题包](./packaging#纯资源主题包) |
 | 直接调用已配置的模型并编排工具循环 | `modelAccess` + `model.*` | [模型句柄与流式调用](./model-handles) |
 | 创建 App 外的悬浮窗口 | `overlay` | [系统浮层](./overlay) |
 | 执行 Android 命令或接入上游模型服务 | `shizuku` + `providers`（或 `host.providers.register`） | [Shizuku 与插件提供商](./shizuku-providers) |

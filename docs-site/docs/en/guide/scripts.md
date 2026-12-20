@@ -24,7 +24,7 @@ Plugins come from third-party developers; make sure you trust the source before 
 | AI providers | Entries tagged "plugin" under "Settings → AI providers" |
 | External session sources | A new source group in the sidebar |
 | Overlay, backup, Shizuku, SSH | Require a separate grant in the plugin detail |
-| Appearance | Only changes the radius, opacity and colors of the chat input, bubbles, top bar and sidebar |
+| Appearance | Style tokens change the radius, opacity and colors of the chat input, bubbles, top bar and sidebar; theme pack plugins can also provide App colors, icons, terminal/editor colors and a chat background |
 
 ::: info Note
 A plugin that only registers tools adds no button anywhere — that is expected; its capability lives directly in the AI's tool list.
@@ -52,7 +52,7 @@ Open "**Settings → Plugins**":
 4. Tap "Install". The plugin appears in "Installed" and stays disabled by default; turn on the "Enable" switch in the list or detail page to activate it. Updating an existing plugin keeps its previous on/off state.
 
 ::: warning Note
-The zip root must be the plugin contents (with `plugin.json`), not an outer folder. Limits: 16 MiB per archive, 512 entries, 32 MiB extracted; exceeding any of them fails the install.
+The zip root must be the plugin contents (with `plugin.json`), not an outer folder. Limits: 64 MiB per archive, 2000 entries, 32 MiB per file, 128 MiB extracted; exceeding any of them fails the install.
 :::
 
 **What the install preview may show**
