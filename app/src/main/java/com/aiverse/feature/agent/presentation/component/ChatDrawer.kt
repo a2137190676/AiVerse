@@ -117,6 +117,7 @@ import com.aiverse.core.theme.FileTreeDisplayPrefs
 import com.aiverse.core.theme.FileTreeIndentDensity
 import com.aiverse.core.theme.Radius
 import com.aiverse.core.theme.Spacing
+import com.aiverse.core.theme.ThemeIcon
 import com.aiverse.core.theme.semanticColors
 import com.aiverse.core.ui.SegmentedTabs
 import com.aiverse.core.ui.rememberImeBottomInset
@@ -676,6 +677,7 @@ fun ChatDrawerContent(
             if (onNavigateToBrowser != null) {
                 SettingsRow(
                     icon = FeatherIcons.Globe,
+                    iconKey = "navigation.browser",
                     title = stringResource(R.string.browser_title),
                     onClick = onNavigateToBrowser
                 )
@@ -683,6 +685,7 @@ fun ChatDrawerContent(
             }
             SettingsRow(
                 icon = FeatherIcons.Settings,
+                iconKey = "navigation.settings",
                 title = stringResource(R.string.chat_settings),
                 onClick = onNavigateToSettings,
                 modifier = Modifier.onboardingTarget(OnboardingStep.ENTER_SETTINGS)
@@ -1148,10 +1151,12 @@ internal fun ChatSearchField(
         onQueryChange = onQueryChange,
         placeholder = stringResource(R.string.chat_search_hint),
         modifier = modifier.fillMaxWidth(),
+        iconKey = "drawer.search",
         trailing = if (query.isEmpty()) null else {
             {
                 IconButton(onClick = onClear, modifier = Modifier.size(24.dp)) {
-                    Icon(
+                    ThemeIcon(
+                        key = "drawer.clearSearch",
                         imageVector = FeatherIcons.X,
                         contentDescription = stringResource(R.string.chat_search_clear),
                         modifier = Modifier.size(16.dp),
@@ -1569,7 +1574,8 @@ private fun FileBrowserTab(
                     onClick = { localFolderLauncher.launch(null) },
                     modifier = Modifier.size(32.dp)
                 ) {
-                    Icon(
+                    ThemeIcon(
+                        key = "drawer.addFolder",
                         imageVector = FeatherIcons.Plus,
                         contentDescription = stringResource(R.string.file_browser_add_folder),
                         modifier = Modifier.size(16.dp),
@@ -1647,6 +1653,7 @@ private fun FileBrowserTab(
                         AppMenuItem(
                             label = stringResource(R.string.file_browser_refresh),
                             icon = FeatherIcons.RefreshCw,
+                            iconKey = "drawer.refreshFiles",
                             onClick = {
                                 showRootMenu = false
                                 onRefresh()

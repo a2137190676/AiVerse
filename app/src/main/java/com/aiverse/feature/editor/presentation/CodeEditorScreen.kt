@@ -74,6 +74,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aiverse.R
 import com.aiverse.core.theme.Spacing
+import com.aiverse.core.theme.ThemeIcon
 import com.aiverse.core.ui.AppDropdownMenu
 import com.aiverse.core.util.LineDiff
 import com.aiverse.feature.editor.data.EditorSettings
@@ -348,12 +349,18 @@ fun CodeEditorScreen(
                     ),
                     navigationIcon = {
                         IconButton(onClick = { handleBack() }) {
-                            Icon(
-                                if (embedded) FeatherIcons.X else FeatherIcons.ArrowLeft,
-                                contentDescription = stringResource(
-                                    if (embedded) R.string.common_close else R.string.common_back
+                            if (embedded) {
+                                ThemeIcon(
+                                    key = "editor.tab.close",
+                                    imageVector = FeatherIcons.X,
+                                    contentDescription = stringResource(R.string.common_close)
                                 )
-                            )
+                            } else {
+                                Icon(
+                                    FeatherIcons.ArrowLeft,
+                                    contentDescription = stringResource(R.string.common_back)
+                                )
+                            }
                         }
                     },
                     actions = {

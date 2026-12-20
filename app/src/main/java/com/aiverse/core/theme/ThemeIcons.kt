@@ -81,7 +81,8 @@ val THEME_ICON_KEYS: Set<String> = STARTUP_THEME_ICON_KEYS + setOf(
     "settings.userGuide",
     "settings.onboarding",
     "settings.sponsor",
-    "settings.about"
+    "settings.about",
+    "editor.tab.close"
 )
 
 @Composable

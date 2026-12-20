@@ -14,6 +14,7 @@ import com.aiverse.feature.workspace.domain.FileAccessProvider
 import io.mockk.every
 import io.mockk.mockk
 import java.io.IOException
+import java.nio.file.Files
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -63,6 +64,8 @@ class SystemPromptProviderProjectRulesTest {
         every { memoryRepository.listMemories(any()) } returns emptyList()
         val agentDefinitionRepository = mockk<AgentDefinitionRepository>()
         every { agentDefinitionRepository.listEnabled() } returns emptyList()
+        val containerInstaller = mockk<ContainerInstaller>(relaxed = true)
+        every { containerInstaller.aiverseDir } returns Files.createTempDirectory("prompt-rules-test").toFile()
         every { agentDefinitionRepository.definitionsVersion } returns 0L
         return SystemPromptProvider(
             context = mockk<Context>(relaxed = true),
@@ -70,7 +73,7 @@ class SystemPromptProviderProjectRulesTest {
             skillInstallSettingsRepository = skillInstallSettingsRepository,
             memoryRepository = memoryRepository,
             promptFragmentCatalog = catalog,
-            containerInstaller = mockk<ContainerInstaller>(relaxed = true),
+            containerInstaller = containerInstaller,
             agentDefinitionRepository = agentDefinitionRepository,
             executionModeHolder = modeHolder,
             fileAccess = fileAccess
