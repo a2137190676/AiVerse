@@ -4100,4 +4100,7 @@ Use `/goal pause`, `/goal resume`, or `/goal clear` anytime.</string>
     <string name="appearance_pack_reset_title">Restore default appearance</string>
     <string name="appearance_pack_reset_confirm">This restores Default Blue, built-in icons, terminal colors that follow the app, and no background image. It also turns off dynamic color. Your appearance mode, installed theme packs, and saved background image are kept.</string>
     <string name="appearance_pack_reset_failed">Could not restore the default appearance. Try again.</string>
+    <string name="skills_group_plugin">From Plugins</string>
+    <string name="subagents_group_plugin">From Plugins</string>
+    <string name="plugins_item_readonly_hint">This item is provided by plugin "%1$s". Manage or disable it in Plugin Settings.</string>
 </resources>

@@ -4097,4 +4097,7 @@ AI 将自主循环推进（工具自动放行、PLAN 停用），直到达成、
     <string name="appearance_pack_reset_title">恢复默认外观</string>
     <string name="appearance_pack_reset_confirm">将恢复默认蓝、内置图标、终端跟随应用和无背景图，并关闭动态取色。明暗模式、已安装的主题包和保存的背景图片不受影响。</string>
     <string name="appearance_pack_reset_failed">无法恢复默认外观，请重试。</string>
+    <string name="skills_group_plugin">插件提供</string>
+    <string name="subagents_group_plugin">插件提供</string>
+    <string name="plugins_item_readonly_hint">此内容由插件「%1$s」提供，如需禁用或卸载请前往插件管理。</string>
 </resources>

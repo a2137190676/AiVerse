@@ -1,49 +1,179 @@
 package com.aiverse.feature.plugins.runtime
 
+import com.aiverse.feature.agent.domain.session.SessionUseCase
+import com.aiverse.feature.workspace.data.repository.WorkspaceRepository
+import com.aiverse.feature.workspace.domain.model.Workspace
+import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** 聊天/工作区观察事件的宿主发布入口；由 ViewModel 与仓储在状态变化时调用。 */
+/** 观察事件绑定的工作区；用稳定哈希与前台当前工作区比较，避免后台会话串到当前项目。 */
 @Singleton
 class PluginObservationEvents @Inject constructor(
-    private val bus: PluginObservationBus
+    private val workspaces: WorkspaceRepository,
+    private val sessions: SessionUseCase
 ) {
-    fun sessionCreated(sessionId: String) {
-        bus.publish("chat.session.created", buildJsonObject { put("sessionId", sessionId) })
+    data class WorkspaceRef(val key: String)
+
+    internal data class Event(
+        val name: String,
+        val sessionId: String,
+        val workspaceRef: WorkspaceRef,
+        val payload: JsonObject
+    )
+
+    internal data class PageEvent(
+        val name: String,
+        val payload: JsonObject,
+        val workspaceRef: WorkspaceRef?
+    )
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val events = MutableSharedFlow<Event>(
+        extraBufferCapacity = BUFFER_SIZE,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
+    private val pageEvents = MutableSharedFlow<PageEvent>(
+        extraBufferCapacity = BUFFER_SIZE,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
+    private val dirtySessions = LinkedHashSet<Pair<String, WorkspaceRef>>()
+    internal val changes = events.asSharedFlow()
+    internal val pageChanges = pageEvents.asSharedFlow()
+
+    internal fun hasPageObservers(): Boolean = pageEvents.subscriptionCount.value > 0
+
+    /** 当前工作区绑定；无当前工作区时返回 null，不隐式回落到其他项目。 */
+    fun captureWorkspaceRef(): WorkspaceRef? = workspaceRefOf(workspaces.current.value)
+
+    internal fun workspaceRefOf(workspace: Workspace?): WorkspaceRef? {
+        if (workspace == null) return null
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(workspaceKeyInput(workspace).toByteArray())
+        return WorkspaceRef(digest.joinToString("") { "%02x".format(it) })
     }
 
-    fun sessionSelected(sessionId: String) {
-        bus.publish("chat.session.selected", buildJsonObject { put("sessionId", sessionId) })
+    internal fun workspaceKeyInput(workspace: Workspace?): String? =
+        workspace?.let { "${it.backendId}:${it.id}:${it.path}" }
+
+    /** 按会话所属工作区解析绑定；会话不存在或工作区不在当前列表时返回 null。 */
+    suspend fun captureWorkspaceRefForSession(sessionId: String): WorkspaceRef? {
+        val session = sessions.getSessionById(sessionId) ?: return null
+        return workspaceRefOf(workspaces.workspaces.value.firstOrNull {
+            it.path == session.workspacePath && it.available
+        })
     }
 
-    fun modelChanged(sessionId: String?, providerId: String?, model: String?) {
-        bus.publish("chat.model.changed", buildJsonObject {
-            put("sessionId", sessionId ?: "")
+    private fun workspaceRefOfPath(path: String): WorkspaceRef? =
+        workspaceRefOf(workspaces.workspaces.value.firstOrNull { it.path == path && it.available })
+
+    internal fun publishPage(name: String, payload: JsonObject, workspaceRef: WorkspaceRef? = null) {
+        pageEvents.tryEmit(PageEvent(name, payload, workspaceRef))
+    }
+
+    suspend fun sessionCreated(
+        sessionId: String,
+        source: String = "user",
+        workspacePath: String? = null
+    ) {
+        val ref = workspacePath?.let(::workspaceRefOfPath) ?: captureWorkspaceRefForSession(sessionId) ?: return
+        emit("chat.session.created", sessionId, ref) { put("source", source) }
+    }
+
+    suspend fun sessionSelected(previousSessionId: String?, sessionId: String) {
+        if (previousSessionId == sessionId) return
+        val ref = captureWorkspaceRefForSession(sessionId) ?: return
+        emit("chat.session.selected", sessionId, ref) {}
+    }
+
+    suspend fun modelChanged(
+        sessionId: String?,
+        previousProviderId: String?,
+        previousModel: String?,
+        providerId: String?,
+        model: String?
+    ) {
+        if (sessionId.isNullOrBlank()) return
+        if (previousProviderId == providerId && previousModel == model) return
+        val ref = captureWorkspaceRefForSession(sessionId) ?: return
+        emit("chat.model.changed", sessionId, ref) {
+            put("previousProviderId", previousProviderId)
+            put("previousModel", previousModel)
             put("providerId", providerId)
             put("model", model)
-        })
+        }
     }
 
-    fun modeChanged(sessionId: String?, mode: String) {
-        bus.publish("chat.mode.changed", buildJsonObject {
-            put("sessionId", sessionId ?: "")
+    suspend fun modeChanged(
+        sessionId: String?,
+        previousMode: String?,
+        mode: String,
+        source: String = "user"
+    ) {
+        if (sessionId.isNullOrBlank() || previousMode == mode) return
+        val ref = captureWorkspaceRefForSession(sessionId) ?: return
+        emit("chat.mode.changed", sessionId, ref) {
+            put("previousMode", previousMode)
             put("mode", mode)
-        })
+            put("source", source)
+        }
     }
 
-    fun messagesChanged(sessionId: String, messageCount: Int) {
-        bus.publish("chat.messages.changed", buildJsonObject {
-            put("sessionId", sessionId)
-            put("messageCount", messageCount)
-        })
-    }
-
-    fun approvalChanged(callId: String, status: String) {
-        bus.publish("chat.approval.changed", buildJsonObject {
-            put("callId", callId)
+    suspend fun approvalChanged(
+        sessionId: String?,
+        requestId: String,
+        kind: String,
+        status: String
+    ) {
+        if (sessionId.isNullOrBlank()) return
+        val ref = captureWorkspaceRefForSession(sessionId) ?: return
+        emit("chat.approval.changed", sessionId, ref) {
+            put("requestId", requestId)
+            put("kind", kind)
             put("status", status)
-        })
+        }
+    }
+
+    /** 同一会话/工作区 80ms 内的高频消息变化合并为一次通知。 */
+    suspend fun messagesChanged(sessionId: String) {
+        val ref = captureWorkspaceRefForSession(sessionId) ?: return
+        val key = sessionId to ref
+        val schedule = synchronized(dirtySessions) {
+            if (key in dirtySessions) return
+            val wasEmpty = dirtySessions.isEmpty()
+            if (dirtySessions.size == BUFFER_SIZE) dirtySessions.remove(dirtySessions.first())
+            dirtySessions.add(key)
+            wasEmpty
+        }
+        if (!schedule) return
+        scope.launch {
+            delay(MESSAGE_BATCH_MS)
+            val batch = synchronized(dirtySessions) { dirtySessions.toList().also { dirtySessions.clear() } }
+            batch.forEach { (id, workspaceRef) -> emit("chat.messages.changed", id, workspaceRef) {} }
+        }
+    }
+
+    private fun emit(name: String, sessionId: String, workspaceRef: WorkspaceRef, fields: JsonObjectBuilder.() -> Unit) {
+        events.tryEmit(Event(name, sessionId, workspaceRef, buildJsonObject {
+            put("sessionId", sessionId)
+            fields()
+        }))
+    }
+
+    private companion object {
+        const val BUFFER_SIZE = 128
+        const val MESSAGE_BATCH_MS = 80L
     }
 }

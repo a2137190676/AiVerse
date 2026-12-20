@@ -27,12 +27,8 @@ import com.aiverse.feature.workspace.domain.PathHomeResolver
 import com.aiverse.feature.workspace.domain.UriPathResolver
 import com.aiverse.feature.agent.domain.container.ExecutionBackendRegistry
 import com.aiverse.feature.plugins.runtime.PluginExecutionBackendAdapter
-import com.aiverse.feature.plugins.runtime.PluginObservationBus
 import com.aiverse.feature.plugins.runtime.PluginWorkspaceRegistry
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonPrimitive
 import com.aiverse.feature.workspace.domain.model.Workspace
 import com.aiverse.feature.workspace.domain.model.WorkspaceType
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -79,8 +75,7 @@ class WorkspaceRepository @Inject constructor(
     private val credentialInjectSettings: CredentialInjectSettingsRepository,
     private val credentialRepository: CredentialRepository,
     private val pluginWorkspaceRegistry: PluginWorkspaceRegistry,
-    private val backendRegistry: ExecutionBackendRegistry,
-    private val observationBus: PluginObservationBus
+    private val backendRegistry: ExecutionBackendRegistry
 ) {
     /** 校验失败时给 UI 的提示文案（如目录不可写/无法解析），消费后置 null。 */
     private val _addError = MutableStateFlow<String?>(null)
@@ -224,11 +219,7 @@ class WorkspaceRepository @Inject constructor(
             } ?: context.getString(R.string.workspace_unavailable_current, saved.name)
             FileLogger.w(TAG, "上次工作区不可用，回退: ${saved.name} -> ${target?.name}")
         }
-        val previousTarget = _current.value
         _current.value = target
-        if (previousTarget?.id != target?.id || previousTarget?.backendId != target?.backendId) {
-            publishWorkspaceChanged(previousTarget, target)
-        }
         val location = if (isLocal()) projectsRoot.absolutePath else remoteSshConnection.config?.remoteWorkspacePath ?: ""
         FileLogger.i(TAG, "工作区初始化完成，当前: ${target?.name}，根目录: $location")
         // 远程模式：选中工作区后更新符号链接，让 Bash 的 ~/workspace 指向当前工作区
@@ -401,10 +392,8 @@ class WorkspaceRepository @Inject constructor(
                 }
             }
         }
-        val previous = _current.value
         _current.value = target
         context.workspaceDataStore.edit { it[currentNameKeyForMode()] = name }
-        publishWorkspaceChanged(previous, target)
         FileLogger.i(TAG, "切换工作区: $name")
         // 远程模式：切换后更新符号链接指向新工作区
         if (!isLocal()) {
@@ -605,23 +594,6 @@ class WorkspaceRepository @Inject constructor(
             FileLogger.i(TAG, "已解除角色对工作区的绑定: $name")
         }
         FileLogger.i(TAG, "删除工作区: $name")
-    }
-
-    private fun publishWorkspaceChanged(previous: Workspace?, current: Workspace?) {
-        fun key(ws: Workspace?): kotlinx.serialization.json.JsonElement {
-            if (ws == null) return JsonNull
-            val digest = java.security.MessageDigest.getInstance("SHA-256")
-                .digest("${ws.backendId}:${ws.id}:${ws.path}".toByteArray())
-            return JsonPrimitive(digest.joinToString("") { "%02x".format(it) })
-        }
-        observationBus.publish(
-            "workspace.changed",
-            buildJsonObject {
-                put("previousWorkspaceKey", key(previous))
-                put("workspaceKey", key(current))
-                put("backendId", current?.backendId)
-            }
-        )
     }
 
     private suspend fun workspaceRegistrySync(adapter: PluginExecutionBackendAdapter) {

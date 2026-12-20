@@ -1,5 +1,6 @@
 package com.aiverse.feature.agent.domain.skill
 
+import com.aiverse.feature.plugins.domain.PluginSkillSource
 import com.aiverse.testutil.TestFileAccessProvider
 import io.mockk.every
 import io.mockk.mockk
@@ -23,7 +24,12 @@ class SkillRepositoryTest {
     private val config = mockk<SkillConfigRepository>().apply {
         every { disabledNames() } returns emptySet()
     }
-    private val repository = SkillRepository(globalSource, projectSource, config, provider)
+    private val pluginSource = mockk<PluginSkillSource>().apply {
+        every { listAllSkills() } returns emptyList()
+        every { listSkills(any()) } returns emptyList()
+        every { loadInstructions(any()) } returns null
+    }
+    private val repository = SkillRepository(globalSource, projectSource, config, provider, pluginSource)
 
     private fun skill(name: String) = Skill(
         name = name,
@@ -233,5 +239,48 @@ class SkillRepositoryTest {
         } finally {
             temp.deleteRecursively()
         }
+    }
+
+    @Test
+    fun listAllSkills_includesPluginSkillsWithPluginScope() {
+        every { pluginSource.listAllSkills() } returns listOf(skill("demo:hello"))
+
+        val all = repository.listAllSkills()
+
+        assertEquals(1, all.size)
+        assertEquals(SkillScope.PLUGIN, all.single().scope)
+        assertEquals("demo:hello", all.single().skill.name)
+    }
+
+    @Test
+    fun listSkills_injectsEnabledPluginSkillsAndFiltersDisabled() {
+        every { pluginSource.listSkills(any()) } returns listOf(
+            skill("demo:hello"),
+            skill("demo:disabled")
+        )
+        every { config.disabledNames() } returns setOf("demo:disabled")
+
+        val names = repository.listSkills().map { it.name }
+
+        assertEquals(listOf("demo:hello"), names)
+    }
+
+    @Test
+    fun listSkills_ownSkillWinsOnCaseInsensitiveConflictWithPlugin() {
+        val own = skill("demo:taken")
+        every { globalSource.listSkills() } returns listOf(own)
+        every { pluginSource.listSkills(any()) } returns listOf(skill("DEMO:TAKEN"))
+
+        val names = repository.listSkills().map { it.name }
+
+        assertEquals(listOf("demo:taken"), names)
+    }
+
+    @Test
+    fun loadInstructions_fallsBackToPluginSkill() {
+        val pluginSkill = skill("demo:hello").copy(instructions = "plugin body")
+        every { pluginSource.loadInstructions("demo:hello") } returns "plugin body"
+
+        assertEquals("plugin body", repository.loadInstructions("demo:hello"))
     }
 }

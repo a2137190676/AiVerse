@@ -1,6 +1,7 @@
 package com.aiverse.feature.agent.domain.subagent
 
 import com.aiverse.core.util.FileLogger
+import com.aiverse.feature.plugins.domain.PluginAgentSource
 import com.aiverse.feature.workspace.domain.FileAccessProvider
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -18,7 +19,8 @@ class AgentDefinitionRepository @Inject constructor(
     private val globalSource: GlobalDirectoryAgentSource,
     private val projectSource: ProjectDirectoryAgentSource,
     private val configRepository: AgentDefinitionConfigRepository,
-    private val fileAccess: FileAccessProvider
+    private val fileAccess: FileAccessProvider,
+    private val pluginSource: PluginAgentSource
 ) {
     /**
      * 定义内容版本：经本仓库的 save/delete/setDisabled 修改定义后递增。
@@ -27,31 +29,50 @@ class AgentDefinitionRepository @Inject constructor(
      * 这部分维持原有的「新会话才刷新」行为。
      */
     @Volatile private var definitionsVersionField: Long = 0
-    val definitionsVersion: Long get() = definitionsVersionField
+    val definitionsVersion: Long get() = definitionsVersionField + pluginSource.revision
 
     private fun bumpVersion() {
         definitionsVersionField++
     }
-    /** 全部定义（含来源作用域），未过滤禁用，按名称排序。 */
-    fun listAll(): List<AgentDefinitionEntry> =
+    /** 用户自建的全部定义（全局 + 项目级）。 */
+    fun listOwn(): List<AgentDefinitionEntry> =
         mergeAll(globalSource.listDefinitions(), projectSource.listDefinitions())
 
-    /** 已启用的定义（注入主代理的可派发清单用）。 */
+    /** 全部定义（含来源作用域），未过滤禁用，按名称排序。 */
+    fun listAll(): List<AgentDefinitionEntry> =
+        listOwn() + pluginSource.listAllDefinitions().map { AgentDefinitionEntry(it, AgentDefinitionScope.PLUGIN) }
+
+    /** 已启用的定义（注入主代理的可派发清单用），其后追加生效中的插件子代理。 */
     fun listEnabled(): List<AgentDefinitionEntry> {
         val disabled = configRepository.disabledNames()
-        return listAll().filterNot { it.definition.name.lowercase() in disabled }
+        val own = listOwn().filterNot { it.definition.name.lowercase() in disabled }
+        return own + pluginEntries(own, disabled)
+    }
+
+    private fun pluginEntries(own: List<AgentDefinitionEntry>, disabled: Set<String>): List<AgentDefinitionEntry> {
+        val taken = own.mapTo(HashSet()) { it.definition.name.lowercase() }
+        return pluginSource.listDefinitions()
+            .filter { it.name.lowercase() !in disabled && taken.add(it.name.lowercase()) }
+            .sortedBy { it.name.lowercase() }
+            .map { AgentDefinitionEntry(it, AgentDefinitionScope.PLUGIN) }
     }
 
     /** 按名称查找可派发的定义（忽略大小写）；不存在或已被禁用时返回 null。 */
-    fun find(name: String): AgentDefinition? =
-        listEnabled().firstOrNull { it.definition.name.equals(name, ignoreCase = true) }?.definition
+    fun find(name: String): AgentDefinition? {
+        if (name.lowercase() in configRepository.disabledNames()) return null
+        return projectSource.find(name)
+            ?: globalSource.find(name)
+            ?: pluginSource.listDefinitions().firstOrNull { it.name.equals(name, ignoreCase = true) }
+    }
 
     /**
      * 按名称查找定义，包含已禁用的。已经派出去的子会话要用它还原自己的提示词与工具集——
      * 禁用只该拦住新的派发，不该让在跑的子代理中途换一套配置。
      */
     fun findIncludingDisabled(name: String): AgentDefinition? =
-        listAll().firstOrNull { it.definition.name.equals(name, ignoreCase = true) }?.definition
+        projectSource.find(name)
+            ?: globalSource.find(name)
+            ?: pluginSource.listAllDefinitions().firstOrNull { it.name.equals(name, ignoreCase = true) }
 
     /** 当前被禁用的子代理名集合（小写归一化）。批量判断取一次即可，避免逐个重读配置文件。 */
     fun disabledNames(): Set<String> = configRepository.disabledNames()
@@ -74,6 +95,7 @@ class AgentDefinitionRepository @Inject constructor(
         scope: AgentDefinitionScope,
         originalName: String? = null
     ): AgentSaveError? {
+        if (scope == AgentDefinitionScope.PLUGIN) return AgentSaveError.IO_FAILED
         val name = form.name.trim()
         if (!isValidName(name)) return AgentSaveError.INVALID_NAME
         if (form.prompt.isBlank()) return AgentSaveError.EMPTY_PROMPT
@@ -129,6 +151,7 @@ class AgentDefinitionRepository @Inject constructor(
 
     /** 删除指定作用域的定义文件，不可恢复。返回是否成功。 */
     fun delete(name: String, scope: AgentDefinitionScope): Boolean {
+        if (scope == AgentDefinitionScope.PLUGIN) return false
         val entry = listAll().firstOrNull {
             it.definition.name.equals(name, ignoreCase = true) && it.scope == scope
         } ?: return false
@@ -142,7 +165,11 @@ class AgentDefinitionRepository @Inject constructor(
 
     /** 指定作用域的定义目录（容器路径）。 */
     fun agentsRoot(scope: AgentDefinitionScope): String =
-        if (scope == AgentDefinitionScope.GLOBAL) globalSource.agentsRoot else projectSource.agentsRoot
+        when (scope) {
+            AgentDefinitionScope.GLOBAL -> globalSource.agentsRoot
+            AgentDefinitionScope.PROJECT -> projectSource.agentsRoot
+            AgentDefinitionScope.PLUGIN -> ""
+        }
 
     companion object {
         private const val TAG = "AgentDefinitionRepository"

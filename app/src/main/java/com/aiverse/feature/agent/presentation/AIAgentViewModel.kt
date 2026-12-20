@@ -1703,13 +1703,14 @@ class AIAgentViewModel @Inject constructor(
         }.onEach { state ->
             state.sessionId?.let { sid ->
                 if (sid != lastObservedPluginSessionId) {
+                    val previousSid = lastObservedPluginSessionId
                     lastObservedPluginSessionId = sid
-                    pluginObservationEvents.sessionSelected(sid)
+                    pluginObservationEvents.sessionSelected(previousSid, sid)
                 }
                 val sig = "${state.messages.size}:${state.messages.lastOrNull()?.id}:${state.messages.lastOrNull()?.content?.length}"
                 if (sig != lastObservedMessagesSignature) {
                     lastObservedMessagesSignature = sig
-                    pluginObservationEvents.messagesChanged(sid, state.messages.size)
+                    pluginObservationEvents.messagesChanged(sid)
                 }
             }
             pluginChatDisplayService.setSession(state.sessionId)
@@ -3051,20 +3052,33 @@ class AIAgentViewModel @Inject constructor(
             pluginSessionSourceService.sessionGroups.collect { _pluginSessionGroups.value = it }
         }
         viewModelScope.launch {
+            var previous = currentSessionProviderModel.value
             currentSessionProviderModel.drop(1).collect { (providerId, model) ->
-                pluginObservationEvents.modelChanged(_currentSessionId.value, providerId, model)
+                val prev = previous
+                previous = providerId to model
+                pluginObservationEvents.modelChanged(
+                    _currentSessionId.value,
+                    prev.first,
+                    prev.second,
+                    providerId,
+                    model
+                )
             }
         }
         viewModelScope.launch {
+            var previous = currentSessionMode.value
             currentSessionMode.drop(1).collect { mode ->
-                pluginObservationEvents.modeChanged(_currentSessionId.value, mode.name)
+                val prev = previous
+                previous = mode
+                pluginObservationEvents.modeChanged(_currentSessionId.value, prev.name, mode.name, "user")
             }
         }
         viewModelScope.launch {
             pendingToolPermission.map { it?.id }.distinctUntilChanged().collect { id ->
                 val prev = observedApprovalId
-                if (prev != null && prev != id) pluginObservationEvents.approvalChanged(prev, "resolved")
-                if (id != null) pluginObservationEvents.approvalChanged(id, "pending")
+                val sid = _currentSessionId.value
+                if (prev != null && prev != id) pluginObservationEvents.approvalChanged(sid, prev, "tool", "resolved")
+                if (id != null) pluginObservationEvents.approvalChanged(sid, id, "tool", "pending")
                 observedApprovalId = id
             }
         }
@@ -4701,7 +4715,7 @@ class AIAgentViewModel @Inject constructor(
     private suspend fun createAndUpsertSession(workspacePath: String): String {
         val s = createSession(workspacePath)
         sessionUseCase.upsertSession(s)
-        pluginObservationEvents.sessionCreated(s.id)
+        pluginObservationEvents.sessionCreated(s.id, "user", workspacePath)
         return s.id
     }
 
