@@ -169,6 +169,13 @@ class BrowserManager @Inject constructor(
     internal val dataStore: BrowserDataStore
 ) {
 
+    /**
+     * 保留为成员函数，实现位于 BrowserManagerDomActions.kt。
+     * 成员函数可被测试替身拦截；若直接改成扩展函数，MockK 无法 stub 会直接执行真实实现。
+     */
+    suspend fun evaluateJavaScript(script: String, tabId: String? = null): String? =
+        evaluateJavaScriptImpl(script, tabId)
+
     companion object {
         internal const val TAG = "BrowserManager"
         internal const val NAVIGATE_TIMEOUT_MS = 30_000L

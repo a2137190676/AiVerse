@@ -61,7 +61,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 
 // 从 BrowserManager 拆出的扩展函数：页面交互、脚本求值与截图
 
-    internal suspend fun BrowserManager.evaluateJavaScript(script: String, tabId: String? = null): String? = withContext(Dispatchers.Main) {
+    internal suspend fun BrowserManager.evaluateJavaScriptImpl(script: String, tabId: String? = null): String? = withContext(Dispatchers.Main) {
         val tab = resolveTab(tabId)
         val callId = UUID.randomUUID().toString()
         val deferred = CompletableDeferred<String>()
