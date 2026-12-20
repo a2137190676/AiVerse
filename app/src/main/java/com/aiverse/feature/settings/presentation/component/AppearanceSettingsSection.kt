@@ -56,6 +56,10 @@ import com.aiverse.feature.settings.data.repository.DEFAULT_QUICK_ACTION_ORDER
 import com.aiverse.feature.settings.data.repository.InputBarQuickAction
 import com.aiverse.feature.settings.data.repository.BackgroundMode
 import com.aiverse.feature.settings.data.repository.BackgroundSettingsRepository
+import com.aiverse.feature.settings.data.repository.AppearanceConfiguration
+import com.aiverse.feature.plugins.domain.newmodel.PluginTheme
+import com.aiverse.core.theme.ThemePackSlot
+import com.aiverse.feature.terminal.domain.model.TerminalThemePreset
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.Box
 import compose.icons.feathericons.Code
@@ -130,6 +134,19 @@ internal fun AppearanceSettingsSection(
     codeAutoFoldEnabled: Boolean,
     codeShowLineNumber: Boolean,
     cornerStyleIndex: Int,
+    themes: List<PluginTheme>,
+    themesLoaded: Boolean,
+    appearanceConfiguration: AppearanceConfiguration,
+    terminalTheme: TerminalThemePreset,
+    pluginNames: Map<String, String>,
+    themePackBusy: Boolean,
+    onSelectTheme: (PluginTheme, Set<ThemePackSlot>) -> Unit,
+    onSelectAppPreset: (String) -> Unit,
+    onUseDynamicColor: () -> Unit,
+    onUseBuiltInIcons: () -> Unit,
+    onSelectTerminalPreset: (String) -> Unit,
+    onUseBuiltInEditorTheme: () -> Unit,
+    onSelectBackground: (Boolean) -> Unit,
     onSetCodeFontSizeSp: (Int) -> Unit,
     onSetCodeWrapEnabled: (Boolean) -> Unit,
     onSetCodeAutoFoldEnabled: (Boolean) -> Unit,
@@ -191,6 +208,21 @@ internal fun AppearanceSettingsSection(
             .padding(bottom = t.xl),
         verticalArrangement = Arrangement.spacedBy(t.sm)
     ) {
+        ThemePackSettingsGroup(
+            themes = themes,
+            loaded = themesLoaded,
+            appearance = appearanceConfiguration,
+            terminalTheme = terminalTheme,
+            pluginNames = pluginNames,
+            busy = themePackBusy,
+            onSelectTheme = onSelectTheme,
+            onSelectAppPreset = onSelectAppPreset,
+            onUseDynamicColor = onUseDynamicColor,
+            onUseBuiltInIcons = onUseBuiltInIcons,
+            onSelectTerminalPreset = onSelectTerminalPreset,
+            onUseBuiltInEditorTheme = onUseBuiltInEditorTheme,
+            onSelectBackground = onSelectBackground
+        )
         SettingsGroupHeader(text = stringResource(R.string.settings_appearance_general))
         SettingsGroup {
             SettingsRow(

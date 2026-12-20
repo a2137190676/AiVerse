@@ -81,6 +81,13 @@ import com.aiverse.feature.settings.data.repository.BalanceSettingsRepository
 import com.aiverse.feature.settings.data.repository.UpdateChannel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import com.aiverse.feature.settings.data.repository.AppThemeMode
+import com.aiverse.feature.settings.data.repository.AppearanceConfiguration
+import com.aiverse.feature.settings.data.repository.ThemePackRepository
+import com.aiverse.feature.settings.data.repository.ThemePackSelection
+import com.aiverse.core.theme.ThemePackSlot
+import com.aiverse.core.theme.PreparedThemePack
+import com.aiverse.feature.plugins.domain.PluginManager
+import com.aiverse.feature.plugins.domain.newmodel.PluginTheme
 import com.aiverse.feature.settings.data.repository.ContainerSettingsRepository
 import com.aiverse.feature.settings.data.repository.DownloadedImageRecord
 import com.aiverse.feature.settings.data.repository.effectiveVersion
@@ -452,6 +459,8 @@ class SettingsViewModel @Inject constructor(
     private val themeSettingsRepository: ThemeSettingsRepository,
     private val themePackageManager: ThemePackageManager,
     private val backgroundSettingsRepository: BackgroundSettingsRepository,
+    private val themePackRepository: ThemePackRepository,
+    private val pluginManager: PluginManager,
     private val appearanceSettingsRepository: AppearanceSettingsRepository,
     private val skillInstallSettingsRepository: SkillInstallSettingsRepository,
     private val keepaliveSettingsRepository: KeepaliveSettingsRepository,
@@ -864,6 +873,21 @@ class SettingsViewModel @Inject constructor(
 
     private val _settingsBackgroundEnabled = MutableStateFlow(false)
     val settingsBackgroundEnabled: StateFlow<Boolean> = _settingsBackgroundEnabled.asStateFlow()
+
+    /** 当前完整外观配置（主题包槽位 + 个人背景 + 配色来源），供主题包设置面板预览与选择。 */
+    private val _appearanceConfiguration = MutableStateFlow(AppearanceConfiguration.Default)
+    val appearanceConfiguration: StateFlow<AppearanceConfiguration> = _appearanceConfiguration.asStateFlow()
+
+    /** 当前已启用插件声明的全部主题包。 */
+    private val _availableThemePacks = MutableStateFlow<List<PluginTheme>>(emptyList())
+    val availableThemePacks: StateFlow<List<PluginTheme>> = _availableThemePacks.asStateFlow()
+
+    /** 插件列表是否已从磁盘加载完，主题包面板据此区分加载中与空列表。 */
+    val themePacksLoaded: StateFlow<Boolean> = pluginManager.isLoaded
+
+    /** 主题包切换进行中，避免连续点击造成并发事务。 */
+    private val _themePackBusy = MutableStateFlow(false)
+    val themePackBusy: StateFlow<Boolean> = _themePackBusy.asStateFlow()
 
     /** 蒙版强度落盘的节流 job，见 [setBackgroundAlpha]。 */
     private var backgroundAlphaWriteJob: Job? = null
@@ -1551,6 +1575,26 @@ class SettingsViewModel @Inject constructor(
                 backgroundSettingsRepository.settingsBackgroundEnabledFlow.collectLatest {
                     _settingsBackgroundEnabled.value = it
                 }
+            }
+
+            launch(Dispatchers.IO) {
+                runCatching { pluginManager.ensureLoaded() }
+            }
+
+            launch {
+                combine(
+                    themePackRepository.preferences,
+                    backgroundSettingsRepository.imagePathFlow,
+                    terminalSettingsRepository.settingsFlow
+                ) { prefs, personalImage, terminal ->
+                    themePackRepository.configuration(prefs, personalImage, terminal.themeId)
+                }.collectLatest { _appearanceConfiguration.value = it }
+            }
+
+            launch {
+                pluginManager.plugins
+                    .map { plugins -> plugins.filter { it.isActive }.flatMap { it.content?.themes.orEmpty() }.sortedBy { it.spec.name } }
+                    .collectLatest { _availableThemePacks.value = it }
             }
 
             launch {
@@ -3377,6 +3421,63 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    /** 应用某个主题包的指定槽位（分槽位独立选择）；未选择的槽位保持原来源。 */
+    fun applyThemePack(theme: PluginTheme, slots: Set<ThemePackSlot>) {
+        if (slots.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            _themePackBusy.value = true
+            try {
+                pluginManager.applyTheme(theme, slots)
+            } finally {
+                _themePackBusy.value = false
+            }
+        }
+    }
+
+    /** 图标槽位恢复为宿主内置图标。 */
+    fun useBuiltInIcons() {
+        viewModelScope.launch(Dispatchers.IO) {
+            _themePackBusy.value = true
+            try { themePackRepository.useBuiltInIcons() } finally { _themePackBusy.value = false }
+        }
+    }
+
+    /** 编辑器配色槽位恢复为内置（编辑器设置）。 */
+    fun useBuiltInEditorTheme() {
+        viewModelScope.launch(Dispatchers.IO) {
+            _themePackBusy.value = true
+            try { themePackRepository.useBuiltInEditorTheme() } finally { _themePackBusy.value = false }
+        }
+    }
+
+    /** 背景图槽位：false=无背景图，true=切回个人自定义背景图。 */
+    fun selectAppearanceBackground(usePersonal: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            _themePackBusy.value = true
+            try { themePackRepository.selectBackground(usePersonal) } finally { _themePackBusy.value = false }
+        }
+    }
+
+    /** 终端配色槽位切到指定预设。 */
+    fun selectTerminalAppearance(themeId: String) {
+        viewModelScope.launch {
+            terminalSettingsRepository.setThemeId(themeId)
+        }
+    }
+
+    /** 一键恢复默认外观来源：默认蓝、内置图标、终端跟随应用、无主题包背景并关闭动态取色；保留明暗模式、已装主题包与个人背景图。 */
+    fun resetAppearanceSources() {
+        viewModelScope.launch {
+            _themePackBusy.value = true
+            try {
+                terminalSettingsRepository.setThemeId(com.aiverse.feature.terminal.domain.model.TerminalThemePreset.FOLLOW_APP.id)
+                themePackRepository.resetSources()
+            } finally {
+                _themePackBusy.value = false
+            }
+        }
+    }
+
     fun setIconColorEnabled(enabled: Boolean) {
         viewModelScope.launch {
             themeSettingsRepository.setIconColorEnabled(enabled)
@@ -3594,6 +3695,8 @@ class SettingsViewModel @Inject constructor(
             appearanceSettingsRepository.restoreCodeDisplay(null, null, null, null, null, null)
             appearanceSettingsRepository.restoreChatPanelOpacity(null)
             appearanceSettingsRepository.restoreFileTreeDisplay()
+            terminalSettingsRepository.setThemeId(com.aiverse.feature.terminal.domain.model.TerminalThemePreset.FOLLOW_APP.id)
+            runCatching { themePackRepository.resetSources() }
         }
     }
 

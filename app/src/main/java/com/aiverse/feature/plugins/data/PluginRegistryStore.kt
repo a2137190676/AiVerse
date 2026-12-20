@@ -38,7 +38,9 @@ data class PluginRecord(
     /** 每次安装独立生成，区分同版本、同清单甚至相同 ZIP 的重装。 */
     val installRevision: String? = null,
     /** 依赖缓存指纹；为空表示未命中缓存。 */
-    val dependencyFingerprint: String? = null
+    val dependencyFingerprint: String? = null,
+    /** 插件是否声明了主题包；停用/卸载/升级时据此迁移主题包选择。 */
+    val hasThemes: Boolean = false
 )
 
 @Serializable

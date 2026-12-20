@@ -984,7 +984,7 @@ fun AIChatPanel(
     // 新对话页快捷入口：settingsViewModel 为 null 时优雅降级为空列表（WelcomeState 不显示网格）。
     val welcomeEntries = settingsViewModel?.welcomeEntries?.collectAsStateWithLifecycle()?.value ?: emptyList()
     // 背景图是否开启：开启时 Scaffold 容器透明让背景图透出，未开启时用实色背景。
-    val chatBackgroundEnabled = settingsViewModel?.backgroundImagePath?.collectAsStateWithLifecycle()?.value != null
+    val chatBackgroundEnabled = settingsViewModel?.appearanceConfiguration?.collectAsStateWithLifecycle()?.value?.backgroundPath != null
     // 未绑定会话回退：新会话默认模型（主页空会话中选择后记忆），未设置则为 null（UI 显示默认图标/顶栏模型名留空）。
     val defaultFallbackProvider = providers
         .find { it.id == defaultProviderId }

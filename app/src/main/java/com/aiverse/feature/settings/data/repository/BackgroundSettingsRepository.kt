@@ -55,7 +55,8 @@ enum class BackgroundMode {
  */
 @Singleton
 class BackgroundSettingsRepository @Inject constructor(
-    @param:ApplicationContext private val context: Context
+    @param:ApplicationContext private val context: Context,
+    private val themePacks: ThemePackRepository
 ) {
     companion object {
         /** 蒙版强度默认值：底色 overlay 的不透明度，兼顾背景可见与文字可读。 */
@@ -183,6 +184,8 @@ class BackgroundSettingsRepository @Inject constructor(
         val oldPath = context.backgroundDataStore.data.first()[key]
         context.backgroundDataStore.edit { it[key] = target.absolutePath }
         oldPath?.let { runCatching { File(it).delete() } }
+        // 用户主动选择个人背景时，让个人背景成为当前生效来源（退出主题包背景槽位）。
+        if (key == IMAGE_PATH_KEY) runCatching { themePacks.selectBackground(true) }
         return target.absolutePath
     }
 
@@ -191,6 +194,7 @@ class BackgroundSettingsRepository @Inject constructor(
         val oldPath = context.backgroundDataStore.data.first()[IMAGE_PATH_KEY]
         context.backgroundDataStore.edit { it.remove(IMAGE_PATH_KEY) }
         oldPath?.let { runCatching { File(it).delete() } }
+        runCatching { themePacks.selectBackground(false) }
     }
 
     suspend fun setBackgroundMask(mask: Float) {
