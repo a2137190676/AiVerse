@@ -273,7 +273,7 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
     }
 
     /** 重命名插件会话；插件返回新标题后同步侧栏。 */
-    fun renamePluginSession(session: PluginSessionSummary, title: String) {
+    fun AIAgentViewModel.renamePluginSession(session: PluginSessionSummary, title: String) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 pluginSessionSourceService.renameSession(session.sourceKey, session.sessionId, title.trim())
@@ -286,7 +286,7 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
     }
 
     /** 置顶/取消置顶插件会话。 */
-    fun togglePinPluginSession(session: PluginSessionSummary) {
+    fun AIAgentViewModel.togglePinPluginSession(session: PluginSessionSummary) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 pluginSessionSourceService.pinSession(session.sourceKey, session.sessionId, !session.isPinned)
@@ -299,7 +299,7 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
     }
 
     /** 删除插件会话；若正在查看它，先退出到进入前的本地会话。 */
-    fun deletePluginSession(session: PluginSessionSummary) {
+    fun AIAgentViewModel.deletePluginSession(session: PluginSessionSummary) {
         val wasActive = _activePluginSession.value?.id == session.id
         viewModelScope.launch(Dispatchers.IO) {
             try {
@@ -510,7 +510,7 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
     }
 
     /** 外部历史附件是否仍属于当前打开的会话与已加载消息；供点击时二次确认。 */
-    fun isExternalAttachmentCurrent(attachment: AgentAttachment): Boolean {
+    fun AIAgentViewModel.isExternalAttachmentCurrent(attachment: AgentAttachment): Boolean {
         if (!attachment.hasExternalSource) return false
         val active = _activePluginSession.value ?: return false
         if (active.id != attachment.externalSessionId || active.sourceKey != attachment.externalSourceKey) {
@@ -531,7 +531,7 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
      * 用户点击外部历史附件后按块回读并落到私有缓存；失败返回 null，由 UI 提示，不写入聊天历史。
      * 每次读取前后都校验会话身份与当前已加载消息块，避免会话 A/B 切换或来源移除后复用旧缓存。
      */
-    suspend fun loadExternalAttachment(attachment: AgentAttachment): File? = withContext(Dispatchers.IO) {
+    suspend fun AIAgentViewModel.loadExternalAttachment(attachment: AgentAttachment): File? = withContext(Dispatchers.IO) {
         if (!attachment.hasExternalSource || !isExternalAttachmentCurrent(attachment)) return@withContext null
         val sourceKey = attachment.externalSourceKey ?: return@withContext null
         val pluginId = attachment.externalPluginId ?: return@withContext null
