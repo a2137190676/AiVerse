@@ -82,7 +82,7 @@ import com.aiverse.feature.terminal.domain.TerminalSessionProvider
 import com.aiverse.feature.workspace.data.repository.WorkspaceRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlin.coroutines.CoroutineContext
-import kotlin.coroutines.emptyCoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -1290,7 +1290,7 @@ class AgentRunManager @Inject constructor(
             ?.let { backendRegistry.get(it) }
         val launchContext: CoroutineContext = boundWorkspace
             ?.let { BackendExecutionContext.bind(it, boundBackend) }
-            ?: emptyCoroutineContext
+            ?: EmptyCoroutineContext
         val job = scope.launch(launchContext, start = CoroutineStart.LAZY) {
         coroutineContext[Job]?.let { sessionJobs[sessionId] = it }
         val currentSession = sessionUseCase.getSessionById(sessionId)
