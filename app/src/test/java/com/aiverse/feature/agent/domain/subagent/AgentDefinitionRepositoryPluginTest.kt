@@ -11,14 +11,12 @@ import org.junit.Test
 
 class AgentDefinitionRepositoryPluginTest {
 
-    private val globalSource = mockk<GlobalDirectoryAgentSource>().apply {
+    private val globalSource = mockk<GlobalDirectoryAgentSource> { every { listDefinitions() } returns emptyList() }.apply {
         every { listDefinitions() } returns emptyList()
-        every { find(any()) } returns null
         every { agentsRoot } returns "/global/agents"
     }
-    private val projectSource = mockk<ProjectDirectoryAgentSource>().apply {
+    private val projectSource = mockk<ProjectDirectoryAgentSource> { every { listDefinitions() } returns emptyList() }.apply {
         every { listDefinitions() } returns emptyList()
-        every { find(any()) } returns null
         every { agentsRoot } returns "/project/agents"
     }
     private val config = mockk<AgentDefinitionConfigRepository>().apply {

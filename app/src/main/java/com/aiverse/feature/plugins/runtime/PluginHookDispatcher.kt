@@ -137,7 +137,7 @@ class PluginHookDispatcher @Inject constructor(
 
     private fun workspaceKeyElement(workspace: Workspace?): JsonElement {
         if (workspace == null) return JsonNull
-        val input = observations.workspaceKeyInput(workspace) ?: return JsonNull
+        val input = observations.workspaceKeyInput(workspace)
         val digest = MessageDigest.getInstance("SHA-256").digest(input.toByteArray())
         return JsonPrimitive(digest.joinToString("") { "%02x".format(it) })
     }

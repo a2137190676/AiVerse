@@ -389,9 +389,13 @@ class PluginSessionSourceService @Inject constructor(
         return registry.findSession(compositeId)
     }
 
+    /** 查找当前启用且声明了该 sourceKey 的会话来源；插件停用或来源移除后返回 null。 */
+    fun findSource(sourceKey: String): PluginSessionSource? =
+        activeSources().firstOrNull { it.key == sourceKey }
+
     /** 该来源是否提供历史附件读取；未声明时 UI 保持文本降级。 */
     fun supportsAttachmentRead(sourceKey: String): Boolean =
-        activeSources().firstOrNull { it.key == sourceKey }?.externalHandlers?.readAttachment?.isNotBlank() == true
+        findSource(sourceKey)?.externalHandlers?.readAttachment?.isNotBlank() == true
 
     /**
      * 按块读取已加载历史消息中的附件。只接受当前来源、当前会话与已登记的消息附件身份；

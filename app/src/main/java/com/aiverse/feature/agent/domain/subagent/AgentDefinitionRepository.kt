@@ -60,18 +60,21 @@ class AgentDefinitionRepository @Inject constructor(
     /** 按名称查找可派发的定义（忽略大小写）；不存在或已被禁用时返回 null。 */
     fun find(name: String): AgentDefinition? {
         if (name.lowercase() in configRepository.disabledNames()) return null
-        return projectSource.find(name)
-            ?: globalSource.find(name)
+        return findOwn(name)
             ?: pluginSource.listDefinitions().firstOrNull { it.name.equals(name, ignoreCase = true) }
     }
+
+    /** 项目级优先于全局级；两个来源都只暴露批量列表，这里按名称过滤。 */
+    private fun findOwn(name: String): AgentDefinition? =
+        projectSource.listDefinitions().firstOrNull { it.name.equals(name, ignoreCase = true) }
+            ?: globalSource.listDefinitions().firstOrNull { it.name.equals(name, ignoreCase = true) }
 
     /**
      * 按名称查找定义，包含已禁用的。已经派出去的子会话要用它还原自己的提示词与工具集——
      * 禁用只该拦住新的派发，不该让在跑的子代理中途换一套配置。
      */
     fun findIncludingDisabled(name: String): AgentDefinition? =
-        projectSource.find(name)
-            ?: globalSource.find(name)
+        findOwn(name)
             ?: pluginSource.listAllDefinitions().firstOrNull { it.name.equals(name, ignoreCase = true) }
 
     /** 当前被禁用的子代理名集合（小写归一化）。批量判断取一次即可，避免逐个重读配置文件。 */

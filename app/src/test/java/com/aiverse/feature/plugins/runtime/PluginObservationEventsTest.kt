@@ -1,5 +1,6 @@
 package com.aiverse.feature.plugins.runtime
 
+import com.aiverse.feature.agent.domain.container.BackendExecutionContext
 import com.aiverse.feature.agent.domain.session.SessionUseCase
 import com.aiverse.feature.agent.data.local.entity.ChatSessionEntity
 import com.aiverse.feature.workspace.data.repository.WorkspaceRepository
@@ -12,8 +13,11 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PluginObservationEventsTest {
@@ -84,5 +88,54 @@ class PluginObservationEventsTest {
     @Test
     fun workspaceRef_isStableForSameWorkspace() {
         assertEquals(events.workspaceRefOf(workspaceA), events.workspaceRefOf(workspaceA.copy(name = "renamed-label")))
+    }
+
+    @Test
+    fun captureWorkspaceRef_usesBoundBackgroundWorkspaceOverUiCurrent() = runTest {
+        val background = Workspace(
+            name = "bg",
+            path = "/background",
+            id = "bg",
+            backendId = "plugin:demo"
+        )
+        assertEquals(events.workspaceRefOf(workspaceA), events.captureWorkspaceRef())
+
+        withContext(BackendExecutionContext.bind(background)) {
+            assertEquals(events.workspaceRefOf(background), events.captureWorkspaceRef())
+            assertEquals(events.workspaceRefOf(background), events.captureWorkspaceRefForSession("s-a"))
+        }
+    }
+
+    @Test
+    fun boundContextWithoutWorkspace_doesNotFallBackToForeground() = runTest {
+        val deferred = async(start = CoroutineStart.UNDISPATCHED) {
+            withTimeoutOrNull(100) { events.changes.first() }
+        }
+        yield()
+        withContext(BackendExecutionContext.bind(null)) {
+            assertNull(events.captureWorkspaceRef())
+            events.sessionCreated("s-a", source = "user")
+            events.modelChanged("s-a", "p-old", "m-old", "p-new", "m-new")
+        }
+        assertNull(deferred.await())
+    }
+
+    @Test
+    fun boundBackgroundSessionCreated_emitsBoundWorkspace() = runTest {
+        val background = Workspace(
+            name = "bg",
+            path = "/background",
+            id = "bg",
+            backendId = "plugin:demo"
+        )
+        val deferred = async(start = CoroutineStart.UNDISPATCHED) { events.changes.first() }
+        yield()
+        withContext(BackendExecutionContext.bind(background)) {
+            events.sessionCreated("background-session", source = "subagent")
+        }
+
+        val event = deferred.await()
+        assertEquals(events.workspaceRefOf(background), event.workspaceRef)
+        assertEquals("subagent", event.payload["source"]?.toString()?.trim('"'))
     }
 }

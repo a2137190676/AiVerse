@@ -57,6 +57,7 @@ import com.aiverse.feature.plugins.runtime.PluginChatService
 import com.aiverse.feature.plugins.runtime.PluginHttpService
 import com.aiverse.feature.plugins.runtime.PluginIntrospectionService
 import com.aiverse.feature.plugins.runtime.PluginModelService
+import com.aiverse.feature.plugins.runtime.PluginObservationEvents
 import com.aiverse.feature.plugins.runtime.PluginProcessException
 import com.aiverse.feature.plugins.runtime.PluginSecretStore
 import com.aiverse.feature.plugins.runtime.PluginSystemService
@@ -241,6 +242,7 @@ class PluginsViewModel @Inject constructor(
     private val httpService: PluginHttpService,
     private val providerService: com.aiverse.feature.plugins.runtime.PluginProviderService,
     private val styleOverrideStore: com.aiverse.feature.plugins.data.PluginStyleOverrideStore,
+    private val pluginObservationEvents: PluginObservationEvents,
     private val memoryToggleRepository: MemoryToggleRepository,
     private val ttsToggleRepository: TtsToggleRepository,
     private val schedulerToggleRepository: SchedulerToggleRepository,
@@ -1274,6 +1276,7 @@ class PluginsViewModel @Inject constructor(
             httpService = httpService,
             providerService = providerService,
             styleOverrideStore = styleOverrideStore,
+            pluginObservations = pluginObservationEvents,
             environment = pageEnvironment,
             theme = theme,
             onClosePage = onClosePage,

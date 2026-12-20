@@ -1,5 +1,6 @@
 package com.aiverse.feature.plugins.runtime
 
+import com.aiverse.feature.agent.domain.container.BackendExecutionContext
 import com.aiverse.feature.agent.domain.session.SessionUseCase
 import com.aiverse.feature.workspace.data.repository.WorkspaceRepository
 import com.aiverse.feature.workspace.domain.model.Workspace
@@ -55,8 +56,22 @@ class PluginObservationEvents @Inject constructor(
 
     internal fun hasPageObservers(): Boolean = pageEvents.subscriptionCount.value > 0
 
+    /**
+     * 后台运行绑定存在时使用绑定工作区；绑定没有工作区时返回 null（不回落前台），
+     * 避免后台会话把事件发到 UI 当前打开的其他项目。
+     */
+    private fun captureBoundWorkspaceRef(): WorkspaceRef? {
+        val binding = BackendExecutionContext.binding() ?: return null
+        val workspace = binding.workspace ?: return null
+        if (workspace.instanceId != binding.instanceId) return null
+        return workspaceRefOf(workspace)
+    }
+
     /** 当前工作区绑定；无当前工作区时返回 null，不隐式回落到其他项目。 */
-    fun captureWorkspaceRef(): WorkspaceRef? = workspaceRefOf(workspaces.current.value)
+    fun captureWorkspaceRef(): WorkspaceRef? {
+        if (BackendExecutionContext.binding() != null) return captureBoundWorkspaceRef()
+        return workspaceRefOf(workspaces.current.value)
+    }
 
     internal fun workspaceRefOf(workspace: Workspace?): WorkspaceRef? {
         if (workspace == null) return null
@@ -65,11 +80,12 @@ class PluginObservationEvents @Inject constructor(
         return WorkspaceRef(digest.joinToString("") { "%02x".format(it) })
     }
 
-    internal fun workspaceKeyInput(workspace: Workspace?): String? =
-        workspace?.let { "${it.backendId}:${it.id}:${it.path}" }
+    internal fun workspaceKeyInput(workspace: Workspace): String =
+        "${workspace.backendId}:${workspace.id}:${workspace.path}"
 
     /** 按会话所属工作区解析绑定；会话不存在或工作区不在当前列表时返回 null。 */
     suspend fun captureWorkspaceRefForSession(sessionId: String): WorkspaceRef? {
+        if (BackendExecutionContext.binding() != null) return captureBoundWorkspaceRef()
         val session = sessions.getSessionById(sessionId) ?: return null
         return workspaceRefOf(workspaces.workspaces.value.firstOrNull {
             it.path == session.workspacePath && it.available
@@ -88,7 +104,11 @@ class PluginObservationEvents @Inject constructor(
         source: String = "user",
         workspacePath: String? = null
     ) {
-        val ref = workspacePath?.let(::workspaceRefOfPath) ?: captureWorkspaceRefForSession(sessionId) ?: return
+        val ref = if (BackendExecutionContext.binding() != null) {
+            captureBoundWorkspaceRef()
+        } else {
+            workspacePath?.let(::workspaceRefOfPath) ?: captureWorkspaceRefForSession(sessionId)
+        } ?: return
         emit("chat.session.created", sessionId, ref) { put("source", source) }
     }
 

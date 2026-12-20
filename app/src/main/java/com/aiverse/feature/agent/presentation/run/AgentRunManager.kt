@@ -35,6 +35,8 @@ import com.aiverse.feature.agent.domain.subagent.SubAgentDigester
 import com.aiverse.feature.agent.domain.subagent.SubAgentEvent
 import com.aiverse.feature.agent.domain.subagent.SubAgentEventBus
 import com.aiverse.feature.agent.domain.subagent.SubAgentEventType
+import com.aiverse.feature.agent.domain.container.BackendExecutionContext
+import com.aiverse.feature.agent.domain.container.ExecutionBackendRegistry
 import com.aiverse.feature.agent.domain.session.AgentChatRequest
 import com.aiverse.feature.agent.domain.session.AgentChatRequestBus
 import com.aiverse.feature.agent.domain.session.AgentRunStateStore
@@ -77,7 +79,10 @@ import com.aiverse.feature.terminal.domain.TabFinishedEvent
 import com.aiverse.feature.terminal.domain.TerminalKeepaliveService
 import com.aiverse.feature.terminal.domain.TerminalSessionManager
 import com.aiverse.feature.terminal.domain.TerminalSessionProvider
+import com.aiverse.feature.workspace.data.repository.WorkspaceRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.emptyCoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -156,6 +161,8 @@ class AgentRunManager @Inject constructor(
     private val agentNotificationCenter: AgentNotificationCenter,
     private val agentDefinitionRepository: AgentDefinitionRepository,
     private val roleDao: RoleDao,
+    private val workspaceRepository: WorkspaceRepository,
+    private val backendRegistry: ExecutionBackendRegistry,
     @ApplicationContext private val context: Context
 ) {
 
@@ -1275,7 +1282,16 @@ class AgentRunManager @Inject constructor(
     ): Job? {
         val sessionId = targetSessionId ?: return null
         val runToken = Any()
-        val job = scope.launch(start = CoroutineStart.LAZY) {
+        // 把本轮后台运行固定在工作区快照上：观察事件、工作区解析不再跟随 UI 前台切换。
+        val boundWorkspace = workspaceRepository.workspaceForPath(projectRoot)
+        val boundBackend = boundWorkspace
+            ?.backendId
+            ?.takeIf { it.isNotBlank() }
+            ?.let { backendRegistry.get(it) }
+        val launchContext: CoroutineContext = boundWorkspace
+            ?.let { BackendExecutionContext.bind(it, boundBackend) }
+            ?: emptyCoroutineContext
+        val job = scope.launch(launchContext, start = CoroutineStart.LAZY) {
         coroutineContext[Job]?.let { sessionJobs[sessionId] = it }
         val currentSession = sessionUseCase.getSessionById(sessionId)
         if (currentSession != null && (currentSession.providerId.isNullOrBlank() || currentSession.model.isNullOrBlank())) {

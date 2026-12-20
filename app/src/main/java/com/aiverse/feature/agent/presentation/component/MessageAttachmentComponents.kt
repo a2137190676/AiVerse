@@ -129,6 +129,11 @@ private fun MessageAttachmentRow(
     onClick: ((AgentAttachment) -> Unit)? = null
 ) {
     val t = LocalUIDensityTokens.current
+    // 外部插件会话附件只有来源身份、没有本地文件/路径，统一走紧凑卡片，点击时由宿主按块回读。
+    if (attachment.hasExternalSource) {
+        CompactAttachmentRow(attachment = attachment, onClick = onClick)
+        return
+    }
     // 附件媒体类型：音频改内联语音条（不弹播放器），视频在消息气泡改内联播放器（issue #238）。
     val mediaKind = mediaKindOf(attachment.fileName, attachment.mimeType)
     val isAudio = mediaKind == MediaKind.AUDIO
@@ -178,11 +183,13 @@ private fun CompactAttachmentRow(
 ) {
     val viewer = LocalImageViewer.current
     val mediaViewer = LocalMediaViewer.current
+    val externalOpener = LocalAttachmentOpener.current
     val t = LocalUIDensityTokens.current
     val mediaKind = mediaKindOf(attachment.fileName, attachment.mimeType)
     val isVideo = mediaKind == MediaKind.VIDEO
-    // 图片走内置全屏查看器；视频走应用内播放器；其余非图片交给调用方的「系统 app 打开」。
+    // 外部附件点击时先按来源身份回读字节；其余：图片走内置查看器、视频走播放器、非图片交给调用方。
     val handler: (() -> Unit)? = when {
+        attachment.hasExternalSource -> ({ externalOpener.open(attachment) })
         attachment.isImage -> ({ viewer.show(attachment.toViewerRequest()) })
         isVideo -> ({ mediaViewer.show(attachment.toMediaRequest()) })
         onClick != null -> ({ onClick(attachment) })
@@ -192,6 +199,7 @@ private fun CompactAttachmentRow(
     val name = attachment.fileName.ifBlank { fallbackName }
     // 读屏与长按提示用：图片是「预览」、音视频是「播放」、其余是「打开」，三者落到的地方不一样。
     val actionLabel = when {
+        attachment.hasExternalSource -> stringResource(R.string.chat_attachment_open, name)
         attachment.isImage -> stringResource(R.string.chat_attachment_preview, name)
         isVideo -> stringResource(R.string.chat_attachment_play, name)
         else -> stringResource(R.string.chat_attachment_open, name)
@@ -554,7 +562,7 @@ private fun AttachmentThumb(attachment: AgentAttachment) {
         color = MaterialTheme.colorScheme.surface,
         modifier = Modifier.size(AttachmentThumbSize)
     ) {
-        if (attachment.isImage) {
+        if (attachment.isImage && !attachment.hasExternalSource) {
             AttachmentImageThumb(attachment = attachment)
         } else {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
