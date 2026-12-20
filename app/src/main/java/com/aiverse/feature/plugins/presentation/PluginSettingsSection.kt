@@ -69,6 +69,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.aiverse.feature.git.presentation.refresh
 
 /**
  * 设置 → 插件主入口：插件列表（已安装 / 开发中 / 商店 tab）、

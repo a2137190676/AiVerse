@@ -97,6 +97,7 @@ import compose.icons.feathericons.Star
 import compose.icons.feathericons.Tag
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import com.aiverse.feature.git.presentation.refresh
 
 /** 商店列表在分类标签之外的快捷筛选。 */
 /**

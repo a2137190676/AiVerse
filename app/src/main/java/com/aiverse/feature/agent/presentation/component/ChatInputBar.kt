@@ -1,39 +1,29 @@
 package com.aiverse.feature.agent.presentation.component
 
-import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.view.ViewTreeObserver
 import android.widget.Toast
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
@@ -41,7 +31,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
@@ -59,11 +48,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -75,15 +62,12 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalTextToolbar
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -98,26 +82,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
 import com.aiverse.R
-import com.aiverse.core.theme.Brand
 import com.aiverse.core.theme.ThemeIcon
-import com.aiverse.core.theme.ThemeIconRole
 import com.aiverse.core.theme.Radius
 import com.aiverse.core.theme.Spacing
 import com.aiverse.core.theme.semanticColors
 import com.aiverse.core.theme.LocalHyperOSStyle
 import com.aiverse.core.theme.LocalInputFontSizeSp
 import com.aiverse.core.theme.LocalUIDensityTokens
-import com.aiverse.core.theme.glassBorderOr
 import com.aiverse.core.theme.chatPanelGlassOr
 import com.aiverse.core.theme.LocalChatInputStyle
-import com.aiverse.core.theme.chatPanelSurface
-import com.aiverse.core.ui.expandEnter
-import com.aiverse.core.ui.expandExit
 import com.aiverse.core.ui.rememberImeBottomInset
 import com.aiverse.core.ui.PressableSurface
 import com.aiverse.feature.onboarding.domain.OnboardingStep
@@ -125,7 +99,6 @@ import com.aiverse.feature.onboarding.presentation.onboardingTarget
 import com.aiverse.feature.agent.domain.command.SlashCommand
 import com.aiverse.feature.agent.domain.command.SlashCommandKind
 import com.aiverse.feature.agent.domain.model.AgentMode
-import com.aiverse.feature.agent.domain.model.GoalStatus
 import com.aiverse.feature.agent.presentation.SessionGoalUi
 import com.aiverse.feature.agent.domain.model.ReasoningEffort
 import com.aiverse.feature.agent.domain.model.ServiceTier
@@ -133,9 +106,6 @@ import com.aiverse.feature.agent.domain.model.TodoItem
 import com.aiverse.feature.agent.domain.provider.ReasoningProtocol
 import com.aiverse.feature.agent.domain.provider.reasoningCapabilityOf
 import com.aiverse.feature.agent.domain.provider.reasoningProtocolOf
-import com.aiverse.feature.agent.domain.permission.PermissionChoice
-import com.aiverse.feature.agent.domain.tool.PendingToolPermission
-import com.aiverse.feature.agent.domain.tool.mode.PlanApprovalRequest
 import com.aiverse.feature.agent.domain.mention.FileMentionState
 import com.aiverse.feature.agent.domain.mention.fileMentionQuery
 import com.aiverse.feature.agent.presentation.QueuedRequest
@@ -145,32 +115,19 @@ import com.aiverse.feature.settings.data.repository.DEFAULT_QUICK_ACTION_ORDER
 import com.aiverse.feature.settings.data.repository.InputBarQuickAction
 import com.aiverse.feature.settings.domain.model.AIProviderConfig
 import com.aiverse.feature.settings.domain.model.ModelMetadata
-import com.aiverse.feature.settings.domain.model.modelMetadataKey
 import com.aiverse.feature.settings.domain.model.ProviderDashboardState
 import com.aiverse.feature.workspace.presentation.WorkspaceViewModel
 import com.aiverse.feature.workspace.presentation.component.WorkspaceIconButton
-import com.aiverse.core.ui.ExpandableChevronIcon
 import compose.icons.FeatherIcons
-import compose.icons.feathericons.AlertCircle
-import compose.icons.feathericons.ArrowUp
 import compose.icons.feathericons.Check
-import compose.icons.feathericons.Copy
-import compose.icons.feathericons.Pause
-import compose.icons.feathericons.Play
 import compose.icons.feathericons.RotateCcw
-import compose.icons.feathericons.Target
-import compose.icons.feathericons.X
 import compose.icons.feathericons.Maximize
-import compose.icons.feathericons.Minimize
 import compose.icons.feathericons.Box
 import compose.icons.feathericons.Cpu
 import compose.icons.feathericons.Folder
 import compose.icons.feathericons.Globe
 import compose.icons.feathericons.Plus
-import compose.icons.feathericons.Square
-import compose.icons.feathericons.Shield
 import compose.icons.feathericons.Zap
-import kotlinx.coroutines.launch
 
 /** 输入框高度标准档基准上下限（裸 dp）：超过上限后文本在框内滚动。与 TextField 的 heightIn 一致。
  *  实际值在 [ChatInputBar] 内按密度令牌缩放。 */
@@ -1395,803 +1352,4 @@ internal fun ChatInputBar(
             onDismiss = { showFullScreenInput = false }
         )
     }
-}
-
-/**
- * 全屏输入框：底部输入框被高度上限截断、框内滚动时，点右上角「展开」进入这里，
- * 用整屏编辑同一份草稿（内容实时回写，收起后输入框里就是最新文本）。
- */
-@Composable
-private fun FullScreenInputDialog(
-    value: String,
-    onValueChange: (String) -> Unit,
-    onPasteLargeText: (String) -> Unit = {},
-    placeholder: String,
-    onPasteImageFromMenu: () -> Unit = {},
-    hasImageAttachment: Boolean = false,
-    onDismiss: () -> Unit
-) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            // 不设则 dialog window 是 WRAP_CONTENT，内容铺不满屏
-            usePlatformDefaultWidth = false,
-            // 不设则内容被系统栏 inset 挤进安全区，底色在状态栏处断开、露出后面的聊天界面
-            decorFitsSystemWindows = false
-        )
-    ) {
-        // dialog 有自己的 window：系统栏图标色要单独按当前主题设置，否则浅色主题下状态栏图标压在浅底上看不见。
-        val view = LocalView.current
-        val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
-        val lightBackground = MaterialTheme.colorScheme.background.luminance() > 0.5f
-        SideEffect {
-            dialogWindow?.let { window ->
-                WindowCompat.getInsetsController(window, window.decorView).apply {
-                    isAppearanceLightStatusBars = lightBackground
-                    isAppearanceLightNavigationBars = lightBackground
-                }
-            }
-        }
-
-        val imeInset = rememberImeBottomInset()
-        val focusRequester = remember { FocusRequester() }
-        var clipboardImageReady by remember { mutableStateOf(false) }
-        // 打开即聚焦，键盘不停，可以接着往下写。
-        LaunchedEffect(Unit) { focusRequester.requestFocus() }
-        // 全屏输入与底部输入框保持一致的「粘贴图片」入口；菜单项文字在组合期取好。
-        val pasteImageLabel = stringResource(R.string.chat_paste_image_action)
-        val dialogContext = LocalContext.current
-        val dialogClipboard = remember(dialogContext) {
-            dialogContext.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        }
-        // 弹窗打开即聚焦，等窗口拿到焦点后再读（后台读剪贴板会被系统拦）。
-        var dialogWindowHasFocus by remember(view) { mutableStateOf(view.hasWindowFocus()) }
-        DisposableEffect(view) {
-            val listener = ViewTreeObserver.OnWindowFocusChangeListener { dialogWindowHasFocus = it }
-            view.viewTreeObserver.addOnWindowFocusChangeListener(listener)
-            dialogWindowHasFocus = view.hasWindowFocus()
-            onDispose { view.viewTreeObserver.removeOnWindowFocusChangeListener(listener) }
-        }
-        LaunchedEffect(dialogWindowHasFocus, dialogClipboard) {
-            if (dialogWindowHasFocus) clipboardImageReady = dialogClipboard?.primaryHasImage(dialogContext) == true
-        }
-
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .padding(bottom = imeInset)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Spacing.md, vertical = Spacing.xs),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(R.string.chat_input_fullscreen_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.weight(1f)
-                    )
-                    if (clipboardImageReady && !hasImageAttachment) {
-                        IconButton(
-                            onClick = {
-                                clipboardImageReady = false
-                                onPasteImageFromMenu()
-                            }
-                        ) {
-                            Icon(
-                                Icons.Outlined.ContentPaste,
-                                contentDescription = pasteImageLabel,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                    IconButton(onClick = onDismiss) {
-                        ThemeIcon(
-                            key = "chat.collapseInput",
-                            imageVector = FeatherIcons.Minimize,
-                            contentDescription = stringResource(R.string.common_collapse_action),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                CompositionLocalProvider(
-                    LocalTextToolbar provides LocalTextToolbar.current
-                ) {
-                    TextField(
-                        value = value,
-                        onValueChange = { newText ->
-                            val pasted = largePastedFragment(value, newText)
-                            if (pasted != null) onPasteLargeText(pasted) else onValueChange(newText)
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .focusRequester(focusRequester),
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(
-                            fontSize = LocalInputFontSizeSp.current.sp
-                        ),
-                        placeholder = {
-                            Text(
-                                placeholder,
-                                style = MaterialTheme.typography.bodyLarge.copy(
-                                    fontSize = LocalInputFontSizeSp.current.sp
-                                ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        },
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            disabledContainerColor = Color.Transparent,
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent,
-                            disabledIndicatorColor = Color.Transparent
-                        )
-                    )
-                }
-
-            }
-        }
-    }
-}
-
-/** 优化长按菜单的自绘紧凑行：与模式菜单行同一套内距 / 字号，避免 DropdownMenuItem 默认 48dp 行高。 */
-@Composable
-private fun RestoreMenuRow(
-    icon: ImageVector,
-    label: String,
-    enabled: Boolean,
-    onClick: () -> Unit
-) {
-    val tint = if (enabled) MaterialTheme.colorScheme.onSurface
-    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
-    Row(
-        modifier = Modifier
-            .wrapContentWidth()
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(16.dp)
-        )
-        Spacer(Modifier.width(Spacing.sm))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = tint,
-            maxLines = 1,
-            softWrap = false
-        )
-    }
-}
-
-@Composable
-internal fun UploadIconButton(
-    enabled: Boolean,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    contentDescription: String,
-    onClick: () -> Unit,
-    iconKey: String? = null
-) {
-    IconButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.size(32.dp)
-    ) {
-        val tint = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
-        if (iconKey != null && enabled) {
-            ThemeIcon(
-                key = iconKey,
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = tint,
-                modifier = Modifier.size(20.dp)
-            )
-        } else {
-            Icon(
-                icon,
-                contentDescription = contentDescription,
-                tint = tint,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-    }
-}
-
-@Composable
-internal fun SendButton(
-    canSend: Boolean,
-    hasContent: Boolean,
-    isBusy: Boolean,
-    onSend: () -> Unit,
-    onStop: () -> Unit
-) {
-    val densityTokens = LocalUIDensityTokens.current
-    // AI 工作中：输入框为空显示停止按钮；有内容显示橙色发送（消息排队发送）；空闲时按常规发送按钮。
-    // 可发送态用主题 primary 而非固定色，自定义主题包下随之推导变化；前景色按态取语义 on* 色。
-    val showStop = isBusy && !hasContent
-    val clickable = showStop || canSend
-    val (buttonColor, iconTint) = when {
-        showStop -> MaterialTheme.colorScheme.error to MaterialTheme.colorScheme.onError
-        isBusy -> Brand.Orange to MaterialTheme.semanticColors.onWarning
-        canSend -> MaterialTheme.colorScheme.primary to MaterialTheme.colorScheme.onPrimary
-        else -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    Box(
-        modifier = Modifier
-            .size(densityTokens.scale(36))
-            .clip(CircleShape),
-        contentAlignment = Alignment.Center
-    ) {
-        Box(
-            modifier = Modifier
-                .size(densityTokens.scale(36))
-                .clip(CircleShape)
-                .background(buttonColor)
-                .clickable(enabled = clickable, onClick = if (showStop) onStop else onSend),
-            contentAlignment = Alignment.Center
-        ) {
-            if (showStop) {
-                Icon(
-                    FeatherIcons.Square,
-                    contentDescription = stringResource(R.string.chat_stop),
-                    tint = iconTint,
-                    modifier = Modifier.size(18.dp)
-                )
-            } else {
-                ThemeIcon(
-                    key = "chat.idleSend",
-                    imageVector = FeatherIcons.ArrowUp,
-                    contentDescription = stringResource(R.string.chat_send),
-                    tint = iconTint,
-                    modifier = Modifier.size(18.dp),
-                    role = if (canSend) ThemeIconRole.NORMAL else ThemeIconRole.MUTED
-                )
-            }
-        }
-    }
-}
-
-@Composable
-internal fun ToolPermissionPanel(
-    request: PendingToolPermission,
-    onChoice: (PermissionChoice) -> Unit,
-    modifier: Modifier = Modifier,
-    sessionTitle: String = "",
-    forceCollapse: Boolean = false,
-    isScrolling: Boolean = false
-) {
-    var expanded by remember { mutableStateOf(true) }
-    // 余额面板展开时同帧收起本面板，避免叠加
-    val effectiveExpanded = expanded && !forceCollapse
-
-    // 滚动弱化：用户上下滑动列表时，悬浮授权弹窗跟随淡化为 40%，避免遮挡用户查看背后消息；停止滑动后平滑恢复
-    val panelAlpha by animateFloatAsState(
-        targetValue = if (isScrolling) 0.4f else 1f,
-        animationSpec = tween(durationMillis = 200),
-        label = "permission-panel-alpha"
-    )
-
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            // 内嵌于消息列表（列表 contentPadding 已提供水平留白），此处仅保留垂直间距，
-            // 避免与列表 padding 叠加导致面板比消息气泡/输入框窄。
-            .padding(vertical = Spacing.xs)
-            .graphicsLayer { alpha = panelAlpha },
-        color = chatPanelSurface(),
-        shape = RoundedCornerShape(Radius.md),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant
-        )
-    ) {
-        Column(modifier = Modifier.padding(Spacing.md)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(Radius.sm))
-                    .clickable { expanded = !expanded },
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = FeatherIcons.Shield,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(15.dp)
-                    )
-                }
-                Spacer(Modifier.width(Spacing.sm))
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
-                    ) {
-                        Text(
-                            text = request.title,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
-                        ) {
-                            Text(
-                                text = request.toolName,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
-                    }
-                    if (request.origin == PendingToolPermission.ORIGIN_PLUGIN_PERMISSION) {
-                        Text(
-                            text = stringResource(R.string.chat_perm_plugin_source, request.pluginName.orEmpty(), request.pluginId.orEmpty()),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    val permissionSessionTitle = sessionTitle.ifBlank {
-                        if (request.origin == PendingToolPermission.ORIGIN_PLUGIN_PERMISSION) request.sessionId else ""
-                    }
-                    if (permissionSessionTitle.isNotBlank()) {
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = stringResource(R.string.chat_perm_session_label, permissionSessionTitle),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                IconButton(
-                    onClick = { expanded = !expanded },
-                    modifier = Modifier.size(28.dp)
-                ) {
-                    ExpandableChevronIcon(
-                        expanded = effectiveExpanded,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        size = 18.dp
-                    )
-                }
-            }
-
-            AnimatedVisibility(
-                visible = effectiveExpanded,
-                enter = expandEnter(),
-                exit = expandExit()
-            ) {
-                Column {
-                    Spacer(Modifier.height(Spacing.sm))
-                    Surface(
-                        shape = RoundedCornerShape(Radius.sm),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                        border = androidx.compose.foundation.BorderStroke(
-                            0.5.dp,
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        SelectionContainer {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = Spacing.sm, vertical = Spacing.xs)
-                                    .heightIn(max = 160.dp)
-                                    .verticalScroll(rememberScrollState())
-                            ) {
-                                Text(
-                                    text = request.summary,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                if (request.details.isNotBlank()) {
-                                    Spacer(Modifier.height(Spacing.xs))
-                                    Text(
-                                        text = request.details,
-                                        style = MaterialTheme.typography.bodySmall.copy(
-                                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    val canRemember = request.rememberablePatterns.isNotEmpty()
-                    val rememberLabel = when {
-                        !canRemember -> request.rememberDisabledReason ?: stringResource(R.string.chat_perm_single_use_desc)
-                        request.rememberablePatterns == listOf("*") -> stringResource(R.string.chat_perm_always_tool_desc)
-                        else -> stringResource(R.string.chat_perm_always_prefix) + request.rememberablePatterns.joinToString(stringResource(R.string.common_list_separator))
-                    }
-                    Spacer(Modifier.height(Spacing.xs))
-                    Text(
-                        text = rememberLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    Spacer(Modifier.height(Spacing.sm))
-                    // 左对齐胶囊按钮行：不再各 weight(1f) 平分整行，改为按内容自适应宽度，
-                    // 避免三个等宽大按钮占满整行、按钮偏大。
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.Start)) {
-                        AgentActionButton(
-                            text = stringResource(R.string.chat_perm_deny),
-                            onClick = { onChoice(PermissionChoice.REJECT) },
-                            tone = AgentActionTone.Danger,
-                            pill = true
-                        )
-                        // 插件主动授权请求不产生永久授权：仅插件来源隐藏「始终允许」。
-                        // 常规工具沿用 pill 行（内容自适应宽度）。
-                        if (request.origin != PendingToolPermission.ORIGIN_PLUGIN_PERMISSION) AgentActionButton(
-                            text = stringResource(R.string.chat_perm_always_allow),
-                            onClick = { onChoice(PermissionChoice.ALWAYS) },
-                            enabled = canRemember,
-                            tone = AgentActionTone.Neutral,
-                            pill = true
-                        )
-                        AgentActionButton(
-                            text = stringResource(R.string.common_allow),
-                            onClick = { onChoice(PermissionChoice.ONCE) },
-                            tone = AgentActionTone.Success,
-                            pill = true
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * 失败错误气泡：风格对齐 ToolPermissionPanel / AskUserQuestionPanel（内联面板，与消息同宽）。
- * 默认折叠为一行标题（请求失败），点击展开完整错误详情；右上角可一键复制、可关闭。
- * Issue #55：作为失败回复下方的一条消息随消息流滚动，而非常驻输入框上方；折叠态收紧留白。
- */
-@Composable
-internal fun ErrorBubble(
-    message: String,
-    onDismiss: (() -> Unit)? = null
-) {
-    var expanded by remember(message) { mutableStateOf(false) }
-    var copied by remember(message) { mutableStateOf(false) }
-    val clipboard = LocalClipboard.current
-    val copyScope = rememberCoroutineScope()
-    val t = LocalUIDensityTokens.current
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = Spacing.xs),
-        color = chatPanelGlassOr(MaterialTheme.semanticColors.surfaceGlass),
-        shape = RoundedCornerShape(Radius.md),
-        border = BorderStroke(t.scale(1), glassBorderOr(MaterialTheme.semanticColors.surfaceGlassBorder))
-    ) {
-        // 折叠态收紧留白：上下内边距用 sm 而非 md，行内按钮收紧到 30dp，整卡高度贴近单行文字。
-        Column(modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(Radius.sm))
-                    .clickable { expanded = !expanded },
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    FeatherIcons.AlertCircle,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(t.scale(16))
-                )
-                Spacer(Modifier.width(Spacing.sm))
-                Text(
-                    text = stringResource(R.string.chat_error_title),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.error,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f)
-                )
-                ExpandableChevronIcon(
-                    expanded = expanded,
-                    contentDescription = if (expanded) stringResource(R.string.common_collapse) else stringResource(R.string.common_expand),
-                    tint = Brand.IconGray,
-                    size = 18.dp
-                )
-                Spacer(Modifier.width(Spacing.md))
-                IconButton(
-                    onClick = {
-                        copyScope.launch {
-                            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("error", message)))
-                            copied = true
-                        }
-                    },
-                    modifier = Modifier.size(t.scale(30))
-                ) {
-                    Icon(
-                        if (copied) FeatherIcons.Check else FeatherIcons.Copy,
-                        contentDescription = if (copied) stringResource(R.string.chat_copied) else stringResource(R.string.chat_copy),
-                        tint = if (copied) MaterialTheme.colorScheme.primary else Brand.IconGray,
-                        modifier = Modifier.size(t.scale(16))
-                    )
-                }
-                if (onDismiss != null) {
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.size(t.scale(30))
-                    ) {
-                        Icon(
-                            FeatherIcons.X,
-                            contentDescription = stringResource(R.string.common_close),
-                            tint = Brand.IconGray,
-                            modifier = Modifier.size(t.scale(16))
-                        )
-                    }
-                }
-            }
-            AnimatedVisibility(
-                visible = expanded,
-                enter = expandEnter(),
-                exit = expandExit()
-            ) {
-                Column {
-                    Spacer(Modifier.height(Spacing.sm))
-                    SelectionContainer {
-                        Column(
-                            modifier = Modifier
-                                .heightIn(max = t.scale(160))
-                                .verticalScroll(rememberScrollState())
-                        ) {
-                            Text(
-                                text = message,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * 计划审查面板：AI 从 PLAN 模式切回 BUILD 时弹出，展示计划摘要供用户批准或继续反馈。
- * 风格与 ToolPermissionPanel / AskUserQuestionPanel 一致。
- */
-@Composable
-internal fun PlanApprovalPanel(
-    state: PlanApprovalRequest,
-    onApprove: () -> Unit,
-    onRefine: () -> Unit,
-    forceCollapse: Boolean = false,
-    sessionTitle: String = ""
-) {
-    var expanded by remember { mutableStateOf(true) }
-    // 余额面板展开时同帧收起本面板，避免叠加顶开输入框
-    val effectiveExpanded = expanded && !forceCollapse
-
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Spacing.lg, vertical = Spacing.xs),
-        color = chatPanelSurface(),
-        shape = RoundedCornerShape(Radius.md),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
-        Column(modifier = Modifier.padding(Spacing.md)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(Radius.sm))
-                    .clickable { expanded = !expanded },
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.tertiary)
-                )
-                Spacer(Modifier.width(Spacing.sm))
-                Text(
-                    text = stringResource(R.string.chat_plan_completed),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f)
-                )
-                ExpandableChevronIcon(
-                    expanded = effectiveExpanded,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    size = 18.dp
-                )
-            }
-
-            AnimatedVisibility(
-                visible = effectiveExpanded,
-                enter = expandEnter(),
-                exit = expandExit()
-            ) {
-                Column {
-                    // 多会话并行时标注这份计划属于哪个会话，避免用户批错对象
-                    if (sessionTitle.isNotBlank()) {
-                        Text(
-                            text = stringResource(R.string.chat_perm_session_label, sessionTitle),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(Modifier.height(Spacing.xs))
-                    }
-                    if (state.reason.isNotBlank()) {
-                        Spacer(Modifier.height(Spacing.xs))
-                        SelectionContainer {
-                            Column(
-                                modifier = Modifier.heightIn(max = 160.dp).verticalScroll(rememberScrollState())
-                            ) {
-                                Text(
-                                    text = state.reason,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(Spacing.md))
-                    // 左对齐胶囊按钮行：去掉 weight(1f) 平分整行，改为按内容自适应宽度，与权限/提问面板一致。
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.Start)) {
-                        AgentActionButton(
-                            text = stringResource(R.string.chat_continue_feedback),
-                            onClick = onRefine,
-                            tone = AgentActionTone.Neutral,
-                            pill = true
-                        )
-                        AgentActionButton(
-                            text = stringResource(R.string.chat_approve_and_implement),
-                            onClick = onApprove,
-                            tone = AgentActionTone.Success,
-                            pill = true
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * 会话持续目标（goal）的常驻卡片：置于输入框上方，显示目标文本、状态与暂停/恢复、清除操作。
- * 样式与输入框卡片一致（圆角 + 描边）。
- */
-@Composable
-private fun GoalBannerRow(
-    goal: SessionGoalUi,
-    onSetPaused: (Boolean) -> Unit,
-    onClear: () -> Unit
-) {
-    val statusLabel = when (goal.status) {
-        GoalStatus.ACTIVE -> stringResource(R.string.chat_goal_status_active)
-        GoalStatus.PAUSED -> stringResource(R.string.chat_goal_status_paused)
-        GoalStatus.COMPLETED -> stringResource(R.string.chat_goal_status_completed)
-        GoalStatus.BLOCKED -> stringResource(R.string.chat_goal_status_blocked)
-        GoalStatus.EXHAUSTED -> stringResource(R.string.chat_goal_status_exhausted)
-    }
-    val accent = when (goal.status) {
-        GoalStatus.ACTIVE -> MaterialTheme.colorScheme.primary
-        GoalStatus.COMPLETED -> MaterialTheme.semanticColors.success
-        GoalStatus.BLOCKED, GoalStatus.EXHAUSTED -> MaterialTheme.colorScheme.error
-        GoalStatus.PAUSED -> MaterialTheme.semanticColors.subtleText
-    }
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = Spacing.sm),
-        shape = RoundedCornerShape(Radius.lg),
-        color = chatPanelSurface(),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = Spacing.sm, end = Spacing.xs, top = Spacing.xs, bottom = Spacing.xs),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(accent.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = FeatherIcons.Target,
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(15.dp)
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.chat_goal_label, statusLabel),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = accent,
-                    maxLines = 1
-                )
-                Text(
-                    text = goal.text,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (goal.status == GoalStatus.ACTIVE || goal.status == GoalStatus.PAUSED) {
-                IconButton(
-                    onClick = { onSetPaused(goal.status == GoalStatus.ACTIVE) },
-                    modifier = Modifier.size(30.dp)
-                ) {
-                    Icon(
-                        imageVector = if (goal.status == GoalStatus.ACTIVE) FeatherIcons.Pause else FeatherIcons.Play,
-                        contentDescription = stringResource(
-                            if (goal.status == GoalStatus.ACTIVE) R.string.chat_goal_pause else R.string.chat_goal_resume
-                        ),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
-            IconButton(onClick = onClear, modifier = Modifier.size(30.dp)) {
-                Icon(
-                    imageVector = FeatherIcons.X,
-                    contentDescription = stringResource(R.string.chat_goal_clear),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-        }
-    }
-}
-
-/** 剪贴板里是否有图片（按 mimetype 判定，兼容 content:// 与纯 URI 投递）。 */
-private fun ClipboardManager.primaryHasImage(context: Context): Boolean {
-    val clip = primaryClip ?: return false
-    val desc = clip.description
-    for (i in 0 until clip.itemCount) {
-        // 先看声明的 mimetype；小米 / 澎湃复制图片时经常写成 text/plain 或不声明。
-        val declared = desc?.getMimeType(i)
-        if (declared != null && declared.startsWith("image/")) return true
-        // 再用 ContentResolver 查 uri 的真实类型兜底（相册、截图、浏览器都走这条路）。
-        val uri = clip.getItemAt(i).uri ?: continue
-        val resolved = runCatching { context.contentResolver.getType(uri) }.getOrNull()
-        if (resolved != null && resolved.startsWith("image/")) return true
-    }
-    return false
 }
