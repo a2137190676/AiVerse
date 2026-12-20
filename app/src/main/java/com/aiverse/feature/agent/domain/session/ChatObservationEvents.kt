@@ -39,7 +39,7 @@ interface ChatObservationEvents {
         status: String
     )
 
-    suspend fun messagesChanged(sessionId: String)
+    suspend fun messagesChanged(sessionId: String, workspacePath: String? = null)
 }
 
 /** 测试/无观察者场景的空实现；生产由插件运行时实现并通过 Hilt 提供。 */
@@ -50,5 +50,5 @@ object NoOpChatObservationEvents : ChatObservationEvents {
     override suspend fun modelChanged(sessionId: String?, previousProviderId: String?, previousModel: String?, providerId: String?, model: String?, workspacePath: String?) = Unit
     override suspend fun modeChanged(sessionId: String?, previousMode: String?, mode: String, source: String, workspacePath: String?) = Unit
     override suspend fun approvalChanged(sessionId: String?, requestId: String, kind: String, status: String) = Unit
-    override suspend fun messagesChanged(sessionId: String) = Unit
+    override suspend fun messagesChanged(sessionId: String, workspacePath: String?) = Unit
 }

@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.aiverse.feature.settings.data.auth.SubscriptionAuthManager
 import com.aiverse.feature.agent.domain.provider.applySubscriptionConfig
+import com.aiverse.feature.agent.domain.session.ChatObservationEvents
 
 internal data class PluginRemoteRunState(
     val running: Boolean = false,
@@ -74,7 +75,9 @@ class PluginRemoteRunManager @Inject constructor(
     private val keyRotator: ProviderKeyRotator,
     private val modelMetadataService: ModelMetadataService,
     private val generalSettingsRepository: GeneralSettingsRepository,
-    private val subscriptionAuthManager: SubscriptionAuthManager
+    private val subscriptionAuthManager: SubscriptionAuthManager,
+    private val workflowMessageStore: PluginSessionWorkflowMessageStore,
+    private val observationEvents: ChatObservationEvents = com.aiverse.feature.agent.domain.session.NoOpChatObservationEvents
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val jobs = mutableMapOf<String, Job>()
@@ -163,6 +166,7 @@ class PluginRemoteRunManager @Inject constructor(
             if (jobs[session.id]?.isActive == true) return
             update(session.id) { it.copy(running = true, error = null, retry = null, tools = emptyMap(), assistant = null) }
             jobs[session.id] = scope.launch {
+                val workflowWorkspacePath = context.projectRoot.takeIf { it.isNotBlank() }
                 try {
                     val requestContext = if (context.workflowState == workflowState) context else context.copy(workflowState = workflowState)
                     workflow.executeEvents(prompt, requestContext, tools).collect { event ->
@@ -175,7 +179,7 @@ class PluginRemoteRunManager @Inject constructor(
                                 val current = state.assistant ?: StreamingAssistantMessage(session.id, event.messageId)
                                 state.copy(assistant = current.copy(messageId = event.messageId, reasoning = event.accumulated))
                             }
-                            is AgentEvent.AssistantText -> update(session.id) { state ->
+                            is AgentEvent.AssistantText -> {
                                 val message = AgentUIMessage(
                                     id = event.messageId,
                                     role = MessageRole.ASSISTANT,
@@ -185,11 +189,16 @@ class PluginRemoteRunManager @Inject constructor(
                                     outputTokens = event.outputTokens,
                                     cachedInputTokens = event.cachedInputTokens
                                 )
-                                state.copy(
-                                    assistant = null,
-                                    settled = if (message.id in state.renderedIds) state.settled
-                                    else state.settled.filterNot { it.id == message.id } + message
-                                )
+                                runCatching {
+                                    workflowMessageStore.upsert(session.sourceKey, session.sessionId, message)
+                                }
+                                update(session.id) { state ->
+                                    state.copy(
+                                        assistant = null,
+                                        settled = if (message.id in state.renderedIds) state.settled
+                                        else state.settled.filterNot { it.id == message.id } + message
+                                    )
+                                }
                             }
                             is AgentEvent.ToolCallStarted -> updateTool(
                                 session.id,
@@ -203,15 +212,18 @@ class PluginRemoteRunManager @Inject constructor(
                             )
                             is AgentEvent.ToolCallFinished -> {
                                 updateTool(session.id, event.id, null)
+                                val message = AgentUIMessage(
+                                    id = "workflow-tool-${event.id}",
+                                    role = MessageRole.TOOL,
+                                    content = event.result,
+                                    toolName = event.toolName,
+                                    toolArgs = event.argsPreview,
+                                    isError = event.isError
+                                )
+                                runCatching {
+                                    workflowMessageStore.upsert(session.sourceKey, session.sessionId, message)
+                                }
                                 update(session.id) { state ->
-                                    val message = AgentUIMessage(
-                                        id = "workflow-tool-${event.id}",
-                                        role = MessageRole.TOOL,
-                                        content = event.result,
-                                        toolName = event.toolName,
-                                        toolArgs = event.argsPreview,
-                                        isError = event.isError
-                                    )
                                     state.copy(settled = state.settled.filterNot { it.id == message.id } + message)
                                 }
                             }
@@ -221,6 +233,9 @@ class PluginRemoteRunManager @Inject constructor(
                         }
                     }
                     settle(session.id, null)
+                    runCatching {
+                        observationEvents.messagesChanged(session.id, workspacePath = workflowWorkspacePath)
+                    }
                     onFinished()
                 } catch (e: CancellationException) {
                     throw e
@@ -230,6 +245,15 @@ class PluginRemoteRunManager @Inject constructor(
                     update(session.id) { it.copy(running = false, retry = null, tools = emptyMap(), assistant = null) }
                 }
             }
+        }
+    }
+
+    /** 打开外部会话时从宿主覆盖存储重新载入工作流回合消息，与页面回放合并去重。 */
+    suspend fun reloadPersistedMessages(session: PluginSessionSummary) {
+        val persisted = workflowMessageStore.load(session.sourceKey, session.sessionId)
+        if (persisted.isEmpty()) return
+        update(session.id) { state ->
+            state.copy(settled = mergePersistedWorkflowMessages(state.settled, persisted))
         }
     }
 

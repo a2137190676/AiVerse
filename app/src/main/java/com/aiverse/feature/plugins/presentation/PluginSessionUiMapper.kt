@@ -145,7 +145,8 @@ object PluginSessionUiMapper {
             title = session.title,
             createdAt = updatedAt,
             updatedAt = updatedAt,
-            workspacePath = ""
+            workspacePath = "",
+            mode = session.mode?.let { runCatching { com.aiverse.feature.agent.domain.model.AgentMode.valueOf(it) }.getOrNull() }
         )
     }
 }

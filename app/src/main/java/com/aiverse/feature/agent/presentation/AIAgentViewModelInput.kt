@@ -488,16 +488,19 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
         _optimizedOriginals.value = _optimizedOriginals.value - id
     }
 
-    /** 追加一个已落盘的待发送附件到当前会话。 */
-    internal fun AIAgentViewModel.addPendingAttachment(attachment: PendingUploadAttachment) {
-        val id = _currentSessionId.value ?: return
+    /** 追加一个已落盘的待发送附件到当前会话；当前工作流不支持附件时拒绝并保留现有草稿。 */
+    internal fun AIAgentViewModel.addPendingAttachment(attachment: PendingUploadAttachment): Boolean {
+        val id = _currentSessionId.value ?: return false
+        if (currentSessionRejectsAttachments()) return false
         _pendingAttachments.value = _pendingAttachments.value +
             (id to (_pendingAttachments.value[id].orEmpty() + attachment))
+        return true
     }
 
-    /** 幂等追加待发送附件；已存在同内容附件时返回 false，不重复占用名额（issue #448）。 */
+    /** 幂等追加待发送附件；已存在同内容附件或不支持附件的工作流时返回 false，不重复占用名额（issue #448）。 */
     internal fun AIAgentViewModel.addPendingAttachmentIfAbsent(attachment: PendingUploadAttachment): Boolean {
         val id = _currentSessionId.value ?: return false
+        if (currentSessionRejectsAttachments()) return false
         val existing = _pendingAttachments.value[id].orEmpty()
         val key = attachment.dedupKey()
         if (existing.any { it.dedupKey() == key }) return false

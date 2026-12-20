@@ -2,6 +2,7 @@ package com.aiverse.feature.web.routes
 
 import com.aiverse.feature.agent.data.local.dao.RoleDao
 import com.aiverse.feature.agent.domain.model.ReasoningEffort
+import com.aiverse.feature.agent.domain.session.ChatObservationEvents
 import com.aiverse.feature.agent.domain.session.SessionUseCase
 import com.aiverse.feature.settings.data.repository.GeneralSettingsRepository
 import com.aiverse.feature.web.ApiResponse
@@ -29,7 +30,8 @@ fun Route.sessionManageRoutes(
     sessionUseCase: SessionUseCase,
     workspaceRepository: WorkspaceRepository,
     roleDao: RoleDao,
-    generalSettingsRepository: GeneralSettingsRepository
+    generalSettingsRepository: GeneralSettingsRepository,
+    chatObservationEvents: ChatObservationEvents = com.aiverse.feature.agent.domain.session.NoOpChatObservationEvents
 ) {
     route("/api/sessions") {
         // 新建会话：workspaceName 绑定指定项目；也兼容旧的 workspacePath。
@@ -77,6 +79,7 @@ fun Route.sessionManageRoutes(
                 mode = generalSettingsRepository.newSessionMode()
             )
             sessionUseCase.upsertSession(entity)
+            chatObservationEvents.sessionCreated(entity.id, source = "user", workspacePath = workspace)
             call.respond(SessionDto.from(entity))
         }
 
