@@ -69,10 +69,14 @@ class PluginPortService @Inject constructor(
                 entries.values.firstOrNull { it.remoteHost == host && it.remotePort == port }
             }
             if (existing != null) return@withLock existing.toJson()
-            var managerKey = legacy && requestedPort != null ? requestedPort : (localPort ?: port)
+            var managerKey = if (legacy) {
+                requestedPort ?: port
+            } else {
+                localPort ?: port
+            }
             while (entries.values.any { it.managerKey == managerKey }) {
                 managerKey += 1
-                if (managerKey > 65535 && localPort != null && managerKey > 1_000_000) {
+                if (managerKey > 1_000_000) {
                     throw PluginHostException("PORT_LIMIT", "no free mapping key")
                 }
             }
