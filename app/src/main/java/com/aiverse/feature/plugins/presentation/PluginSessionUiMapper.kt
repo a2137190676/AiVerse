@@ -146,7 +146,7 @@ object PluginSessionUiMapper {
             createdAt = updatedAt,
             updatedAt = updatedAt,
             workspacePath = "",
-            mode = session.mode?.let { runCatching { com.aiverse.feature.agent.domain.model.AgentMode.valueOf(it) }.getOrNull() }
+            mode = session.mode?.let { runCatching { com.aiverse.feature.agent.domain.model.AgentMode.valueOf(it) }.getOrNull() } ?: com.aiverse.feature.agent.domain.model.AgentMode.BUILD
         )
     }
 }
