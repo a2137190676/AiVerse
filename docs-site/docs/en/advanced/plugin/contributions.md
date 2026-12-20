@@ -242,7 +242,7 @@ Effect: a group for this source appears in the sidebar; legacy `sessionSources` 
 | Field | Required | Notes |
 | --- | --- | --- |
 | `id` | yes | Local ID, unique within the plugin |
-| `page` | yes | In-package `.html` / `.htm`, ≤ 512 KiB |
+| `page` | yes | In-package `.html` / `.htm`, ≤ 2 MiB |
 | `width` | no | Default 240, range 48–720 (dp) |
 | `height` | no | Default 320, range 48–1200 (dp) |
 | `draggable` | no | Default `true` |
@@ -323,4 +323,4 @@ await aicode.style.setTokens({ ...tokens, cardRadius: 24, topBarOpacity: 90 });
 
 ### configPage
 
-A single in-package `.html` / `.htm` path (≤ 512 KiB), at the top level or as `contributes.configPage`. It appears only under "Settings → Plugins → plugin detail → Config" and never in the main settings menu; it loads only when the plugin is enabled and the Config tab is first opened. A config page is a regular plugin page with the full page bridge. Disabling, uninstalling or replacing the plugin invalidates the old page bridge and cancels its in-flight work; after re-enabling, the page must be reopened.
+A single in-package `.html` / `.htm` path (≤ 2 MiB), at the top level or as `contributes.configPage`. It appears only under "Settings → Plugins → plugin detail → Config" and never in the main settings menu; it loads only when the plugin is enabled and the Config tab is first opened. A config page is a regular plugin page with the full page bridge. Disabling, uninstalling or replacing the plugin invalidates the old page bridge and cancels its in-flight work; after re-enabling, the page must be reopened.

@@ -349,7 +349,7 @@ Transform Hook 不批准工具或绕过模式限制，改写参数后仍由宿�
 | `agent.tool.before` | `callId`, `toolName`, `arguments` | `{ decision: "allow" \| "deny", reason?, arguments?, delegate?: { handler } }` | 单个 10 秒，总计 20 秒 |
 | `agent.tool.after` | `callId`, `toolName`, `status: "success"`, `data` | `{ data }` | 单个 10 秒，总计 20 秒 |
 | `agent.http.before` | `url`, `method`, `headers`, `body` | `{ url?, headers?, body? }` | 单个 3 秒，总计 5 秒 |
-| `chat.message.display` | `sessionId`, `messageId`, `text` | `{ replacements: [{ token, text }] }`（最大 32 KiB，仅替换本插件占位符；也兼容 `{ text }` 整段展示文本），仅改变 UI 展示，不改消息原文 | 单个 2 秒，合计 3 秒 |
+| `chat.message.display` | `sessionId`, `messageId`, `text` | `{ replacements: [{ token, text }] }`（最大 32 KiB，仅替换本插件命名空间内的 `{{AICODE_REDACT:<pluginId>:…}}` 占位符），仅改变 UI 展示，不改消息原文 | 单个 2 秒，合计 3 秒 |
 
 - `agent.tool.before` 返回 `deny` 阻止执行；返回 `arguments` 改写参数（改写后重新走完整权限判断）；`delegate` 选择由插件代为执行（见下节）。`reason` ≤ 500 字符。
 - `agent.http.before` 每次实际发送都触发（重试、换 Key 可能重复），插件应保持幂等。敏感请求头在载荷里只以占位符 <code v-pre>{{Token}}</code> 出现；插件原样回传占位符且 URL 仍指向原 origin 时，宿主才恢复真实值。返回的 `url` ≤ 4096、`headers` ≤ 64 项且单值 ≤ 8192、`body` ≤ 4 MiB。

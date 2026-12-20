@@ -104,13 +104,13 @@ main {
 
 ### 与进程同名的页面能力
 
-页面命名空间与进程方法一一对应，入参、返回值与限制相同，只是前缀换成 `aicode.`：
+页面桥覆盖下列与进程共享的能力，入参、返回值与限制与同名 `host.*` 方法相同，只是前缀换成 `aicode.`。并非所有方法都存在页面封装：**页面没有端口映射（`host.ports.*` 仅进程侧）**，日志只有 `aicode.log.write`；`webview.login` 等没有专属封装的分支通过通用 `aicode.call` 调用。完整映射如下：
 
 | 命名空间 | 方法 |
 | --- | --- |
 | `aicode.app` | `info()`、`isForeground()` |
 | `aicode.fs` | `read`、`write`、`append`、`list`、`stat`、`mkdir`、`delete`、`rename`、`copy`、`readBinary`、`writeBinary` |
-| `aicode.bash(command, options)` | 同 `host.bash` |
+| `aicode.bash` | `bash(command, options)`，同 `host.bash` |
 | `aicode.terminal` | `run`、`poll`、`write`、`stop`、`close`、`list` |
 | `aicode.shizuku` | `exec(command, options)` |
 | `aicode.ssh` | `list()`、`exec(options)` |

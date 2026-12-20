@@ -92,7 +92,7 @@ TypeScript SDK 负责消息收发；使用其他语言或自行接入协议时�
 
 | 方法 | 参数 | 返回 / 限制 |
 | --- | --- | --- |
-| `host.fs.read` | `{path}` | `{content, size}`；单次最多 512 KiB |
+| `host.fs.read` | `{path, offset?, limit?}` | `{content, size, returned, nextOffset}`；不传 `limit` 时最多 512 KiB，超过报 `TOO_LARGE`；传了 `limit` 可按字节窗口分段读取大文件 |
 | `host.fs.write` | `{path, content}` | 原子写；内容最多 1 MiB |
 | `host.fs.list` | `{path}` | `{entries: [{name, isDir, size}]}`；最多 500 条 |
 | `host.fs.stat` | `{path}` | `{exists, isDir, size}` |
@@ -128,17 +128,17 @@ TypeScript SDK 负责消息收发；使用其他语言或自行接入协议时�
 | `host.chat.createSession` | `{title?, mode?}` | `{session}`；`mode` 仅 `build` / `plan` |
 | `host.chat.listMessages` | `{sessionId, limit?, before?, after?}` | `{sessionId, messages, hasMore}`；`before` / `after` 互斥 |
 | `host.chat.sendMessage` | `{sessionId, text}` | `{sessionId, accepted}`；启动普通 AI 轮次，需要聊天页存活 |
-| `host.chat.setDraft` | `{text, sessionId?, append?}` | `{sessionId?, accepted}`；写入输入框，`append` 为 true 时追加，需要聊天页存活 |
+| `host.chat.setDraft` | `{text, sessionId?, append?, at?}` | `{sessionId?, accepted}`；写入输入框，`append` 为 true 时追加，`at: "cursor"` 在当前光标/选区处插入，需要聊天页存活 |
 | `host.chat.stop` | `{sessionId}` | `{sessionId, accepted}`；停止该会话的 AI 轮次 |
 | `host.chat.openSession` | `{sessionId}` | `{sessionId, accepted}`；切换聊天页当前会话 |
 | `host.chat.getSession` | `{sessionId}` | `{session}` |
-| `host.chat.renameSession` | `{sessionId, title}` | 重命名；标题最多 100 字 |
-| `host.chat.pinSession` | `{sessionId, pinned}` | 置顶/取消置顶 |
+| `host.chat.renameSession` | `{sessionId, title}` | `{ok, session}`；重命名，标题最多 100 字 |
+| `host.chat.pinSession` | `{sessionId, pinned}` | `{ok, session}`；置顶/取消置顶 |
 | `host.chat.deleteSession` | `{sessionId}` | 删除会话；需要聊天页存活 |
 | `host.chat.getRunState` | `{sessionId}` | `{sessionId, run}` |
 | `host.chat.waitForRun` | `{sessionId, timeoutMs?}` | `{timedOut, run}`；默认 120 秒，范围 1–600 秒 |
 | `host.chat.listApprovals` | `{sessionId}` | `{tool, question, plan}` |
-| `host.chat.resolveToolApproval` | `{sessionId, requestId, choice}` | `once` / `always` / `reject` |
+| `host.chat.resolveToolApproval` | `{sessionId, requestId, choice}` | `{ok}`；`choice` 接受 `once` / `allow` / `always` / `reject` / `deny` |
 | `host.chat.resolveQuestion` | `{sessionId, requestId, answers}` | 回答 `AskUserQuestion` |
 | `host.chat.resolvePlanApproval` | `{sessionId, requestId, choice}` | `approve` / `refine` |
 
@@ -185,13 +185,11 @@ TypeScript SDK 负责消息收发；使用其他语言或自行接入协议时�
 
 | 方法 | 参数 | 返回 / 限制 |
 | --- | --- | --- |
-| `host.ports.forward` | `{port, host?, localPort?}` | `{id, localPort, remoteHost, remotePort, url, direct}`；`host` 默认 `127.0.0.1`，`localPort` 被占用时向后顺延，以返回值为准 |
-| `host.ports.close` | `{id}` | `{closed}`；只能关闭本插件建立的映射 |
-| `host.ports.list` | 无 | 本插件的映射数组 |
+| `host.ports.forward` | `{requestedPort, targetHost?, targetPort?}` | `{localPort}`；`requestedPort` 必填，`targetHost` 默认 `127.0.0.1`，`targetPort` 默认同 `requestedPort`，返回本机实际监听的 `localPort` |
+| `host.ports.close` | `{port}`（或 `requestedPort`） | `{closed}`；只能关闭本插件建立的映射 |
+| `host.ports.list` | 无 | `[{requestedPort, localPort}]`，按 `requestedPort` 升序 |
 
-`host.ports.forward` 把远程服务器视角的 `host:port` 映射到手机 `127.0.0.1:localPort`，复用宿主已建立的 SSH 连接，插件不接触服务器凭据。仅绑定 `127.0.0.1`，不向局域网暴露；同一插件重复映射同一目标会复用原映射；每插件最多 8 条、全局 32 条。
-
-本地容器模式下容器与 App 处于同一网络命名空间，无需隧道：返回 `direct: true`，`url` 可直接访问。SSH 模式下建隧道前会先探测目标，目标未监听或服务器 `AllowTcpForwarding no` 时立即返回 `TARGET_UNREACHABLE`；连接断开或切换执行环境时宿主统一回收映射，不会跨连接残留。
+`host.ports.forward` 把远程服务器视角的 `targetHost:targetPort` 映射到手机 `127.0.0.1:localPort`，插件连接返回的 `localPort` 即可转发到远端目标。仅绑定 `127.0.0.1`，不向局域网暴露；同一插件重复 forward 同一 `requestedPort` 会复用已有映射并返回相同 `localPort`（不会重新探测目标）；调用 `close` 或插件进程退出时回收全部映射。
 
 ### 外部会话源
 

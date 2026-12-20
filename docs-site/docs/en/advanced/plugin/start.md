@@ -11,7 +11,7 @@ A plugin is a directory with `plugin.json` at its root:
 ```text
 demo-kit/
 ├── plugin.json          # the only entry declaration
-├── dist/main.js         # runtime entry (needed for tools / hooks / sessionSources / action entries)
+├── dist/main.js         # runtime entry (needed for tools / hooks / sessionSources / sessions / action entries)
 ├── schemas/echo.input.json
 ├── pages/panel.html     # page entry
 ├── skills/hello/SKILL.md
@@ -49,8 +49,8 @@ Symbolic links and permission bits in the ZIP are ignored; every entry is writte
 | --- | --- |
 | `plugin.json` | 256 KiB |
 | Runtime entry | 2 MiB |
-| Workspace tool page HTML | 2 MiB |
-| Other page HTML (slot / overlay / config page) | 512 KiB |
+| Page HTML (workspace tool / slot / overlay / config page) | 2 MiB |
+| Editor completion vocabulary JSON | 256 KiB |
 | Skill / agent Markdown | 512 KiB |
 | Tool JSON Schema | 256 KiB |
 | MCP config | 256 KiB |
@@ -102,91 +102,95 @@ Store index URLs can be added in plugin settings (multiple allowed); the default
 
 | Entry field | Constraint |
 | --- | --- |
-| `id` | valid plugin ID |
-| `name` / `description` | localized text, ≤ 120 / 2000 |
-| `author` | regex `^[\p{L}][\p{L}\p{N}_-]{0,31}$`, Chinese allowed; **must equal the first segment of `id`** |
+| `id` | valid plugin ID; unique across the index |
+| `name` / `description` | localized text, ≤ 120 / 2000; a string or a language map (≤ 16 locales) |
+| `author` | regex `^[\p{L}][\p{L}\p{N}_-]{0,31}$`, Chinese allowed; the manifest `publisher` must equal it at install time |
 | `repository` | `https` with host `github.com` |
 | `version` | valid semver, no `v` prefix |
 | `min_app_version` | valid semver; when higher than the current app version the store marks the entry "Incompatible" and refuses to install |
+| `min_plugin_api_version` | optional valid semver; shown as "Minimum plugin API version" on the store detail page |
 | `logo` / `homepage` | must be `https` |
 | `icon` | optional, built-in icon name |
 | `license` | optional |
-| `tags` | ≤ 4, no duplicates, from `provider` / `tool` / `skill` / `agent` / `mcp` / `ui` / `integration` / `other` |
-| `package_url` | optional, direct package URL |
+| `tags` | ≤ 4, no duplicates; the current app recognizes `provider` / `tool` / `skill` / `agent` / `mcp` / `ui` / `integration` / `other`; unknown tags (including `editor` in the index repository schema) normalize to `other` instead of rejecting the index |
+| `package_url` | optional, direct package URL; skips repository Release lookup when present |
+
+> The index repository `yhdmgf/aiverserules` also enforces `schema/index.schema.json`: field lengths, ASCII lowercase `id` / `author`, repository URL format, and a tag enum (which includes `editor`, and requires at least 1 tag when present). Publishing follows that schema and `scripts/validate_index.py`. The app parser is more permissive for Unicode `author`, `min_app_version`, `icon`, and unknown tags.
 
 The "official" mark is decided by whether `author` is on the official allowlist, not by a tag.
 
 ### Download and install
 
-If the entry has `package_url` it is downloaded directly; otherwise the host tries two layers in order: first it looks for `{id}_{version}.zip` among the repository's release assets via the GitHub Releases API (this covers the AiCode plugin ecosystem's publishing style, whatever the tag format), and only if that misses does it fall back to the **`packages/` directory on the `main` branch** via the Contents API (when the entry has no `version`, the highest `{id}_*.zip`). Package downloads are accelerated through the mirror prefix configured in the plugin store: the CDN node by default, falling back to a backup mirror then direct access; leave the mirror blank to connect directly. Archives are ≤ 64 MiB. Before installing, the manifest `publisher` must equal the entry `author`, and the manifest `repository` must match the entry; otherwise the install is refused.
+If the entry has `package_url` it is downloaded directly; otherwise the host tries two layers in order: first it looks for `{id}_{version}.zip` among the repository's release assets via the GitHub Releases API (this covers the AiCode plugin ecosystem's publishing style, whatever the tag format), and only if that misses does it fall back to the **`packages/` directory on the plugin repository's `main` branch** via the Contents API (when the entry has no `version`, the highest `{id}_*.zip`). Package downloads are accelerated through the mirror prefix configured in the plugin store: the CDN node by default, falling back to a backup mirror then direct access; leave the mirror blank to connect directly. Archives are ≤ 64 MiB. Before installing, the manifest `publisher` must equal the entry `author`, and the manifest `repository` must match the entry; otherwise the install is refused.
 
 ### Uploading to the store
 
-The upload button on the in-app store page: pick a `.zip` → on first upload, fill in the "author name" (required, then reused) → anonymous `multipart/form-data` POST (`file` + `uploader`) to `https://api.aivapp.cn/upload` for review. The rest happens on the store server: manual review → written to the repository `packages/{id}_{version}.zip` and `index.json` on the `main` branch. The first segment of `id` in the file name must be the author name and must not start with `aiverse`.
+The upload button on the in-app store page: pick a `.zip` → on first upload, fill in the "author name" (required, then reused) → anonymous `multipart/form-data` POST (`file` + `uploader`) to `https://api.aivapp.cn/upload` for review. The rest happens on the store server: after manual approval the `index.json` entry is updated. Plugin source and packages are **not stored in the index repository**: official plugins are published in Releases of [yhdmgf/aiverse-plugins](https://github.com/yhdmgf/aiverse-plugins), and third-party plugins in Releases of the author's own repository. The first segment of `id` in the file name must be the author name and must not start with `aiverse`.
 
 ### Submit via Pull Request to the store repository
 
-Besides uploading in the app, you can open a Pull Request directly against the store repository [yhdmgf/aiverseRules](https://github.com/yhdmgf/aiverserules), submitting the source, package, and index entry together. This suits plugins whose source you want public and reviewable, and that you plan to maintain over time.
+Besides uploading in the app, you can open a Pull Request directly against the store index repository [yhdmgf/aiverseRules](https://github.com/yhdmgf/aiverserules). That repository **only maintains `index.json`**; it does not store plugin source, packages, or icons. Source and packages live in each plugin's own repository and are published there as Release assets named `{id}_{version}.zip`.
 
 **Repository layout**
 
 ```text
 aiverseRules/
-├── index.json          # plugin index (plugins array: id / version / package_url, etc.)
-├── packages/           # plugin packages, named {id}_{version}.zip
-├── sources/            # source unpacked after approval; dir name equals the plugin id
-└── icons/              # plugin icons, named {id}.png
+├── index.json                    # plugin index (schema_version + plugins array)
+├── schema/index.schema.json      # JSON Schema for the index
+├── scripts/
+│   ├── validate_index.py         # local and CI index validator
+│   ├── sync_upstream.py          # sync versions from the upstream index (never downgrade)
+│   ├── update_stats.py           # collect hot-list snapshots into the data branch
+│   └── test_*.py                 # tests
+└── .github/workflows/
+    ├── validate-index.yml        # validate on push / PR
+    ├── sync-upstream.yml         # scheduled upstream sync
+    └── update-stats.yml          # scheduled hot-list refresh
 ```
+
+`main` only contains the index and tooling; hot-list data lives in the separate `data` branch (`stats.json` for the client, `stats-state.json` for the collector) and does not change with `main`.
 
 **Submission flow**
 
-1. Fork the repository and clone it locally:
+1. Prepare code in your plugin's own repository, package it as `{id}_{version}.zip` per `runtime.entry` (zip root contains `plugin.json` directly; do not nest an extra directory), tag a GitHub Release, and upload the archive as a Release asset.
+2. Fork the index repository and clone it locally:
 
    ```bash
    git clone https://github.com/<your-username>/aiverseRules.git
    cd aiverseRules
    ```
 
-2. Under `sources/`, create a directory named after the plugin id and add the manifest and source:
-
-   ```text
-   sources/<author>.<plugin>/
-   ├── plugin.json       # manifest (required)
-   ├── dist/main.js      # entry script (per runtime.entry)
-   ├── assets/           # static assets (optional)
-   └── README.md         # plugin description (recommended)
-   ```
-
-3. Package per `runtime.entry` in `plugin.json`: zip the plugin directory as `{id}_{version}.zip` (the zip root contains `plugin.json` directly; do not nest an extra directory) and place it in `packages/`.
-4. Add an entry to the `plugins` array in `index.json` (field constraints: [Index sources](#index-sources)); `package_url` points to the package under `packages/`.
-5. Branch, commit and push, then open a PR against `main` on GitHub describing the plugin's purpose and required permissions:
+3. Add or update one entry in `plugins` in `index.json` (field constraints: [Index sources](#index-sources)). New entries must be appended to the end of the array; one listing PR may add, update, or remove at most one plugin.
+4. Branch, commit and push, then open a PR against `main`:
 
    ```bash
    git checkout -b feat/add-<plugin-id>
-   git add sources/ packages/ index.json
+   git add index.json
    git commit -m "feat(plugin): add <plugin-id> v1.0.0"
    git push origin feat/add-<plugin-id>
    ```
 
 **CI checks**
 
-When the PR touches `sources/**`, `packages/**`, or `index.json`, the repository workflow runs three validators in sequence; wait until they are green before asking for review:
+On pushes to `main` and pull requests, `.github/workflows/validate-index.yml` runs `scripts/validate_index.py`:
 
-| Validator | What it checks |
+| Check | What it verifies |
 | --- | --- |
-| `validate_index.py` | `schema_version` is 1; `id` matches `author.plugin`; `author` equals the first segment of `id`; version is valid semver; `tags` are allowed; `name` / `description` are non-empty (string or language map) |
-| `validate_packages.py` | zip opens; no path traversal, absolute paths, or backslashes; `plugin.json` at root; manifest `id` valid, `publisher` matches the first segment of `id`, `manifestVersion` is 1, `version` valid, `runtime.entry` exists in the package; single file ≤ 2 MB, total ≤ 16 MB, ≤ 2000 files; no forbidden executables |
-| `validate_sources.py` | source dir name equals the plugin `id`; contains a valid `plugin.json`; `publisher` matches the first segment of `id`; `manifestVersion` is 1; `version` is valid semver |
+| Index format | `index.json` ≤ 2 MiB; matches `schema/index.schema.json`; `schema_version` is 1; `plugins` is an array; `id` is unique |
+| Entry constraints | `id` / `author` / `repository` formats; non-empty `name` / `description` with valid language tags; `tags` ≤ 4 without duplicates; semver versions |
+| Repository and Release | `repository` points to a GitHub repo; the Release asset `{id}_{version}.zip` for `version` exists |
+| Manifest comparison | The package's `plugin.json` `id` / `version` / `publisher` / `repository` must match the index entry; direct-link entries (`package_url`) compare `repository` too |
 
-**Review criteria**
+Locally, run `python3 -m pip install jsonschema`, set `GITHUB_TOKEN`, then execute `python3 scripts/validate_index.py`.
 
-- The package must contain `plugin.json` with `manifestVersion` 1, and `publisher` matching the first segment of `id`.
-- No `.php` / `.exe` / `.sh` / `.so` / `.dex` / `.apk` / `.jar` / `.wasm` / `.class` / `.py` or other executable/script files.
-- No path traversal (`..`, absolute paths, backslashes).
-- Single file ≤ 2 MB; extracted package ≤ 16 MB.
+**Publishing requirements**
+
+- The first segment of the index `id` is `author`; the package's `plugin.json` `publisher` must equal `author`, and its `repository` must equal the index `repository` (the client compares both during install and refuses mismatches).
+- Release assets are named `{id}_{version}.zip`; one repository may host assets for multiple plugins.
 - Declare only the capabilities the plugin actually needs; do not request unrelated permissions.
+- See `README.md` and `schema/index.schema.json` in the index repository for the full publishing contract.
 
-> If you prefer not to open a PR, you can package and upload from the plugin management page in the app to enter the review queue; after manual approval it is published to this repository and the source is unpacked under `sources/`.
+> If you prefer not to open a PR, you can package and upload from the plugin management page in the app; after manual approval the index is updated and the package is published to the corresponding source repository's Release.
 
 ### Updates
 
@@ -198,7 +202,7 @@ On app start the host silently checks all installed plugins (per source; a faili
 | --- | --- |
 | No `plugin.json` at the archive root | the zip has an extra nested directory |
 | `UNSUPPORTED_FIELD` / `UNSUPPORTED_CONTRIBUTION` | a key in the manifest does not exist; the host never ignores unknown fields |
-| `FIELD_MISSING: runtime` | tools / hooks / sessionSources present, or a uiEntry has a handler, but no `runtime` |
+| `FIELD_MISSING: runtime` | tools / hooks / sessionSources / sessions / executionBackends / workflows present, or a uiEntry has a handler, but no `runtime` |
 | `FIELD_INVALID: contributes` | `contributes` written but every contribution item is empty |
 | `FIELD_INVALID: *.mode` | hook `mode` does not match the event's mode |
 | `FIELD_MISSING: contributes.backup` | `backup.*` events or the `backup.data` slot declared without `backup` |

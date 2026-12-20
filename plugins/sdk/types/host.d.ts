@@ -152,6 +152,9 @@ export type OverlayVisibilityPolicy = 'always' | 'foreground' | 'background';
 /** 工具审批选择。 */
 export type ApprovalChoice = 'once' | 'always' | 'reject';
 
+/** `host.chat.resolveToolApproval` 同时接受 `allow` / `deny` 别名。 */
+export type ChatToolApprovalChoice = ApprovalChoice | 'allow' | 'deny';
+
 /** 计划审批选择。 */
 export type PlanApprovalChoice = 'approve' | 'refine';
 
@@ -251,7 +254,12 @@ export type ToolResultStatus = 'success' | 'error' | 'partial';
 
 export interface FsReadResult {
   content: string;
+  /** 文件总字节数，不受 `offset` / `limit` 影响。 */
   size: number;
+  /** 本次 `content` 的字节数。 */
+  returned: number;
+  /** 下一个窗口的字节起点；读到文件尾时等于 `size`。 */
+  nextOffset: number;
 }
 
 export interface FsBinaryResult {
@@ -830,26 +838,32 @@ export interface NotifyOptions {
 // 端口转发
 // ---------------------------------------------------------------------------
 
-/** `host.ports.*` 的映射信息。 */
+/** `host.ports.list` 返回的一条端口映射。 */
 export interface PortForwardInfo {
-  id: string;
-  /** 手机侧 `127.0.0.1` 上的端口。 */
+  /** 插件请求的端口（也是 `host.ports.close` 的 `port`）。 */
+  requestedPort: number;
+  /** 宿主在本机实际监听的端口（可能不等于 `requestedPort`）。 */
   localPort: number;
-  remoteHost: string;
-  remotePort: number;
-  /** 可直接打开的地址，一般为 `http://127.0.0.1:<localPort>`。 */
-  url: string;
-  /** 非 SSH 隧道而是直连时为 true。 */
-  direct: boolean;
 }
 
 export interface PortForwardOptions {
-  /** 目标端口，1–65535。 */
-  port: number;
-  /** 期望的手机侧端口，省略或占用时由宿主顺延。 */
-  localPort?: number;
-  /** 从服务器视角解析的目标主机，默认 `127.0.0.1`。 */
-  host?: string;
+  /** 插件想用的端口（必填）；宿主会把它映射到远端 `targetHost:targetPort`。 */
+  requestedPort: number;
+  /** 远端目标主机，默认 `127.0.0.1`。 */
+  targetHost?: string;
+  /** 远端目标端口，默认同 `requestedPort`。 */
+  targetPort?: number;
+}
+
+export interface PortForwardResult {
+  /** 宿主在本机 `127.0.0.1` 上实际可连的端口。 */
+  localPort: number;
+}
+
+export interface PortCloseOptions {
+  /** 要关闭的映射端口；兼容 `requestedPort` 字段名。 */
+  port?: number;
+  requestedPort?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -1390,10 +1404,16 @@ export interface SessionSourceSession {
 }
 
 export type WorkspaceSetParams = { backendId: string } & (
-  | { items: WorkspaceItem[];
+  | { items: WorkspaceItem[]; workspaces?: WorkspaceItem[] }
+  | { workspaces: WorkspaceItem[]; items?: WorkspaceItem[] }
+);
+
 export interface HostMethodMap {
   // 文件
-  'host.fs.read': { params: { path: string }; result: FsReadResult };
+  'host.fs.read': {
+    params: { path: string; offset?: number; limit?: number };
+    result: FsReadResult;
+  };
   'host.fs.write': { params: { path: string; content: string }; result: OkResult };
   'host.fs.list': { params: { path: string }; result: FsListResult };
   'host.fs.delete': { params: { path: string }; result: OkResult };
@@ -1466,7 +1486,7 @@ export interface HostMethodMap {
     result: ChatAcceptedResult;
   };
   'host.chat.setDraft': {
-    params: { text: string; sessionId?: string; append?: boolean };
+    params: { text: string; sessionId?: string; append?: boolean; at?: 'cursor' };
     result: ChatDraftAcceptedResult;
   };
   'host.chat.stop': { params: { sessionId: string }; result: ChatAcceptedResult };
@@ -1474,11 +1494,11 @@ export interface HostMethodMap {
   'host.chat.getSession': { params: { sessionId: string }; result: ChatSessionResult };
   'host.chat.renameSession': {
     params: { sessionId: string; title: string };
-    result: OkResult;
+    result: { ok: boolean; session: ChatSession };
   };
   'host.chat.pinSession': {
     params: { sessionId: string; pinned: boolean };
-    result: OkResult;
+    result: { ok: boolean; session: ChatSession };
   };
   'host.chat.deleteSession': {
     params: { sessionId: string };
@@ -1494,7 +1514,7 @@ export interface HostMethodMap {
     result: ChatApprovalsResult;
   };
   'host.chat.resolveToolApproval': {
-    params: { sessionId: string; requestId: string; choice: ApprovalChoice };
+    params: { sessionId: string; requestId: string; choice: ChatToolApprovalChoice };
     result: OkResult;
   };
   'host.chat.resolveQuestion': {
@@ -1610,22 +1630,22 @@ export interface HostMethodMap {
 
   // 网络与端口
   'host.http.request': { params: HttpRequestOptions; result: HttpResponse };
-  'host.ports.forward': { params: PortForwardOptions; result: PortForwardInfo };
-  'host.ports.close': { params: { id: string }; result: { closed: boolean } };
+  'host.ports.forward': { params: PortForwardOptions; result: PortForwardResult };
+  'host.ports.close': { params: PortCloseOptions; result: { closed: boolean } };
   'host.ports.list': { params: NoParams; result: PortForwardInfo[] };
 
   // 工作区（执行后端）
   'host.workspaces.upsert': {
-    params: { backendId: string; workspaces: WorkspaceItem[] };
-    result: OkResult;
+    params: WorkspaceSetParams;
+    result: { ok: boolean; count: number };
   };
   'host.workspaces.remove': {
     params: { backendId: string; workspaceIds: string[] };
-    result: OkResult;
+    result: { ok: boolean; count: number };
   };
   'host.workspaces.set': {
-    params: { backendId: string; workspaces: WorkspaceItem[] };
-    result: OkResult;
+    params: WorkspaceSetParams;
+    result: { ok: boolean; count: number };
   };
 
   // 外部会话源
@@ -1724,11 +1744,17 @@ export interface HostMethodMap {
       cookieName?: string;
       /** 超时毫秒，默认 300000，范围 10000–600000（配置页风格）。 */
       timeoutMs?: number;
+      /** 点「保存」时一并读取的 localStorage 键，最多 10 个。 */
+      localStorageKeys?: string[];
+      /** 这个插件在登录页里的默认浏览器标识；使用者选过时以使用者的选择为准。 */
+      userAgent?: string;
     };
     result: {
       url: string;
       finalUrl: string;
       cookies: JsonObject;
+      /** 仅在传入 `localStorageKeys` 且读到值时出现。 */
+      localStorage?: JsonObject;
     };
   };
 

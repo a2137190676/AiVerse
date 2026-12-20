@@ -99,4 +99,4 @@ plugin.zip
 
 ## 示例插件
 
-仓库的 `plugins/samples/` 目录提供示例插件，可按需查看源码；插件商店实际分发的压缩包见 [yhdmgf/aiverseRules](https://github.com/yhdmgf/aiverserules)。上手步骤与排错见 [入门与交付](./start)。
+仓库的 `plugins/samples/` 目录提供示例插件，可按需查看源码；插件商店索引见 [yhdmgf/aiverseRules](https://github.com/yhdmgf/aiverserules)，实际压缩包由各插件源码仓库的 Release 分发。上手步骤与排错见 [入门与交付](./start)。

@@ -104,13 +104,13 @@ Use `var(--aiverse-space-md)` and `var(--aiverse-radius-lg)` instead of hard-cod
 
 ### Page capabilities shared with the process
 
-Page namespaces map one-to-one to process methods with the same params, returns and limits. Under the `window.aicode` / `window.aiverse` object:
+The page bridge exposes the process capabilities below with the same params, returns and limits as the matching `host.*` methods, using the `aicode.` prefix. Not every process method has a page wrapper: **pages do not get port mappings (`host.ports.*` is process-only)**, logging exposes only `aicode.log.write`, and branches without a dedicated wrapper such as `webview.login` go through the generic `aicode.call`. Full mapping:
 
 | Namespace | Methods |
 | --- | --- |
 | `aicode.app` | `info()`, `isForeground()` |
 | `aicode.fs` | `read`, `write`, `append`, `list`, `stat`, `mkdir`, `delete`, `rename`, `copy`, `readBinary`, `writeBinary` |
-| `bash(command, options)` | same as `host.bash` |
+| `aicode.bash` | `bash(command, options)`, same as `host.bash` |
 | `aicode.terminal` | `run`, `poll`, `write`, `stop`, `close`, `list` |
 | `aicode.shizuku` | `exec(command, options)` |
 | `aicode.ssh` | `list()`, `exec(options)` |
@@ -127,11 +127,11 @@ Page namespaces map one-to-one to process methods with the same params, returns 
 | `aicode.permissions` | `request(options)`, `cancel(requestId)` |
 | `aicode.askUser` | `pick(options)`: host-rendered single-select picker, returns `{ selected }` or `{ canceled: true }`; `options` is `{ sessionId, title?, options: [{ id, label, description? }], version? }` |
 | `aicode.overlay` | `create`, `update`, `close`, `postMessage`, plus overlay-page-only `self()`, `moveBy(dx, dy)`, `resize(width, height, options)`, `setDragRegion(rect)`, `setVisibilityPolicy(policy)`, `onMessage(handler)` |
-| `tip(options)` | in-chat tip banner |
+| `aicode.tip` | `tip(options)` — in-chat tip banner |
 | `aicode.call` | `call('webview.login', options)`; the SDK has no `aicode.webview` wrapper, so in-app login goes through the generic `call` |
 | `aicode.log` | `write(level, message, options)` |
 | `aicode.ui` | `openUrl(url)` |
-| `applyTheme(variables)` | writes host theme variables onto `document.documentElement` |
+| `aicode.applyTheme` | `applyTheme(variables)` — writes host theme variables onto `document.documentElement` |
 
 Pages do **not** get port mappings (`host.ports.*` is process-only).
 

@@ -98,4 +98,4 @@ The manifest also provides `contributes.executionBackends` (plugin execution bac
 
 ## Sample Plugins
 
-The repository's `plugins/samples/` directory provides sample plugins to read through. The packages actually distributed by the plugin store live in [yhdmgf/aiverseRules](https://github.com/yhdmgf/aiverserules). For setup steps and troubleshooting, see [Getting Started](./start).
+The repository's `plugins/samples/` directory provides sample plugins to read through. The store index lives in [yhdmgf/aiverseRules](https://github.com/yhdmgf/aiverserules), while packages are distributed from each plugin repository's Releases. For setup steps and troubleshooting, see [Getting Started](./start).

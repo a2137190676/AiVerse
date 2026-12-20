@@ -112,6 +112,9 @@ export type OverlayVisibilityPolicy = 'always' | 'foreground' | 'background';
 /** 工具审批选择。 */
 export type ApprovalChoice = 'once' | 'always' | 'reject';
 
+/** `chat.resolveToolApproval` 同时接受 `allow` / `deny` 别名。 */
+export type ChatToolApprovalChoice = ApprovalChoice | 'allow' | 'deny';
+
 /** 计划审批选择。 */
 export type PlanApprovalChoice = 'approve' | 'refine';
 
@@ -932,13 +935,13 @@ export interface AicodeBridge {
     sendMessage(sessionId: string, text: string): Promise<{ sessionId: string; accepted: boolean }>;
     setDraft(
       text: string,
-      options?: { sessionId?: string; append?: boolean }
+      options?: { sessionId?: string; append?: boolean; at?: 'cursor' }
     ): Promise<{ sessionId?: string; accepted: boolean }>;
     stop(sessionId: string): Promise<{ sessionId: string; accepted: boolean }>;
     openSession(sessionId: string): Promise<{ sessionId: string; accepted: boolean }>;
     getSession(sessionId: string): Promise<ChatSessionResult>;
-    renameSession(sessionId: string, title: string): Promise<{ ok: boolean }>;
-    pinSession(sessionId: string, pinned: boolean): Promise<{ ok: boolean }>;
+    renameSession(sessionId: string, title: string): Promise<{ ok: boolean; session: ChatSession }>;
+    pinSession(sessionId: string, pinned: boolean): Promise<{ ok: boolean; session: ChatSession }>;
     /** 提交删除请求；accepted 表示已入队。 */
     deleteSession(sessionId: string): Promise<{ sessionId: string; accepted: boolean }>;
     getRunState(sessionId: string): Promise<ChatRunStateResult>;
@@ -948,7 +951,7 @@ export interface AicodeBridge {
     resolveToolApproval(
       sessionId: string,
       requestId: string,
-      choice: ApprovalChoice
+      choice: ChatToolApprovalChoice
     ): Promise<{ ok: boolean }>;
     resolveQuestion(
       sessionId: string,

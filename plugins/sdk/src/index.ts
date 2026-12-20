@@ -386,11 +386,11 @@ export function githubMirror(): string {
 }
 
 /**
- * 把 GitHub 文件地址套上宿主配置的镜像，规则与宿主侧一致：
- * 未配置镜像或目标主机不在白名单时原样返回；镜像含 `{url}` 时按占位符替换，否则做前缀拼接。
+ * 把 GitHub 文件地址套上镜像，规则与宿主侧一致：
+ * 默认使用环境变量 `AICODE_GITHUB_MIRROR`，也可由第二参显式指定；空镜像或目标主机不在白名单时原样返回；
+ * 镜像含 `{url}` 时按占位符替换，否则做前缀拼接。
  */
-export function githubUrl(url: string): string {
-  const mirror = githubMirror();
+export function githubUrl(url: string, mirror: string = githubMirror()): string {
   if (!mirror) return url;
   let host: string;
   try {

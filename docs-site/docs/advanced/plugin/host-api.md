@@ -14,7 +14,7 @@ description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程�
 
 | 方法 | 入参 | 返回 |
 | --- | --- | --- |
-| `host.fs.read` | `path`，可选 `offset` / `limit`（字节） | `{ content, size, returned, nextOffset, truncated }`；不传 `limit` 且整文件超 512 KiB 报 `TOO_LARGE` |
+| `host.fs.read` | `path`，可选 `offset` / `limit`（字节） | `{ content, size, returned, nextOffset }`；不传 `limit` 且整文件超 512 KiB 报 `TOO_LARGE` |
 | `host.fs.write` | `path`, `content` | `{ ok }` |
 | `host.fs.append` | `path`, `content` | `{ ok }` |
 | `host.fs.list` | `path` | 目录条目列表 |
@@ -150,7 +150,7 @@ description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程�
 | `host.share.image` | `path`, `title?` | 分享工作区图片（≤ 20 MiB） |
 | `host.share.file` | `path`, `title?` | 分享工作区文件（≤ 20 MiB） |
 | `host.ui.openUrl` | `url`（http / https） | **只用系统浏览器打开**，不会在应用内打开；要操作应用内（侧边栏）浏览器见下方 `host.tools.execute` + `browser` 工具 |
-| `host.webview.login` | `loginUrl`, `targetDomain` / `cookieName` / `timeoutMs` / `localStorageKeys`（或 `url` + `cookieUrls`） | 应用内打开登录页并取该域 Cookie（含 HttpOnly）；需使用者确认且校验域名白名单；Cookie 只在内存传递、不落盘，登录页关闭后按目标域及其子域逐个 host 清理；取消抛 `LOGIN_CANCELED`；返回 `{ url, finalUrl, cookies }` |
+| `host.webview.login` | `loginUrl`, `targetDomain` / `cookieName` / `timeoutMs` / `localStorageKeys` / `userAgent`（或 `url` + `cookieUrls`） | 应用内打开登录页并取该域 Cookie（含 HttpOnly）；需使用者确认且校验域名白名单；Cookie 只在内存传递、不落盘，登录页关闭后按目标域及其子域逐个 host 清理；取消抛 `CANCELLED`；返回 `{ url, finalUrl, cookies, localStorage? }` |
 | `host.app.info` | — | `{ packageName, versionName, versionCode, sdkInt, languageTag }` |
 | `host.app.isForeground` | — | 布尔 |
 | `host.log` / `host.log.write` | `level`, `message`, `tag?` | 写应用日志；`host.log.write` 为同义别名 |

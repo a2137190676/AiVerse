@@ -137,6 +137,9 @@ import kotlinx.serialization.json.intOrNull
             else -> elem.stringOrNull()?.takeIf { it in PluginBackendConfigLocations.ALL }
                 ?: run { invalid("$path.projectConfigLocation"); ok = false; PluginBackendConfigLocations.APP_PRIVATE_DIR }
         }
+        if (isRemoteEnvironment && configLocation == PluginBackendConfigLocations.WORKSPACE_DIR) {
+            invalid("$path.projectConfigLocation"); ok = false
+        }
         return if (ok) PluginExecutionBackendCapabilitiesRef(
             filesystem, command, terminal, fileWatch, portForward, isRemoteEnvironment, discovery, configLocation
         ) else null

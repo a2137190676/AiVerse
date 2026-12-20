@@ -92,7 +92,7 @@ Before removing a `host.*` method the host marks it deprecated: plugins still co
 
 | Method | Parameters | Returns / limits |
 | --- | --- | --- |
-| `host.fs.read` | `{path}` | `{content, size}`; up to 512 KiB per call |
+| `host.fs.read` | `{path, offset?, limit?}` | `{content, size, returned, nextOffset}`; without `limit` at most 512 KiB (else `TOO_LARGE`); with `limit` reads a byte window from large files |
 | `host.fs.write` | `{path, content}` | Atomic write; content up to 1 MiB |
 | `host.fs.list` | `{path}` | `{entries: [{name, isDir, size}]}`; up to 500 entries |
 | `host.fs.stat` | `{path}` | `{exists, isDir, size}` |
@@ -128,17 +128,17 @@ Terminal tab ownership, visibility and lifecycle match the [page terminal interf
 | `host.chat.createSession` | `{title?, mode?}` | `{session}`; `mode` is `build` / `plan` only |
 | `host.chat.listMessages` | `{sessionId, limit?, before?, after?}` | `{sessionId, messages, hasMore}`; `before` / `after` are exclusive |
 | `host.chat.sendMessage` | `{sessionId, text}` | `{sessionId, accepted}`; starts an ordinary AI turn and needs a live chat page |
-| `host.chat.setDraft` | `{text, sessionId?, append?}` | `{sessionId?, accepted}`; writes the input box, appends when `append` is true, needs a live chat page |
+| `host.chat.setDraft` | `{text, sessionId?, append?, at?}` | `{sessionId?, accepted}`; writes the input box, appends when `append` is true, `at: "cursor"` inserts at the current cursor/selection, needs a live chat page |
 | `host.chat.stop` | `{sessionId}` | `{sessionId, accepted}`; stops the session's AI turn |
 | `host.chat.openSession` | `{sessionId}` | `{sessionId, accepted}`; switches the chat page session |
 | `host.chat.getSession` | `{sessionId}` | `{session}` |
-| `host.chat.renameSession` | `{sessionId, title}` | Renames; title up to 100 characters |
-| `host.chat.pinSession` | `{sessionId, pinned}` | Pins or unpins |
+| `host.chat.renameSession` | `{sessionId, title}` | `{ok, session}`; renames, title up to 100 characters |
+| `host.chat.pinSession` | `{sessionId, pinned}` | `{ok, session}`; pins or unpins |
 | `host.chat.deleteSession` | `{sessionId}` | Deletes the session; needs a live chat page |
 | `host.chat.getRunState` | `{sessionId}` | `{sessionId, run}` |
 | `host.chat.waitForRun` | `{sessionId, timeoutMs?}` | `{timedOut, run}`; default 120 seconds, range 1–600 |
 | `host.chat.listApprovals` | `{sessionId}` | `{tool, question, plan}` |
-| `host.chat.resolveToolApproval` | `{sessionId, requestId, choice}` | `once` / `always` / `reject` |
+| `host.chat.resolveToolApproval` | `{sessionId, requestId, choice}` | `{ok}`; `choice` accepts `once` / `allow` / `always` / `reject` / `deny` |
 | `host.chat.resolveQuestion` | `{sessionId, requestId, answers}` | Answers `AskUserQuestion` |
 | `host.chat.resolvePlanApproval` | `{sessionId, requestId, choice}` | `approve` / `refine` |
 
@@ -185,13 +185,11 @@ Session scope, message shapes, run state and approval behavior are in the [page 
 
 | Method | Parameters | Returns / limits |
 | --- | --- | --- |
-| `host.ports.forward` | `{port, host?, localPort?}` | `{id, localPort, remoteHost, remotePort, url, direct}`; `host` defaults to `127.0.0.1`, `localPort` shifts upward when occupied, trust the returned value |
-| `host.ports.close` | `{id}` | `{closed}`; only forwards created by this plugin |
-| `host.ports.list` | none | This plugin's forward array |
+| `host.ports.forward` | `{requestedPort, targetHost?, targetPort?}` | `{localPort}`; `requestedPort` is required, `targetHost` defaults to `127.0.0.1`, `targetPort` defaults to `requestedPort`, and the result is the actual local listening port |
+| `host.ports.close` | `{port}` (or `requestedPort`) | `{closed}`; only closes forwards created by this plugin |
+| `host.ports.list` | none | `[{requestedPort, localPort}]`, ascending by `requestedPort` |
 
-`host.ports.forward` maps `host:port` as seen from the remote server onto `127.0.0.1:localPort` on the phone, reusing the host's established SSH connection so plugins never touch server credentials. It binds `127.0.0.1` only and never exposes the LAN; repeating the same target for one plugin reuses the existing forward; each plugin gets 8 and the global cap is 32.
-
-In local container mode the container shares the app's network namespace and needs no tunnel: it returns `direct: true` and `url` is reachable directly. Over SSH the target is probed first, returning `TARGET_UNREACHABLE` immediately when nothing listens or the server sets `AllowTcpForwarding no`; disconnecting or switching environments reclaims forwards centrally so nothing lingers across connections.
+`host.ports.forward` maps `targetHost:targetPort` as seen from the remote server onto `127.0.0.1:localPort` on the phone; the plugin connects to the returned `localPort` to reach the remote target. It binds `127.0.0.1` only and never exposes the LAN. Repeating `forward` with the same `requestedPort` for one plugin reuses the existing mapping and returns the same `localPort` (the target is not re-probed); calling `close` or plugin process exit reclaims all mappings.
 
 ### External session sources
 

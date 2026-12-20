@@ -182,7 +182,7 @@ class PluginSystemService @Inject constructor(
     }
 
     /**
-     * 打开受控登录 WebView 完成第三方网页登录，回传 `{ url, finalUrl, cookies }`；用户取消时抛 `LOGIN_CANCELED`。
+     * 打开受控登录 WebView 完成第三方网页登录，回传 `{ url, finalUrl, cookies }`（声明了 `localStorageKeys` 时另带 `localStorage`）；用户取消时抛 `CANCELLED`，超时抛 `TIMEOUT`，并发请求抛 `REQUEST_EXISTS`。
      *
      * 为兼容两类调用方，同时接受两套参数风格：
      * - 兼容风格：`url`（登录页）、`cookieUrls`（数组，取首个 host 作为登录完成的目标域）、

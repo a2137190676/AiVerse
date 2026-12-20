@@ -42,7 +42,7 @@ definePlugin({
 | `hostCall(method, params)` | calls a host method; params and return type inferred from `HostMethodMap` |
 | `emit(name, payload?, rawPayload?)` | pushes an event to the same plugin's open pages (`plugin.event`); an optional third `Uint8Array` rides as a binary event |
 | `emitWorkflowEvent(turnId, event)` | sends one workflow event as a `workflow.event` notification |
-| `githubMirror()` / `githubUrl(url, mirror?)` | reads `AICODE_GITHUB_MIRROR` and applies the mirror to whitelisted GitHub URLs; never rewrites `api.github.com` |
+| `githubMirror()` / `githubUrl(url, mirror?)` | `githubMirror()` reads `AICODE_GITHUB_MIRROR`; `githubUrl` uses it by default or an explicitly passed mirror prefix, and mirrors whitelisted GitHub URLs; never rewrites `api.github.com` |
 | `log(message)` | writes to stderr, forwarded to the app log |
 | `permissions.request(options)` / `cancel(requestId)` | native permission card |
 | `workspaces.upsert/set/remove(backendId, …)` | typed wrapper for `host.workspaces.*` |
@@ -83,13 +83,13 @@ The SDK covers the process side only; page-side types come from `@jieapi/plugin-
 
 ### Online plugin repository: let the AI copy a ready-made package
 
-The sample sources above live in `plugins/samples/` of the AiVerse repository, while **the packages actually distributed by the plugin store** live in a separate repository, [yhdmgf/aiverseRules](https://github.com/yhdmgf/aiverserules):
+The sample sources above live in `plugins/samples/` of the AiVerse repository; **the plugin store index** lives in a separate repository, [yhdmgf/aiverseRules](https://github.com/yhdmgf/aiverserules), which only maintains `index.json` and its validators. Plugin source and packages live in each plugin repository's Releases:
 
 | Content | Location |
 | --- | --- |
 | Store index (JSON with each plugin's `id` / `version` / `package_url`) | `https://raw.githubusercontent.com/yhdmgf/aiverserules/main/index.json` (a CDN prefix can be configured in the plugin store mirror setting for mainland China) |
-| Packaged plugin zips | the repository's `packages/` directory, e.g. `aiverse.dev-tools_1.1.1.zip` |
-| Plugin icons | the repository's `icons/` directory |
+| Packaged plugin zips | Release assets `{id}_{version}.zip` in each plugin's source repository (e.g. `yhdmgf/aiverse-plugins` for official plugins); index entries may also use a direct `package_url` |
+| Plugin icons | shipped in the plugin package or manifest `icon`; not in the index repository |
 
 A package is exactly what gets installed on the phone (`plugin.json` at the root), so its structure is more direct than the source repository and works well for "unzip one, adapt it". In the local container's terminal, or by asking the AI directly:
 
@@ -99,7 +99,8 @@ curl -L https://cdn.gh-proxy.org/https://raw.githubusercontent.com/yhdmgf/aivers
 
 # 2. Download and unzip into the dev directory (dev-tools here); the folder name is up to you
 mkdir -p ~/.aiverse/plugin-dev/my-plugin && cd ~/.aiverse/plugin-dev/my-plugin
-curl -L -o pkg.zip https://cdn.gh-proxy.org/https://raw.githubusercontent.com/yhdmgf/aiverserules/main/packages/aiverse.dev-tools_1.1.1.zip
+# Download {id}_{version}.zip from the GitHub Release of repository + version in the index entry
+curl -L -o pkg.zip <Release asset URL>
 unzip -o pkg.zip && rm pkg.zip
 
 # 3. Change id / name / version in plugin.json (the id must differ from the original), then edit main.js and pages as needed
@@ -107,4 +108,4 @@ unzip -o pkg.zip && rm pkg.zip
 
 After saving, open "Settings → Plugins → Dev" and tap "Reload" (see [Developer sideloading](./start#developer-sideloading)). Note: the runtime inside a package is a build artifact (`main.js` compiled from TypeScript / Vue); editing it directly works, but for source-level changes use the `plugins/template/` template and rebuild with `node build.mjs`.
 
-To browse everything at once you can also clone the repository: `git clone https://github.com/yhdmgf/aiverserules`.
+To browse many examples, see `yhdmgf/aiverse-plugins` and the source repositories in each entry's `repository`; the index repository itself only has `index.json`, `schema/` and `scripts/`.

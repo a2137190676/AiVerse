@@ -11,7 +11,7 @@ description: "AiVerse 文档「入门与交付：安装、打包与排错」：�
 ```text
 demo-kit/
 ├── plugin.json          # 唯一入口声明
-├── dist/main.js         # runtime 入口（有 tools / hooks / sessionSources / 动作入口时）
+├── dist/main.js         # runtime 入口（有 tools / hooks / sessionSources / sessions / 动作入口时）
 ├── schemas/echo.input.json
 ├── pages/panel.html     # 页面入口
 ├── skills/hello/SKILL.md
@@ -49,8 +49,8 @@ ZIP 里的符号链接与权限位被忽略，所有条目以普通文件写出�
 | --- | --- |
 | `plugin.json` | 256 KiB |
 | 运行时入口 | 2 MiB |
-| 工作区工具页面 HTML | 2 MiB |
-| 其他页面 HTML（槽位 / 浮层 / 配置页） | 512 KiB |
+| 页面 HTML（工作区工具 / 槽位 / 浮层 / 配置页） | 2 MiB |
+| 编辑器补全词表 JSON | 256 KiB |
 | 技能 / 子代理 Markdown | 512 KiB |
 | 工具 JSON Schema | 256 KiB |
 | MCP 配置 | 256 KiB |
@@ -102,91 +102,95 @@ python3 -c "import shutil; shutil.make_archive('../demo-kit-1.0.0', 'zip', '.')"
 
 | 条目字段 | 约束 |
 | --- | --- |
-| `id` | 合法插件 ID |
-| `name` / `description` | 本地化文本，≤ 120 / 2000 |
-| `author` | 正则 `^[\p{L}][\p{L}\p{N}_-]{0,31}$`，允许中文；**必须等于 `id` 第一段** |
+| `id` | 合法插件 ID；在整份索引中唯一 |
+| `name` / `description` | 本地化文本，≤ 120 / 2000；可写字符串或语言映射（≤ 16 种语言） |
+| `author` | 正则 `^[\p{L}][\p{L}\p{N}_-]{0,31}$`，允许中文；安装时清单 `publisher` 必须与它一致 |
 | `repository` | `https` 且主机为 `github.com` |
 | `version` | 合法语义化版本，不带 `v` 前缀 |
 | `min_app_version` | 合法语义化版本；高于当前 App 版本时商店标记为「不兼容」、不可安装 |
+| `min_plugin_api_version` | 可选，合法语义化版本；商店详情页展示为「最低插件接口版本」 |
 | `logo` / `homepage` | 必须 `https` |
 | `icon` | 可选，内置图标名 |
 | `license` | 可选 |
-| `tags` | ≤ 4 个且不重复，取值 `provider` / `tool` / `skill` / `agent` / `mcp` / `ui` / `integration` / `other` |
-| `package_url` | 可选，插件包直链 |
+| `tags` | ≤ 4 个且不重复；当前 App 识别 `provider` / `tool` / `skill` / `agent` / `mcp` / `ui` / `integration` / `other`，未知标签（包括索引仓库 schema 中的 `editor`）会归入 `other` 而不是拒绝索引 |
+| `package_url` | 可选，插件包直链；有值时跳过仓库 Release 查询 |
+
+> 索引仓库 `yhdmgf/aiverserules` 的 `schema/index.schema.json` 额外约束了字段长度、`id` / `author` 的 ASCII 小写格式、仓库 URL 和标签枚举（含 `editor`，且填写时至少 1 个）；实际发布时以该 schema 与 `scripts/validate_index.py` 的校验结果为准。App 解析器对正文中的中文 `author`、`min_app_version`、`icon` 与未知标签更宽容。
 
 「官方」标记按 `author` 是否在官方白名单判定，不是 tag。
 
 ### 下载与安装
 
-有条目 `package_url` 时直接下载；否则依次尝试两层：先通过 GitHub Releases API 在该插件仓库的 release asset 里找 `{id}_{version}.zip`（兼容 AiCode 插件生态的发布方式，tag 格式不限），找不到再通过 GitHub Contents API 在 **main 分支 `packages/` 目录**找同名文件（条目无 `version` 时取 `{id}_*.zip` 中最高版本）。包下载按插件商店设置的镜像前缀加速，默认 CDN 节点，失败依次回退备用节点与直连；镜像地址留空则直连，压缩包 ≤ 64 MiB。安装前校验清单 `publisher` 必须等于条目 `author`，清单 `repository` 必须与条目一致，否则拒绝。
+有条目 `package_url` 时直接下载；否则依次尝试两层：先通过 GitHub Releases API 在该插件仓库的 release asset 里找 `{id}_{version}.zip`（兼容 AiCode 插件生态的发布方式，tag 格式不限），找不到再通过 GitHub Contents API 在**该插件仓库 main 分支的 `packages/` 目录**找同名文件（条目无 `version` 时取 `{id}_*.zip` 中最高版本）。包下载按插件商店设置的镜像前缀加速，默认 CDN 节点，失败依次回退备用节点与直连；镜像地址留空则直连，压缩包 ≤ 64 MiB。安装前校验清单 `publisher` 必须等于条目 `author`，清单 `repository` 必须与条目一致，否则拒绝。
 
 ### 上传到商店
 
-App 商店页的上传按钮：选择 `.zip` → 首次上传时弹窗填写「作者名」（必填，之后固定复用）→ 以 `multipart/form-data`（`file` + `uploader`）匿名 POST 到 `https://api.aivapp.cn/upload` 进入待审。后续流程在商店服务端完成：人工审核 → 写入仓库 `packages/{id}_{version}.zip` 与 `index.json`（main 分支）。文件名中的 `id` 第一段须为作者名、不能以 `aiverse` 开头。
+App 商店页的上传按钮：选择 `.zip` → 首次上传时弹窗填写「作者名」（必填，之后固定复用）→ 以 `multipart/form-data`（`file` + `uploader`）匿名 POST 到 `https://api.aivapp.cn/upload` 进入待审。后续流程在商店服务端完成：人工审核通过后更新 `index.json` 条目；插件源码与安装包**不在索引仓库**，官方插件发布到 [yhdmgf/aiverse-plugins](https://github.com/yhdmgf/aiverse-plugins) 的 Release，第三方插件发布在作者自己的仓库 Release。文件名中的 `id` 第一段须为作者名、不能以 `aiverse` 开头。
 
 ### 通过 PR 提交到商店仓库
 
-除了在 App 内上传，也可以直接向商店仓库 [yhdmgf/aiverseRules](https://github.com/yhdmgf/aiverserules) 提 Pull Request，把源码、插件包和索引条目一起提交。这种方式适合希望源码公开可审阅、后续持续维护的插件。
+除了在 App 内上传，也可以直接向商店索引仓库 [yhdmgf/aiverseRules](https://github.com/yhdmgf/aiverserules) 提 Pull Request。该仓库**只维护 `index.json`**，不存放插件源码、安装包或图标；源码和安装包由各插件的源码仓库维护，并通过该仓库的 Release 发布 `{id}_{version}.zip`。
 
 **仓库结构**
 
 ```text
 aiverseRules/
-├── index.json          # 插件索引（plugins 数组，含 id / version / package_url 等）
-├── packages/           # 插件包，文件名 {id}_{version}.zip
-├── sources/            # 审核通过后展开的源码，目录名与插件 id 同名
-└── icons/              # 插件图标，文件名 {id}.png
+├── index.json                    # 插件索引（schema_version + plugins 数组）
+├── schema/index.schema.json      # 索引 JSON Schema
+├── scripts/
+│   ├── validate_index.py         # 本地与 CI 共用的索引校验
+│   ├── sync_upstream.py          # 从上游索引同步版本（只升不降）
+│   ├── update_stats.py           # 采集热榜快照到 data 分支
+│   └── test_*.py                 # 对应测试
+└── .github/workflows/
+    ├── validate-index.yml        # 推送 / PR 自动校验索引
+    ├── sync-upstream.yml         # 定时同步上游索引
+    └── update-stats.yml          # 定时刷新热榜
 ```
+
+`main` 分支只有索引与校验工具；热榜数据在独立的 `data` 分支（`stats.json` 给客户端、`stats-state.json` 给采集脚本），不随 `main` 变化。
 
 **提交流程**
 
-1. Fork 仓库并克隆到本地：
+1. 在插件自己的源码仓库准备代码，按 `runtime.entry` 打包为 `{id}_{version}.zip`（zip 根目录直接是 `plugin.json`，不要多套一层目录），并打 tag 创建 GitHub Release，把包作为 Release 资产上传。
+2. Fork 索引仓库并克隆到本地：
 
    ```bash
    git clone https://github.com/<你的用户名>/aiverseRules.git
    cd aiverseRules
    ```
 
-2. 在 `sources/` 下新建与插件 id 同名的目录，放入清单与源码：
-
-   ```text
-   sources/<作者名>.<插件名>/
-   ├── plugin.json       # 清单（必需）
-   ├── dist/main.js      # 入口脚本（按 runtime.entry）
-   ├── assets/           # 静态资源（可选）
-   └── README.md         # 插件说明（建议）
-   ```
-
-3. 按 `plugin.json` 的 `runtime.entry` 打包，把插件目录打成 `{id}_{version}.zip`（zip 根目录直接是 `plugin.json`，不要多套一层目录），放到 `packages/`。
-4. 在 `index.json` 的 `plugins` 数组里加一条（字段约束见[索引来源](#索引来源)），`package_url` 指向 `packages/` 下的包。
-5. 建分支提交并推送，然后在 GitHub 向 `main` 发起 PR，说明插件用途与所需权限：
+3. 在 `index.json` 的 `plugins` 数组里新增或更新一条（字段约束见[索引来源](#索引来源)）。新增条目必须追加到数组末尾；一个上架 PR 最多只能新增、更新或删除一个插件。
+4. 建分支提交并推送，然后向 `main` 发起 PR：
 
    ```bash
    git checkout -b feat/add-<插件id>
-   git add sources/ packages/ index.json
+   git add index.json
    git commit -m "feat(plugin): 新增 <插件id> v1.0.0"
    git push origin feat/add-<插件id>
    ```
 
 **CI 自动检查**
 
-PR 改动涉及 `sources/**`、`packages/**` 或 `index.json` 时，仓库工作流会依次跑三段校验，检查变绿后再请人 review：
+推送到 `main` 或提交 PR 时，`.github/workflows/validate-index.yml` 会运行 `scripts/validate_index.py`：
 
-| 校验脚本 | 检查内容 |
+| 检查项 | 内容 |
 | --- | --- |
-| `validate_index.py` | `schema_version` 为 1；`id` 形如 `作者名.插件名`；`author` 与 `id` 首段一致；版本为合法 semver；`tags` 取值合法；`name` / `description` 非空（字符串或语言映射） |
-| `validate_packages.py` | zip 可解压；无路径穿越、绝对路径、反斜杠；根目录含 `plugin.json`；清单 `id` 合法、`publisher` 与 `id` 首段一致、`manifestVersion` 为 1、`version` 合法、`runtime.entry` 在包内存在；单文件 ≤ 2 MB、整包 ≤ 16 MB、文件数 ≤ 2000；不含禁止的可执行文件 |
-| `validate_sources.py` | 源码目录名等于插件 `id`；含合法 `plugin.json`；`publisher` 与 `id` 首段一致；`manifestVersion` 为 1；`version` 为合法 semver |
+| 索引格式 | `index.json` ≤ 2 MiB；符合 `schema/index.schema.json`；`schema_version` 固定为 1；`plugins` 为数组；`id` 唯一 |
+| 条目约束 | `id` / `author` / `repository` 格式合法；`name` / `description` 非空且语言标签合法；`tags` 数量 ≤ 4 且不重复；版本符合 semver |
+| 仓库与 Release | `repository` 指向 GitHub 仓库；`version` 对应的 Release 资产 `{id}_{version}.zip` 存在 |
+| 包内清单比对 | 包内 `plugin.json` 的 `id` / `version` / `publisher` / `repository` 必须与索引条目一致；直链条目（`package_url`）同样比对 `repository` |
 
-**审核标准**
+本地可先运行 `python3 -m pip install jsonschema`，再设置 `GITHUB_TOKEN` 后执行 `python3 scripts/validate_index.py`。
 
-- 包内必须含 `plugin.json`，`manifestVersion` 为 1，`publisher` 与 `id` 首段一致。
-- 不得包含 `.php` / `.exe` / `.sh` / `.so` / `.dex` / `.apk` / `.jar` / `.wasm` / `.class` / `.py` 等可执行或脚本文件。
-- 不得有路径穿越（`..`、绝对路径、反斜杠）。
-- 单文件 ≤ 2 MB，整包解压后 ≤ 16 MB。
+**发布要求**
+
+- 索引 `id` 第一段是 `author`，包内 `plugin.json` 的 `publisher` 必须与 `author` 一致；清单 `repository` 必须与索引 `repository` 一致（客户端安装时也会比对，不一致直接拒绝）。
+- Release 资产文件名固定为 `{id}_{version}.zip`；同一个仓库可以发布多个插件资产。
 - 只声明插件实际需要的能力，不申请与功能无关的权限。
+- 更完整的发布规范见索引仓库的 `README.md` 与 `schema/index.schema.json`。
 
-> 不想走 PR 也可在 App 插件管理页打包上传进入待审队列，管理员人工检查通过后同样发布到本仓库，并把源码展开到 `sources/`。
+> 不想走 PR 也可在 App 插件管理页打包上传进入待审队列，管理员审核通过后同样更新索引并发布到对应源码仓库的 Release。
 
 ### 更新
 
@@ -198,7 +202,7 @@ App 启动后静默检查所有已安装插件（逐来源，单个来源失败�
 | --- | --- |
 | 压缩包根目录里没有 `plugin.json` | 打包多嵌套了一层目录 |
 | `UNSUPPORTED_FIELD` / `UNSUPPORTED_CONTRIBUTION` | 清单里有不存在的键；宿主不忽略未知字段 |
-| `FIELD_MISSING: runtime` | 有 tools / hooks / sessionSources，或 uiEntries 带 handler，却没声明 `runtime` |
+| `FIELD_MISSING: runtime` | 有 tools / hooks / sessionSources / sessions / executionBackends / workflows，或 uiEntries 带 handler，却没声明 `runtime` |
 | `FIELD_INVALID: contributes` | 写了 `contributes` 但所有贡献项均为空 |
 | `FIELD_INVALID: *.mode` | hook 的 `mode` 与事件模式不一致 |
 | `FIELD_MISSING: contributes.backup` | 声明了 `backup.*` 事件或 `backup.data` 槽位却没声明 `backup` |

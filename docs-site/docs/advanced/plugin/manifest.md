@@ -85,7 +85,7 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 | `dependencies` | 否 | 依赖输入：`tool` 为 `npm` 或 `pip`，`file` 分别为 `.json`（如 `package.json`）或 `.txt`（如 `requirements.txt`） |
 | `resident` | 否 | 为 `true` 时进程不参与 10 分钟空闲回收，首次启动后常驻；停用、卸载、版本替换或 App 进程结束仍会关闭 |
 
-存在 `contributes.tools`、`contributes.hooks`、`contributes.sessionSources`、`contributes.executionBackends`、`contributes.workflows` 或使用 `handler` 的 `uiEntries` 时必须提供 `runtime`。TypeScript 源码构建见[运行时与 SDK](/advanced/plugin/source-build#运行时与-sdk)。
+存在 `contributes.tools`、`contributes.hooks`、`contributes.sessionSources`、`contributes.sessions`、`contributes.executionBackends`、`contributes.workflows` 或使用 `handler` 的 `uiEntries` 时必须提供 `runtime`。TypeScript 源码构建见[运行时与 SDK](/advanced/plugin/source-build#运行时与-sdk)。
 
 ## contributes
 
@@ -546,7 +546,7 @@ if (result.decision === 'allow') {
 | `id` | 是 | 局部 ID，同一插件的入口不可重名 |
 | `title` | 是 | 本地化名称，最多 80 字符 |
 | `slot` | 是 | 宿主槽位，仅可取下表的值 |
-| `page` | 二选一 | 包内 `.html`/`.htm` 页面，最大 512 KiB |
+| `page` | 二选一 | 包内 `.html`/`.htm` 页面，最大 2 MiB |
 | `handler` | 二选一 | runtime 的 handler 名；需要声明 `runtime` |
 | `confirm` | 否 | 仅动作入口：执行前弹确认框 |
 | `icon` | 否 | 图标名，默认 `book`，最长 32 字符 |
@@ -686,7 +686,7 @@ if (result.decision === 'allow') {
 | 顶层或对象内出现未支持的字段 | `UNSUPPORTED_FIELD`，提示具体路径 |
 | `contributes` 中出现未支持的贡献键 | `UNSUPPORTED_CONTRIBUTION`，提示具体路径 |
 | `manifestVersion` 不是 `1` | 拒绝安装 |
-| `id` 不是两段、包含大写或下划线 | `FIELD_INVALID` |
+| `id` 不是两段、任一段为空或超过 32 字符、含非法字符，或第一段不是小写 ASCII（须与 `publisher` 规则一致） | `FIELD_INVALID` |
 | `publisher` 与 `id` 第一段不一致 | `FIELD_INVALID` |
 | `repository` 不是 https、包含账号或查询参数 | `FIELD_INVALID` |
 | 技能/子代理的 `file` 不是 `.md` | `FIELD_INVALID` |

@@ -414,6 +414,8 @@ object PluginContentLoader {
     /** 页面 HTML 与运行时入口的单文件上限：允许单文件内联的构建产物（vite 等单文件输出）。 */
     const val MAX_PAGE_BYTES = 2 * 1024 * 1024
     const val MAX_SCHEMA_BYTES = 256 * 1024
+    /** 编辑器补全词表单文件上限（与页面 HTML 的 2 MiB 区分）。 */
+    const val MAX_COMPLETION_BYTES = 256 * 1024
     const val MAX_RUNTIME_BYTES = 2 * 1024 * 1024
     const val MAX_MCP_BYTES = 256 * 1024
     const val MAX_ICON_BYTES = 256 * 1024
@@ -638,7 +640,7 @@ object PluginContentLoader {
             errors += PluginError(PluginErrorCode.FILE_MISSING, ref.file)
             return null
         }
-        if (file.length() > MAX_CONTENT_BYTES) {
+        if (file.length() > MAX_COMPLETION_BYTES) {
             errors += PluginError(PluginErrorCode.CONTENT_INVALID, "${ref.file}: too large")
             return null
         }
@@ -868,7 +870,7 @@ object PluginContentLoader {
             errors += PluginError(PluginErrorCode.FILE_MISSING, ref.page)
             return null
         }
-        if (file.length() > MAX_CONTENT_BYTES) {
+        if (file.length() > MAX_PAGE_BYTES) {
             errors += PluginError(PluginErrorCode.CONTENT_INVALID, "${ref.page}: too large")
             return null
         }
@@ -924,7 +926,7 @@ object PluginContentLoader {
             errors += PluginError(PluginErrorCode.FILE_MISSING, page)
             return null
         }
-        if (file.length() > MAX_CONTENT_BYTES) {
+        if (file.length() > MAX_PAGE_BYTES) {
             errors += PluginError(PluginErrorCode.CONTENT_INVALID, "$page: too large")
             return null
         }
@@ -964,7 +966,7 @@ object PluginContentLoader {
             errors += PluginError(PluginErrorCode.FILE_MISSING, relativePath)
             return null
         }
-        if (file.length() > MAX_CONTENT_BYTES) {
+        if (file.length() > MAX_PAGE_BYTES) {
             errors += PluginError(PluginErrorCode.CONTENT_INVALID, "$relativePath: too large")
             return null
         }

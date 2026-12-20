@@ -14,7 +14,7 @@ Paths are real absolute paths of the current execution environment: container pa
 
 | Method | Params | Returns |
 | --- | --- | --- |
-| `host.fs.read` | `path`, optional `offset` / `limit` (bytes) | `{ content, size, returned, nextOffset, truncated }`; without `limit`, a file over 512 KiB fails with `TOO_LARGE` |
+| `host.fs.read` | `path`, optional `offset` / `limit` (bytes) | `{ content, size, returned, nextOffset }`; without `limit`, a file over 512 KiB fails with `TOO_LARGE` |
 | `host.fs.write` | `path`, `content` | `{ ok }` |
 | `host.fs.append` | `path`, `content` | `{ ok }` |
 | `host.fs.list` | `path` | directory entries |
@@ -148,7 +148,7 @@ Full protocol: [Session source protocol](./session#session-source-protocol).
 | `host.share.image` | `path`, `title?` | share a workspace image (≤ 20 MiB) |
 | `host.share.file` | `path`, `title?` | share a workspace file (≤ 20 MiB) |
 | `host.ui.openUrl` | `url` (http / https) | **Opens in the system browser only**, never inside the app; to drive the in-app (sidebar) browser use `host.tools.execute` with the `browser` tool below |
-| `host.webview.login` | `loginUrl`, `targetDomain` / `cookieName` / `timeoutMs` / `localStorageKeys` (or `url` + `cookieUrls`) | opens the login page in-app and captures that domain's cookies (incl. HttpOnly); requires user confirmation and a domain allowlist; cookies live in memory only and, once the login page closes, are cleared host by host under the target domain and its subdomains; cancel throws `LOGIN_CANCELED`; returns `{ url, finalUrl, cookies }` |
+| `host.webview.login` | `loginUrl`, `targetDomain` / `cookieName` / `timeoutMs` / `localStorageKeys` / `userAgent` (or `url` + `cookieUrls`) | opens the login page in-app and captures that domain's cookies (incl. HttpOnly); requires user confirmation and a domain allowlist; cookies live in memory only and, once the login page closes, are cleared host by host under the target domain and its subdomains; cancel throws `CANCELLED`; returns `{ url, finalUrl, cookies, localStorage? }` |
 | `host.app.info` | — | `{ packageName, versionName, versionCode, sdkInt, languageTag }` |
 | `host.app.isForeground` | — | boolean |
 | `host.log` / `host.log.write` | `level`, `message`, `tag?` | writes to the app log; `host.log.write` is an alias |
