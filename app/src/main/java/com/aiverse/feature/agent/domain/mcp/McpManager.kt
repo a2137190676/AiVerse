@@ -10,6 +10,7 @@ import com.aiverse.feature.plugins.domain.PluginManager
 import com.aiverse.feature.settings.data.repository.ContainerSettingsRepository
 import com.aiverse.feature.settings.data.repository.ExecutionMode
 import com.aiverse.feature.settings.data.repository.GeneralSettingsRepository
+import dagger.Lazy
 import com.aiverse.feature.workspace.data.repository.WorkspaceRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -71,8 +72,9 @@ class McpManager @Inject constructor(
     private val containerSettingsRepository: ContainerSettingsRepository,
     private val generalSettingsRepository: GeneralSettingsRepository,
     private val oauthManager: McpOAuthManager,
-    private val pluginManager: PluginManager
+    private val pluginManagerLazy: Lazy<PluginManager>
 ) {
+    private val pluginManager: PluginManager get() = pluginManagerLazy.get()
     private companion object {
         const val TAG = "McpManager"
     }
