@@ -62,6 +62,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aiverse.core.theme.LocalUIDensityTokens
+import com.aiverse.feature.plugins.domain.PluginUiSlots
 import com.aiverse.feature.plugins.domain.newmodel.PluginPage
 import com.aiverse.feature.plugins.presentation.PluginPageHost
 import com.aiverse.feature.plugins.presentation.PluginRuntimeStatusAction
