@@ -107,7 +107,6 @@ class ThemePackSelectionTest {
             THEME_MODE_KEY to AppThemeMode.DARK.name,
             THEME_PRESET_KEY to AppThemePreset.COFFEE.id,
             DYNAMIC_COLOR_KEY to true,
-            TERMINAL_THEME_KEY to "dracula",
             APPEARANCE_BACKGROUND_ALPHA_KEY to 0.1f
         )
         prefs.resetAppearanceSourcePreferences()
@@ -116,7 +115,6 @@ class ThemePackSelectionTest {
         assertNull(prefs[THEME_PACK_SELECTION_KEY])
         assertNull(prefs[THEME_PRESET_KEY])
         assertNull(prefs[DYNAMIC_COLOR_KEY])
-        assertNull(prefs[TERMINAL_THEME_KEY])
         assertNull(prefs[APPEARANCE_BACKGROUND_ALPHA_KEY])
     }
 
