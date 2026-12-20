@@ -1,14 +1,29 @@
-name: Bug 报告
-description: 报告一个问题以帮助我们改进 AiVerse
-title: "[Bug]: "
-labels: ["bug"]
+name: Bug 反馈
+description: 提交一个问题反馈。
+title: '[BUG]: '
+labels: ['bug']
 body:
+  - type: markdown
+    attributes:
+      value: |
+        请填写以下内容，以方便我们进行问题定位和修复。
+        填写前，请先查看 [Issues 列表](https://github.com/yhdmgf/AiVerse/issues) 查看是否已经有和你主题重复的 Issue。重复 Issue 会被关闭。
+        如果你的 AiVerse 版本不为最新版，请先更新再重试查看问题是否仍然存在。旧版本的 Issue 可能不会被处理，因为新版可能已经修复了问题。
+
+  - type: textarea
+    id: description
+    attributes:
+      label: 描述
+      description: 简要描述发生了什么问题，你的预期行为是什么。
+    validations:
+      required: true
+
   - type: input
     id: version
     attributes:
-      label: 版本号
-      description: 你使用的 AiVerse 版本号是多少？（在 App 设置或关于页面可以找到）
-      placeholder: "例如：v1.2.3"
+      label: AiVerse 版本
+      description: 你所使用的 AiVerse 版本号，可在 设置 → 关于 页面找到。
+      placeholder: "例如：1.0.7 或 1.0.7-rc2"
     validations:
       required: true
 
@@ -27,32 +42,43 @@ body:
     validations:
       required: true
 
+  - type: input
+    id: environment
+    attributes:
+      label: 设备与系统
+      description: 设备型号、Android 版本与安装包类型（armsolo / x86solo / universal）。
+      placeholder: "例如：Xiaomi 22101317C · Android 14 · armsolo"
+    validations:
+      required: true
+
   - type: textarea
-    id: reproduce
+    id: steps
     attributes:
       label: 复现步骤
-      description: 请一步步描述如何触发这个问题
+      description: 简要说明这个问题是如何复现的。
       placeholder: |
-        1. 打开 '...'
-        2. 点击 '...'
-        3. 滚动到 '...'
-        4. 看到错误
+        第一步...
+        第二步...
+        第三步...
+        最后错误出现：...
     validations:
       required: true
 
   - type: textarea
-    id: expected
+    id: logs
     attributes:
-      label: 预期表现
-      description: 你期望发生什么？
-    validations:
-      required: true
+      label: 日志信息
+      description: |
+        请进入 设置 → 日志 页面，将日志等级调为 Debug 后重新复现问题，复制相关日志粘贴到下方。
+        如果日志过多，可以放在文本文档中以压缩包形式发送。
+      value: |
+        <details open><summary>Log</summary>
 
-  - type: textarea
-    id: actual
-    attributes:
-      label: 实际表现
-      description: 实际发生了什么？（可附上错误日志）
+        ```shell
+        [在此处粘贴你的日志]
+        ```
+
+        </details>
     validations:
       required: true
 
@@ -60,7 +86,7 @@ body:
     id: screenshots
     attributes:
       label: 截图 / 录屏
-      description: 如果可以，请拖拽或粘贴图片/视频来帮助说明问题
+      description: 如果可以，请附上出现错误时的截图或录屏。
     validations:
       required: false
 
@@ -68,11 +94,10 @@ body:
     id: confirmations
     attributes:
       label: 提交前确认
-      description: 提交前请确认以下事项
       options:
-        - label: 我已搜索现有 Issues，确认没有重复报告
+        - label: 我已经查看了 [Issues 列表](https://github.com/yhdmgf/AiVerse/issues)，没有发现重复问题。
           required: true
-        - label: 我已确认使用的是最新版或对应渠道的构建
+        - label: 我已经填写了日志信息，并说明了问题和复现步骤。
           required: true
-        - label: 我已尝试重启 App 或重新进入相关页面后再复现
+        - label: 我正在使用最新版本的 AiVerse（或对应渠道的构建），问题没有被修复。
           required: true
