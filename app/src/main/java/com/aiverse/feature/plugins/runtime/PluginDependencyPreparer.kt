@@ -1,5 +1,7 @@
 package com.aiverse.feature.plugins.runtime
 
+import android.content.Context
+import com.aiverse.R
 import com.aiverse.core.util.FileLogger
 import com.aiverse.feature.agent.domain.container.ContainerInstaller
 import com.aiverse.feature.agent.domain.container.ContainerProfile
@@ -9,6 +11,7 @@ import com.aiverse.feature.plugins.data.PluginPackageReader
 import com.aiverse.feature.plugins.domain.newmodel.PluginRuntime
 import com.aiverse.feature.settings.data.repository.ContainerSettingsRepository
 import com.aiverse.feature.settings.data.repository.ExecutionMode
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -41,7 +44,8 @@ sealed interface PluginDependencyResult {
 class PluginDependencyPreparer @Inject constructor(
     private val installer: ContainerInstaller,
     private val engine: LinuxContainerEngine,
-    private val containerSettingsRepository: ContainerSettingsRepository
+    private val containerSettingsRepository: ContainerSettingsRepository,
+    @param:ApplicationContext private val appContext: Context
 ) {
     private val store: PluginDependencyStore by lazy { PluginDependencyStore(installer.aiverseDir) }
 
@@ -53,7 +57,9 @@ class PluginDependencyPreparer @Inject constructor(
             return runCatching {
                 store.link(runtime.installDir, fingerprint, runtime.pluginId)
                 PluginDependencyResult.Ready(sha256(dependency.file))
-            }.getOrElse { PluginDependencyResult.Failed("依赖缓存恢复失败: ${it.message ?: it.javaClass.simpleName}") }
+            }.getOrElse { PluginDependencyResult.Failed(
+                    appContext.getString(R.string.plugin_deps_cache_restore_failed, it.message ?: it.javaClass.simpleName)
+                ) }
         }
         val profile = runtimeProfile()
         engine.notReadyHintFor(profile)?.let {
@@ -64,12 +70,17 @@ class PluginDependencyPreparer @Inject constructor(
         else checkCommands("python3")
         if (missing.isNotEmpty()) {
             return PluginDependencyResult.MissingRuntime(
-                "容器缺少 ${missing.joinToString("、")}，请到终端执行「环境安装」后重试。"
+                appContext.getString(
+                    R.string.plugin_deps_missing_tools,
+                    missing.joinToString(appContext.getString(R.string.common_list_separator))
+                )
             )
         }
 
         val staging = runCatching { store.createStaging(runtime) }.getOrElse {
-            return PluginDependencyResult.Failed("无法创建依赖暂存目录: ${it.message ?: it.javaClass.simpleName}")
+            return PluginDependencyResult.Failed(
+                appContext.getString(R.string.plugin_deps_staging_create_failed, it.message ?: it.javaClass.simpleName)
+            )
         }
         val dir = shellQuote(containerPathOf(staging))
         val command = when (dependency.tool) {
@@ -78,12 +89,14 @@ class PluginDependencyPreparer @Inject constructor(
                 "cd $dir && npm install --no-save --package-lock=false --no-audit --no-fund"
             }.getOrElse {
                 store.cleanupStaging()
-                return PluginDependencyResult.Failed("读取依赖清单失败: ${it.message ?: it.javaClass.simpleName}")
+                return PluginDependencyResult.Failed(
+                    appContext.getString(R.string.plugin_deps_read_manifest_failed, it.message ?: it.javaClass.simpleName)
+                )
             }
             "pip" -> "cd $dir && python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check -r ${shellQuote(dependency.file.name)}"
             else -> {
                 store.cleanupStaging()
-                return PluginDependencyResult.Failed("不支持的依赖工具: ${dependency.tool}")
+                return PluginDependencyResult.Failed(appContext.getString(R.string.plugin_deps_unsupported_tool, dependency.tool))
             }
         }
 
@@ -92,7 +105,9 @@ class PluginDependencyPreparer @Inject constructor(
             engine.runCommandSyncWithExit(command, projectPath = null, timeoutMs = PREPARE_TIMEOUT_MS)
         }.getOrElse { error ->
             store.cleanupStaging()
-            return PluginDependencyResult.Failed("依赖安装失败: ${error.message ?: error.javaClass.simpleName}")
+            return PluginDependencyResult.Failed(
+                appContext.getString(R.string.plugin_deps_install_failed, error.message ?: error.javaClass.simpleName)
+            )
         }
 
         if (result.exitCode != 0) {
@@ -102,14 +117,16 @@ class PluginDependencyPreparer @Inject constructor(
         }
         val saved = runCatching {
             if (!store.dependencyOutput(staging).exists()) {
-                error("依赖安装未产生输出目录")
+                error(appContext.getString(R.string.plugin_deps_no_output_dir))
             }
-            if (fingerprint == null) error("无法计算依赖指纹")
+            if (fingerprint == null) error(appContext.getString(R.string.plugin_deps_fingerprint_failed))
             store.commit(runtime.pluginId, fingerprint, staging)
             store.link(runtime.installDir, fingerprint, runtime.pluginId)
         }.getOrElse { error ->
             store.cleanupStaging()
-            return PluginDependencyResult.Failed("依赖缓存提交失败: ${error.message ?: error.javaClass.simpleName}")
+            return PluginDependencyResult.Failed(
+                appContext.getString(R.string.plugin_deps_cache_commit_failed, error.message ?: error.javaClass.simpleName)
+            )
         }
         FileLogger.i(TAG, "[${runtime.pluginId}] 依赖准备完成，已写入缓存")
         return PluginDependencyResult.Ready(sha256(dependency.file))
@@ -168,7 +185,7 @@ class PluginDependencyPreparer @Inject constructor(
 
     private fun tail(output: String): String {
         val lines = output.trim().lines().takeLast(MAX_TAIL_LINES).joinToString("\n")
-        return lines.take(MAX_TAIL_CHARS).ifBlank { "依赖安装失败，未产生输出" }
+        return lines.take(MAX_TAIL_CHARS).ifBlank { appContext.getString(R.string.plugin_deps_no_output) }
     }
 
     private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"

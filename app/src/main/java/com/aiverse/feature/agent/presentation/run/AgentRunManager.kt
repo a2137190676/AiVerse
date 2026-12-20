@@ -353,7 +353,7 @@ class AgentRunManager @Inject constructor(
                     val session = sessionUseCase.getSessionById(sid) ?: return@mapNotNull null
                     AgentApprovalNotificationManager.PendingApproval(
                         sessionId = sid,
-                        sessionTitle = session.title.ifBlank { context.getString(R.string.chat_new_session_btn) },
+                        sessionTitle = session.title.ifBlank { context.getString(R.string.chat_default_session_title) },
                         label = context.getString(info.first),
                         kind = info.second,
                         requestId = info.third
@@ -392,7 +392,7 @@ class AgentRunManager @Inject constructor(
                         if (session.parentId != null) return@mapNotNull null
                         AgentLiveNotificationManager.RunningSession(
                             sessionId = sid,
-                            title = session.title.ifBlank { context.getString(R.string.chat_new_session_btn) },
+                            title = session.title.ifBlank { context.getString(R.string.chat_default_session_title) },
                             statusLabel = label
                         )
                     }
@@ -810,7 +810,7 @@ class AgentRunManager @Inject constructor(
                         parentSessionId = parentId,
                         subSessionId = sessionId,
                         title = sub.title,
-                        detail = "用户在界面上手动停止了这个子代理，任务未完成。"
+                        detail = context.getString(R.string.chat_subagent_stopped_detail)
                     )
                 }
             }
@@ -1093,7 +1093,7 @@ class AgentRunManager @Inject constructor(
     }
 
     private suspend fun deliverMessageToSubAgent(event: SubAgentEvent) {
-        val senderTitle = sessionUseCase.getSessionById(event.parentSessionId)?.title ?: "主会话"
+        val senderTitle = sessionUseCase.getSessionById(event.parentSessionId)?.title ?: context.getString(R.string.chat_main_session_title)
         deliverAgentMessage(
             recipientSessionId = event.subSessionId,
             senderSessionId = event.parentSessionId,
@@ -1826,7 +1826,8 @@ class AgentRunManager @Inject constructor(
                     sessionUseCase.updateGoalStatus(sessionId, GoalStatus.BLOCKED)
                     persistGoalNotice(
                         sessionId,
-                        "目标自主循环连续 $MAX_GOAL_EMPTY_TURNS 轮无进展，已置为「受阻」并停止。可 `/goal resume` 继续或 `/goal clear` 清除。"
+                        context.getString(R.string.goal_blocked_no_progress_notice, MAX_GOAL_EMPTY_TURNS) +
+                            context.getString(R.string.goal_resume_or_clear_hint)
                     )
                     return
                 }
@@ -1841,8 +1842,8 @@ class AgentRunManager @Inject constructor(
             sessionUseCase.updateGoalStatus(sessionId, GoalStatus.EXHAUSTED)
             persistGoalNotice(
                 sessionId,
-                "目标自主循环已达预算上限（轮次上限 $maxTurns 轮 / token 预算 $maxTokens），已停止。" +
-                    "可 `/goal resume` 继续或 `/goal clear` 清除。"
+                context.getString(R.string.goal_budget_exhausted_notice, maxTurns, maxTokens) +
+                    context.getString(R.string.goal_resume_or_clear_hint)
             )
             return
         }

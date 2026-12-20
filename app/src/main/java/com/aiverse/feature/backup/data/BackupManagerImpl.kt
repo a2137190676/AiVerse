@@ -1,6 +1,7 @@
 package com.aiverse.feature.backup.data
 
 import android.content.Context
+import com.aiverse.R
 import com.aiverse.core.security.KeystoreCipher
 import com.aiverse.core.util.FileLogger
 import com.aiverse.core.util.GitIgnoreMatcher
@@ -292,9 +293,9 @@ class BackupManagerImpl @Inject constructor(
             is IllegalStateException -> throw e
             else -> throw IllegalArgumentException(
                 if (pw != null) {
-                    "备份文件已损坏，或口令与备份文件不匹配"
+                    context.getString(R.string.backup_import_corrupted_or_wrong_password)
                 } else {
-                    "不是有效的 AiVerse 备份文件；如果这是加密备份，请输入导出口令"
+                    context.getString(R.string.backup_import_not_aicode_backup)
                 },
                 e
             )
