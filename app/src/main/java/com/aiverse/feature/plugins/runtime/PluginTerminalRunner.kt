@@ -199,8 +199,9 @@ class PluginTerminalRunner @Inject constructor(
     private fun stripExitMarker(raw: String): String {
         var clean = EXIT_MARKER_LINE.replace(raw, "")
         val last = clean.lastIndexOf(EXIT_MARKER_PREFIX)
-        if (last >= 0 && clean[last + EXIT_MARKER_PREFIX.length..].indexOf(']') < 0) {
-            clean = clean.substring(0, last)
+        if (last >= 0) {
+            val markerEnd = clean.indexOf(']', startIndex = last + EXIT_MARKER_PREFIX.length)
+            if (markerEnd < 0) clean = clean.substring(0, last)
         }
         return clean
     }
