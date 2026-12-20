@@ -86,9 +86,11 @@ object PluginThemeTokens {
             aiverse.forEach { (k, v) ->
                 if (k.startsWith("--aiverse-")) put("--aicode-" + k.removePrefix("--aiverse-"), v)
             }
-            // 示例页面用 --aicode-text/--aicode-background/--aicode-text-secondary。
+            // 示例页面用 --aicode-text/--aicode-background/--aicode-text-secondary；
+            // 旧插件也会用 --aicode-on-background，缺失时浅色主题会回退到浅灰文字导致几乎不可见。
             put("--aicode-text", aiverse["--aiverse-on-surface"] ?: "#1f2328")
             put("--aicode-background", aiverse["--aiverse-bg"] ?: "#ffffff")
+            put("--aicode-on-background", aiverse["--aiverse-on-surface"] ?: "#1f2328")
             put("--aicode-text-secondary", aiverse["--aiverse-on-surface-variant"] ?: "#59636e")
         }
     }
