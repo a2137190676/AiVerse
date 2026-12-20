@@ -101,6 +101,7 @@ import com.aiverse.feature.plugins.data.index.PluginIndexSource
 import com.aiverse.feature.plugins.data.index.PluginSourceError
 import com.aiverse.feature.plugins.domain.BuiltinCapability
 import com.aiverse.feature.plugins.domain.InstalledPlugin
+import com.aiverse.feature.plugins.domain.PluginHookEvents
 import com.aiverse.feature.plugins.domain.PluginInstallOrigin
 import com.aiverse.feature.plugins.domain.newmodel.PluginContent
 import com.aiverse.feature.plugins.domain.newmodel.PluginIcon

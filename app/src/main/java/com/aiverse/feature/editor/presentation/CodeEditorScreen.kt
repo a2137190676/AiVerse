@@ -1159,15 +1159,15 @@ private fun applyPluginEditorColors(editor: CodeEditor, colors: ThemePackEditorC
     set(EditorColorScheme.WHOLE_BACKGROUND, colors.background)
     set(EditorColorScheme.TEXT_NORMAL, colors.foreground)
     set(EditorColorScheme.COMMENT, colors.comment)
-    set(EditorColorScheme.STRING, colors.string)
+    set(EditorColorScheme.LITERAL, colors.string)
     set(EditorColorScheme.KEYWORD, colors.keyword)
-    set(EditorColorScheme.NUMBER, colors.number)
+    set(EditorColorScheme.LITERAL, colors.number)
     set(EditorColorScheme.FUNCTION_NAME, colors.function)
-    set(EditorColorScheme.TYPE_NAME, colors.type)
-    set(EditorColorScheme.VARIABLE_NAME, colors.variable)
-    set(EditorColorScheme.CONSTANT, colors.constant)
-    set(EditorColorScheme.OPERATION, colors.operator)
-    colors.selection?.let { set(EditorColorScheme.SELECTION_BACKGROUND, it) }
+    set(EditorColorScheme.IDENTIFIER_NAME, colors.type)
+    set(EditorColorScheme.IDENTIFIER_VAR, colors.variable)
+    set(EditorColorScheme.LITERAL, colors.constant)
+    set(EditorColorScheme.OPERATOR, colors.operator)
+    colors.selection?.let { set(EditorColorScheme.SELECTED_TEXT_BACKGROUND, it) }
 }
 
 private fun applyThemedBackground(editor: CodeEditor, themeSurface: Color) {

@@ -542,7 +542,8 @@ class MainActivity : ComponentActivity() {
                                 pluginUpdateNotifier = this@MainActivity.pluginUpdateNotifier,
                                 fileTreeDisplayPrefs = fileTreeDisplayPrefs,
                                 pluginImportUrl = pendingPluginImportUrlState.value,
-                                pluginImportRequestVersion = pendingPluginImportVersion.intValue
+                                pluginImportRequestVersion = pendingPluginImportVersion.intValue,
+                                pluginThemeRepository = this@MainActivity.pluginThemeRepository
                             )
                             // 全局凭据弹窗：覆盖所有页面，命令行 git 缺凭据在任意页面都能弹。
                             com.aiverse.feature.credentials.presentation.component.GlobalCredentialDialogHost(
@@ -613,7 +614,8 @@ fun AppNavigation(
     pluginUpdateNotifier: com.aiverse.feature.plugins.domain.PluginUpdateNotifier,
     fileTreeDisplayPrefs: FileTreeDisplayPrefs,
     pluginImportUrl: String? = null,
-    pluginImportRequestVersion: Int = 0
+    pluginImportRequestVersion: Int = 0,
+    pluginThemeRepository: com.aiverse.feature.plugins.data.PluginThemeRepository? = null
 ) {
     val navController = rememberNavController()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -1282,7 +1284,7 @@ fun AppNavigation(
                             // 先声明即在下层，且 bgPath 为 null 时 ChatBackground 不绘制任何东西。
                             // 注意：navBody 在顶层 AppNavigation 内，只能用 settingsViewModel，拿不到 Activity 的 repository 成员。
                             val chatBgPath by settingsViewModel.backgroundImagePath.collectAsStateWithLifecycle()
-                            val selectedPluginThemeForBg by pluginThemeRepository.selected.collectAsStateWithLifecycle(initialValue = null)
+                            val selectedPluginThemeForBg by (pluginThemeRepository?.selected ?: kotlinx.coroutines.flow.flowOf(null)).collectAsStateWithLifecycle(initialValue = null)
                             val pluginBgPath = selectedPluginThemeForBg?.let { theme ->
                                 theme.spec.background?.file?.let { java.io.File(theme.assetDir, it).takeIf(java.io.File::isFile)?.absolutePath }
                             }
