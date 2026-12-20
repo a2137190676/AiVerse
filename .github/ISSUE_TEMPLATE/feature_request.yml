@@ -27,3 +27,11 @@ body:
       description: 你考虑过其他替代方案吗？
     validations:
       required: false
+
+  - type: checkboxes
+    id: confirmation
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已搜索现有 Issues，确认没有重复的功能请求
+          required: true
