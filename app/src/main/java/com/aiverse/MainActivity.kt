@@ -46,6 +46,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -56,6 +57,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -285,6 +287,7 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var pluginStyleOverrides: com.aiverse.feature.plugins.data.PluginStyleOverrideStore
     @Inject lateinit var pluginThemeRepository: com.aiverse.feature.plugins.data.PluginThemeRepository
+    @Inject lateinit var themePackRepository: com.aiverse.feature.settings.data.repository.ThemePackRepository
 
     /** 环境安装是否成功：本地容器读 /.provisioned 标记（版本匹配才算完成）；远程模式用户自装，恒 true。 */
     private fun isContainerProvisioned(): Boolean =
@@ -415,8 +418,17 @@ class MainActivity : ComponentActivity() {
             val installedPlugins by pluginManager.plugins.collectAsStateWithLifecycle()
             // 配置页写入的运行时覆盖值：按字段压过同一插件的清单声明，清单声明再作为兜底。
             val styleOverrides by pluginStyleOverrides.tokens.collectAsStateWithLifecycle()
-            val selectedPluginTheme by pluginThemeRepository.selected.collectAsStateWithLifecycle(initialValue = null)
-            val pluginThemePack = selectedPluginTheme?.spec
+            // 主题包分槽位选择：合并各槽位描述，图标由独立槽位的预处理目录解析。
+            val themePackSelection by themePackRepository.selectionFlow.collectAsStateWithLifecycle(
+                initialValue = com.aiverse.feature.settings.data.repository.ThemePackSelection()
+            )
+            val pluginThemePack = remember(themePackSelection) {
+                com.aiverse.feature.settings.data.repository.combinedThemePackSpec(themePackSelection)
+            }
+            val iconThemePack = themePackSelection.packs[com.aiverse.core.theme.ThemePackSlot.ICONS]
+            val iconThemePackDir = remember(iconThemePack) {
+                iconThemePack?.let { themePackRepository.preparedDirectory(it) }
+            }
             val pluginStyleTokens = remember(installedPlugins, styleOverrides) {
                 val merged = com.aiverse.feature.plugins.domain.PluginStyleTokensRef.mergeStyleTokens(
                     installedPlugins
@@ -484,6 +496,23 @@ class MainActivity : ComponentActivity() {
                 browserManager.setAppDarkTheme(darkTheme)
             }
 
+            // 启动期预加载主题图标集：常用的启动图标在 IO 线程提前解码，首帧直接复用。
+            val startupWidthDp = LocalConfiguration.current.screenWidthDp
+            val preloadedThemeIcons by produceState<com.aiverse.core.theme.ThemeIconSet?>(
+                initialValue = null, themePackSelection, darkTheme, startupWidthDp
+            ) {
+                value = withContext(Dispatchers.IO) {
+                    themePackRepository.startupIconSet(themePackSelection, darkTheme, startupWidthDp)
+                }
+            }
+            val preloadedBackground by produceState<androidx.compose.ui.graphics.ImageBitmap?>(
+                initialValue = null, themePackSelection
+            ) {
+                value = withContext(Dispatchers.IO) {
+                    themePackRepository.startupBackground(themePackSelection)
+                }
+            }
+
             AIEditorTheme(
                 darkTheme = darkTheme,
                 preset = AppThemePreset.findById(themePresetId),
@@ -509,7 +538,8 @@ class MainActivity : ComponentActivity() {
                 imageCornerDp = effectiveImageCorner,
                 pluginStyleTokens = pluginStyleTokens,
                 themePack = pluginThemePack,
-                themePackDir = selectedPluginTheme?.assetDir
+                themePackDir = iconThemePackDir,
+                preloadedThemeIcons = preloadedThemeIcons
             ) {
                 // 启动向导结束后的引导选择；由 LaunchGate 写入，下面 LaunchedEffect 消费。
                 var startOnboardingAfterWizard by remember { mutableStateOf<Boolean?>(null) }
@@ -543,7 +573,8 @@ class MainActivity : ComponentActivity() {
                                 fileTreeDisplayPrefs = fileTreeDisplayPrefs,
                                 pluginImportUrl = pendingPluginImportUrlState.value,
                                 pluginImportRequestVersion = pendingPluginImportVersion.intValue,
-                                pluginThemeRepository = this@MainActivity.pluginThemeRepository
+                                pluginThemeRepository = this@MainActivity.pluginThemeRepository,
+                                pluginBackgroundBitmap = preloadedBackground
                             )
                             // 全局凭据弹窗：覆盖所有页面，命令行 git 缺凭据在任意页面都能弹。
                             com.aiverse.feature.credentials.presentation.component.GlobalCredentialDialogHost(
@@ -615,7 +646,8 @@ fun AppNavigation(
     fileTreeDisplayPrefs: FileTreeDisplayPrefs,
     pluginImportUrl: String? = null,
     pluginImportRequestVersion: Int = 0,
-    pluginThemeRepository: com.aiverse.feature.plugins.data.PluginThemeRepository? = null
+    pluginThemeRepository: com.aiverse.feature.plugins.data.PluginThemeRepository? = null,
+    pluginBackgroundBitmap: androidx.compose.ui.graphics.ImageBitmap? = null
 ) {
     val navController = rememberNavController()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -1284,10 +1316,8 @@ fun AppNavigation(
                             // 先声明即在下层，且 bgPath 为 null 时 ChatBackground 不绘制任何东西。
                             // 注意：navBody 在顶层 AppNavigation 内，只能用 settingsViewModel，拿不到 Activity 的 repository 成员。
                             val chatBgPath by settingsViewModel.backgroundImagePath.collectAsStateWithLifecycle()
-                            val selectedPluginThemeForBg by (pluginThemeRepository?.selected ?: kotlinx.coroutines.flow.flowOf(null)).collectAsStateWithLifecycle(initialValue = null)
-                            val pluginBgPath = selectedPluginThemeForBg?.let { theme ->
-                                theme.spec.background?.file?.let { java.io.File(theme.assetDir, it).takeIf(java.io.File::isFile)?.absolutePath }
-                            }
+                            val pluginBgPath by (pluginThemeRepository?.backgroundPath ?: kotlinx.coroutines.flow.flowOf(null)).collectAsStateWithLifecycle(initialValue = null)
+                            val pluginBgOpacity by (pluginThemeRepository?.backgroundOpacity ?: kotlinx.coroutines.flow.flowOf(null)).collectAsStateWithLifecycle(initialValue = null)
                             val chatBgMask by settingsViewModel.backgroundAlpha.collectAsStateWithLifecycle()
                             val chatBgMode by settingsViewModel.backgroundMode.collectAsStateWithLifecycle()
                             val chatBgPortraitHeight by settingsViewModel.backgroundPortraitHeight.collectAsStateWithLifecycle()
@@ -1300,9 +1330,11 @@ fun AppNavigation(
                             ChatBackground(
                                 backgroundPath = pluginBgPath ?: chatBgPath,
                                 mask = chatBgMask,
-                                mode = chatBgMode,
+                                mode = if (pluginBgPath != null) com.aiverse.feature.settings.data.repository.BackgroundMode.COVER_CROP else chatBgMode,
                                 portraitHeight = chatBgPortraitHeight,
-                                isDarkTheme = chatBgDarkTheme
+                                isDarkTheme = chatBgDarkTheme,
+                                sharedBitmap = if (pluginBgPath != null) pluginBackgroundBitmap else null,
+                                imageAlpha = if (pluginBgPath != null) (pluginBgOpacity ?: 0.15f) else 1f
                             )
                             // 插件「待升级」提示条数据源：进程级单例，启动时已在 onCreate 触发 refresh()。
                             val pendingPluginUpdates by pluginUpdateNotifier.pending.collectAsStateWithLifecycle()

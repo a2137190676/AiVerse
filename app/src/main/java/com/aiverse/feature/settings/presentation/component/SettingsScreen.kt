@@ -372,6 +372,10 @@ fun SettingsScreen(
     val welcomeEntries by viewModel.welcomeEntries.collectAsStateWithLifecycle()
     val themePresetId by viewModel.themePresetId.collectAsStateWithLifecycle()
     val dynamicColorEnabled by viewModel.dynamicColorEnabled.collectAsStateWithLifecycle()
+    val availableThemePacks by viewModel.availableThemePacks.collectAsStateWithLifecycle()
+    val themePacksLoaded by viewModel.themePacksLoaded.collectAsStateWithLifecycle()
+    val appearanceConfiguration by viewModel.appearanceConfiguration.collectAsStateWithLifecycle()
+    val themePackBusy by viewModel.themePackBusy.collectAsStateWithLifecycle()
     val iconColorEnabled by viewModel.iconColorEnabled.collectAsStateWithLifecycle()
     val userBubbleStyle by viewModel.userBubbleStyle.collectAsStateWithLifecycle()
     val assistantBubbleStyle by viewModel.assistantBubbleStyle.collectAsStateWithLifecycle()
@@ -533,6 +537,9 @@ fun SettingsScreen(
         onDispose { runtimeLifecycleOwner.lifecycle.removeObserver(observer) }
     }
     val pluginLanguageTag = currentLanguageTag()
+    val themePluginNames = remember(plugins, pluginLanguageTag) {
+        plugins.mapNotNull { plugin -> plugin.manifest?.let { plugin.id to it.name.resolve(pluginLanguageTag) } }.toMap()
+    }
     val pluginPages = remember(plugins, pluginLanguageTag) {
         plugins.filter { it.isActive }
             .sortedBy { it.displayName(pluginLanguageTag) }
@@ -1741,6 +1748,19 @@ fun SettingsScreen(
                     codeAutoFoldEnabled = codeAutoFoldEnabled,
                     codeShowLineNumber = codeShowLineNumber,
                     cornerStyleIndex = cornerStyleIndex,
+                    themes = availableThemePacks,
+                    themesLoaded = themePacksLoaded,
+                    appearanceConfiguration = appearanceConfiguration,
+                    terminalTheme = terminalSettings.theme,
+                    pluginNames = themePluginNames,
+                    themePackBusy = themePackBusy,
+                    onSelectTheme = { theme, slots -> viewModel.applyThemePack(theme, slots) },
+                    onSelectAppPreset = { viewModel.setThemePreset(it) },
+                    onUseDynamicColor = { viewModel.setDynamicColorEnabled(true) },
+                    onUseBuiltInIcons = { viewModel.useBuiltInIcons() },
+                    onSelectTerminalPreset = { viewModel.selectTerminalAppearance(it) },
+                    onUseBuiltInEditorTheme = { viewModel.useBuiltInEditorTheme() },
+                    onSelectBackground = { viewModel.selectAppearanceBackground(it) },
                     onSetFileNameDisplay = { viewModel.setFileNameDisplay(it) },
                     onSetShowHiddenFiles = { viewModel.setShowHiddenFiles(it) },
                     onSetFileIndentDensity = { viewModel.setFileIndentDensity(it) },
