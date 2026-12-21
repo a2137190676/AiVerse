@@ -1,6 +1,7 @@
 package com.aiverse.feature.plugins.runtime
 
 import com.aiverse.core.util.FileLogger
+import com.aiverse.feature.agent.domain.session.ExternalSessionObservation
 import com.aiverse.feature.agent.domain.session.SessionUseCase
 import com.aiverse.feature.agent.domain.tool.ToolResult
 import com.aiverse.feature.plugins.domain.InstalledPlugin
@@ -72,7 +73,8 @@ class PluginHookDispatcher @Inject constructor(
     private val observations: PluginObservationEvents,
     private val workspaces: WorkspaceRepository,
     private val sessions: SessionUseCase,
-    private val chatDisplayPermissions: PluginChatDisplayPermissionRepository
+    private val chatDisplayPermissions: PluginChatDisplayPermissionRepository,
+    private val pluginSessions: PluginSessionRegistry
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -123,13 +125,36 @@ class PluginHookDispatcher @Inject constructor(
                     FileLogger.w(TAG, "会话事件归属检查失败: ${e.javaClass.simpleName}")
                     null
                 }
-                if (session != null) {
-                    if (session.workspacePath != activeWorkspace.path) return@collect
-                } else if (event.name !in EXTERNAL_SESSION_EVENTS) {
-                    return@collect
+                val explicitExternal = event.external
+                val external = if (session == null) {
+                    explicitExternal ?: pluginSessions.findSession(event.sessionId)?.let {
+                        ExternalSessionObservation(it.pluginId, it.sourceKey)
+                    }
+                } else null
+                val belongs = when {
+                    session != null -> session.workspacePath == activeWorkspace.path
+                    // 事件由外部会话主动发出时已绑定目标工作区，摘要删除后仍可路由。
+                    explicitExternal != null -> true
+                    external != null -> event.name in EXTERNAL_SESSION_EVENTS
+                    // 已删除的本地会话查不到 Room 记录；旧会话按路径校验收敛归属。
+                    event.sessionGone -> event.workspacePath.isNullOrBlank() ||
+                        event.workspacePath.trimEnd('/') == activeWorkspace.path.trimEnd('/')
+                    else -> false
                 }
-                observations.publishPage(event.name, event.payload, event.workspaceRef)
-                dispatch(event.name, event.payload)
+                if (!belongs) return@collect
+                val payload = if (external != null) {
+                    JsonObject(
+                        event.payload + mapOf(
+                            "sessionSource" to JsonPrimitive("external"),
+                            "pluginId" to JsonPrimitive(external.pluginId),
+                            "sourceKey" to JsonPrimitive(external.sourceKey)
+                        )
+                    )
+                } else {
+                    JsonObject(event.payload + ("sessionSource" to JsonPrimitive("local")))
+                }
+                observations.publishPage(event.name, payload, event.workspaceRef)
+                dispatch(event.name, payload)
             }
         }
     }
@@ -445,7 +470,7 @@ class PluginHookDispatcher @Inject constructor(
         for ((version, hook) in targets) {
             val remaining = deadline - System.currentTimeMillis()
             if (remaining <= 0) {
-                FileLogger.w(TAG, "可写 hook 总预算用尽: ${hook.event}")
+                PluginLog.w(hook.pluginId, "可写 hook 总预算用尽: ${hook.event}")
                 break
             }
             if (!isActiveHook(hook, PluginHookModes.TRANSFORM)) continue
@@ -457,7 +482,7 @@ class PluginHookDispatcher @Inject constructor(
             val result = invokeTransform(version, hook, payload, remaining) ?: continue
             val mutation = PluginHookTransform.parseBefore(result)
             if (mutation == null) {
-                FileLogger.w(TAG, "忽略格式错误的可写 hook 返回值: ${hook.pluginId}/${hook.localId}")
+                PluginLog.w(hook.pluginId, "忽略格式错误的可写 hook 返回值: ${hook.localId}")
                 continue
             }
             if (mutation.denied) {
@@ -589,7 +614,7 @@ class PluginHookDispatcher @Inject constructor(
         for ((version, hook) in targets) {
             val remaining = deadline - System.currentTimeMillis()
             if (remaining <= 0) {
-                FileLogger.w(TAG, "可写 hook 总预算用尽: ${hook.event}")
+                PluginLog.w(hook.pluginId, "可写 hook 总预算用尽: ${hook.event}")
                 break
             }
             if (!isActiveHook(hook, PluginHookModes.TRANSFORM)) continue
@@ -602,7 +627,7 @@ class PluginHookDispatcher @Inject constructor(
             val result = invokeTransform(version, hook, payload, remaining) ?: continue
             val mutation = PluginHookTransform.parseAfter(result)
             if (mutation == null) {
-                FileLogger.w(TAG, "忽略格式错误的可写 hook 返回值: ${hook.pluginId}/${hook.localId}")
+                PluginLog.w(hook.pluginId, "忽略格式错误的可写 hook 返回值: ${hook.localId}")
                 continue
             }
             mutation.data?.let {
@@ -636,7 +661,7 @@ class PluginHookDispatcher @Inject constructor(
         for ((version, hook) in targets) {
             val remaining = deadline - System.currentTimeMillis()
             if (remaining <= 0) {
-                FileLogger.w(TAG, "可写 hook 总预算用尽: ${hook.event}")
+                PluginLog.w(hook.pluginId, "可写 hook 总预算用尽: ${hook.event}")
                 break
             }
             if (!isActiveHook(hook, PluginHookModes.TRANSFORM)) continue
@@ -660,7 +685,7 @@ class PluginHookDispatcher @Inject constructor(
                 ?: continue
             val mutation = PluginHookTransform.parseHttp(result)
             if (mutation == null) {
-                FileLogger.w(TAG, "忽略格式错误的可写 hook 返回值: ${hook.pluginId}/${hook.localId}")
+                PluginLog.w(hook.pluginId, "忽略格式错误的可写 hook 返回值: ${hook.localId}")
                 continue
             }
             mutation.url?.let {
@@ -711,12 +736,12 @@ class PluginHookDispatcher @Inject constructor(
         for ((version, hook) in targets) {
             val remaining = deadline - System.currentTimeMillis()
             if (remaining <= 0) {
-                FileLogger.w(TAG, "代审核总预算用尽，回退用户确认")
+                PluginLog.w(hook.pluginId, "代审核总预算用尽，回退用户确认")
                 break
             }
             if (!isActiveHook(hook, PluginHookModes.REVIEW)) continue
             if (hook.pluginId == excludedPluginId || isOwnPluginTool(hook.pluginId, toolName)) {
-                FileLogger.d(TAG, "跳过自身工具代审核: ${hook.pluginId}/$toolName")
+                PluginLog.d(hook.pluginId, "跳过自身工具代审核: $toolName")
                 continue
             }
             val payload = payload(runId, sessionId, mode, scope, agentName) {
@@ -728,11 +753,11 @@ class PluginHookDispatcher @Inject constructor(
             val result = invokeTransform(version, hook, payload, remaining, REVIEW_HOOK_TIMEOUT_MS) ?: continue
             val review = PluginHookTransform.parseReview(result)
             if (review == null) {
-                FileLogger.w(TAG, "忽略格式错误的代审核返回值: ${hook.pluginId}/${hook.localId}")
+                PluginLog.w(hook.pluginId, "忽略格式错误的代审核返回值: ${hook.localId}")
                 continue
             }
             if (review.decision == PermissionReviewDecision.PASS) continue
-            FileLogger.i(TAG, "代审核 ${review.decision}: ${hook.pluginId}/${hook.localId} tool=$toolName")
+            PluginLog.i(hook.pluginId, "代审核 ${review.decision}: ${hook.localId} tool=$toolName")
             return review
         }
         return PermissionReviewHookResult(PermissionReviewDecision.PASS)
@@ -760,7 +785,7 @@ class PluginHookDispatcher @Inject constructor(
     private fun isActiveHook(hook: PluginHook, mode: String): Boolean = try {
         snapshot().activeKeys.contains(HookKey(hook.key, mode))
     } catch (e: Exception) {
-        FileLogger.w(TAG, "hook 状态读取失败: ${hook.pluginId}/${hook.localId} (${e.javaClass.simpleName})")
+        PluginLog.w(hook.pluginId, "hook 状态读取失败: ${hook.localId} (${e.javaClass.simpleName})")
         false
     }
 
@@ -783,7 +808,7 @@ class PluginHookDispatcher @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            FileLogger.w(TAG, "可写 hook 调用失败: ${hook.pluginId}/${hook.event} (${e.javaClass.simpleName})")
+            PluginLog.w(hook.pluginId, "可写 hook 调用失败: ${hook.event} (${e.javaClass.simpleName})")
             null
         }
     }
@@ -800,7 +825,7 @@ class PluginHookDispatcher @Inject constructor(
     ): JsonElement? {
         if (timeoutMs <= 0L) return null
         if (!allowHookCall(hook)) {
-            FileLogger.d(TAG, "hook 熔断中，跳过: ${hook.pluginId}/${hook.localId}")
+            PluginLog.d(hook.pluginId, "hook 熔断中，跳过: ${hook.localId}")
             return null
         }
         var remaining = timeoutMs
@@ -817,7 +842,7 @@ class PluginHookDispatcher @Inject constructor(
             }
             if (!acquired) {
                 releaseProbe(hook)
-                FileLogger.w(TAG, "hook 并发额度已满，跳过: ${hook.pluginId}/${hook.localId}")
+                PluginLog.w(hook.pluginId, "hook 并发额度已满，跳过: ${hook.localId}")
                 return null
             }
             remaining = deadline - System.currentTimeMillis()
@@ -879,7 +904,7 @@ class PluginHookDispatcher @Inject constructor(
         }
         if (changed) publishHealth()
         if (recovered) {
-            FileLogger.i(TAG, "hook 熔断恢复: ${hook.pluginId}/${hook.localId}")
+            PluginLog.i(hook.pluginId, "hook 熔断恢复: ${hook.localId}")
         }
     }
 
@@ -900,9 +925,9 @@ class PluginHookDispatcher @Inject constructor(
         }
         publishHealth()
         if (opened) {
-            FileLogger.w(
-                TAG,
-                "hook 熔断打开 ${OPEN_DURATION_MS / 1000}s: ${hook.pluginId}/${hook.localId} " +
+            PluginLog.w(
+                hook.pluginId,
+                "hook 熔断打开 ${OPEN_DURATION_MS / 1000}s: ${hook.localId} " +
                     "连续失败 $failures 次，最近错误 $category"
             )
         }
@@ -1005,7 +1030,7 @@ class PluginHookDispatcher @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            FileLogger.w(TAG, "插件生命周期 hook 调用失败: ${hook.pluginId}/${hook.event} (${e.javaClass.simpleName})")
+            PluginLog.w(hook.pluginId, "插件生命周期 hook 调用失败: ${hook.event} (${e.javaClass.simpleName})")
         }
     }
 
@@ -1039,7 +1064,7 @@ class PluginHookDispatcher @Inject constructor(
             true
         }
         if (completed == null) {
-            FileLogger.w(TAG, "插件生命周期 hook 等待超时: ${plugin.id}/$event")
+            PluginLog.w(plugin.id, "插件生命周期 hook 等待超时: $event")
         }
     }
 
@@ -1071,7 +1096,7 @@ class PluginHookDispatcher @Inject constructor(
         val logs = (result as? JsonObject)?.get("logs") as? JsonArray ?: return
         logs.take(MAX_LOG_LINES).forEach { item ->
             val text = (item as? JsonPrimitive)?.contentOrNull?.take(MAX_LOG_CHARS) ?: return@forEach
-            FileLogger.i(TAG, "[${hook.pluginId}/${hook.localId}] $text")
+            PluginLog.i(hook.pluginId, "[${hook.localId}] $text")
         }
     }
 
@@ -1095,8 +1120,12 @@ class PluginHookDispatcher @Inject constructor(
         /** 外部插件会话不在本地会话表中；仅允许这些事件凭工作区绑定通过归属检查。 */
         val EXTERNAL_SESSION_EVENTS = setOf(
             "chat.session.selected",
+            "chat.session.deleted",
+            "chat.session.rewound",
             "chat.model.changed",
-            "chat.mode.changed"
+            "chat.mode.changed",
+            "chat.message.edited",
+            "chat.messages.deleted"
         )
         const val TAG = "PluginHook"
         const val HOOK_TIMEOUT_MS = 30_000L

@@ -2,11 +2,13 @@ package com.aiverse.feature.plugins.runtime
 
 import com.aiverse.feature.agent.domain.container.BackendExecutionContext
 import com.aiverse.feature.agent.domain.session.ChatObservationEvents
+import com.aiverse.feature.agent.domain.session.ExternalSessionObservation
 import com.aiverse.feature.agent.domain.session.ObservationWorkspaceRef
 import com.aiverse.feature.agent.domain.session.SessionUseCase
 import com.aiverse.feature.workspace.data.repository.WorkspaceRepository
 import com.aiverse.feature.workspace.domain.model.Workspace
 import java.security.MessageDigest
+import dagger.Lazy
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -17,23 +19,44 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /** 观察事件绑定的工作区；用稳定哈希与前台当前工作区比较，避免后台会话串到当前项目。 */
 @Singleton
-class PluginObservationEvents @Inject constructor(
-    private val workspaces: WorkspaceRepository,
-    private val sessions: SessionUseCase
+class PluginObservationEvents internal constructor(
+    private val workspacesProvider: () -> WorkspaceRepository,
+    private val sessionsProvider: () -> SessionUseCase?
 ) : ChatObservationEvents {
+    @Inject
+    constructor(
+        workspaces: Lazy<WorkspaceRepository>,
+        sessions: Lazy<SessionUseCase>
+    ) : this({ workspaces.get() }, { sessions.get() })
+
+    internal constructor(
+        workspaces: WorkspaceRepository,
+        sessions: SessionUseCase
+    ) : this({ workspaces }, { sessions })
+
+    private val workspaces: WorkspaceRepository get() = workspacesProvider()
+    private val sessions: SessionUseCase? get() = sessionsProvider()
 
     internal data class Event(
         val name: String,
         val sessionId: String,
         val workspaceRef: ObservationWorkspaceRef,
-        val payload: JsonObject
+        val payload: JsonObject,
+        /** 会话已从 Room 删除、无法再反查归属时仍按发出时捕获的工作区派发。 */
+        val sessionGone: Boolean = false,
+        /** 旧会话没有工作区记录时用于校验归属的工作区路径。 */
+        val workspacePath: String? = null,
+        /** 外部会话来源身份；摘要已被移除时也能路由到所属插件。 */
+        val external: ExternalSessionObservation? = null
     )
 
     internal data class PageEvent(
@@ -87,14 +110,18 @@ class PluginObservationEvents @Inject constructor(
     /** 按会话所属工作区解析绑定；会话不存在或工作区不在当前列表时返回 null。 */
     suspend fun captureWorkspaceRefForSession(sessionId: String): ObservationWorkspaceRef? {
         if (BackendExecutionContext.binding() != null) return captureBoundWorkspaceRef()
-        val session = sessions.getSessionById(sessionId) ?: return null
+        val session = sessions?.getSessionById(sessionId) ?: return null
         return workspaceRefOf(workspaces.workspaces.value.firstOrNull {
             it.path == session.workspacePath && it.available
         })
     }
 
-    private fun workspaceRefOfPath(path: String): ObservationWorkspaceRef? =
-        workspaceRefOf(workspaces.workspaces.value.firstOrNull { it.path == path && it.available })
+    private fun workspaceRefOfPath(path: String): ObservationWorkspaceRef? {
+        val normalized = path.trimEnd('/').ifEmpty { "/" }
+        return workspaceRefOf(workspaces.workspaces.value.firstOrNull {
+            it.path.trimEnd('/').ifEmpty { "/" } == normalized && it.available
+        })
+    }
 
     internal fun publishPage(name: String, payload: JsonObject, workspaceRef: ObservationWorkspaceRef? = null) {
         pageEvents.tryEmit(PageEvent(name, payload, workspaceRef))
@@ -113,10 +140,15 @@ class PluginObservationEvents @Inject constructor(
         emit("chat.session.created", sessionId, ref) { put("source", source) }
     }
 
-    override suspend fun sessionSelected(previousSessionId: String?, sessionId: String, workspacePath: String?) {
+    override suspend fun sessionSelected(
+        previousSessionId: String?,
+        sessionId: String,
+        workspacePath: String?,
+        external: ExternalSessionObservation?
+    ) {
         if (previousSessionId == sessionId) return
         val ref = resolveRef(sessionId, workspacePath) ?: return
-        emit("chat.session.selected", sessionId, ref) {}
+        emit("chat.session.selected", sessionId, ref, external = external) {}
     }
 
     override suspend fun modelChanged(
@@ -125,12 +157,13 @@ class PluginObservationEvents @Inject constructor(
         previousModel: String?,
         providerId: String?,
         model: String?,
-        workspacePath: String?
+        workspacePath: String?,
+        external: ExternalSessionObservation?
     ) {
         if (sessionId.isNullOrBlank()) return
         if (previousProviderId == providerId && previousModel == model) return
         val ref = resolveRef(sessionId, workspacePath) ?: return
-        emit("chat.model.changed", sessionId, ref) {
+        emit("chat.model.changed", sessionId, ref, external = external) {
             put("previousProviderId", previousProviderId)
             put("previousModel", previousModel)
             put("providerId", providerId)
@@ -143,11 +176,12 @@ class PluginObservationEvents @Inject constructor(
         previousMode: String?,
         mode: String,
         source: String,
-        workspacePath: String?
+        workspacePath: String?,
+        external: ExternalSessionObservation?
     ) {
         if (sessionId.isNullOrBlank() || previousMode == mode) return
         val ref = resolveRef(sessionId, workspacePath) ?: return
-        emit("chat.mode.changed", sessionId, ref) {
+        emit("chat.mode.changed", sessionId, ref, external = external) {
             put("previousMode", previousMode)
             put("mode", mode)
             put("source", source)
@@ -166,6 +200,61 @@ class PluginObservationEvents @Inject constructor(
             put("requestId", requestId)
             put("kind", kind)
             put("status", status)
+        }
+    }
+
+    override suspend fun sessionDeleted(
+        sessionId: String,
+        workspacePath: String?,
+        external: ExternalSessionObservation?
+    ) {
+        val ref = resolveRef(sessionId, workspacePath) ?: return
+        emit(
+            "chat.session.deleted", sessionId, ref,
+            sessionGone = true,
+            workspacePath = workspacePath,
+            external = external
+        ) {}
+    }
+
+    override suspend fun sessionRewound(
+        sessionId: String,
+        messageId: String,
+        option: String,
+        workspacePath: String?,
+        external: ExternalSessionObservation?
+    ) {
+        val ref = resolveRef(sessionId, workspacePath) ?: return
+        emit("chat.session.rewound", sessionId, ref, external = external) {
+            put("messageId", messageId)
+            put("option", option)
+        }
+    }
+
+    override suspend fun messageEdited(
+        sessionId: String,
+        messageId: String,
+        content: String?,
+        workspacePath: String?,
+        external: ExternalSessionObservation?
+    ) {
+        val ref = resolveRef(sessionId, workspacePath) ?: return
+        emit("chat.message.edited", sessionId, ref, external = external) {
+            put("messageId", messageId)
+            if (content != null) put("content", content)
+        }
+    }
+
+    override suspend fun messagesDeleted(
+        sessionId: String,
+        messageIds: List<String>,
+        workspacePath: String?,
+        external: ExternalSessionObservation?
+    ) {
+        if (messageIds.isEmpty()) return
+        val ref = resolveRef(sessionId, workspacePath) ?: return
+        emit("chat.messages.deleted", sessionId, ref, external = external) {
+            put("messageIds", JsonArray(messageIds.map(::JsonPrimitive)))
         }
     }
 
@@ -194,11 +283,29 @@ class PluginObservationEvents @Inject constructor(
         return captureWorkspaceRefForSession(sessionId)
     }
 
-    private fun emit(name: String, sessionId: String, workspaceRef: ObservationWorkspaceRef, fields: JsonObjectBuilder.() -> Unit) {
-        events.tryEmit(Event(name, sessionId, workspaceRef, buildJsonObject {
-            put("sessionId", sessionId)
-            fields()
-        }))
+    private fun emit(
+        name: String,
+        sessionId: String,
+        workspaceRef: ObservationWorkspaceRef,
+        sessionGone: Boolean = false,
+        workspacePath: String? = null,
+        external: ExternalSessionObservation? = null,
+        fields: JsonObjectBuilder.() -> Unit
+    ) {
+        events.tryEmit(
+            Event(
+                name = name,
+                sessionId = sessionId,
+                workspaceRef = workspaceRef,
+                payload = buildJsonObject {
+                    put("sessionId", sessionId)
+                    fields()
+                },
+                sessionGone = sessionGone,
+                workspacePath = workspacePath,
+                external = external
+            )
+        )
     }
 
     private companion object {

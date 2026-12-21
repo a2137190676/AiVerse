@@ -111,9 +111,12 @@ For example `contributes.tools[0].inputSchema` points at the parameter file of t
 
 ## Logging and debugging
 
-Open **Settings → Logs** and search for the plugin ID or `Plugin` to inspect process starts, failed calls, hook timeouts and overlay creation errors.
+The host records each plugin's interactions with the app by default: process start and exit, stderr output, tool / hook / action calls with timing, every page and overlay call to host capabilities with error codes, page `console.error` / `console.warn`, and main-frame load failures. Plugins do not need to report these themselves.
 
-- TypeScript runtimes can write through the SDK's `log(message)`; rules for returning `logs` from a handler are in [handler conventions](/en/advanced/plugin/tools-runtime#handler-conventions).
+- **Per-plugin view**: open a plugin's detail page under **Settings → Plugins** and tap the log button in the top-right corner to jump to Logs filtered to that plugin only. The chip at the top clears the filter in one tap.
+- **Manual lookup**: enter the plugin ID in **Settings → Logs**. Plugin log tags are always `plugin:<id>`; tap the tag on any line to filter to it.
+- **Page button does nothing**: first check the plugin log for `console error` (script errors), `页面 xxx 失败: METHOD_UNKNOWN` / `PARAM_INVALID` (rejected host capability calls) or `页面主框架加载失败` (main-frame load failure), then check whether the manifest is missing the matching `handler`.
+- **Your own logs**: runtimes can use the SDK's `log(message)`, pages can call `aicode.log.write`, and handlers can return `logs` (rules in [handler conventions](/en/advanced/plugin/tools-runtime#handler-conventions)); they share the `plugin:<id>` tag with host records.
 - When the runtime fails to start, check whether the local container has a Node.js / Python environment and whether runtime dependencies are installed.
 - When a page stays blank, check that the build finished, that manifest page paths and assets exist, and verify bridge calls on a real AiVerse device.
 - When sideload does not refresh, confirm **Developer sideload** is still on and the build output reached the sideload directory; reload manually from the project detail if needed.

@@ -478,6 +478,7 @@
     <string name="plugins_scripts_docs">查看插件使用文档</string>
     <string name="plugins_more_actions">更多操作</string>
     <string name="plugins_share">分享</string>
+    <string name="plugins_view_logs">查看此插件日志</string>
     <string name="plugins_export">导出</string>
     <string name="plugins_share_chooser">分享插件</string>
     <string name="plugins_share_failed">分享失败，无法读取插件文件</string>
@@ -1156,6 +1157,7 @@
     <!-- Log -->
     <string name="log_files">日志文件</string>
     <string name="log_mcp_prefix">MCP 日志：%1$s</string>
+    <string name="log_plugin_prefix">插件日志：%1$s</string>
     <string name="log_no_match">当前筛选条件下没有日志</string>
     <string name="log_search_hint">搜索日志</string>
     <string name="log_search_results">匹配 %1$s 行</string>

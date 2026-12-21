@@ -27,18 +27,21 @@ class SessionUseCaseWorkspaceDeletionTest {
     fun deleteSessionsByWorkspace_deletesMessagesThenSessions() = runTest {
         val chatDao = mockk<ChatSessionDao>(relaxed = true)
         val messageDao = mockk<AgentMessageDao>(relaxed = true)
+        val events = mockk<ChatObservationEvents>(relaxed = true)
         coEvery { chatDao.getAllSessionsByWorkspaceOnce("/ws/a") } returns listOf(
             session("root", "/ws/a"),
             session("sub", "/ws/a", parentId = "root")
         )
 
-        val useCase = SessionUseCase(chatDao, messageDao, mockk<Context>(relaxed = true))
+        val useCase = SessionUseCase(chatDao, messageDao, mockk<Context>(relaxed = true), events)
         val deleted = useCase.deleteSessionsByWorkspace("/ws/a")
 
         assertEquals(2, deleted)
         coVerify(exactly = 1) { messageDao.deleteBySession("root") }
         coVerify(exactly = 1) { messageDao.deleteBySession("sub") }
         coVerify(exactly = 1) { chatDao.deleteByWorkspace("/ws/a") }
+        coVerify(exactly = 1) { events.sessionDeleted("root", "/ws/a", null) }
+        coVerify(exactly = 1) { events.sessionDeleted("sub", "/ws/a", null) }
     }
 
     @Test
@@ -47,7 +50,7 @@ class SessionUseCaseWorkspaceDeletionTest {
         val messageDao = mockk<AgentMessageDao>(relaxed = true)
         coEvery { chatDao.getAllSessionsByWorkspaceOnce("/ws/empty") } returns emptyList()
 
-        val useCase = SessionUseCase(chatDao, messageDao, mockk<Context>(relaxed = true))
+        val useCase = SessionUseCase(chatDao, messageDao, mockk<Context>(relaxed = true), NoOpChatObservationEvents)
         val deleted = useCase.deleteSessionsByWorkspace("/ws/empty")
 
         assertEquals(0, deleted)

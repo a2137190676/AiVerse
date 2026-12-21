@@ -63,6 +63,7 @@ import com.aiverse.core.util.FileLogger
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.ArrowLeft
 import compose.icons.feathericons.Download
+import compose.icons.feathericons.FileText
 import compose.icons.feathericons.MoreHorizontal
 import compose.icons.feathericons.Share2
 import kotlinx.coroutines.Dispatchers
@@ -93,7 +94,13 @@ internal fun PluginSettingsSection(
     onImport: (() -> Unit) -> Unit = {},
     onOpenSettings: (() -> Unit) -> Unit = {},
     /** 详情页是否占屏：为 true 时 SettingsScreen 隐藏外层分区顶栏，避免与外层「插件」栏叠成两条。 */
-    onDetailVisibilityChanged: (Boolean) -> Unit = {}
+    onDetailVisibilityChanged: (Boolean) -> Unit = {},
+    /** 从日志页返回时恢复详情页的插件 id。 */
+    initialDetailPluginId: String? = null,
+    /** 同步当前正在查看的插件详情 id；离开分区去日志页后据此返回。 */
+    onDetailPluginChanged: (String?) -> Unit = {},
+    /** 打开该插件的日志筛选页。 */
+    onOpenLogs: (String) -> Unit = {}
 ) {
     val viewModel: PluginsViewModel = hiltViewModel()
     // 商店详情页的分享走商店 ViewModel（下载/缓存插件包由它复用 PluginIndexClient）。
@@ -149,7 +156,7 @@ internal fun PluginSettingsSection(
     val languageTag = currentLanguageTag()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var selectedPluginId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedPluginId by rememberSaveable { mutableStateOf<String?>(initialDetailPluginId) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var selectedStoreItem by remember { mutableStateOf<PluginStoreItem?>(null) }
     var selectedDevProject by remember { mutableStateOf<PluginDevProject?>(null) }
@@ -168,6 +175,7 @@ internal fun PluginSettingsSection(
         }
         onOpenSettings { showSettings = true }
     }
+    LaunchedEffect(selectedPluginId) { onDetailPluginChanged(selectedPluginId) }
     val selectedPlugin = plugins.firstOrNull { it.id == selectedPluginId }
 
     // 商店详情分享：等插件包在本地就绪（未下载则先下载），再用 FileProvider 授权拉系统分享。
@@ -286,6 +294,13 @@ internal fun PluginSettingsSection(
                 onBack = { selectedPluginId = null },
                 title = selectedPlugin.displayName(languageTag),
                 trailing = {
+                    IconButton(onClick = { onOpenLogs(selectedPlugin.id) }) {
+                        Icon(
+                            FeatherIcons.FileText,
+                            contentDescription = stringResource(R.string.plugins_view_logs),
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                     // 详情页顶栏「更多」：分享/导出（打包 zip 走系统分享，复用导出结果流）。
                     var detailMoreExpanded by remember { mutableStateOf(false) }
                     Box {
