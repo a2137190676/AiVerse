@@ -74,14 +74,12 @@ import com.aiverse.feature.settings.data.repository.AgentSoundSettingsRepository
 import com.aiverse.feature.settings.data.repository.ApprovalNotificationSettingsRepository
 import com.aiverse.feature.settings.data.repository.DefaultModelSettingsRepository
 import com.aiverse.feature.settings.data.repository.GeneralSettingsRepository
-import com.aiverse.feature.settings.data.repository.KeepaliveSettingsRepository
 import com.aiverse.feature.settings.data.repository.LiveNotificationSettingsRepository
 import com.aiverse.feature.terminal.domain.TabFinishedEvent
 import com.aiverse.feature.workspace.data.repository.WorkspaceRepository
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import com.aiverse.feature.terminal.domain.TerminalKeepaliveService
-import com.aiverse.feature.terminal.domain.TerminalSessionManager
 import com.aiverse.feature.terminal.domain.TerminalSessionProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -150,11 +148,9 @@ class AgentRunManager @Inject constructor(
     internal val agentChatRequestBus: AgentChatRequestBus,
     internal val agentRunStateStore: AgentRunStateStore,
     internal val planApprovalManager: PlanApprovalManager,
-    internal val terminalSessionManager: TerminalSessionManager,
     internal val terminalSessionProvider: TerminalSessionProvider,
     internal val agentSoundSettings: AgentSoundSettingsRepository,
     internal val generalSettingsRepository: GeneralSettingsRepository,
-    internal val keepaliveSettings: KeepaliveSettingsRepository,
     internal val liveNotificationSettings: LiveNotificationSettingsRepository,
     internal val agentLiveNotificationManager: AgentLiveNotificationManager,
     internal val approvalNotificationSettings: ApprovalNotificationSettingsRepository,
@@ -184,8 +180,11 @@ class AgentRunManager @Inject constructor(
             .apply { setReferenceCounted(false) }
     }
 
-    @Volatile
-    internal var userKeepaliveEnabled = false
+    /** 保护运行期保活会话登记的锁。 */
+    internal val keepaliveHoldLock = Any()
+
+    /** 是否已向终端常驻服务登记本组件的会话。acquire 每轮 run 都会调用，登记必须幂等。 */
+    internal var keepaliveSessionHeld = false
 
     internal var wakeLockRenewJob: Job? = null
 
@@ -342,6 +341,8 @@ class AgentRunManager @Inject constructor(
         const val MAX_GOAL_EMPTY_TURNS = 3
         const val KEEPALIVE_TIMEOUT_MS = 60 * 60 * 1000L
         const val WAKE_LOCK_RENEW_MARGIN_MS = 10 * 60 * 1000L
+        /** agent 运行期在保活服务里的会话 key，所有运行中的会话共用。 */
+        const val KEEPALIVE_SESSION_KEY = "agent"
 
         /** 点停止后等 job 自行收尾的上限；超过就强制回收，避免会话永久占用、队列卡死。 */
         const val STOP_FORCE_RELEASE_MS = 15_000L
