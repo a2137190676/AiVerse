@@ -311,11 +311,11 @@ Transform Hook 不批准工具或绕过模式限制，改写参数后仍由宿�
 
 ## 附录：本实现的事件速查
 
-## hooks：27 个事件
+## hooks：31 个事件
 
 所有 hook 共用的载荷字段：`runId`、`sessionId`、`mode`、`scope`、`agentName`（可为 null）。仅 `plugin.*` 四个事件的载荷是 `{ pluginId, version, ... }`，且**只派发给事件对应的插件自身**。
 
-### observe（22 个，默认模式）
+### observe（26 个，默认模式）
 
 异步派发，返回值只用于日志，不影响主流程。单个 hook 超时 30 秒。
 

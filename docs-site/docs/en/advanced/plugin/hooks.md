@@ -4,11 +4,11 @@ description: "AiVerse Docs — Lifecycle Hooks: Common payload fields for all ho
 
 # Lifecycle Hooks
 
-## hooks: 27 events
+## hooks: 31 events
 
 Common payload fields for all hooks: `runId`, `sessionId`, `mode`, `scope`, `agentName` (may be null). Only the four `plugin.*` events carry `{ pluginId, version, ... }` and are **dispatched only to the plugin the event is about**.
 
-### observe (22, default mode)
+### observe (26, default mode)
 
 Dispatched asynchronously; the return value is only used for logging and never affects the main flow. Per-hook timeout 30 seconds.
 
@@ -31,17 +31,23 @@ Dispatched asynchronously; the return value is only used for logging and never a
 | `app.foreground.changed` | app foreground/background state changed | `isForeground` |
 | `workspace.changed` | active workspace changed | `previousWorkspaceKey`, `workspaceKey`, `backendId` (the keys and `backendId` are `null` when there is no workspace) |
 | `chat.session.created` | a chat session was created | `sessionId`, `source` (`user` for local chat and Web-route creation, `plugin` for plugin-created sessions, `subagent` for subagent sessions) |
-| `chat.session.selected` | the active chat session changed | `sessionId` |
-| `chat.model.changed` | the active model changed | `sessionId`, `providerId`, `model`, `previousProviderId`, `previousModel` (values may be `null`) |
+| `chat.session.selected` | the active chat session changed | `sessionId`, `sessionSource` (`local` / `external`; external sessions also carry `pluginId`, `sourceKey`) |
+| `chat.session.deleted` | after a session is deleted: each child session removed by local cascade deletion is reported individually (including empty-session cleanup and workspace deletion); external sessions deleted by the host are also reported (`sessionSource=external`) | `sessionId`, `sessionSource`; external sessions also carry `pluginId`, `sourceKey` |
+| `chat.session.rewound` | after the user rewinds a session to a message and the rewind actually runs; `option` is the effective scope: `code` (code only), `conversation` (conversation only) or `both`; external sessions only rewind the conversation, so `option=conversation` | `sessionId`, `messageId`, `option`, `sessionSource`; external sessions also carry `pluginId`, `sourceKey` |
+| `chat.model.changed` | the active model changed | `sessionId`, `providerId`, `model`, `previousProviderId`, `previousModel` (values may be `null`), `sessionSource`; external sessions also carry `pluginId`, `sourceKey` |
 | `chat.mode.changed` | the active chat mode changed | `sessionId`, `mode`, `previousMode`, `source` (`user` / `agent` / `goal`) |
-| `chat.messages.changed` | a message was persisted or an external workflow turn ended (batched for 80ms) | `sessionId` |
+| `chat.messages.changed` | a message was persisted or an external workflow turn ended (batched for 80ms); not emitted for edit, delete or rewind | `sessionId` |
+| `chat.message.edited` | after the user edits a message body; fires for both local sessions and sessions provided by external sources, with the edited body in `content` for external sessions | `sessionId`, `messageId`, `sessionSource`; external sessions also carry `content`, `pluginId`, `sourceKey` |
+| `chat.messages.deleted` | after the user deletes messages; deleting a user message includes the whole following turn in `messageIds`; fires for both local sessions and sessions provided by external sources | `sessionId`, `messageIds`, `sessionSource`; external sessions also carry `pluginId`, `sourceKey` |
 | `chat.approval.changed` | an approval state changed (tool / plan / question) | `sessionId`, `requestId`, `kind` (`tool` / `plan` / `question`), `status` (`pending` / `resolved` / `cancelled`) |
 
 At most 8 hook RPCs run concurrently; a hook that fails 3 times in a row is circuit-broken for 60 seconds.
 
-`workspace.changed` exposes `previousWorkspaceKey` / `workspaceKey` as opaque SHA-256 digests derived from the workspace's `backendId`, ID and path — never treat them as paths.
+Read-only event payloads never include message bodies, tool arguments, tool results or model output; the only exception is `chat.message.edited` for external sessions, whose `content` carries the edited body so the owning session source can sync its own message store. `chat.*` events are scoped to sessions in the current workspace: local sessions use host-recorded ownership, external sessions use their workspace binding; payloads distinguish them with `sessionSource` and external events also carry `pluginId` and `sourceKey`. Changes originating inside an external session source itself are not treated as local writes. `chat.session.deleted`, `chat.session.rewound`, `chat.message.edited` and `chat.messages.deleted` cover both local sessions and external-source sessions: local payloads omit message bodies (read `chat.listMessages` for the latest state), while for external sessions the host emits the event synchronously to the owning source plugin during the message operation.
 
-For `chat.session.created`, `source` distinguishes local chat and Web-route creation (`user`), plugin-created sessions (`plugin`) and subagent sessions (`subagent`). For `chat.mode.changed`, `source` is `user` for explicit user changes, `agent` when the model switches mode through the plan-mode tool, and `goal` when setting a goal forces the session out of PLAN; external plugin sessions also emit `user` on mode switch with the real previous mode (`BUILD` when unset). `chat.approval.changed` covers tool permissions (`tool`), plan approvals (`plan`) and structured questions (`question`); every pending request has its own `requestId`, moves from `pending` to `resolved` or `cancelled` when stopped/cancelled, and queued requests are emitted individually. `chat.messages.changed` fires after messages are persisted (including same-length edits, non-tail updates/regenerations and background persistence) and once after an external workflow turn has been persisted.
+`workspace.changed` exposes `previousWorkspaceKey` / `workspaceKey` as opaque SHA-256 digests derived from the workspace's `backendId`, ID and path — never treat them as paths. `providerId` / `model` and their `previous*` fields on `chat.*` may be `null` when unbound or on first change.
+
+For `chat.session.created`, `source` distinguishes local chat and Web-route creation (`user`), plugin-created sessions (`plugin`) and subagent sessions (`subagent`). `chat.session.deleted` fires after successful deletion: child sessions removed by local cascade deletion are reported one by one, and deleted external sessions are still routed by their explicit source identity. For `chat.session.rewound`, `option` is the effective rewind scope: restoring only the code checkpoint is `code`, rewinding only the conversation is `conversation`, and doing both is `both`; external sessions only support conversation rewind, always `conversation`. `chat.message.edited` carries only the message id locally (read the body separately) and additionally carries the edited `content` for external sessions; `chat.messages.deleted` includes messages removed along with a deleted user message. For `chat.mode.changed`, `source` is `user` for explicit user changes, `agent` when the model switches mode through the plan-mode tool, and `goal` when setting a goal forces the session out of PLAN; external plugin sessions also emit `user` on mode switch with the real previous mode (`BUILD` when unset). `chat.approval.changed` covers tool permissions (`tool`), plan approvals (`plan`) and structured questions (`question`); every pending request has its own `requestId`, moves from `pending` to `resolved` or `cancelled` when stopped/cancelled, and queued requests are emitted individually. `chat.messages.changed` fires after messages are persisted (including same-length edits, non-tail updates/regenerations and background persistence) and once after an external workflow turn has been persisted.
 
 `chat.*` observation events are dispatched only for sessions in the current workspace: events for another workspace, or from a background run bound to another workspace, are dropped instead of leaking into the foreground project. Consecutive `chat.messages.changed` notifications for the same session are coalesced within 80ms. Plugin pages can receive the same observation events through `aicode.events.on`, but only while visible and in the matching workspace (see [page bridge events](/en/advanced/plugin/page#events)).
 
