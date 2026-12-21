@@ -62,9 +62,9 @@ All scoped to the current workspace.
 
 | Method | Params | Returns |
 | --- | --- | --- |
-| `host.chat.listSessions` | `includeSubagents` (default false), `limit` | `{ sessions: [...] }` |
+| `host.chat.listSessions` | `includeSubagents?` (default false), `limit?` (default 50, range 1–200) | `{ sessions: [...] }` |
 | `host.chat.createSession` | `title?`, `mode?` (only `build` / `plan`; `auto` fails with `MODE_UNSUPPORTED`) | `{ session }` |
-| `host.chat.listMessages` | `sessionId`, `limit`, `before` / `after` (timestamps, mutually exclusive) | `{ sessionId, messages, hasMore }` |
+| `host.chat.listMessages` | `sessionId`, `limit?` (default 50, range 1–200), `before` / `after` (timestamps, mutually exclusive) | `{ sessionId, messages, hasMore }`; total listed text over 1,000,000 chars is truncated and sets `hasMore: true` |
 | `host.chat.sendMessage` | `sessionId`, `text` | `{ sessionId, accepted }`; actually sends a conversational turn |
 | `host.chat.setDraft` | `sessionId?`, `text`, `append` (default false), `at?` (`"cursor"` inserts at the current cursor/selection, replaces the selection if any, cursor stops after the inserted text) | `{ sessionId?, accepted }` |
 | `host.chat.stop` | `sessionId` | `{ sessionId, accepted }` |

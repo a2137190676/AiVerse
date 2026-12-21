@@ -107,11 +107,13 @@ Effect: appears in the project tools drawer on the right, grouped by `category`;
 | `page` | exactly one | In-package `.html` / `.htm` |
 | `handler` | exactly one | Process handler name; needs `runtime` |
 | `confirm` | no | Only with `handler`; shows a confirmation dialog before running |
+| `picker` | no | Action entries only: `{ "items": [{ "id", "label", "description?" }] }`, at most 20 items; the chosen id is passed to the handler as `selected` |
 | `icon` | no | ≤ 32, default `book` |
 | `presentation` | no | Page entries only: `fullscreen` (default, full screen) or `sheet` (native bottom drawer) |
-| `sheet` | no | With `presentation: "sheet"`: nested structure `{ "height": { "mode": "content" \| "fixed", "initial", "max" } }`; `initial` / `max` are 0.1–1 fractions of screen height |
+| `sheet` | no | With `presentation: "sheet"`: nested structure `{ "height": { "mode": "content" \| "fixed", "initial", "max" } }`; `initial` / `max` are 0.1–1 fractions of screen height, defaults 0.4 / 0.92 |
+| `when` | no | `editor.selection.menu` only: show based on `extensions` / `filenames` (up to 16 each) |
 
-Rules: exactly one of `page` / `handler`; **at most 2 entries per slot**, array length ≤ 64. Action entries are invoked with `ui.invoke`; `args` always contains `entryId` and `slot`, plus whichever of `sessionId`, `path`, `isDirectory`, `selection`, `language`, `lineStart`, `lineEnd` exist in the current context. Returning `{ "message": "..." }` shows that text in the host. Each call times out after 120 seconds, matching plugin tool calls; a handler may wait for user interaction (for example `host.askUser.pick`).
+Rules: except `backup.data` (data options only, no `page` / `handler` / `confirm`, at most 1), exactly one of `page` / `handler` is required; **at most 2 entries per other slot**, array length ≤ 64. Action entries are invoked with `ui.invoke`; `args` always contains `entryId` and `slot`, plus whichever of `sessionId`, `path`, `isDirectory`, `selection`, `language`, `lineStart`, `lineEnd` exist in the current context. Returning `{ "message": "..." }` shows that text in the host. Each call times out after 120 seconds, matching plugin tool calls; a handler may wait for user interaction (for example `host.askUser.pick`).
 
 ### 6. hooks — lifecycle hooks
 

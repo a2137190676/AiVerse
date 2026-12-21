@@ -43,7 +43,7 @@ description: "AiVerse 文档「运行时进程协议与委托执行」：宿主�
 
 handler 返回值序列化为 `result`；返回 `undefined` 时宿主收到 `null`；抛错转成 `error`。进程写到 stderr 的内容会转入应用日志；handler 还可返回 `logs` 数组（≤ 50 行、单行 500 字符）主动写日志。
 
-插件主动发出的通知只有 `plugin.event` 会被处理（转发给同插件已打开的页面），其它通知被忽略。
+除 `ipc.ready` 握手通知与 `workflow.event`（转发给工作流事件总线）外，插件主动发出的通知只有 `plugin.event` 会被处理（转发给同插件已打开的页面），其它通知被忽略。
 
 ### 最小 runtime（纯 Node，无 SDK）
 

@@ -177,7 +177,7 @@ const file = await aicode.fs.read(ctx.workspace + '/README.md', {contextKey: ctx
 | `aicode.chat.createSession(options?)` | 返回 `{session}`；`options.title` 最多 100 字，`options.mode` 仅支持 `build` / `plan`（`auto` 只能由使用者手动选择） |
 | `aicode.chat.listMessages(sessionId, options?)` | 返回 `{sessionId, messages, hasMore}`；`options.limit` 默认 50、上限 200，`options.before` / `options.after` 为毫秒时间戳，二者互斥 |
 | `aicode.chat.sendMessage(sessionId, text)` | 向会话追加用户消息并启动 AI 轮次；`text` 最多 32000 字符 |
-| `aicode.chat.setDraft(text, options?)` | 把文本写入输入框；`options.sessionId` 缺省当前会话，`options.append` 为 true 时追加，`options.at: "cursor"` 在当前光标/选区处插入（有选区则替换选区，写完光标停在插入内容末尾，仅当前会话有光标上下文时可用）。需要聊天页存活 |
+| `aicode.chat.setDraft(text, options?)` | 把文本写入输入框；`options.sessionId` 缺省当前会话，`options.append` 为 true 时追加，`options.at: "cursor"` 在当前光标/选区处插入（有选区则替换选区，写完光标停在插入内容末尾）。需要聊天页存活 |
 | `aicode.chat.stop(sessionId)` | 停止该会话正在运行的 AI 轮次 |
 | `aicode.chat.openSession(sessionId)` | 把聊天页切换到该会话 |
 | `aicode.chat.getSession(sessionId)` | 返回单个会话 |

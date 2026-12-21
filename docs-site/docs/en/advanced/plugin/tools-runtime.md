@@ -269,7 +269,7 @@ When the policy resolves to ASK, `execute` suspends for confirmation; the reques
 | `id` | Request ID to pass to `resolve` |
 | `toolName` | Tool name |
 | `title` / `summary` | Title and summary |
-| `details` / `argsPreview` | Details and argument preview, up to 4000 characters each |
+| `details` / `argsPreview` | Details up to 4000 characters; argument preview `argsPreview` up to 500 characters |
 | `sessionId` | The plugin session that raised it |
 | `rememberablePatterns` | Rememberable scopes; hide "always allow" when empty |
 | `rememberDisabledReason?` | Why remembering is unavailable |

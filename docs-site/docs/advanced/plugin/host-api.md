@@ -62,9 +62,9 @@ description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程�
 
 | 方法 | 入参 | 返回 |
 | --- | --- | --- |
-| `host.chat.listSessions` | `includeSubagents`（默认 false），`limit` | `{ sessions: [...] }` |
+| `host.chat.listSessions` | `includeSubagents?`（默认 false），`limit?`（默认 50，范围 1–200） | `{ sessions: [...] }` |
 | `host.chat.createSession` | `title?`, `mode?`（仅 `build` / `plan`，`auto` 返回 `MODE_UNSUPPORTED`） | `{ session }` |
-| `host.chat.listMessages` | `sessionId`, `limit`, `before` / `after`（时间戳，二选一） | `{ sessionId, messages, hasMore }` |
+| `host.chat.listMessages` | `sessionId`, `limit?`（默认 50，范围 1–200）, `before` / `after`（时间戳，二选一） | `{ sessionId, messages, hasMore }`；单次返回内容总字符超过 1,000,000 时会截断并令 `hasMore: true` |
 | `host.chat.sendMessage` | `sessionId`, `text` | `{ sessionId, accepted }`；真正发送一轮对话 |
 | `host.chat.setDraft` | `sessionId?`, `text`, `append`（默认 false）, `at?`（`"cursor"` 在当前光标/选区处插入，有选区替换选区，写完光标停插入末尾） | `{ sessionId?, accepted }` |
 | `host.chat.stop` | `sessionId` | `{ sessionId, accepted }` |

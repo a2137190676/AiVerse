@@ -269,7 +269,7 @@ await sessions.cancelQuestion({ sessionId, requestId });
 | `id` | 请求 ID，传给 `resolve` |
 | `toolName` | 工具名 |
 | `title` / `summary` | 标题与摘要 |
-| `details` / `argsPreview` | 详细信息与参数预览，各最多 4000 字符 |
+| `details` / `argsPreview` | 详细信息最多 4000 字符；参数预览 `argsPreview` 最多 500 字符 |
 | `sessionId` | 发起请求的插件会话 |
 | `rememberablePatterns` | 可记住的授权范围；为空时不展示「始终允许」 |
 | `rememberDisabledReason?` | 不能记住时的原因 |

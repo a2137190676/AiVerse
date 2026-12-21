@@ -107,11 +107,13 @@ description: "AiVerse 文档「贡献与授权声明」：介绍插件清单中 
 | `page` | 二选一 | 包内 `.html` / `.htm` |
 | `handler` | 二选一 | 进程 handler 名；需要 `runtime` |
 | `confirm` | 否 | 只能配合 `handler`，执行前弹确认框 |
+| `picker` | 否 | 仅动作入口：`{ "items": [{ "id", "label", "description?" }] }`，最多 20 项，选中项 id 以 `selected` 传给 handler |
 | `icon` | 否 | ≤ 32，默认 `book` |
 | `presentation` | 否 | 仅 `page` 入口：`fullscreen`（缺省，全屏）或 `sheet`（原生底部抽屉） |
-| `sheet` | 否 | 配 `presentation: "sheet"`：嵌套结构 `{ "height": { "mode": "content" \| "fixed", "initial", "max" } }`，`initial` / `max` 为相对屏幕高度 0.1–1 比例 |
+| `sheet` | 否 | 配 `presentation: "sheet"`：嵌套结构 `{ "height": { "mode": "content" \| "fixed", "initial", "max" } }`，`initial` / `max` 为相对屏幕高度 0.1–1 比例，默认 0.4 / 0.92 |
+| `when` | 否 | 仅 `editor.selection.menu`：按 `extensions` / `filenames`（各最多 16 项）决定是否显示 |
 
-规则：`page` 与 `handler` 必须且只能出现一个；**每个槽位最多 2 条**，数组总长 ≤ 64。动作入口以 `ui.invoke` 调用，`args` 固定带 `entryId`、`slot`，以及当前上下文里存在的 `sessionId`、`path`、`isDirectory`、`selection`、`language`、`lineStart`、`lineEnd`；返回 `{ "message": "..." }` 时宿主展示该文案。单次调用超时 120 秒，与插件工具调用一致；handler 可以等用户交互（例如 `host.askUser.pick` 弹单选面板）。
+规则：除 `backup.data`（只接受数据选项，不能写 `page` / `handler` / `confirm`，最多 1 条）外，`page` 与 `handler` 必须且只能出现一个；**其它每个槽位最多 2 条**，数组总长 ≤ 64。动作入口以 `ui.invoke` 调用，`args` 固定带 `entryId`、`slot`，以及当前上下文里存在的 `sessionId`、`path`、`isDirectory`、`selection`、`language`、`lineStart`、`lineEnd`；返回 `{ "message": "..." }` 时宿主展示该文案。单次调用超时 120 秒，与插件工具调用一致；handler 可以等用户交互（例如 `host.askUser.pick` 弹单选面板）。
 
 ### 6. hooks —— 生命周期 hook
 

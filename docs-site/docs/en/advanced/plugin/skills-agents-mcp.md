@@ -77,7 +77,7 @@ Available fields:
 | Field | Notes |
 | --- | --- |
 | `description` | When to dispatch this subagent, injected into the main agent's subagent list |
-| `mode` | `build`, `plan`, `auto`; can only be stricter than the main session, never looser |
+| `mode` | `build`, `plan`, `auto`, `expert` (case-insensitive, ignoring `-` / `_`); can only be stricter than the main session, never looser |
 | `tools` | Tool allowlist; omitted or empty inherits all tools |
 | `disallowedTools` | Tool denylist taking precedence over the allowlist; supports `mcp__server__*` wildcards |
 | `inject` | Prompt fragments to inject: `base`, `mainRules`, `skills`, `memory`, `projectRules`; `none` alone injects nothing |

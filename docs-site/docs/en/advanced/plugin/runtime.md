@@ -43,7 +43,7 @@ In addition to stdin/stdout NDJSON, the host creates a Unix domain socket under 
 
 The handler's return value is serialized as `result`; returning `undefined` yields `null` on the host side; a thrown error becomes `error`. Anything the process writes to stderr is forwarded to the app log; a handler may also return a `logs` array (≤ 50 lines, 500 characters each) to write log lines explicitly.
 
-Of the notifications a plugin can send, only `plugin.event` is handled (forwarded to the plugin's open pages); others are ignored.
+Besides the `ipc.ready` handshake notification and `workflow.event` (routed to the workflow event bus), only `plugin.event` notifications from a plugin are handled (forwarded to its open pages); others are ignored.
 
 ### Minimal runtime (plain Node, no SDK)
 

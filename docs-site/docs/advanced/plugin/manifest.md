@@ -89,7 +89,7 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 
 ## contributes
 
-`contributes` 是一个对象，可用键如下。普通数组每类最多 64 项（`executionBackends`、`workflows` 最多 32 项；`languages`、`completions`、`languageServers` 最多 16 项），至少要有其中一项：
+`contributes` 是一个对象，可用键如下。普通数组每类最多 64 项（`sessions`、`executionBackends`、`workflows` 最多 32 项；`languages`、`completions`、`languageServers` 最多 16 项），至少要有其中一项：
 
 | 键 | 类型 | 作用 |
 | --- | --- | --- |
@@ -550,6 +550,9 @@ if (result.decision === 'allow') {
 | `handler` | 二选一 | runtime 的 handler 名；需要声明 `runtime` |
 | `confirm` | 否 | 仅动作入口：执行前弹确认框 |
 | `icon` | 否 | 图标名，默认 `book`，最长 32 字符 |
+| `picker` | 否 | 仅动作入口：`{ "items": [{ "id", "label", "description?" }] }`，最多 20 项；`id` 非空且 ≤ 100、`label` 非空且 ≤ 200、`description` ≤ 500，`id` 不可重复；选中项的 `id` 以 `selected` 传给 handler |
+| `presentation` | 否 | 仅页面入口：`fullscreen`（默认）或 `sheet`（原生底部抽屉） |
+| `sheet` | 否 | 仅 `presentation: "sheet"`：`{ "height": { "mode": "content" \| "fixed", "initial": 0.1–1, "max": 0.1–1 } }`；`initial` 默认 `0.4`、`max` 默认 `0.92`，`max` 小于 `initial` 时按 `initial` 处理 |
 | `when` | 否 | 仅 `editor.selection.menu`：按 `extensions` / `filenames` 决定是否显示入口 |
 
 除 `backup.data` 外，`page` 与 `handler` 必须且只能出现一个。`settings.*` 槽位只接受 `page`；`files.tree.menu` 与 `editor.selection.menu` 只接受 `handler`；`backup.data` 只接受数据选项（不能写 `page` / `handler` / `confirm`）。动作上下文与返回行为见[槽位入口](/advanced/plugin/ui-pages#槽位入口)。

@@ -77,7 +77,7 @@ inject: [base, projectRules]
 | 字段 | 说明 |
 | --- | --- |
 | `description` | 何时派发该子代理，注入主代理的可用子代理清单 |
-| `mode` | `build`、`plan`、`auto`；仅可比主会话更严格，不可放大 |
+| `mode` | `build`、`plan`、`auto`、`expert`（忽略大小写与 `-` / `_` 差异）；仅可比主会话更严格，不可放大 |
 | `tools` | 工具白名单；省略或空表示继承全量工具 |
 | `disallowedTools` | 工具黑名单，先于白名单生效；支持 `mcp__server__*` 通配 |
 | `inject` | 注入的提示词片段：`base`、`mainRules`、`skills`、`memory`、`projectRules`；单独写 `none` 表示不注入任何片段 |
