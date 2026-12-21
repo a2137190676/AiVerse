@@ -27,11 +27,6 @@ const styleSrc = join(distDir, 'assets', 'style.css')
 const styleHash = createHash('sha1').update(readFileSync(styleSrc)).digest('hex').slice(0, 10)
 copyFileSync(styleSrc, join(distDir, 'assets', `style.${styleHash}.css`))
 
-// download-guard.js（下载源探测守卫）按内容哈希输出
-const guardSrc = join(distDir, 'assets', 'download-guard.js')
-const guardHash = createHash('sha1').update(readFileSync(guardSrc)).digest('hex').slice(0, 10)
-copyFileSync(guardSrc, join(distDir, 'assets', `download-guard.${guardHash}.js`))
-rmSync(guardSrc)
 
 const staticPages = [
   'index.html', 'about.html', 'guide.html', 'download.html', 'release.html',
@@ -42,7 +37,6 @@ for (const rel of staticPages) {
   let html = readFileSync(p, 'utf8')
   html = html.replaceAll('/assets/app.js', `/assets/app.${appHash}.js`)
   html = html.replaceAll('/assets/style.css', `/assets/style.${styleHash}.css`)
-  html = html.replaceAll('/assets/download-guard.js', `/assets/download-guard.${guardHash}.js`)
   writeFileSync(p, html)
 }
 
@@ -56,4 +50,4 @@ for (const route of cleanRoutes) {
   writeFileSync(out, html)
 }
 
-console.log(`assemble-site: 已叠加官网静态页，app.${appHash}.js，style.${styleHash}.css，download-guard.${guardHash}.js，生成 ${cleanRoutes.length} 个目录入口`)
+console.log(`assemble-site: 已叠加官网静态页，app.${appHash}.js，style.${styleHash}.css，生成 ${cleanRoutes.length} 个目录入口`)
