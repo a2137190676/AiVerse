@@ -187,7 +187,9 @@ const {models, selectedModel} = await aicode.providers.listModels('gateway');
 限制与行为：
 
 - `providerId` 传局部 ID 或 `model.listProviders()` 返回的完整 ID 均可；其他插件或使用者自建的条目返回 `PROVIDER_NOT_FOUND`。
-- 单个插件最多注册 64 个提供商；每个提供商最多 500 个模型，模型名最长 200 字符。
+- 单个插件最多注册 64 个提供商；注册 `name` 去首尾空白后 1–80 字符。每个提供商最多 500 个模型（超出报 `MODEL_LIMIT`），模型名与 `displayName` 最长 200 字符。
+- `addModel` 的数值元数据：`contextTokens` 1–10,000,000；`inputTokens` / `outputTokens` / `reasoningBudgetMin` / `reasoningBudgetMax` 为正整数且 ≤ 100,000,000；`reasoningLevels` 最多 32 项、每项 ≤ 64 字符，`reasoningDefaultLevel` ≤ 64 字符；四个价格字段为 0–1,000,000。
+- `setApiKey` 返回 `{providerId, hasKey}`；空白会被去掉，UTF-8 编码后最多 16 KiB，超出报 `TOO_LARGE`。
 - `contextTokens` 设置后立即影响上下文预算；自动识别不到窗口时应给出准确值。
 - `setApiKey` 由宿主加密落盘；若使用者启用了多 Key 模式，多 Key 列表仍优先于单 Key，应由使用者选择关闭多 Key 或自行维护列表。
 

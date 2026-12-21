@@ -29,7 +29,7 @@ description: "AiVerse 文档「模型句柄与流式调用」：模型句柄让�
 
 `listModels` 的 `inputTokens`、`outputTokens` 可能为 `null`，表示没有独立的输入或输出上限数据；展示或参与计算前应先检查空值。
 
-`params` 支持 `reasoningEffort`、`maxOutputTokens`、`temperature`。模型元数据不允许自定义温度时，传 `temperature` 会返回 `PARAM_UNSUPPORTED`；`maxOutputTokens` 会被限制在模型输出上限内。
+`create` 的 `name` 去首尾空白后最多 64 字符，`systemPrompt`（`create` 与 `start` 相同）最多 64 KiB 字符。`params` 支持 `reasoningEffort`（≤ 32 字符）、`maxOutputTokens`（1–65536，超出报 `PARAM_INVALID`，发送前再钳制到模型输出上限）、`temperature`（0.0–2.0，超出报 `PARAM_INVALID`）；模型元数据不允许自定义温度时，传 `temperature` 会返回 `PARAM_UNSUPPORTED`。
 
 `tools` 只声明模型可用的工具，执行方式见[工具循环](#工具循环)。
 

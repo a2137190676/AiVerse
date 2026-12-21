@@ -405,7 +405,7 @@ if (result.decision === 'allow') {
 }
 ```
 
-`sessionId` 必须是当前工作区会话 ID。返回 `allow` / `deny` / `cancel`，只批准本次请求，不产生永久授权，也不覆盖宿主工具的权限判断。超时、工作区切换、会话移除或插件停用时取消。可用 `host.permissions.cancel({requestId})` 撤回；页面对应 `aicode.permissions.request(options)` / `cancel(requestId)`。卡片由 App 固定标注插件来源。请求默认等待 2 分钟，可用 `timeoutMs` 设置 1 秒至 10 分钟。
+`sessionId` 必须是当前工作区会话 ID（或本插件自己的外部会话），`requestId` 在等待期间按插件内唯一，重复提交返回 `REQUEST_EXISTS`；`title` ≤ 200、`description` ≤ 4000、`operation` ≤ 8000 字符且 `operation.kind` ≤ 100。返回 `allow` / `deny` / `cancel`，只批准本次请求，不产生永久授权，也不覆盖宿主工具的权限判断。超时、工作区切换、会话移除或插件停用时取消。可用 `host.permissions.cancel({requestId})` 撤回，返回 `{cancelled}`；页面对应 `aicode.permissions.request(options)` / `cancel(requestId)`。卡片由 App 固定标注插件来源。请求默认等待 2 分钟，可用 `timeoutMs` 设置 1 秒至 10 分钟。
 
 ### workspaceTools
 

@@ -279,9 +279,9 @@ Messages from an overlay page come back to the process as the `overlay.message` 
 
 | Method | Params | Returns |
 | --- | --- | --- |
-| `host.permissions.request` | `title` (≤ 200), `operation` (object, ≤ 8000 chars; `kind` labels the card), `timeoutMs` (1 s – 10 min, default 2 min) | `{ decision }`: `allow` / `deny` / `cancel`; on timeout `reason: "timeout"` |
-| `host.permissions.cancel` | `requestId` | cancels |
-| `host.askUser.pick` | `sessionId`, `title?`, `options: [{ id, label, description? }]`, `version?` | host-rendered single-select picker; returns `{ selected }` (option id) or `{ canceled: true }`; `{ status: "UNSUPPORTED" }` when the protocol version is unsupported |
+| `host.permissions.request` | `sessionId` (≤ 1024, must be a session of the current workspace or this plugin's external session), `requestId` (≤ 256, unique per plugin while pending), `title` (≤ 200), `description` (≤ 4000), `operation` (object, ≤ 8000 chars; `kind` ≤ 100 labels the card), `timeoutMs` (1 s – 10 min, default 2 min) | `{ decision }`: `allow` / `deny` / `cancel`; on timeout `reason: "timeout"` |
+| `host.permissions.cancel` | `requestId` (≤ 256) | `{ cancelled }`; `false` for unknown or already finished requests |
+| `host.askUser.pick` | `sessionId`, `title?` (≤ 200), `options: [{ id, label, description? }]` (1–20 items; non-empty unique `id` ≤ 100, non-empty `label` ≤ 200, `description` ≤ 500), `version?` (default 1) | host-rendered single-select picker; returns `{ selected }` (option id) or `{ canceled: true }`; `version > 1` returns `{ status: "UNSUPPORTED" }` |
 | `host.sessions.upsert` | `sourceId`, `sessions` (or `items`): session array, max 1000 items | Adds or replaces the listed sessions by `sessionId`, preserving other existing sessions; returns `{ ok, count }` |
 | `host.sessions.replaceAll` / `remove` / `setLoading` / `setError` / `setThinking` | same fields as the matching `host.sessionSource.*` method | upstream naming, identical behavior |
 | `host.workspaces.set` / `host.workspaces.upsert` | `backendId`, `items` (or `workspaces`): `[{ id, name, path, type?, available?, group?, capabilities? }]`, up to 500 items | `set` replaces and `upsert` merges by `id` the plugin execution backend's workspaces; `backendId` must be declared in this plugin's `executionBackends`; returns `{ ok, count }` |

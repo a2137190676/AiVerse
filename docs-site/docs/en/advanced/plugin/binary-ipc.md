@@ -12,16 +12,16 @@ Sources: `runtime/PluginBinaryChannel.kt`, `PluginBinaryCodec.kt`, `PluginProces
 - Process environment adds `AICODE_IPC_SOCKET` (container-side socket path) and `AICODE_IPC_TOKEN` (hex of 16 random bytes); without them the SDK uses NDJSON only. Other plugin environment variables are listed in [Runtime Protocol](/en/advanced/plugin/runtime).
 - SDK `definePlugin()` attempts to connect a `PluginIpcServer` first. Once listening, it writes the JSON-RPC notification `{"jsonrpc":"2.0","method":"ipc.ready","params":{"socket":"..."}}` to stdout.
 - After connecting, the host sends a `PING` frame (streamId 0, meta `{token, window: 262144}`). The SDK verifies `token` and replies `PONG` (`{ok:true, window?}`); failure or timeout disconnects and marks IPC unavailable.
-- Before the handshake completes, SDK `hostCall` / `emit` still use NDJSON; after it they switch to IPC. Host requests (`tool.invoke`, etc.) may arrive on either stdin or IPC, so the SDK listens to both.
+- Before the handshake completes, SDK `hostCall` / `emit` still use NDJSON; after it they switch to IPC. Host requests (`tool.invoke`, etc.) may arrive on either stdin or IPC, so the SDK listens to both. The host handshake timeout and write timeout are 10 seconds each.
 - NDJSON remains the fallback channel: if a host call fails with `PLUGIN_IPC_UNAVAILABLE` / `PLUGIN_IPC_NOT_CONNECTED` / `PLUGIN_IPC_CLOSED`, it falls back to stdin/stdout. Binary payloads fall back as `args.payloadBase64`, and results are read from `base64` or `payloadBase64`.
 
 ## Frame format
 
 - 16-byte header, network byte order: magic `0x4143` ("AC"), version `1`, type (1 byte), streamId (uint32), metaLen (uint32), payloadLen (uint32).
 - Frame types: `REQ(1)`, `RESP(2)`, `ERR(3)`, `STREAM_DATA(4)`, `STREAM_END(5)`, `EVENT(6)`, `PING(7)`, `PONG(8)`, `WINDOW_UPDATE(9)`.
-- `meta` is UTF-8 JSON ≤ 1 MiB; one frame payload ≤ 16 MiB; default chunk 64 KiB. Host side allows at most 8 concurrent calls, a 48 MiB buffer budget and a 256 KiB stream window, replenished by `WINDOW_UPDATE`.
+- `meta` is UTF-8 JSON ≤ 1 MiB; one frame payload ≤ 16 MiB; one stream is capped at 64 MiB cumulative; default chunk 64 KiB. Host side allows at most 8 concurrent calls, a 48 MiB buffer budget and a 256 KiB stream window, replenished by `WINDOW_UPDATE`.
 - Request meta: `{method, params?: {handler, args}, streamed?, timeoutMs?}`. Event frame meta: `{name, payload}`.
-- Error frame meta is `{code, message}`; call timeout throws `PLUGIN_TIMEOUT`, concurrency/buffer overflow throws `BINARY_LIMIT` (SDK side `IPC_LIMIT`).
+- Error frame meta is `{code, message}`; call timeout throws `PLUGIN_TIMEOUT`, concurrency or buffer budget overflow throws `IPC_LIMIT`, and exceeding a payload or cumulative stream limit throws `PAYLOAD_TOO_LARGE`.
 
 ## SDK handler contract
 

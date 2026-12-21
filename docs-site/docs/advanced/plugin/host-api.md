@@ -285,9 +285,9 @@ await host.call('host.secrets.delete', { key: 'example_cookies' });
 
 | 方法 | 入参 | 返回 |
 | --- | --- | --- |
-| `host.permissions.request` | `title`（≤ 200）, `operation`（对象，≤ 8000 字符，`kind` 用于卡片标注）, `timeoutMs`（1 秒～10 分钟，默认 2 分钟） | `{ decision }`：`allow` / `deny` / `cancel`；超时 `reason: "timeout"` |
-| `host.permissions.cancel` | `requestId` | 取消 |
-| `host.askUser.pick` | `sessionId`, `title?`, `options: [{ id, label, description? }]`, `version?` | 宿主渲染单选选择器；返回 `{ selected }`（选项 id）或 `{ canceled: true }`；协议版本不支持时返回 `{ status: "UNSUPPORTED" }` |
+| `host.permissions.request` | `sessionId`（≤ 1024，须为当前工作区会话或本插件外部会话）, `requestId`（≤ 256，等待期间同插件内不可重复）, `title`（≤ 200）, `description`（≤ 4000）, `operation`（对象，≤ 8000 字符，`kind` ≤ 100 用于卡片标注）, `timeoutMs`（1 秒～10 分钟，默认 2 分钟） | `{ decision }`：`allow` / `deny` / `cancel`；超时 `reason: "timeout"` |
+| `host.permissions.cancel` | `requestId`（≤ 256） | `{ cancelled }`；已结束或未知请求返回 `false` |
+| `host.askUser.pick` | `sessionId`, `title?`（≤ 200）, `options: [{ id, label, description? }]`（1–20 项；`id` 非空唯一 ≤ 100、`label` 非空 ≤ 200、`description` ≤ 500）, `version?`（默认 1） | 宿主渲染单选选择器；返回 `{ selected }`（选项 id）或 `{ canceled: true }`；`version > 1` 时返回 `{ status: "UNSUPPORTED" }` |
 | `host.sessions.upsert` | `sourceId`, `sessions`（或 `items`）: 会话数组，最多 1000 项 | 按 `sessionId` 增量新增/覆盖指定会话，其它已有会话保留；返回 `{ ok, count }` |
 | `host.sessions.replaceAll` / `remove` / `setLoading` / `setError` / `setThinking` | 与 `host.sessionSource.*` 对应方法同字段 | 上游命名，行为与对应 `host.sessionSource.*` 一致 |
 | `host.workspaces.set` / `host.workspaces.upsert` | `backendId`, `items`（或 `workspaces`）: `[{ id, name, path, type?, available?, group?, capabilities? }]`，最多 500 项 | `set` 整体替换、`upsert` 按 `id` 合并该插件执行后端的工作区；`backendId` 必须是本插件 `executionBackends` 声明的 id；返回 `{ ok, count }` |
