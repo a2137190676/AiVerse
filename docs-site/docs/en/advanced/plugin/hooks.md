@@ -71,7 +71,7 @@ The host waits at the interception point; multiple hooks run sequentially and ea
 - `agent.http.before` fires on every actual send (retries and key switches may repeat it); keep it idempotent. Sensitive headers appear only as the placeholder <code v-pre>{{Token}}</code>; the host restores the real value only if the plugin returns the placeholder untouched and the URL still targets the original origin. Returned `url` ≤ 4096, `headers` ≤ 64 entries with values ≤ 8192, `body` ≤ 4 MiB.
 - The returned JSON as a whole is ≤ 256 KiB and only whitelisted fields are accepted.
 
-> Payloads above follow the host's actual dispatch (`PluginObservationEvents.kt` / `PluginHookDispatcher.kt`). Their field shapes align with the SDK `types/host.d.ts` `PluginObservationPayloads`; the `source` / `kind` / `status` enum values listed above are all emitted.
+> Payloads above match the host's actual dispatch; the `source` / `kind` / `status` enum values listed above are all emitted.
 
 ### `chat.message.display` authorization and protocol
 

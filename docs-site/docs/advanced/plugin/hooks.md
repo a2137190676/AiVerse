@@ -358,7 +358,7 @@ Transform Hook 不批准工具或绕过模式限制，改写参数后仍由宿�
 
 同时运行的 hook RPC 上限 8；同一 hook 连续失败 3 次后熔断 60 秒。
 
-> 以上载荷以宿主 `PluginObservationEvents.kt` / `PluginHookDispatcher.kt` 实际派发为准；字段形状与 SDK `types/host.d.ts` 的 `PluginObservationPayloads` 对齐，上表的 `source` / `kind` / `status` 枚举均已接通。
+> 以上载荷与宿主实际派发一致，上表的 `source` / `kind` / `status` 枚举均已接通。
 
 ### transform（4 个，必须显式 `mode: "transform"`）
 

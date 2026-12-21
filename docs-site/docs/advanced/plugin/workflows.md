@@ -4,7 +4,7 @@ description: "contributes.workflows 的 workflow.invoke 协议：startTurn、流
 
 # 插件 Agent 工作流
 
-插件可以提供自己的 Agent 工作流：注册后出现在工作流注册表，用户 / 会话把 `workflowId` 绑到 `<pluginId>:<localId>` 时，对话回合由插件进程驱动。规则来源：`PluginManifestParser.kt`、`PluginAgentWorkflowAdapter.kt`、`PluginWorkflowRegistrar.kt`、`PluginWorkflowEventBus.kt`、`PluginWorkflowAttachmentRegistry.kt`。
+插件可以提供自己的 Agent 工作流：注册后出现在工作流注册表，用户 / 会话把 `workflowId` 绑到 `<pluginId>:<localId>` 时，对话回合由插件进程驱动。
 
 ## 注册与生命周期
 

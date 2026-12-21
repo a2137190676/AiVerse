@@ -4,7 +4,7 @@ description: "Binary IPC and streaming: IPC socket handshake, 16-byte frames, fl
 
 # Binary IPC and Streaming
 
-Sources: `runtime/PluginBinaryChannel.kt`, `PluginBinaryCodec.kt`, `PluginProcessTransport.kt`, `PluginRuntimeManager.kt`, and SDK `src/ipc.ts`. The SDK package version is still `0.2.0`, but its source already contains this implementation.
+The SDK package version is still `0.2.0`, but it already contains this implementation.
 
 ## Startup and handshake
 
