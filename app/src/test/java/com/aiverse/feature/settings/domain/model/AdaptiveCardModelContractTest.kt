@@ -98,7 +98,7 @@ class AdaptiveCardModelContractTest {
         val text = TextBlockElement(text = "hello")
         val withBody = root.copy(body = listOf(text), compact = text)
         assertEquals(listOf<AdaptiveCardElement>(text), withBody.body)
-        assertEquals<AdaptiveCardElement?>(text, withBody.compact)
+        assertTrue(withBody.compact == text)
         assertNotEquals(root, withBody)
         assertEquals(FactItem("a", "b"), FactItem("a", "b"))
         assertEquals(ProviderDashboardState.Idle, ProviderDashboardState.Idle)

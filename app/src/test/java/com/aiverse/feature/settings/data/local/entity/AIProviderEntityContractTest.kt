@@ -54,7 +54,7 @@ class AIProviderEntityContractTest {
     @Test fun copyChangesIndependentFields() {
         val p = provider().copy(
             multiKeyEnabled = true, apiKeys = "a\nb", keyRotationStrategy = "ROUND_ROBIN",
-            model = "x", selectedModel = "x", pinned = true, proxyEnabled = true, proxyType = "SOCKS"
+            selectedModel = "x", pinned = true, proxyEnabled = true, proxyType = "SOCKS"
         )
         assertTrue(p.multiKeyEnabled)
         assertEquals("a\nb", p.apiKeys)

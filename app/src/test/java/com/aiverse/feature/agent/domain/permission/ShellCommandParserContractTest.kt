@@ -83,7 +83,7 @@ class ShellCommandParserContractTest {
     }
 
     @Test fun escapedCharactersBecomeLiteral() {
-        val r = a("""echo a\ b \$HOME""")
+        val r = a("""echo a\ b \${"$"}HOME""")
         assertEquals(listOf("echo", "a b", "\$HOME"), r.segments[0])
         assertTrue(r.analyzable)
     }

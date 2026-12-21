@@ -67,7 +67,7 @@ class AgentMessageContractTest {
     }
 
     @Test fun contextDefaultsAreSafeForNewSession() {
-        val c = AgentContext(null, null, "/w")
+        val c = AgentContext(null, null, "/w", null)
         assertTrue(c.history.isEmpty())
         assertTrue(c.inputImages.isEmpty())
         assertTrue(c.inputAttachments.isEmpty())

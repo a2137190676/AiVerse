@@ -1,10 +1,8 @@
 package com.aiverse.feature.git.domain
 
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import com.google.gson.Gson
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -15,7 +13,9 @@ import org.junit.Test
 class PullRequestJsonContractTest {
     private val target = IssueTarget(IssuePlatform.GITHUB, "owner", "repo", "t")
 
-    private fun parse(json: String) = parsePullRequest(Json.parseToJsonElement(json).jsonObject, target)
+    private val gson = Gson()
+    private fun parse(json: String) = parsePullRequest(gson.fromJson(json, JsonObject::class.java), target)
+    private fun arr(json: String) = gson.fromJson(json, JsonArray::class.java)
 
     @Test fun webBaseDiffersByPlatform() {
         assertEquals("https://github.com/o/r/pull", pullWebBase(IssueTarget(IssuePlatform.GITHUB, "o", "r", "t")))
@@ -104,18 +104,16 @@ class PullRequestJsonContractTest {
     }
 
     @Test fun listParsingSkipsMalformedElements() {
-        val arr = Json.parseToJsonElement("""[{"number":1},{"number":2,"title":"ok"},"not-an-object",{"number":3,"title":"x"}]""").jsonArray
-        val list = parsePullRequests(arr, target)
+        val list = parsePullRequests(arr("""[{"number":1},{"number":2,"title":"ok"},"not-an-object",{"number":3,"title":"x"}]"""), target)
         assertEquals(listOf(1L, 2L, 3L), list.map { it.number })
     }
 
     @Test fun commitListParsesShaAuthorAndNestedCommit() {
-        val arr = Json.parseToJsonElement("""
+        val commits = parsePullRequestCommits(arr("""
             [{"sha":"s1","commit":{"message":"feat: x","author":{"name":"Alice","date":"2026-01-01"}},"author":{"login":"alice"}},
              {"id":"s2","commit":{"message":"fix"},"author":null},
              "bad"]
-        """.trimIndent()).jsonArray
-        val commits = parsePullRequestCommits(arr)
+        """.trimIndent()))
         assertEquals(2, commits.size)
         assertEquals("s1", commits[0].sha)
         assertEquals("feat: x", commits[0].commit?.message)
@@ -126,11 +124,10 @@ class PullRequestJsonContractTest {
     }
 
     @Test fun filesParsingReadsStatusCountsAndPreviousName() {
-        val arr = Json.parseToJsonElement("""
+        val files = parsePullRequestFiles(arr("""
             [{"filename":"a.kt","status":"modified","additions":3,"deletions":1,"changes":4},
              {"filename":"b.kt","status":"renamed","previous_filename":"old.kt","additions":0,"deletions":0,"changes":0}]
-        """.trimIndent()).jsonArray
-        val files = parsePullRequestFiles(arr)
+        """.trimIndent()))
         assertEquals(2, files.size)
         assertEquals("a.kt", files[0].filename)
         assertEquals(3, files[0].additions)
@@ -140,11 +137,11 @@ class PullRequestJsonContractTest {
     }
 
     @Test fun commitDetailParsesParentsAndPatches() {
-        val el = Json.parseToJsonElement("""
+        val el = gson.fromJson("""
             {"sha":"abc","commit":{"message":"title\n\nbody","author":{"name":"Bob","date":"d"}},
              "author":{"login":"bob"},"parents":[{"sha":"p1"},{"sha":"p2"}],
              "files":[{"filename":"a.kt","status":"modified","additions":1,"deletions":2,"changes":3,"patch":"@@ -1 +1 @@"}]}
-        """.trimIndent())
+        """.trimIndent(), JsonObject::class.java)
         val detail = parseCommitDetail(el)
         assertEquals("abc", detail.sha)
         assertEquals("title\n\nbody", detail.message)
@@ -157,7 +154,7 @@ class PullRequestJsonContractTest {
     }
 
     @Test fun commitDetailAuthorNameFallsBackToCommitAuthor() {
-        val el = Json.parseToJsonElement("""{"sha":"s","commit":{"author":{"name":"Commit Name","date":"d"}}}""")
+        val el = gson.fromJson("""{"sha":"s","commit":{"author":{"name":"Commit Name","date":"d"}}}""", JsonObject::class.java)
         val d = parseCommitDetail(el)
         assertEquals("Commit Name", d.authorName)
         assertEquals("", d.title)

@@ -43,10 +43,14 @@ class ReasoningPlanContractTest {
     }
 
     @Test fun reasoningEffortApiValuesAndLookup() {
-        assertEquals(listOf(NONE, AUTO, MINIMAL, LOW, MEDIUM, HIGH, XHIGH, MAX), ReasoningEffort.entries)
+        assertEquals(
+            listOf(ReasoningEffort.NONE, ReasoningEffort.AUTO, ReasoningEffort.MINIMAL, ReasoningEffort.LOW,
+                ReasoningEffort.MEDIUM, ReasoningEffort.HIGH, ReasoningEffort.XHIGH, ReasoningEffort.MAX),
+            ReasoningEffort.entries
+        )
         ReasoningEffort.entries.forEach { assertEquals(it, ReasoningEffort.fromApiValue(it.apiValue)) }
         assertEquals(null, ReasoningEffort.fromApiValue(null))
         assertEquals(null, ReasoningEffort.fromApiValue("default"))
-        assertEquals(listOf(LOW, HIGH), ReasoningEffort.fromValues(listOf("low", "bad", "high")))
+        assertEquals(listOf(ReasoningEffort.LOW, ReasoningEffort.HIGH), ReasoningEffort.fromValues(listOf("low", "bad", "high")))
     }
 }

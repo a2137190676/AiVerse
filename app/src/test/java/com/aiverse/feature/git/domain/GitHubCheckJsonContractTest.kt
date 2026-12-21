@@ -36,8 +36,8 @@ class GitHubCheckJsonContractTest {
         assertEquals(1, s.failure)
         assertEquals(1, s.pending)
         assertEquals("failure", s.state)
-        assertFalse(s.isGreen())
-        assertTrue(s.hasFailures())
+        assertEquals("failure", s.state)
+        assertTrue(s.failure > 0)
     }
 
     @Test fun summaryStateFallsBackToCombinedThenNone() {
@@ -48,9 +48,9 @@ class GitHubCheckJsonContractTest {
         assertEquals("success", summarizeChecks(emptyList(), combinedState = "success").state)
         assertEquals("none", summarizeChecks(emptyList()).state)
         assertEquals("none", summarizeChecks(emptyList(), combinedState = "weird").state)
-        assertTrue(summarizeChecks(listOf(GitHubCheckRun(status = "completed", conclusion = "success"))).isGreen())
-        assertFalse(summarizeChecks(listOf(GitHubCheckRun(status = "queued"))).isGreen())
-        assertFalse(summarizeChecks(emptyList()).hasFailures())
+        assertEquals("success", summarizeChecks(listOf(GitHubCheckRun(status = "completed", conclusion = "success"))).state)
+        assertEquals("pending", summarizeChecks(listOf(GitHubCheckRun(status = "queued"))).state)
+        assertEquals(0, summarizeChecks(emptyList()).failure)
     }
 
     @Test fun parseCheckRunsMapsNamesFallbackOutputAndSummary() {

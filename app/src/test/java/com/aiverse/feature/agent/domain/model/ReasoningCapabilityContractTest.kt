@@ -51,7 +51,7 @@ class ReasoningCapabilityContractTest {
         assertEquals(c, c.copy())
         assertEquals(c.copy(levels = listOf(ReasoningEffort.LOW)).hashCode(),
             c.copy(levels = listOf(ReasoningEffort.LOW)).hashCode())
-        val decoded = Json.decodeFromString(Json.encodeToString(c), ReasoningCapability.serializer())
+        val decoded = Json.decodeFromString(ReasoningCapability.serializer(), Json.encodeToString(c))
         assertEquals(c, decoded)
     }
 
