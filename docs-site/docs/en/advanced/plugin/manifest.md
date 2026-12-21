@@ -132,7 +132,7 @@ Only these 5 keys are allowed inside `runtime`. `runtime` is mandatory when: `co
 | `modelAccess` | object | Declares calling the user's configured providers | no |
 | `overlay` | object | Declares system overlays | no |
 | `styleTokens` | object | Purely decorative host appearance | no |
-| `themes` | array ≤ 64 | Theme packs (`schemaVersion: 1` JSON) | no |
+| `themes` | array 1–8 (theme-only plugins) | Theme packs (`schemaVersion: 1` JSON) | no |
 | `configPage` | string | Config page inside the plugin detail | no |
 
 Every `id` inside an array is a local ID: regex `^[A-Za-z][A-Za-z0-9_-]{0,63}$`, unique within its array (`DUPLICATE_ID`).
@@ -151,7 +151,7 @@ Two contributions coexist: legacy `sessionSources` (up to 64 items, `tool.invoke
 
 ### Theme packs
 
-Theme packs provide static appearance resources only and need no `runtime`. A pure-resource theme pack declares only `contributes.themes`; each item uses `{id, file}`, with a unique local `id` and `file` pointing to a `.json` relative to the ZIP root, up to 64 items.
+Theme packs provide static appearance resources only and need no `runtime`. A non-empty `contributes.themes` requires the whole manifest to be a **theme-only pack**: 1–8 items, each using `{id, file}`, with a unique local `id` and `file` pointing to a `.json` relative to the ZIP root. It cannot be combined with top-level `runtime`, `configPage` (top-level or `contributes.configPage`) or any other contribution such as `tools` / `hooks` / `uiEntries` / `workflows` / `sessions` / `styleTokens`; such manifests fail with `FIELD_INVALID` / `UNSUPPORTED_CONTRIBUTION`.
 
 ```json
 {

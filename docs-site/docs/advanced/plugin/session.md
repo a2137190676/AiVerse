@@ -62,7 +62,7 @@ description: "contributes.sessions 新版外部会话源与旧版 sessionSources
 | `watchMessages` | 开始跟随某会话时调用一次（60 秒超时） | `{sourceId, sourceKey, sessionId}` | 当前宿主**忽略返回值**，调用结果仅作为通知；增量更新请通过 `host.sessions.*` 推送或让前端继续 `readMessages` 刷新。SDK 类型里的 `ExternalSessionWatchEvent` / `afterCursor` 目前未接入宿主 |
 | `readAttachment` | 读取已加载消息中的附件块（附件块需带稳定 `id`） | `{sourceId, sourceKey, sessionId, messageId, attachmentId, offset?, maxBytes?}` | `{data, offset, size, eof, mimeType}`（`data` 为 Base64，单块默认且最大 256 KiB，单附件上限 32 MiB） |
 | `createSession` | 新建外部会话 | `{sourceId, sourceKey, title?}` | 返回 `{session}` 或会话对象，宿主同步侧栏 |
-| `deleteSession` | 删除外部会话 | `{sourceId, sourceKey, sessionId}` | 返回 `{ok?}`/`{deleted?}`，宿主移除侧栏项 |
+| `deleteSession` | 删除外部会话 | `{sourceId, sourceKey, sessionId}` | 返回 `{ok?}`/`{deleted?}`，宿主移除侧栏项并清理该会话的覆盖工作流消息 |
 | `renameSession` | 重命名外部会话 | `{sourceId, sourceKey, sessionId, title}` | 返回 `{session?}`，宿主更新标题 |
 | `pinSession` | 置顶/取消置顶 | `{sourceId, sourceKey, sessionId, pinned}` | 返回 `{session?}`，宿主更新置顶状态 |
 
@@ -85,6 +85,7 @@ description: "contributes.sessions 新版外部会话源与旧版 sessionSources
 | `capabilities` | 字符串数组，原样透传给界面 |
 | `providerId` / `model` / `executionMode` | 透传 |
 | `workflowId` | 可选，绑定到该外部会话的插件工作流 id（去除首尾空白、最长 200 字符）；仅当该 id 已在宿主注册且归属于本会话所属插件时生效，否则回退为未绑定 |
+| `mode` | 可选，当前模式 `BUILD` / `PLAN` / `AUTO`（去除首尾空白、大小写不敏感；非法值忽略）。打开会话时作为初始模式，未声明时按 `BUILD` |
 | `isPinned` / `pinned` | 置顶标记 |
 
 `readMessages` 响应统一用 `parsePage` 解析：
@@ -97,9 +98,9 @@ description: "contributes.sessions 新版外部会话源与旧版 sessionSources
 ### 外部会话绑定插件工作流与模式
 
 - 外部会话可通过会话摘要的 `workflowId` 预绑定工作流，也可在聊天头部的工作流菜单里切换；宿主只接受该会话所属插件自己声明并已注册的工作流，跨插件或未知 id 会被忽略。切换后宿主更新该来源的会话记录。
-- 绑定有效工作流后，发送消息由宿主执行该工作流（不走 `sendMessage` / 远程提供商流）：宿主把已加载历史整理成 `recentMessages`，流式投影工作流事件；助手与工具消息会写入宿主覆盖存储，打开会话时与插件页面回放合并去重，回合结束派发一次 `chat.messages.changed`。详见[插件 Agent 工作流](/advanced/plugin/workflows#会话绑定与执行)。
+- 绑定有效工作流后，发送消息由宿主执行该工作流（不走 `sendMessage` / 远程提供商流）：宿主把已加载历史整理成 `recentMessages`，流式投影工作流事件；用户提问、助手与工具消息都会写入宿主覆盖存储，打开会话时与插件页面回放按消息 id 或同角色同正文合并去重（只存在于覆盖存储的用户提问会按时间戳插回对应助手回复之前），回合结束派发一次 `chat.messages.changed`。删除外部会话或卸载插件时，对应覆盖消息一并清理。详见[插件 Agent 工作流](/advanced/plugin/workflows#会话绑定与执行)。
 - 绑定工作流声明 `capabilities.attachments: false`（或未开启）时，给外部会话添加或随消息发送附件会被拦截，输入草稿和待发送附件保留；只有 `attachments: true` 的工作流才会收到附件描述符并通过 `host.workflows.readAttachment` 读取内容。
-- 外部会话当前模式记录在活跃会话摘要中（初始按 `BUILD`），在聊天页切换模式时发出 `chat.mode.changed`，`previousMode` 为切换前的真实模式、`source` 为 `user`。
+- 外部会话当前模式优先采用会话摘要的 `mode` 字段（未声明或非法按 `BUILD`）；在聊天页切换模式时宿主更新活跃会话摘要并发出 `chat.mode.changed`，`previousMode` 为切换前的真实模式、`source` 为 `user`。
 
 ### 推送界面状态：`host.sessionSource.*` / `host.sessions.*`
 
@@ -109,7 +110,7 @@ description: "contributes.sessions 新版外部会话源与旧版 sessionSources
 |---|---|---|
 | `host.sessions.upsert` | `{sourceId, sessions \| items}` | 按 `sessionId` 增量新增/覆盖指定会话，其它已有会话保留；单项最多 1000 条；返回 `{ok, count}` |
 | `host.sessions.replaceAll` / `host.sessionSource.setSessions` | `{sourceId, sessions \| items}` | 整体替换该来源的会话列表，单项最多 1000 条；返回 `{ok, count}` |
-| `host.sessions.remove` | `{sourceId, sessionIds}` | 移除指定 sessionId |
+| `host.sessions.remove` | `{sourceId, sessionIds}` | 移除指定 sessionId，并清理这些会话的覆盖工作流消息 |
 | `host.sessions.setLoading` / `host.sessionSource.setLoading` | `{sourceId, loading}` | 来源加载态 |
 | `host.sessions.setError` / `host.sessionSource.setError` | `{sourceId, error}` | 来源错误文案（≤ 1000 字符） |
 | `host.sessions.setThinking` / `host.sessionSource.setThinking` | `{sourceId, sessionId, visible, text?}` | 「正在思考」文案（≤ 200，缺省「…」） |

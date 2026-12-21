@@ -268,6 +268,8 @@ await host.call('host.secrets.delete', { key: 'example_cookies' });
 | `host.secrets.delete` | `key` | `{ ok }` |
 | `host.secrets.list` | — | `{ keys: [...] }`，只返回键名 |
 
+写入（`host.secrets.set` / `delete`）前会校验已有存储文件；文件损坏或 schema 版本不支持时返回 `STORAGE_FAILED`，不会覆盖或清空原有数据。
+
 ### 浮层 `host.overlay.*`（4，需声明并授权 `overlay`）
 
 | 方法 | 入参 | 说明 |
