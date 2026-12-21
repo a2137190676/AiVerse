@@ -79,7 +79,7 @@ All scoped to the current workspace.
 | `host.chat.listApprovals` | `sessionId` | `{ sessionId, tool, question, plan }`, `null` when absent |
 | `host.chat.resolveToolApproval` | `sessionId`, `requestId`, `choice` (`once` / `allow` / `always` / `reject` / `deny`) | `{ ok }`; `always` on a non-rememberable request fails with `NOT_REMEMBERABLE` |
 | `host.chat.resolveQuestion` | `sessionId`, `requestId`, `answers: [{ question, selected: [...], customText? }]` | `{ ok }` |
-| `host.chat.resolvePlanApproval` | `sessionId`, `requestId`, `choice` | `{ ok }` |
+| `host.chat.resolvePlanApproval` | `sessionId`, `requestId`, `choice` (`approve` / `refine`; `reject` is an alias for `refine`) | `{ ok }` |
 
 ### Model handles `host.model.*` (7, requires `modelAccess`)
 

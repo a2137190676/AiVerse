@@ -29,7 +29,7 @@ const overlay = await aicode.overlay.create({
 });
 ```
 
-返回 `OverlayInfo`，包含 `overlayId`、`pluginId`、尺寸、位置、拖拽、吸附与显示策略。宽高为 dp，创建结果的 `x` / `y` 为屏幕像素，不含 `density` 和 `foreground`。未指定尺寸时使用清单默认值；超出 48–720 × 48–1200 将返回 `PARAM_INVALID`。
+返回 `OverlayInfo`，包含 `overlayId`、`pluginId`、尺寸、位置、拖拽、吸附与显示策略。宽高为 dp，创建结果的 `x` / `y` 为屏幕像素，不含 `density` 和 `foreground`。未指定尺寸时使用清单默认值，`visibilityPolicy` 缺省为 `always`；同一插件对同一 `surface` 重复 `create` 会复用已有窗口（仅同步 `visibilityPolicy`），不新增窗口。超出 48–720 × 48–1200 将返回 `PARAM_INVALID`。
 
 更新：
 
@@ -129,7 +129,7 @@ html, body, #app {
 - `overlay.setVisibilityPolicy(policy)` 设置显示时机；
 - `overlay.moveBy(dx, dy)` 请求移动；
 - `overlay.onMessage(handler)` 接收 `state`、`resize`、`appState`、`click`、`dragStart`、`dragEnd`、`longPress`、`snap`；
-- `overlay.postMessage(payload)` 将交互回传至插件进程的 `overlay.message` handler。
+- `overlay.postMessage(payload)` 将交互回传至插件进程的 `overlay.message` handler；handler 的 `args` 为 `{overlayId, payload}`，单次调用超时 30 秒，失败只记录日志，不会把错误抛回浮层页面。
 
 浮层页面不得调用 Shizuku、Shell 或终端。需要这些能力时，应由浮层通过 `postMessage` 将请求发送给插件进程执行。
 

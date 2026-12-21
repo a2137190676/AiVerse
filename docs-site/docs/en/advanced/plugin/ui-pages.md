@@ -187,9 +187,9 @@ Plugins can create sessions in the current workspace, read sessions and messages
 | `aicode.chat.getRunState(sessionId)` | Returns `{sessionId, run}` where `run` has `running`, `status`, `startedAt`, `finishedAt`, `error?` |
 | `aicode.chat.waitForRun(sessionId, options?)` | Waits for the turn to finish; `options.timeoutMs` defaults to 120000, range 1000–600000; returns `{sessionId, timedOut, run}` |
 | `aicode.chat.listApprovals(sessionId)` | Returns `{sessionId, tool, question, plan}` for pending tool, question and plan approvals (`null` when absent) |
-| `aicode.chat.resolveToolApproval(sessionId, requestId, choice)` | `choice` is `once` / `always` / `reject`; `always` only when rememberable |
+| `aicode.chat.resolveToolApproval(sessionId, requestId, choice)` | `choice` is `once` / `always` / `reject` (aliases: `allow` = `once`, `deny` = `reject`); `always` only when rememberable, otherwise `NOT_REMEMBERABLE` |
 | `aicode.chat.resolveQuestion(sessionId, requestId, answers)` | `answers` is `[{question, selected: [...], customText?}]` |
-| `aicode.chat.resolvePlanApproval(sessionId, requestId, choice)` | `choice` is `approve` / `refine` |
+| `aicode.chat.resolvePlanApproval(sessionId, requestId, choice)` | `choice` is `approve` / `refine` (`reject` is an alias for `refine`) |
 
 Session and message reads are limited to the current workspace; session IDs from other workspaces return `SESSION_FORBIDDEN`. `sendMessage` / `setDraft` / `stop` / `openSession` / `deleteSession` require a live chat page ViewModel (true whenever the app main UI exists), otherwise `CHAT_UI_UNAVAILABLE`; a full request queue returns `CHAT_BUSY`. Other common codes are `PLUGIN_INACTIVE`, `WORKSPACE_UNAVAILABLE`, `SESSION_NOT_FOUND`, `MODE_UNSUPPORTED` and `PARAM_INVALID`.
 
@@ -230,14 +230,14 @@ Session namespaces, tool scope, result shapes and error codes are in [tool catal
 
 | Method | Effect |
 | --- | --- |
-| `aicode.clipboard.read()` / `write(text)` | Reads or writes the system clipboard, capped at 1 MiB |
+| `aicode.clipboard.read()` / `write(text)` | Reads or writes the system clipboard: read returns `{text}` (empty string when empty or non-text), write returns `{ok}`; capped at 1 MiB of UTF-8 bytes |
 | `aicode.share.text(text, {title?})` | Opens the system share sheet; text up to 100000 characters |
 | `aicode.share.image(path, {title?})` | Shares an image file from any currently accessible path; ≤ 20 MiB (remote/SSH paths are copied locally first); over limit returns `TOO_LARGE` |
 | `aicode.share.file(path, {title?})` | Shares a file from any currently accessible path (no extension restriction); ≤ 20 MiB; missing paths or directories return `NOT_FOUND`, over limit returns `TOO_LARGE` |
 | `aicode.ui.openUrl(url)` | Opens an http/https link in the system browser; up to 4096 characters |
 | `aicode.app.info()` | Returns package name, version, SDK, language and foreground state |
-| `aicode.log.write(level, message, {tag?})` | Writes host logs; `level` is debug/info/warn/error, body up to 2000 characters |
-| `aicode.secrets.get(key)` / `set(key, value)` / `delete(key)` / `list()` | Plugin-private encrypted key-value store; values up to 64 KiB, `list` returns key names only |
+| `aicode.log.write(level, message, {tag?})` | Writes host logs; `level` is `debug` / `info` / `warn` / `error`, body up to 2000 characters, `tag` defaults to `plugin:<pluginId>` and is capped at 64 characters |
+| `aicode.secrets.get(key)` / `set(key, value)` / `delete(key)` / `list()` | Plugin-private encrypted key-value store; `key` must match `^[A-Za-z0-9._-]{1,64}$`, values up to 64 KiB of UTF-8; `get` returns `{value}` (empty string when missing), `set` / `delete` return `{ok}`, `list` returns only key names in `{keys}` |
 | `aicode.http.request({url, method?, headers?, body?, timeout?})` | Host-proxied HTTP request; http/https only, no redirect following, no host credentials injected; response body capped at 1 MiB |
 
 Secret values are encrypted with the Android Keystore and stored in the plugin private directory, with plaintext in memory only for the moment of use; never store API keys in plain `data://` files. HTTP headers come from the plugin itself, and plugins must keep secrets out of logs.
@@ -248,7 +248,7 @@ Secret values are encrypted with the Android Keystore and stored in the plugin p
 | --- | --- |
 | `aicode.invoke(handler, args)` | Calls a handler of the same plugin's resident process and returns its `result` |
 
-Only the plugin process belonging to the current page's plugin can be called, never across plugins. The host starts the plugin runtime on demand and waits at most 60 seconds per call. Plugin processes must handle `ui.invoke`.
+Only the plugin process belonging to the current page's plugin can be called, never across plugins. `handler` must match `^[A-Za-z][A-Za-z0-9_.-]{0,63}$`; `args` is capped at 256 KiB (about 262144 characters) of JSON text, otherwise `TOO_LARGE`. The host starts the plugin runtime on demand and waits at most 60 seconds per call; a plugin without a runtime returns `RUNTIME_UNAVAILABLE`. Plugin processes must handle `ui.invoke`.
 
 ### Shizuku
 

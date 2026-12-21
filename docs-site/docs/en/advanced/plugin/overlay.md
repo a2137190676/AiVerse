@@ -29,7 +29,7 @@ const overlay = await aicode.overlay.create({
 });
 ```
 
-It returns `OverlayInfo` with `overlayId`, `pluginId`, size, position, dragging, snapping and visibility policy. Width and height are dp, while `x` / `y` of the create result are screen pixels without `density` or `foreground`. Omitted sizes fall back to manifest defaults; values outside 48–720 × 48–1200 return `PARAM_INVALID`.
+It returns `OverlayInfo` with `overlayId`, `pluginId`, size, position, dragging, snapping and visibility policy. Width and height are dp, while `x` / `y` of the create result are screen pixels without `density` or `foreground`. Omitted sizes fall back to manifest defaults and `visibilityPolicy` defaults to `always`; calling `create` again for the same plugin and `surface` reuses the existing window (only syncing `visibilityPolicy`) instead of adding one. Values outside 48–720 × 48–1200 return `PARAM_INVALID`.
 
 Update:
 
@@ -129,7 +129,7 @@ Overlay pages support these operations:
 - `overlay.setVisibilityPolicy(policy)` sets when the window shows;
 - `overlay.moveBy(dx, dy)` requests a move;
 - `overlay.onMessage(handler)` receives `state`, `resize`, `appState`, `click`, `dragStart`, `dragEnd`, `longPress` and `snap`;
-- `overlay.postMessage(payload)` sends interaction back to the plugin process `overlay.message` handler.
+- `overlay.postMessage(payload)` sends interaction back to the plugin process `overlay.message` handler; the handler receives `args` as `{overlayId, payload}`, each call times out after 30 seconds, and failures are only logged without surfacing errors to the overlay page.
 
 Overlay pages must not call Shizuku, shell or the terminal. When those are needed, the overlay posts a request to the plugin process and lets it execute.
 

@@ -147,8 +147,8 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 | --- | --- | --- |
 | `id` | 是 | 局部 ID，同一插件内唯一 |
 | `file` | 是 | 包内 UTF-8 JSON 词表，最大 256 KiB |
-| `extensions` | 否 | 不带点的小写扩展名，最多 16 个 |
-| `filenames` | 否 | 精确匹配的文件名，最多 16 个 |
+| `extensions` | 否（与 `filenames` 至少一项） | 不带点的小写扩展名，最多 16 个；每项 1–16 位小写字母/数字 |
+| `filenames` | 否（与 `extensions` 至少一项） | 精确匹配的文件名，最多 16 个，每项 1–64 位字母/数字/`_`/`.`/`+`/`-` |
 
 词表结构如下：
 
@@ -429,8 +429,8 @@ if (result.decision === 'allow') {
 | `id` | 是 | 局部 ID |
 | `title` | 是 | 本地化名称，最多 80 字符 |
 | `description` | 否 | 本地化说明，最多 600 字符 |
-| `icon` | 否 | 图标名，默认 `play` |
-| `category` | 否 | 分类名，默认 `通用` |
+| `icon` | 否 | 图标名/短标签，默认 `play`，去首尾空白后非空、最多 32 字符且不含控制字符 |
+| `category` | 否 | 分类名，默认 `通用`，非空、最多 32 字符且不含控制字符 |
 | `pageFile` | 是 | 包内 `.html`/`.htm` 页面，最大 2 MiB |
 
 ### languages
@@ -454,10 +454,10 @@ if (result.decision === 'allow') {
 | --- | --- | --- |
 | `id` | 是 | 局部 ID，同一插件的语言不可重名 |
 | `name` | 是 | 本地化名称，最多 80 字符 |
-| `scopeName` | 是 | TextMate scope，以 `source.` 或 `text.` 开头，最多 120 字符 |
+| `scopeName` | 是 | TextMate scope，按 JSON Schema 要求以 `source.` 或 `text.` 开头、总长 ≤ 120 字符；宿主解析器实际接受 1–128 字符的标识符，但仍应按 Schema 书写 |
 | `grammar` | 是 | 包内 TextMate grammar JSON，最大 2 MiB |
-| `extensions` | 至少一个 | 不带点的小写扩展名，最多 16 个 |
-| `filenames` | 至少一个 | 精确匹配的文件名，最多 16 个，如 `Dockerfile` |
+| `extensions` | 否（与 `filenames` 至少一项） | 不带点的小写扩展名，最多 16 个；每项 1–16 位小写字母/数字（宿主实际校验 `^[a-z0-9]{1,16}$`） |
+| `filenames` | 否（与 `extensions` 至少一项） | 精确匹配的文件名，最多 16 个，每项 1–64 位字母/数字/`_`/`.`/`+`/`-`，如 `Dockerfile` |
 
 插件启用后，宿主在打开文件时注册尚未加载的 grammar；扩展名和文件名映射用于为对应文件启用 TextMate 语法。纯声明式语言包不需要 `runtime`。
 
@@ -490,8 +490,8 @@ if (result.decision === 'allow') {
 | `id` | 是 | 局部 ID，同一插件内不可重名 |
 | `name` | 是 | 本地化名称，最多 80 字符；只用于展示，不参与执行身份判断 |
 | `languageId` | 是 | LSP languageId，如 `go`、`typescriptreact`，最多 64 字符 |
-| `extensions` | 至少一个 | 不带点的小写扩展名，最多 16 个 |
-| `filenames` | 至少一个 | 精确匹配的文件名，最多 16 个 |
+| `extensions` | 否（与 `filenames` 至少一项） | 不带点的小写扩展名，最多 16 个；每项 1–16 位小写字母/数字 |
+| `filenames` | 否（与 `extensions` 至少一项） | 精确匹配的文件名，最多 16 个，每项 1–64 位字母/数字/`_`/`.`/`+`/`-` |
 | `command` | 是 | 非空 argv，直接交给 execve，不经 shell |
 | `install` | 否 | 用户点按安装按钮时在本地容器执行的 argv；首项限包管理器 |
 | `initializationOptions` | 否 | 透传给 LSP `initialize` 的 JSON 对象，序列化后不超过 32 KiB |

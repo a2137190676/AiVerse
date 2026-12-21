@@ -79,7 +79,7 @@ description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程�
 | `host.chat.listApprovals` | `sessionId` | `{ sessionId, tool, question, plan }`，无则为 `null` |
 | `host.chat.resolveToolApproval` | `sessionId`, `requestId`, `choice`（`once` / `allow` / `always` / `reject` / `deny`） | `{ ok }`；不可记忆的请求写 `always` 报 `NOT_REMEMBERABLE` |
 | `host.chat.resolveQuestion` | `sessionId`, `requestId`, `answers: [{ question, selected: [...], customText? }]` | `{ ok }` |
-| `host.chat.resolvePlanApproval` | `sessionId`, `requestId`, `choice` | `{ ok }` |
+| `host.chat.resolvePlanApproval` | `sessionId`, `requestId`, `choice`（`approve` / `refine`；`reject` 为 `refine` 别名） | `{ ok }` |
 
 ### 模型句柄 `host.model.*`（7，需声明 `modelAccess`）
 

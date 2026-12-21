@@ -95,7 +95,7 @@ Use `var(--aiverse-space-md)` and `var(--aiverse-radius-lg)` instead of hard-cod
 | `aicode.ui.close()` | closes the current page |
 | `aicode.ui.onBack(handler)` | registers a back handler; last registered runs first; returning `true` consumes the event |
 | `aicode.ui.setOverlay(visible, rect)` | in-page fullscreen panel |
-| `aicode.invoke(handler, args)` | calls a handler of the same plugin's process (`ui.invoke`); no cross-plugin calls |
+| `aicode.invoke(handler, args)` | calls a handler of the same plugin's process (`ui.invoke`); no cross-plugin calls; `handler` must match `^[A-Za-z][A-Za-z0-9_.-]{0,63}$`, `args` JSON text ≤ 256 KiB, 60-second timeout per call |
 | `aicode.sheet.setHeight(height)` | only for `presentation: "sheet"` drawers: reports content height as a 0.1–1 fraction of screen height; values below 0.1 are clamped to 0.1; the host sizes the drawer to it, overflow scrolls inside the WebView |
 | `aicode.fs.watch(path, options?, handler)` | subscribes to file source changes; `options` may include `{ recursive: true, contextKey? }`, and `watch(path, handler)` is also supported; the promise resolves to an unsubscribe function and is cancelled automatically when the page closes |
 | `aicode.style.getTokens()` | Read this plugin's current runtime appearance override; `tokens` is an empty object when none was written |
@@ -125,7 +125,7 @@ The page bridge exposes the process capabilities below with the same params, ret
 | `aicode.share` | `text(text, options)`, `image(path, options)`, `file(path, options)` |
 | `aicode.secrets` | `get`, `set`, `delete`, `list` |
 | `aicode.permissions` | `request(options)`, `cancel(requestId)` |
-| `aicode.askUser` | `pick(options)`: host-rendered single-select picker, returns `{ selected }` or `{ canceled: true }`; `options` is `{ sessionId, title?, options: [{ id, label, description? }], version? }` |
+| `aicode.askUser` | `pick(options)`: host-rendered single-select picker, returns `{ selected }` when chosen or `{ canceled: true }` when canceled; `options` is `{ sessionId, title?, options: [{ id, label, description? }], version? }` with `title` ≤ 200, 1–20 `options`, non-empty unique `id` ≤ 100, non-empty `label` ≤ 200, `description` ≤ 500; `version` defaults to 1 and a value above 1 returns `{ status: "UNSUPPORTED" }` |
 | `aicode.overlay` | `create`, `update`, `close`, `postMessage`, plus overlay-page-only `self()`, `moveBy(dx, dy)`, `resize(width, height, options)`, `setDragRegion(rect)`, `setVisibilityPolicy(policy)`, `onMessage(handler)` |
 | `aicode.tip` | `tip(options)` — in-chat tip banner |
 | `aicode.call` | `call('webview.login', options)`; the SDK has no `aicode.webview` wrapper, so in-app login goes through the generic `call` |

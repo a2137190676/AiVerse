@@ -95,7 +95,7 @@ main {
 | `aicode.ui.close()` | 关闭当前页面 |
 | `aicode.ui.onBack(handler)` | 注册返回键处理；后注册先执行，返回 `true` 表示已消费 |
 | `aicode.ui.setOverlay(visible, rect)` | 页面内全屏弹层 |
-| `aicode.invoke(handler, args)` | 调用同一插件进程的 handler（`ui.invoke`）；不支持跨插件 |
+| `aicode.invoke(handler, args)` | 调用同一插件进程的 handler（`ui.invoke`）；不支持跨插件；`handler` 须匹配 `^[A-Za-z][A-Za-z0-9_.-]{0,63}$`，`args` JSON 文本 ≤ 256 KiB，单次超时 60 秒 |
 | `aicode.sheet.setHeight(height)` | 仅 `presentation: "sheet"` 抽屉：上报内容高度（相对屏幕高度 0.1–1 比例），低于 0.1 会被钳到 0.1，宿主据此收敛抽屉高度；超 `max` 部分交 WebView 内部滚动 |
 | `aicode.fs.watch(path, options?, handler)` | 订阅文件来源变化；`options` 可含 `{ recursive: true, contextKey? }`，也支持 `watch(path, handler)` 重载；Promise 解析为取消订阅函数，页面关闭自动取消 |
 | `aicode.style.getTokens()` | 读本插件当前生效的运行时外观覆盖值；没写过时 `tokens` 为空对象 |
@@ -125,7 +125,7 @@ main {
 | `aicode.share` | `text(text, options)`、`image(path, options)`、`file(path, options)` |
 | `aicode.secrets` | `get`、`set`、`delete`、`list` |
 | `aicode.permissions` | `request(options)`、`cancel(requestId)` |
-| `aicode.askUser` | `pick(options)`：宿主渲染单选选择器，返回 `{ selected }` 或 `{ canceled: true }`；`options` 为 `{ sessionId, title?, options: [{ id, label, description? }], version? }` |
+| `aicode.askUser` | `pick(options)`：宿主渲染单选选择器，选中返回 `{ selected }`，取消返回 `{ canceled: true }`；`options` 为 `{ sessionId, title?, options: [{ id, label, description? }], version? }`，`title` ≤ 200；`options` 为 1–20 项，`id` 非空、≤ 100 且在本次内唯一，`label` 非空、≤ 200，`description` ≤ 500；`version` 默认 1，大于 1 时返回 `{ status: "UNSUPPORTED" }` |
 | `aicode.overlay` | `create`、`update`、`close`、`postMessage`，另有浮层页面专属 `self()`、`moveBy(dx, dy)`、`resize(width, height, options)`、`setDragRegion(rect)`、`setVisibilityPolicy(policy)`、`onMessage(handler)` |
 | `aicode.tip(options)` | 聊天内提示条 |
 | `aicode.call` | `call('webview.login', options)`；SDK 没有 `aicode.webview` 封装，应用内登录只能走通用 `call` |
