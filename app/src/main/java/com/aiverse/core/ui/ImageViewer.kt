@@ -5,12 +5,16 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image as ComposeImage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -20,6 +24,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -63,10 +68,14 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import coil.compose.rememberAsyncImagePainter
 import com.aiverse.R
+import com.aiverse.core.theme.LocalUIDensityTokens
 import com.aiverse.core.theme.Radius
 import com.aiverse.core.theme.Spacing
 import compose.icons.FeatherIcons
+import compose.icons.feathericons.ChevronLeft
+import compose.icons.feathericons.ChevronRight
 import compose.icons.feathericons.Image
+import kotlin.math.abs
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -96,21 +105,67 @@ sealed interface ImageSource {
     data class Url(val url: String) : ImageSource
 }
 
+private val PREVIEWABLE_IMAGE_EXTS = setOf("png", "jpg", "jpeg", "gif", "webp", "bmp", "svg")
+
+/** 文件名是否是可预览图片（按扩展名判断，不区分大小写）。 */
+fun isPreviewableImagePath(path: String): Boolean {
+    val name = path.substringAfterLast('/').substringAfterLast('\\')
+    val ext = name.substringAfterLast('.', missingDelimiterValue = "").lowercase()
+    return ext in PREVIEWABLE_IMAGE_EXTS
+}
+
+/** 画廊中的单张图片。 */
+@Immutable
+data class ImageViewerItem(
+    /** 按顺序尝试的来源，前一个拿不到就退到下一个。 */
+    val sources: List<ImageSource>,
+    /** 无障碍描述与失败提示用，通常是文件名；留空则回退到「图片预览」。 */
+    val title: String = ""
+)
+
 /**
- * 一次查看请求。
+ * 一次查看请求，支持单图与画廊两种形态。
  *
- * [sources] 按顺序尝试，前一个拿不到就退到下一个 —— 远程 SSH 模式下已发送附件记的
- * `localPath` 是 `createTempFile` + `deleteOnExit` 的临时文件，进程重启或缓存被清掉后就没了，
- * 必须能退回容器路径重新拉一次。
+ * 单图仍可用 `ImageViewerRequest(sources = ..., title = ...)` 构造；多图通过 [items] +
+ * [initialIndex] 传入，查看器提供左右切换与「当前 / 总数」序号。每张图的 [ImageViewerItem.sources]
+ * 按顺序尝试，前一个拿不到就退到下一个 —— 远程 SSH 模式下已发送附件记的 `localPath` 是
+ * `createTempFile` + `deleteOnExit` 的临时文件，进程重启或缓存被清掉后就没了，必须能退回容器路径重新拉一次。
  */
 @Immutable
 data class ImageViewerRequest(
-    val sources: List<ImageSource>,
-    /** 无障碍描述与失败提示用，通常是文件名；留空则回退到「图片预览」。 */
-    val title: String = "",
+    val items: List<ImageViewerItem>,
+    val initialIndex: Int = 0,
     /** 打开来源：文件树打开时顶部栏换成返回箭头 + 三点菜单入口；默认 null = 聊天 / Markdown 旧行为。 */
     val origin: ViewerOrigin? = null
-)
+) {
+    constructor(
+        sources: List<ImageSource>,
+        title: String = "",
+        origin: ViewerOrigin? = null
+    ) : this(
+        items = listOf(ImageViewerItem(sources = sources, title = title)),
+        initialIndex = 0,
+        origin = origin
+    )
+
+    /** 当前打开那一项的来源，兼容只关心单图的旧调用点。 */
+    val sources: List<ImageSource>
+        get() = items.getOrNull(startIndex)?.sources.orEmpty()
+
+    /** 当前打开那一项的标题，兼容旧调用点。 */
+    val title: String
+        get() = items.getOrNull(startIndex)?.title.orEmpty()
+
+    /** 起始页：越界时夹回有效范围，空列表时返回 0。 */
+    val startIndex: Int
+        get() = initialIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
+
+    /** 把多图画廊收窄成指定页的单图请求，供文件操作菜单等只认当前项的宿主使用。 */
+    fun requestAt(index: Int): ImageViewerRequest {
+        val item = items.getOrNull(index) ?: return this
+        return copy(items = listOf(item), initialIndex = 0)
+    }
+}
 
 /** 打开全屏查看器的句柄：调用方只管 show，不关心加载与手势。 */
 @Stable
@@ -214,52 +269,14 @@ fun ImageViewerHost(
     actions: (@Composable (request: ImageViewerRequest, onDismissViewer: () -> Unit) -> Unit)? = null
 ) {
     val request = state.request ?: return
-    // 先探查（切 IO，见 peek 实现方）：命中动图就交 Coil 逐帧播放（静态解码链会把动图压成首帧），
-    // 动态照片则记下标记好打角标；都不是再退回原有静态解码。rememberAsyncImagePainter 必须在组合里调，
-    // 所以把探查结果（稳定值类型）先算出来，再据此分支创建 painter。
-    // 探查结果与「是否已跑完」收在同一个 ProbePhase 里，避免初始 null 与「跑完但无发现」混淆。
-    // peek / load 都是调用点每次重组新建的 lambda：只按 request 重启，靠 rememberUpdatedState
-    // 取最新引用，否则每次重组都会重新探查、重新解码，看起来就是「闪一下再出图」。
-    val currentPeek by rememberUpdatedState(peek)
-    val probePhase by produceState<ProbePhase>(ProbePhase.Loading, request) {
-        value = ProbePhase.Done(
-            currentPeek?.let { probe -> request.sources.firstNotNullOfOrNull { probe(it) } }
-        )
+    val items = request.items
+    val lastIndex = items.lastIndex.coerceAtLeast(0)
+    var pageIndex by remember(request) {
+        mutableIntStateOf(request.initialIndex.coerceIn(0, lastIndex))
     }
-    // probePhase 是 produceState 委托属性，Kotlin 无法跨委托属性访问做 smart cast；先读到局部变量
-    // 再判别，既消除委托 smart cast 的编译隐患，也让同一组合内多次访问拿到一致的快照。
-    val phase = probePhase
-    // 动图（Done + Animated）走 Coil Painter 逐帧推进，其余统一走原有静态解码链；
-    // 必须先算出完整 loadState 再进入唯一的 Dialog，不要在 Dialog 之前提前 return（会跳过整个查看器）。
-    val loadState = if (phase is ProbePhase.Done && phase.peek is ViewerPeek.Animated) {
-        // 动图走 Coil Painter：Image 绘制时 Coil 会自动逐帧推进（同正文动图那套 coil-gif 链路）。
-        ViewerLoad.ReadyAnimated(rememberAsyncImagePainter(model = (phase.peek as ViewerPeek.Animated).model))
-    } else {
-        val isMotionPhoto = phase is ProbePhase.Done && phase.peek is ViewerPeek.StaticMotionPhoto
-        val currentLoad by rememberUpdatedState(load)
-        val decode by produceState<DecodePhase>(DecodePhase.Loading, request) {
-            // 先显式回到 Loading：解码没跑完之前绝不能落到 Failed，否则生图结果刚写入、
-            // 解码还没开始时，详情页会先闪一秒「图片加载失败」再出图。
-            value = DecodePhase.Loading
-            // 生图刚结束就点开详情时，文件可能还在落盘：失败先短暂重试，别立刻判死。
-            var bitmap: ImageBitmap? = null
-            repeat(DECODE_ATTEMPTS) { attempt ->
-                bitmap = request.sources.firstNotNullOfOrNull { currentLoad(it) }
-                if (bitmap == null && attempt < DECODE_ATTEMPTS - 1) delay(DECODE_RETRY_DELAY_MS)
-            }
-            val decodedBitmap = bitmap
-            value = if (decodedBitmap == null) {
-                DecodePhase.Failed
-            } else {
-                DecodePhase.Ready(decodedBitmap)
-            }
-        }
-        when (val decoded = decode) {
-            DecodePhase.Loading -> ViewerLoad.Loading
-            DecodePhase.Failed -> ViewerLoad.Failed
-            is DecodePhase.Ready -> ViewerLoad.Ready(decoded.bitmap, isMotionPhoto = isMotionPhoto)
-        }
-    }
+    val currentPage = pageIndex.coerceIn(0, lastIndex)
+    val currentItem = items.getOrNull(currentPage) ?: ImageViewerItem(emptyList())
+    val hasGallery = items.size > 1
 
     ViewerDialog(
         onDismissRequest = state::dismiss,
@@ -287,47 +304,18 @@ fun ImageViewerHost(
                 // 媒体查看器背板刻意不随主题走：浅色模式下也该是近黑，做成语义色反而是错的
                 .background(Color.Black.copy(alpha = BACKDROP_ALPHA))
         ) {
-            when (val loaded = loadState) {
-                ViewerLoad.Loading -> CircularProgressIndicator(
-                    color = Color.White,
-                    modifier = Modifier.align(Alignment.Center)
-                )
-
-                ViewerLoad.Failed -> LoadFailedPlaceholder(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .clickable(onClick = state::dismiss)
-                        .padding(Spacing.lg)
-                )
-
-                is ViewerLoad.Ready -> ZoomableImage(
-                    bitmap = loaded.bitmap,
-                    contentDescription = request.title.ifBlank { stringResource(R.string.common_image_preview) },
+            key(currentPage) {
+                ViewerPage(
+                    item = currentItem,
+                    load = load,
+                    peek = peek,
                     onTap = state::dismiss,
-                    // 背板仍铺满全屏（外层 Box），但图片内容缩进安全区：否则 decorFitsSystemWindows = false
-                    // 会让长图/Fit 后顶到屏幕顶的图片钻进状态栏与刘海后面，顶部内容被遮（issue #48）。
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.safeDrawing)
-                )
-
-                is ViewerLoad.ReadyAnimated -> ZoomableImage(
-                    painter = loaded.painter,
-                    contentDescription = request.title.ifBlank { stringResource(R.string.common_image_preview) },
-                    onTap = state::dismiss,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.safeDrawing)
-                )
-            }
-
-            // 动态照片（Motion Photo）角标：至少标识，与右上角 × 对称放在左上角。
-            if (loadState is ViewerLoad.Ready && loadState.isMotionPhoto) {
-                MotionPhotoBadge(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .systemBarsPadding()
-                        .padding(Spacing.sm)
+                    onSwipeLeft = if (hasGallery) {
+                        { if (currentPage < lastIndex) pageIndex = currentPage + 1 }
+                    } else null,
+                    onSwipeRight = if (hasGallery) {
+                        { if (currentPage > 0) pageIndex = currentPage - 1 }
+                    } else null
                 )
             }
 
@@ -344,9 +332,204 @@ fun ImageViewerHost(
             // 每次点三点换一个 key，强制下方 slot 重新组合，重置其内部 sheet 的可见态以便再次打开。
             // actions == null（core 内兜底）或 origin != FILE_TREE 时不组合任何东西 —— 点三点 no-op。
             if (isFileTree && actions != null && actionsNonce > 0) {
-                key(actionsNonce) {
-                    actions(request, state::dismiss)
+                val currentRequest = remember(request, currentPage) { request.requestAt(currentPage) }
+                key(actionsNonce, currentPage) {
+                    actions(currentRequest, state::dismiss)
                 }
+            }
+
+            if (hasGallery) {
+                GalleryControls(
+                    current = currentPage,
+                    total = items.size,
+                    onPrevious = { if (currentPage > 0) pageIndex = currentPage - 1 },
+                    onNext = { if (currentPage < lastIndex) pageIndex = currentPage + 1 },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = Spacing.lg)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 画廊的当前页。按页 `key` 重建后重新探查 / 解码；缺失文件不跳过，仍渲染失败占位并保留序号，
+ * 因此左右切换和底部按钮在加载失败页上依然可用。
+ */
+@Composable
+private fun ViewerPage(
+    item: ImageViewerItem,
+    load: suspend (ImageSource) -> ImageBitmap?,
+    peek: (suspend (ImageSource) -> ViewerPeek?)?,
+    onTap: () -> Unit,
+    onSwipeLeft: (() -> Unit)?,
+    onSwipeRight: (() -> Unit)?
+) {
+    val currentPeek by rememberUpdatedState(peek)
+    val probePhase by produceState<ProbePhase>(ProbePhase.Loading, item) {
+        value = ProbePhase.Done(
+            currentPeek?.let { probe -> item.sources.firstNotNullOfOrNull { probe(it) } }
+        )
+    }
+    val phase = probePhase
+    val loadState = if (phase is ProbePhase.Done && phase.peek is ViewerPeek.Animated) {
+        ViewerLoad.ReadyAnimated(rememberAsyncImagePainter(model = (phase.peek as ViewerPeek.Animated).model))
+    } else {
+        val isMotionPhoto = phase is ProbePhase.Done && phase.peek is ViewerPeek.StaticMotionPhoto
+        val currentLoad by rememberUpdatedState(load)
+        val decode by produceState<DecodePhase>(DecodePhase.Loading, item) {
+            value = DecodePhase.Loading
+            var bitmap: ImageBitmap? = null
+            repeat(DECODE_ATTEMPTS) { attempt ->
+                bitmap = item.sources.firstNotNullOfOrNull { currentLoad(it) }
+                if (bitmap == null && attempt < DECODE_ATTEMPTS - 1) delay(DECODE_RETRY_DELAY_MS)
+            }
+            val decodedBitmap = bitmap
+            value = if (decodedBitmap == null) {
+                DecodePhase.Failed
+            } else {
+                DecodePhase.Ready(decodedBitmap)
+            }
+        }
+        when (val decoded = decode) {
+            DecodePhase.Loading -> ViewerLoad.Loading
+            DecodePhase.Failed -> ViewerLoad.Failed
+            is DecodePhase.Ready -> ViewerLoad.Ready(decoded.bitmap, isMotionPhoto = isMotionPhoto)
+        }
+    }
+    val description = item.title.ifBlank { stringResource(R.string.common_image_preview) }
+    val supportsSwipe = onSwipeLeft != null || onSwipeRight != null
+    val nonImageGestureModifier = if (supportsSwipe) {
+        Modifier
+            .fillMaxSize()
+            .pointerInput(item, onSwipeLeft, onSwipeRight) {
+                var dragTotal = 0f
+                val threshold = SWIPE_THRESHOLD.toPx()
+                detectHorizontalDragGestures(
+                    onDragStart = { dragTotal = 0f },
+                    onHorizontalDrag = { change, dragAmount ->
+                        change.consume()
+                        dragTotal += dragAmount
+                    },
+                    onDragEnd = {
+                        if (abs(dragTotal) >= threshold) {
+                            if (dragTotal < 0f) onSwipeLeft?.invoke() else onSwipeRight?.invoke()
+                        }
+                    },
+                    onDragCancel = { dragTotal = 0f }
+                )
+            }
+    } else {
+        Modifier.fillMaxSize()
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        when (val loaded = loadState) {
+            ViewerLoad.Loading -> Box(modifier = nonImageGestureModifier) {
+                CircularProgressIndicator(
+                    color = Color.White,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
+
+            ViewerLoad.Failed -> Box(
+                modifier = nonImageGestureModifier
+                    .then(
+                        if (supportsSwipe) Modifier else Modifier.clickable(onClick = onTap)
+                    )
+            ) {
+                LoadFailedPlaceholder(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(Spacing.lg)
+                )
+            }
+
+            is ViewerLoad.Ready -> ZoomableImage(
+                bitmap = loaded.bitmap,
+                contentDescription = description,
+                onTap = onTap,
+                onSwipeLeft = onSwipeLeft,
+                onSwipeRight = onSwipeRight,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+            )
+
+            is ViewerLoad.ReadyAnimated -> ZoomableImage(
+                painter = loaded.painter,
+                contentDescription = description,
+                onTap = onTap,
+                onSwipeLeft = onSwipeLeft,
+                onSwipeRight = onSwipeRight,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+            )
+        }
+
+        // 动态照片（Motion Photo）角标：至少标识，与右上角 × 对称放在左上角。
+        if (loadState is ViewerLoad.Ready && loadState.isMotionPhoto) {
+            MotionPhotoBadge(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .systemBarsPadding()
+                    .padding(Spacing.sm)
+            )
+        }
+    }
+}
+
+/** 画廊底部居中控制条：上一张 / 当前序号 / 下一张。 */
+@Composable
+private fun GalleryControls(
+    current: Int,
+    total: Int,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalUIDensityTokens.current
+    val hasPrevious = current > 0
+    val hasNext = current < total - 1
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(Radius.pill),
+        color = Color.Black.copy(alpha = CONTROL_BACKDROP_ALPHA),
+        contentColor = Color.White
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = Spacing.xs)
+        ) {
+            IconButton(
+                onClick = onPrevious,
+                enabled = hasPrevious,
+                modifier = Modifier.size(tokens.touchTarget)
+            ) {
+                Icon(
+                    imageVector = FeatherIcons.ChevronLeft,
+                    contentDescription = stringResource(R.string.viewer_image_prev),
+                    tint = Color.White.copy(alpha = if (hasPrevious) 1f else 0.3f)
+                )
+            }
+            Text(
+                text = stringResource(R.string.viewer_image_counter, current + 1, total),
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(horizontal = Spacing.sm)
+            )
+            IconButton(
+                onClick = onNext,
+                enabled = hasNext,
+                modifier = Modifier.size(tokens.touchTarget)
+            ) {
+                Icon(
+                    imageVector = FeatherIcons.ChevronRight,
+                    contentDescription = stringResource(R.string.viewer_image_next),
+                    tint = Color.White.copy(alpha = if (hasNext) 1f else 0.3f)
+                )
             }
         }
     }
@@ -399,6 +582,12 @@ private const val BACKDROP_ALPHA = 0.92f
 
 /** 动态照片角标背板不透明度：比背板略深，让白字在亮图上也读得清。 */
 private const val BADGE_BACKDROP_ALPHA = 0.6f
+
+/** 画廊底部控制条背板不透明度。 */
+private const val CONTROL_BACKDROP_ALPHA = 0.62f
+
+/** 未放大时横向滑动超过该距离才翻页，避免轻微抖动误触。 */
+private val SWIPE_THRESHOLD = 56.dp
 
 private const val MIN_SCALE = 1f
 
@@ -488,7 +677,9 @@ fun ZoomableImage(
     contentDescription: String?,
     onTap: () -> Unit,
     modifier: Modifier = Modifier,
-    onBackgroundTap: (() -> Unit)? = null
+    onBackgroundTap: (() -> Unit)? = null,
+    onSwipeLeft: (() -> Unit)? = null,
+    onSwipeRight: (() -> Unit)? = null
 ) {
     // 包成 BitmapPainter 复用同一套手势 / 缩放内核：intrinsicSize 就是位图像素尺寸，
     // 行为与直接用 bitmap 渲染完全一致（PDF 查看器仍走这个入口）。
@@ -497,7 +688,9 @@ fun ZoomableImage(
         contentDescription = contentDescription,
         onTap = onTap,
         modifier = modifier,
-        onBackgroundTap = onBackgroundTap
+        onBackgroundTap = onBackgroundTap,
+        onSwipeLeft = onSwipeLeft,
+        onSwipeRight = onSwipeRight
     )
 }
 
@@ -513,13 +706,19 @@ fun ZoomableImage(
     contentDescription: String?,
     onTap: () -> Unit,
     modifier: Modifier = Modifier,
-    onBackgroundTap: (() -> Unit)? = null
+    onBackgroundTap: (() -> Unit)? = null,
+    onSwipeLeft: (() -> Unit)? = null,
+    onSwipeRight: (() -> Unit)? = null
 ) {
     var container by remember { mutableStateOf(IntSize.Zero) }
     var scale by remember { mutableFloatStateOf(MIN_SCALE) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     var zoomAnim by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
+    val currentOnTap by rememberUpdatedState(onTap)
+    val currentOnBackgroundTap by rememberUpdatedState(onBackgroundTap)
+    val currentOnSwipeLeft by rememberUpdatedState(onSwipeLeft)
+    val currentOnSwipeRight by rememberUpdatedState(onSwipeRight)
 
     val imageSize = remember(painter) {
         val s = painter.intrinsicSize
@@ -561,8 +760,8 @@ fun ZoomableImage(
                         if (scale > MIN_SCALE + SCALE_EPS) return@detectTapGestures
                         // 未放大时的单击语义交给宿主定：图片查看器点哪都关，PDF 查看器只点内容区外的
                         // 空白（Fit 后两侧黑边）才关，点正文翻页。
-                        val hit = onBackgroundTap != null && isOutsideContent(tap, container, content)
-                        if (hit) onBackgroundTap?.invoke() else onTap()
+                        val hit = currentOnBackgroundTap != null && isOutsideContent(tap, container, content)
+                        if (hit) currentOnBackgroundTap?.invoke() else currentOnTap()
                     },
                     onDoubleTap = { tap ->
                         val from = scale
@@ -593,13 +792,90 @@ fun ZoomableImage(
                 )
             }
             .pointerInput(imageSize, container) {
-                detectTransformGestures { centroid, pan, zoom, _ ->
-                    zoomAnim?.cancel()
-                    val from = scale
-                    val to = (from * zoom).coerceIn(MIN_SCALE, maxScale)
-                    val moved = zoomAround(centroid, center, from, to, offset, pan)
-                    scale = to
-                    offset = clampPan(moved, content, container, to)
+                // 统一处理单指拖动与双指缩放：未放大时水平拖动用于画廊翻页，放大后单指拖动看细节；
+                // 不能拆成 detectTransformGestures + detectHorizontalDragGestures 两个检测器 —— 前者
+                // 在未放大时也会消费单指拖动，后者永远收不到。
+                awaitEachGesture {
+                    val firstDown = awaitFirstDown(requireUnconsumed = false)
+                    var previousCentroid = firstDown.position
+                    var previousDistance: Float? = null
+                    var previousPointerCount = 1
+                    var totalDx = 0f
+                    var totalDy = 0f
+                    var dragging = false
+                    var hadMultiTouch = false
+                    val swipeThreshold = SWIPE_THRESHOLD.toPx()
+
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val pressed = event.changes.filter { it.pressed }
+                        if (pressed.isEmpty()) break
+                        val count = pressed.size
+                        if (count >= 2) {
+                            hadMultiTouch = true
+                            dragging = true
+                            var sumX = 0f
+                            var sumY = 0f
+                            pressed.forEach { sumX += it.position.x; sumY += it.position.y }
+                            val centroid = Offset(sumX / count, sumY / count)
+                            val distance = (pressed[0].position - pressed[1].position).getDistance()
+                            if (previousPointerCount >= 2) {
+                                val prevDistance = previousDistance
+                                if (prevDistance != null && prevDistance > 0f) {
+                                    val zoomChange = if (distance > 0f) distance / prevDistance else 1f
+                                    val pan = centroid - previousCentroid
+                                    zoomAnim?.cancel()
+                                    val from = scale
+                                    val to = (from * zoomChange).coerceIn(MIN_SCALE, maxScale)
+                                    val moved = zoomAround(centroid, center, from, to, offset, pan)
+                                    scale = to
+                                    offset = clampPan(moved, content, container, to)
+                                }
+                            }
+                            previousCentroid = centroid
+                            previousDistance = distance
+                            pressed.forEach { it.consume() }
+                        } else {
+                            val change = pressed.first()
+                            if (previousPointerCount >= 2) {
+                                // 双指抬起一根后手指位置会跳变，重置基准，不当作拖动或翻页。
+                                previousCentroid = change.position
+                                previousDistance = null
+                                change.consume()
+                            } else {
+                                val dx = change.position.x - previousCentroid.x
+                                val dy = change.position.y - previousCentroid.y
+                                previousCentroid = change.position
+                                previousDistance = null
+                                if (scale > MIN_SCALE + SCALE_EPS) {
+                                    if (dx != 0f || dy != 0f) {
+                                        zoomAnim?.cancel()
+                                        offset = clampPan(offset + Offset(dx, dy), content, container, scale)
+                                        change.consume()
+                                        dragging = true
+                                    }
+                                } else if (!hadMultiTouch) {
+                                    totalDx += dx
+                                    totalDy += dy
+                                    if (!dragging && (abs(totalDx) > viewConfiguration.touchSlop ||
+                                            abs(totalDy) > viewConfiguration.touchSlop)
+                                    ) {
+                                        dragging = true
+                                    }
+                                    if (dragging) change.consume()
+                                } else {
+                                    change.consume()
+                                }
+                            }
+                        }
+                        previousPointerCount = count
+                    }
+
+                    if (!hadMultiTouch && dragging && scale <= MIN_SCALE + SCALE_EPS &&
+                        abs(totalDx) >= swipeThreshold && abs(totalDx) > abs(totalDy)
+                    ) {
+                        if (totalDx < 0f) currentOnSwipeLeft?.invoke() else currentOnSwipeRight?.invoke()
+                    }
                 }
             }
     ) {

@@ -152,6 +152,49 @@ class ImageViewerZoomTest {
     }
 
     @Test
+    fun isPreviewableImagePath_matchesCommonImageExtensions() {
+        assertTrue(isPreviewableImagePath("~/workspace/a.png"))
+        assertTrue(isPreviewableImagePath("/tmp/photo.JPEG"))
+        assertTrue(isPreviewableImagePath("icon.svg"))
+        assertTrue(isPreviewableImagePath("C:\\tmp\\x.webp"))
+        assertTrue(!isPreviewableImagePath("README.md"))
+        assertTrue(!isPreviewableImagePath("archive.png.zip"))
+        assertTrue(!isPreviewableImagePath("noext"))
+    }
+
+    @Test
+    fun imageViewerRequest_galleryClampsStartIndexAndNarrowsToCurrentItem() {
+        val first = ImageViewerItem(listOf(ImageSource.LocalFile("/a.png")), "a.png")
+        val second = ImageViewerItem(listOf(ImageSource.LocalFile("/b.png")), "b.png")
+        val request = ImageViewerRequest(
+            items = listOf(first, second),
+            initialIndex = 99,
+            origin = ViewerOrigin.FILE_TREE
+        )
+
+        assertEquals(1, request.startIndex)
+        assertEquals(second.sources, request.sources)
+        assertEquals("b.png", request.title)
+
+        val single = request.requestAt(0)
+        assertEquals(listOf(first), single.items)
+        assertEquals(0, single.initialIndex)
+        assertEquals(ViewerOrigin.FILE_TREE, single.origin)
+        assertEquals("a.png", single.title)
+    }
+
+    @Test
+    fun imageViewerRequest_legacySingleSourceConstructorStillWorks() {
+        val request = ImageViewerRequest(
+            sources = listOf(ImageSource.LocalFile("/a.png")),
+            title = "a.png"
+        )
+        assertEquals(1, request.items.size)
+        assertEquals(0, request.startIndex)
+        assertEquals("a.png", request.title)
+    }
+
+    @Test
     fun inSampleSize_maxPixelsCap_applies() {
         // 最大边没超限，但总像素 24MP，靠像素兜底那一层挡住
         val sample = calculateInSampleSize(6000, 4000, maxEdge = 8192, maxPixels = 4_000_000L)

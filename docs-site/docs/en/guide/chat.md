@@ -256,9 +256,9 @@ Any image in chat can be tapped to view the full image, consistently in four pla
 -   **Share**: opens the system share sheet.
 -   **Insert into chat**: adds the image to the input area as a reference image for the next message.
 
-Once full screen: pinch with two fingers to zoom, drag with one finger after zooming to view details, and double-tap to toggle between the original and the zoomed view. Tap the image, press the back key, or tap the × at the top right to close (tapping the image while zoomed doesn't close it, to avoid mis-taps while viewing details). On a tablet, whether the chat area takes half the screen or the full screen, the full image fills the entire screen.
+**Images in message bubbles and under tool cards open as a session gallery**: tapping any image groups all images from the current session's loaded messages in message order — images you sent and images the AI sent are not separated and stay in chronological message order. While not zoomed, swipe left or right to move to the previous / next image; a control bar centered at the bottom also keeps `‹ current / total ›` buttons available (for example `2 / 8`). A single image, an image embedded in Markdown body text, and a pending image attachment above the input box still open individually and are not part of the session gallery.
 
-Once an image file has been moved or deleted it can't be opened and shows "Failed to load image". A GIF only shows its first frame.
+Once full screen: pinch with two fingers to zoom, drag with one finger after zooming to view details, and double-tap to toggle between the original and the zoomed view. Tap the image, press the back key, or tap the × at the top right to close (tapping the image while zoomed doesn't close it, to avoid mis-taps while viewing details). On a tablet, whether the chat area takes half the screen or the full screen, the full image fills the entire screen. If an image file in the gallery has been moved or deleted, its slot is not skipped — it still occupies a position and shows a "Failed to load image" placeholder, keeping the total count unchanged. A GIF only shows its first frame.
 
 ## Files Sent by the AI
 

@@ -455,6 +455,7 @@ internal fun ToolMessageBody(
             val opener = LocalAttachmentOpener.current
             MessageAttachmentList(
                 attachments = message.attachments,
+                messageId = message.id,
                 compact = true,
                 onClick = { opener.open(it) }
             )

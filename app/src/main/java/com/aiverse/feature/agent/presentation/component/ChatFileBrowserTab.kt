@@ -82,7 +82,13 @@ import com.aiverse.feature.workspace.domain.RemoteServerPaths
 import com.aiverse.feature.workspace.domain.WorkspacePathMapper
 import com.aiverse.core.ui.ChevronRotationStyle
 import com.aiverse.core.ui.ExpandableChevronIcon
+import com.aiverse.core.ui.ImageSource
+import com.aiverse.core.ui.ImageViewerItem
+import com.aiverse.core.ui.ImageViewerRequest
+import com.aiverse.core.ui.LocalImageViewer
+import com.aiverse.core.ui.ViewerOrigin
 import com.aiverse.core.ui.containerOsLogo
+import com.aiverse.core.ui.isPreviewableImagePath
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.CheckSquare
 import compose.icons.feathericons.Copy
@@ -332,6 +338,32 @@ internal fun FileBrowserTab(
     val visibleNodes = searchNodes.filter { node ->
         (fileTreePrefs.showHiddenFiles || !isHiddenNode(node)) &&
             (searchQuery.isBlank() || node.displayName.contains(searchQuery, ignoreCase = true))
+    }
+    val imageViewer = LocalImageViewer.current
+    // 文件树点图片时按当前可见顺序收集同目录图片，连成画廊（issue #775）；找不到兄弟节点时返回
+    // false，调用方退回原来的 onOpenFile 单图路径，避免行为退化。
+    fun openImageGallery(node: FileTreeNode): Boolean {
+        val parent = node.path.substringBeforeLast('/', missingDelimiterValue = "")
+        val siblings = visibleNodes.filter { candidate ->
+            !candidate.entry.isDirectory &&
+                candidate.path.substringBeforeLast('/', missingDelimiterValue = "") == parent &&
+                isPreviewableImagePath(candidate.path)
+        }
+        val index = siblings.indexOfFirst { it.path == node.path }
+        if (index < 0) return false
+        imageViewer.show(
+            ImageViewerRequest(
+                items = siblings.map { sibling ->
+                    ImageViewerItem(
+                        sources = listOf(ImageSource.ContainerPath(sibling.path)),
+                        title = sibling.entry.name
+                    )
+                },
+                initialIndex = index,
+                origin = ViewerOrigin.FILE_TREE
+            )
+        )
+        return true
     }
     // 多选「全选/取消全选」：对当前可见的所有文件（非目录）切换选择
     fun toggleSelectAll() {
@@ -607,7 +639,9 @@ internal fun FileBrowserTab(
                                         else -> {
                                             // 文件：焦点回到所在目录，顶部新建仍落在同一目录。
                                             focusPath = node.path.substringBeforeLast('/').ifEmpty { node.path }
-                                            onOpenFile(node.path)
+                                            if (!isPreviewableImagePath(node.path) || !openImageGallery(node)) {
+                                                onOpenFile(node.path)
+                                            }
                                         }
                                     }
                                 },

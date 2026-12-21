@@ -1614,6 +1614,9 @@ fun AIChatPanel(
         MarkdownImageTransformer(viewModel.fileAccess)
     }
     val imageViewerState = rememberImageViewerState()
+    // 当前会话已加载消息里的图片按消息顺序汇总成画廊（issue #775）：用户与 AI 图片不区分发送方，
+    // 缺失文件也保留占位；外部插件附件没有本地源，不纳入。
+    val chatImageGallery = remember(messages) { buildChatImageGallery(messages) }
     val viewerDecodeSpec = rememberViewerDecodeSpec()
     val viewerImageContext = LocalContext.current
     val viewerImageLoader = viewerImageContext.appImageLoader
@@ -1782,6 +1785,7 @@ fun AIChatPanel(
     CompositionLocalProvider(
         LocalMarkdownImageTransformer provides markdownImageTransformer,
         LocalImageViewer provides imageViewerState,
+        LocalChatImageGallery provides chatImageGallery,
         LocalMediaViewer provides mediaViewerState,
         LocalChatFileAccess provides viewModel.fileAccess,
         LocalAttachmentOpener provides attachmentOpener,

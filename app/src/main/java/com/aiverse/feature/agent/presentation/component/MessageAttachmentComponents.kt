@@ -55,6 +55,7 @@ import com.aiverse.R
 import com.aiverse.core.theme.Brand
 import com.aiverse.core.theme.LocalUIDensityTokens
 import com.aiverse.core.theme.Spacing
+import com.aiverse.core.ui.ImageViewerRequest
 import com.aiverse.core.ui.LocalImageViewer
 import com.aiverse.core.ui.MARKDOWN_MAX_EDGE
 import com.aiverse.core.ui.LocalMediaViewer
@@ -98,24 +99,29 @@ private val AttachmentThumbSize = 44.dp
 @Composable
 internal fun MessageAttachmentList(
     attachments: List<AgentAttachment>,
+    /** 所属消息 id：用于把消息内图片映射到当前会话图片画廊。 */
+    messageId: String? = null,
     /** 紧凑行开关：只作用于视频（消息气泡内联播放器，工具卡片一行缩略图）。图片不受它约束，两种场景都是大图卡。 */
     compact: Boolean = false,
     /** 当前消息是否为用户发送：图片 / 视频卡下方的文件名与路径按发送方对齐。 */
     isUser: Boolean = false,
     onClick: ((AgentAttachment) -> Unit)? = null
 ) {
+    val gallery = LocalChatImageGallery.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = Spacing.xs),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
-        attachments.forEach { attachment ->
+        attachments.forEachIndexed { index, attachment ->
+            val galleryRequest = gallery?.requestFor(messageId, index, attachments)
             MessageAttachmentRow(
                 attachment = attachment,
                 compact = compact,
                 isUser = isUser,
-                onClick = onClick
+                onClick = onClick,
+                galleryRequest = galleryRequest
             )
         }
     }
@@ -126,12 +132,17 @@ private fun MessageAttachmentRow(
     attachment: AgentAttachment,
     compact: Boolean = false,
     isUser: Boolean = false,
-    onClick: ((AgentAttachment) -> Unit)? = null
+    onClick: ((AgentAttachment) -> Unit)? = null,
+    galleryRequest: ImageViewerRequest? = null
 ) {
     val t = LocalUIDensityTokens.current
     // 外部插件会话附件只有来源身份、没有本地文件/路径，统一走紧凑卡片，点击时由宿主按块回读。
     if (attachment.hasExternalSource) {
-        CompactAttachmentRow(attachment = attachment, onClick = onClick)
+        CompactAttachmentRow(
+            attachment = attachment,
+            onClick = onClick,
+            galleryRequest = galleryRequest
+        )
         return
     }
     // 附件媒体类型：音频改内联语音条（不弹播放器），视频在消息气泡改内联播放器（issue #238）。
@@ -162,10 +173,18 @@ private fun MessageAttachmentRow(
     // 图片不分场景走大图卡（issue #397 只补了气泡侧）：生图与改图的结果挂在工具消息上，
     // 44dp 缩略图行看不清构图与细节，无法验收一次生成到底成了什么。
     if (attachment.isImage) {
-        InlineImageAttachment(attachment = attachment, isUser = isUser)
+        InlineImageAttachment(
+            attachment = attachment,
+            isUser = isUser,
+            galleryRequest = galleryRequest
+        )
         return
     }
-    CompactAttachmentRow(attachment = attachment, onClick = onClick)
+    CompactAttachmentRow(
+        attachment = attachment,
+        onClick = onClick,
+        galleryRequest = galleryRequest
+    )
 }
 
 /**
@@ -179,7 +198,8 @@ private fun MessageAttachmentRow(
 @Composable
 private fun CompactAttachmentRow(
     attachment: AgentAttachment,
-    onClick: ((AgentAttachment) -> Unit)? = null
+    onClick: ((AgentAttachment) -> Unit)? = null,
+    galleryRequest: ImageViewerRequest? = null
 ) {
     val viewer = LocalImageViewer.current
     val mediaViewer = LocalMediaViewer.current
@@ -190,7 +210,7 @@ private fun CompactAttachmentRow(
     // 外部附件点击时先按来源身份回读字节；其余：图片走内置查看器、视频走播放器、非图片交给调用方。
     val handler: (() -> Unit)? = when {
         attachment.hasExternalSource -> ({ externalOpener.open(attachment) })
-        attachment.isImage -> ({ viewer.show(attachment.toViewerRequest()) })
+        attachment.isImage -> ({ viewer.show(galleryRequest ?: attachment.toViewerRequest()) })
         isVideo -> ({ mediaViewer.show(attachment.toMediaRequest()) })
         onClick != null -> ({ onClick(attachment) })
         else -> null
@@ -348,7 +368,8 @@ private sealed interface InlineImageLoad {
 @Composable
 private fun InlineImageAttachment(
     attachment: AgentAttachment,
-    isUser: Boolean = false
+    isUser: Boolean = false,
+    galleryRequest: ImageViewerRequest? = null
 ) {
     val viewer = LocalImageViewer.current
     val fileAccess = LocalChatFileAccess.current
@@ -374,7 +395,11 @@ private fun InlineImageAttachment(
     }
 
     if (state is InlineImageLoad.Failed) {
-        CompactAttachmentRow(attachment = attachment, onClick = null)
+        CompactAttachmentRow(
+            attachment = attachment,
+            onClick = null,
+            galleryRequest = galleryRequest
+        )
         return
     }
 
@@ -397,7 +422,7 @@ private fun InlineImageAttachment(
                             R.string.chat_attachment_preview,
                             attachment.fileName
                         )
-                    ) { viewer.show(attachment.toViewerRequest()) }
+                    ) { viewer.show(galleryRequest ?: attachment.toViewerRequest()) }
             ) {
                 val shown = (state as? InlineImageLoad.Ready)?.bitmap
                     ?: (state as? InlineImageLoad.Loading)?.thumb
