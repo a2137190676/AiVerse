@@ -12,12 +12,9 @@ description: "AiVerse 文档「系统浮层」：系统浮层是宿主托管的 
 
 ## 授权
 
-声明不会自动创建窗口，需同时满足以下条件：
+声明不会自动创建窗口。App 只需已获得系统的「显示在其他应用上层」权限；首次 `overlay.create` 会同时自动记录该插件的浮层授权，无需先在插件详情里手动开启（详情里的开关此时会显示为开启）。
 
-1. 使用者在插件详情中单独开启该插件的浮层授权；
-2. App 已获得系统的「显示在其他应用上层」权限。
-
-任一条件不满足时，`overlay.create` 将返回 `OVERLAY_NOT_AUTHORIZED` 或 `OVERLAY_SYSTEM_PERMISSION_MISSING`。插件停用、卸载或撤销授权时，宿主将关闭其创建的窗口。
+系统权限未授予时，`overlay.create` 返回 `OVERLAY_SYSTEM_PERMISSION_MISSING`；未声明 `overlay` 返回 `OVERLAY_NOT_DECLARED`，surface 不存在返回 `SURFACE_NOT_FOUND`，超过每插件 3 个或全局 8 个窗口上限返回 `OVERLAY_LIMIT`。插件停用、卸载或使用者关闭详情开关时，宿主会关闭其创建的窗口；系统权限仍授予时再次调用 `overlay.create` 会自动重新授权。
 
 ## 创建与更新
 
@@ -32,7 +29,7 @@ const overlay = await aicode.overlay.create({
 });
 ```
 
-返回 `OverlayInfo`，包含 `overlayId`、`pluginId`、尺寸、位置、拖拽、吸附与显示策略。宽高为 dp，创建结果的 `x` / `y` 为屏幕像素，不含 `density` 和 `foreground`。未指定尺寸时使用清单默认值；超出 48–720 × 48–1200 将返回 `PARAM_INVALID`。
+返回 `OverlayInfo`，包含 `overlayId`、`pluginId`、尺寸、位置、拖拽、吸附与显示策略。宽高为 dp，创建结果的 `x` / `y` 为屏幕像素，不含 `density` 和 `foreground`。未指定尺寸时使用清单默认值，`visibilityPolicy` 缺省为 `always`；同一插件对同一 `surface` 重复 `create` 会复用已有窗口（仅同步 `visibilityPolicy`），不新增窗口。超出 48–720 × 48–1200 将返回 `PARAM_INVALID`。
 
 更新：
 
@@ -132,7 +129,7 @@ html, body, #app {
 - `overlay.setVisibilityPolicy(policy)` 设置显示时机；
 - `overlay.moveBy(dx, dy)` 请求移动；
 - `overlay.onMessage(handler)` 接收 `state`、`resize`、`appState`、`click`、`dragStart`、`dragEnd`、`longPress`、`snap`；
-- `overlay.postMessage(payload)` 将交互回传至插件进程的 `overlay.message` handler。
+- `overlay.postMessage(payload)` 将交互回传至插件进程的 `overlay.message` handler；handler 的 `args` 为 `{overlayId, payload}`，单次调用超时 30 秒，失败只记录日志，不会把错误抛回浮层页面。
 
 浮层页面不得调用 Shizuku、Shell 或终端。需要这些能力时，应由浮层通过 `postMessage` 将请求发送给插件进程执行。
 
@@ -227,7 +224,7 @@ definePlugin({
 });
 ```
 
-宿主仅负责在 App 启动时派发事件；是否创建、尺寸与数量均由插件决定。浮层授权未开启或系统权限缺失时，创建将失败并记录日志。
+宿主仅负责在 App 启动时派发事件；是否创建、尺寸与数量均由插件决定。App 缺少系统悬浮窗权限时，创建将失败并记录日志；系统权限已授予时首次创建会自动完成插件授权。
 
 ## 参考源码
 

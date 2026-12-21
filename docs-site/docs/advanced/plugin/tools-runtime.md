@@ -55,9 +55,12 @@ TypeScript SDK 负责消息收发；使用其他语言或自行接入协议时�
 
 | 方法 | 参数 | 说明 |
 | --- | --- | --- |
-| `tool.invoke` | `{handler, args}` | 执行 AI 工具 |
+| `tool.invoke` | `{handler, args}` | 执行 AI 插件工具与委托执行 |
 | `hook.invoke` | `{handler, args}` | 执行生命周期 hook |
-| `ui.invoke` | `{handler, args}` | 页面通过 `aicode.invoke` 调用进程；编辑器动作可返回 `edits` |
+| `ui.invoke` | `{handler, args}` | 槽位动作、页面 `aicode.invoke`、旧版 `sessionSources` handler、浮层 `overlay.message`、tip 按钮回调；编辑器动作可返回 `edits` |
+| `backend.invoke` | `{handler, args}` | 执行后端 handler（`executionBackends`） |
+| `workflow.invoke` | `{handler, args}` | 工作流 handler（`workflows`） |
+| `sessions.invoke` | `{handler, args}` | 新版外部会话源 handler（`sessions`） |
 
 插件使用同一条 `id` 返回 `result` 或 `error`：
 
@@ -136,13 +139,13 @@ TypeScript SDK 负责消息收发；使用其他语言或自行接入协议时�
 | `host.chat.pinSession` | `{sessionId, pinned}` | `{ok, session}`；置顶/取消置顶 |
 | `host.chat.deleteSession` | `{sessionId}` | 删除会话；需要聊天页存活 |
 | `host.chat.getRunState` | `{sessionId}` | `{sessionId, run}` |
-| `host.chat.waitForRun` | `{sessionId, timeoutMs?}` | `{timedOut, run}`；默认 120 秒，范围 1–600 秒 |
-| `host.chat.listApprovals` | `{sessionId}` | `{tool, question, plan}` |
+| `host.chat.waitForRun` | `{sessionId, timeoutMs?}` | `{sessionId, timedOut, run}`；默认 120 秒，范围 1–600 秒 |
+| `host.chat.listApprovals` | `{sessionId}` | `{sessionId, tool, question, plan}`，无待处理项为 `null` |
 | `host.chat.resolveToolApproval` | `{sessionId, requestId, choice}` | `{ok}`；`choice` 接受 `once` / `allow` / `always` / `reject` / `deny` |
 | `host.chat.resolveQuestion` | `{sessionId, requestId, answers}` | 回答 `AskUserQuestion` |
 | `host.chat.resolvePlanApproval` | `{sessionId, requestId, choice}` | `approve` / `refine` |
 
-会话范围、消息格式、运行状态与审批行为见[页面会话接口](/advanced/plugin/ui-pages#会话与消息)。进程侧可用 `host.chat.waitForRun` 或 `agent.run.finished` Hook 等待结果；`sendMessage` 仅表示入队，不等待 AI 完成。`sendMessage` / `stop` / `openSession` / `deleteSession` 需要聊天页存活，否则返回 `CHAT_UI_UNAVAILABLE`。
+会话范围、消息格式、运行状态与审批行为见[页面会话接口](/advanced/plugin/ui-pages#会话与消息)。进程侧可用 `host.chat.waitForRun` 或 `agent.run.finished` Hook 等待结果；`sendMessage` 仅表示入队，不等待 AI 完成。`sendMessage` / `setDraft` / `stop` / `openSession` / `deleteSession` 需要聊天页存活，否则返回 `CHAT_UI_UNAVAILABLE`。
 
 ### 系统、密钥与网络
 
@@ -151,16 +154,16 @@ TypeScript SDK 负责消息收发；使用其他语言或自行接入协议时�
 | `host.notify` | `{title, body, key?}` | 标题最多 100 字，正文最多 1000 字，`key` 最多 64 字；同一 `key` 覆盖上一条 |
 | `host.tip` | `{title?, text, action?{label, handler}}` | 标题最多 80 字，正文最多 500 字，按钮文字最多 24 字；同插件仅保留最新一条，队列最多 3 条 |
 | `host.app.isForeground` | 无 | App 是否有 Activity 处于 STARTED |
-| `host.clipboard.read` / `write` | `{}` / `{text}` | 剪贴板文本，上限 1 MiB |
-| `host.share.text` | `{text, title?}` | 拉起系统分享；文本最多 100000 字符 |
+| `host.clipboard.read` / `write` | `{}` / `{text}` | 剪贴板文本：读返回 `{text}`（空或非文本时为空串），写返回 `{ok}`；按 UTF-8 字节计上限 1 MiB |
+| `host.share.text` | `{text, title?}` | 拉起系统分享；文本最多 100000 字符，`title` 同时作为选择器标题与主题 |
 | `host.ui.openUrl` | `{url}` | 仅 http/https，最长 4096 字符 |
 | `host.app.info` | 无 | 包名、版本、SDK、语言、前后台 |
-| `host.log` / `host.log.write` | `{level, message, tag?}` | 写宿主日志；正文最多 2000 字符 |
-| `host.secrets.get` / `set` / `delete` | `{key}` / `{key, value}` / `{key}` | 加密键值；值最多 64 KiB |
+| `host.log` / `host.log.write` | `{level, message, tag?}` | 写宿主日志；`level` 仅 `debug` / `info` / `warn` / `error`，正文最多 2000 字符，`tag` 缺省 `plugin:<插件ID>` 且最多 64 字符 |
+| `host.secrets.get` / `set` / `delete` | `{key}` / `{key, value}` / `{key}` | 加密键值；`key` 须匹配 `^[A-Za-z0-9._-]{1,64}$`，值按 UTF-8 计最多 64 KiB；`get` 返回 `{value}`（不存在时为空串），`set` / `delete` 返回 `{ok}` |
 | `host.secrets.list` | 无 | `{keys}`，只返回键名 |
 | `host.http.request` | `{url, method?, headers?, body?, timeout?}` | `{status, headers, body, truncated}`；不跟随重定向、不注入凭据 |
 
-`host.http.request` 只接受 http/https；URL 最长 4096 字符，headers 最多 64 项且禁止 Host/Content-Length 等受控头，请求体与响应体各最多 1 MiB，超时 1–60 秒。
+`host.http.request` 只接受 http/https；URL 最长 4096 字符；`method` 仅 `GET` / `POST` / `PUT` / `PATCH` / `DELETE` / `HEAD`（默认 `GET`），`GET` / `HEAD` 不能带 `body`；`timeout` 默认 30 秒、范围 1–60 秒。请求头最多 64 项，名称匹配 `^[A-Za-z0-9-]{1,64}$`、值最长 8192 字符且仅允许可见 ASCII 与制表符，禁止 `Host` / `Content-Length` / `Connection` / `Transfer-Encoding` / `Expect` / `Upgrade`；请求体与响应体各最多 1 MiB；请求未设 `Content-Type` 时按 `application/json` 发送，`POST` / `PUT` / `PATCH` 无 `body` 时发送空体；响应头多值以 `, ` 合并。
 
 ### 工具与 MCP
 
@@ -217,7 +220,7 @@ TypeScript SDK 负责消息收发；使用其他语言或自行接入协议时�
 | `host.sessions.requestQuestion` | `{sessionId, requestId, questions, timeoutMs?}` | 等待用户作答；`{requestId, sessionId, status, answers?, reason?}` |
 | `host.sessions.cancelQuestion` | `{sessionId, requestId}` | `{requestId, sessionId, status, cancelled}` |
 
-- `questions` 为 1–4 题，每题 2–4 个选项；`multiSelect` 默认为 `false`。`timeoutMs` 会被收紧到 5 秒至 10 分钟，默认 5 分钟。
+- `requestId` 去首尾空白后 1–200 字符，`sessionId` 为裸会话 ID 或 `<sourceKey>|<sessionId>` 复合 ID。`questions` 为 1–4 题，每题 2–4 个选项，`multiSelect` 默认为 `false`；`question` 去空白后非空且 ≤ 500 字符，`header` 去空白后超过 64 字符会被截断，选项 `label` 去空白后非空、≤ 200 字符且同题内不可重复，`description` ≤ 1000 字符。`timeoutMs` 会被收紧到 5 秒至 10 分钟，默认 5 分钟。
 - 同一插件、同一会话内按 `requestId` 去重：请求仍在等待时重复调用以 `REQUEST_EXISTS` 错误结束；终态后在短期窗口内重试返回已解决状态与 `previousStatus`，不会重新出卡，也不重发答案。
 - 答案只返回给首次挂起的原调用一次。用户点「补充」时返回 `dismissed`；超时返回 `timeout`；远端撤回、会话被移除、插件停用或重装时返回 `cancelled` 并带 `reason`。`cancelQuestion` 的 `cancelled` 表示本次调用是否真的撤回；重复撤回或撤销已答 / 已超时问题时只返回原终态且 `cancelled: false`；未知 `requestId` 返回 `not_found`。
 
@@ -269,7 +272,7 @@ await sessions.cancelQuestion({ sessionId, requestId });
 | `id` | 请求 ID，传给 `resolve` |
 | `toolName` | 工具名 |
 | `title` / `summary` | 标题与摘要 |
-| `details` / `argsPreview` | 详细信息与参数预览，各最多 4000 字符 |
+| `details` / `argsPreview` | 详细信息最多 4000 字符；参数预览 `argsPreview` 最多 500 字符 |
 | `sessionId` | 发起请求的插件会话 |
 | `rememberablePatterns` | 可记住的授权范围；为空时不展示「始终允许」 |
 | `rememberDisabledReason?` | 不能记住时的原因 |

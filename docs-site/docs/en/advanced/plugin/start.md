@@ -51,6 +51,7 @@ Symbolic links and permission bits in the ZIP are ignored; every entry is writte
 | Runtime entry | 2 MiB |
 | Page HTML (workspace tool / slot / overlay / config page) | 2 MiB |
 | Editor completion vocabulary JSON | 256 KiB |
+| Editor TextMate grammar JSON | 2 MiB |
 | Skill / agent Markdown | 512 KiB |
 | Tool JSON Schema | 256 KiB |
 | MCP config | 256 KiB |
@@ -81,18 +82,18 @@ python3 -c "import shutil; shutil.make_archive('../demo-kit-1.0.0', 'zip', '.')"
 2. Put the project directory in the container at `~/.aiverse/plugin-dev/<project>/` (host side: `filesDir/aiverse/plugin-dev/`, always on the device); each directory must contain `plugin.json`. In local mode you can simply let the AI create the project in this directory;
 3. Back on the plugins page, open the "Developing" tab and tap "Install" or "Reload"; saving files reloads automatically, pull to refresh rescans.
 
-Sideloading skips `.git`, `node_modules`, `.venv`, `__pycache__`, `.idea` and only accepts regular files; the package limit is 2000 files / 64 MiB, but installation is still subject to the install limits above. Sideloaded plugins do not participate in online updates. In remote SSH mode the directory lives on the remote server.
+Sideloading skips `.git`, `node_modules`, `.venv`, `__pycache__`, `.idea` and only accepts regular files; the package limit is 2000 files / 64 MiB, but installation is still subject to the install limits above. Sideloaded plugins do not participate in online updates. This directory always lives in the local container; in remote SSH mode you must still sync the project there rather than to the remote server's home.
 
 ### Preparing dependencies
 
-When `runtime.dependencies` is declared, "Prepare dependencies" appears in the plugin detail. The host runs a fixed command (never plugin-supplied) inside the local container, in the plugin install directory:
+When `runtime.dependencies` is declared, "Prepare dependencies" appears in the plugin detail. The host prepares dependencies through a fingerprint cache at `aiverseDir/dependencies/<pluginId>/<fingerprint>`: on a hit it links the cached `node_modules` / `.venv` into the plugin install directory; on a miss it runs fixed (never plugin-supplied) commands in `dependencies/.staging/`:
 
 | tool | Command |
 | --- | --- |
-| `npm` | `npm ci` if `package-lock.json` exists, otherwise `npm install --no-audit --no-fund` |
+| `npm` | Writes a staging `package.json` with production `dependencies` only and runs `npm install --no-save --package-lock=false --no-audit --no-fund` |
 | `pip` | `python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check -r <file>` |
 
-When the dependency file changes (by digest) it must be prepared again; if the container lacks node / npm or python3 / venv the UI points to the terminal's environment setup. `node_modules` and `.venv` stay inside the plugin directory so the process can use them directly.
+`node_modules` / `.venv` in the plugin install directory may be symlinks into the cache; never include them in the release zip. If the container lacks node / npm or python3 / venv the UI points to the terminal's environment setup. See [dependency preparation](/en/advanced/plugin/tools-runtime#dependency-preparation) for the full cache and invalidation rules.
 
 ## Store, index and updates
 
@@ -215,7 +216,8 @@ On app start the host silently checks all installed plugins (per source; a faili
 | `PLUGIN_RUNTIME_UNAVAILABLE` | container not installed / initialized; initialize it from "Terminal" first |
 | `METHOD_UNKNOWN` | a nonexistent `host.*` was called; reconcile with `npm run check:host-methods` |
 | `MODEL_ACCESS_NOT_DECLARED` / `SHIZUKU_NOT_DECLARED` / `SSH_NOT_DECLARED` / `OVERLAY_NOT_DECLARED` | the corresponding authorization declaration is missing |
-| `SHIZUKU_NOT_READY` / `SHIZUKU_NOT_AUTHORIZED` / `SSH_NOT_AUTHORIZED` / `OVERLAY_DENIED` / `OVERLAY_SYSTEM_PERMISSION_MISSING` | not granted in the plugin detail, or a system precondition is missing (Shizuku not running, no overlay permission) |
+| `SHIZUKU_NOT_READY` / `SHIZUKU_NOT_AUTHORIZED` / `SSH_NOT_AUTHORIZED` / `OVERLAY_SYSTEM_PERMISSION_MISSING` | not granted in the plugin detail, or a system precondition is missing (Shizuku not running, no system overlay permission) |
+| `OVERLAY_LIMIT` / `OVERLAY_DENIED` / `OVERLAY_NOT_FOUND` / `SURFACE_NOT_FOUND` | more than 3 overlay windows for this plugin or 8 globally, the window belongs to another plugin, the overlayId does not exist, or the surface id does not exist |
 | `TOO_LARGE` / `PATH_DENIED` / `PATH_INVALID` | file over the read/write limit, attempt to modify a root, illegal path segment |
 | `TOOL_NOT_ALLOWED` | `plugin__` tool or session-bound tool invoked via `tools.execute` |
 | `REPOSITORY_MISMATCH` / publisher check failed | store entry and packaged manifest disagree on `repository` / `author` |

@@ -118,7 +118,7 @@ Ordinary pages use the `AicodePageContext` type; overlay pages return `AicodeOve
 
 | Method | Effect |
 | --- | --- |
-| `aicode.fs.read(path, options?)` | Reads a file, returns `{content, size}` |
+| `aicode.fs.read(path, options?)` | Reads a file, returns `{content, size, returned, nextOffset}`; `options.offset` / `options.limit` read a byte window, and omitting `limit` on a file over 512 KiB fails with `TOO_LARGE` |
 | `aicode.fs.write(path, content, options?)` | Writes a file atomically |
 | `aicode.fs.list(path, options?)` | Lists a directory, returns `{entries: [{name, isDir, size}]}` |
 | `aicode.fs.delete(path, options?)` | Deletes a file or directory |
@@ -177,7 +177,7 @@ Plugins can create sessions in the current workspace, read sessions and messages
 | `aicode.chat.createSession(options?)` | Returns `{session}`; `options.title` up to 100 characters, `options.mode` accepts only `build` / `plan` (`auto` is user-selectable only) |
 | `aicode.chat.listMessages(sessionId, options?)` | Returns `{sessionId, messages, hasMore}`; `options.limit` defaults to 50 with a max of 200, `options.before` / `options.after` are millisecond timestamps and mutually exclusive |
 | `aicode.chat.sendMessage(sessionId, text)` | Appends a user message and starts an AI turn; `text` up to 32000 characters |
-| `aicode.chat.setDraft(text, options?)` | Writes text into the input box; `options.sessionId` defaults to the current session and `options.append` appends. Requires a live chat page |
+| `aicode.chat.setDraft(text, options?)` | Writes text into the input box; `options.sessionId` defaults to the current session, `options.append` appends, and `options.at: "cursor"` inserts at the current cursor/selection (replaces a selection and leaves the cursor after the inserted text). Requires a live chat page |
 | `aicode.chat.stop(sessionId)` | Stops the running AI turn of that session |
 | `aicode.chat.openSession(sessionId)` | Switches the chat page to that session |
 | `aicode.chat.getSession(sessionId)` | Returns one session |
@@ -185,13 +185,13 @@ Plugins can create sessions in the current workspace, read sessions and messages
 | `aicode.chat.pinSession(sessionId, pinned)` | Pins or unpins |
 | `aicode.chat.deleteSession(sessionId)` | Returns `{sessionId, accepted}`, meaning the delete request is queued; the chat page cancels in-flight work and deletes the session and messages |
 | `aicode.chat.getRunState(sessionId)` | Returns `{sessionId, run}` where `run` has `running`, `status`, `startedAt`, `finishedAt`, `error?` |
-| `aicode.chat.waitForRun(sessionId, options?)` | Waits for the turn to finish; `options.timeoutMs` defaults to 120000, range 1000–600000; returns `{timedOut, run}` |
-| `aicode.chat.listApprovals(sessionId)` | Returns `{tool, question, plan}` for pending tool, question and plan approvals |
-| `aicode.chat.resolveToolApproval(sessionId, requestId, choice)` | `choice` is `once` / `always` / `reject`; `always` only when rememberable |
+| `aicode.chat.waitForRun(sessionId, options?)` | Waits for the turn to finish; `options.timeoutMs` defaults to 120000, range 1000–600000; returns `{sessionId, timedOut, run}` |
+| `aicode.chat.listApprovals(sessionId)` | Returns `{sessionId, tool, question, plan}` for pending tool, question and plan approvals (`null` when absent) |
+| `aicode.chat.resolveToolApproval(sessionId, requestId, choice)` | `choice` is `once` / `always` / `reject` (aliases: `allow` = `once`, `deny` = `reject`); `always` only when rememberable, otherwise `NOT_REMEMBERABLE` |
 | `aicode.chat.resolveQuestion(sessionId, requestId, answers)` | `answers` is `[{question, selected: [...], customText?}]` |
-| `aicode.chat.resolvePlanApproval(sessionId, requestId, choice)` | `choice` is `approve` / `refine` |
+| `aicode.chat.resolvePlanApproval(sessionId, requestId, choice)` | `choice` is `approve` / `refine` (`reject` is an alias for `refine`) |
 
-Session and message reads are limited to the current workspace; session IDs from other workspaces return `SESSION_FORBIDDEN`. `sendMessage` / `stop` / `openSession` require a live chat page ViewModel (true whenever the app main UI exists), otherwise `CHAT_UI_UNAVAILABLE`; a full request queue returns `CHAT_BUSY`. Other common codes are `PLUGIN_INACTIVE`, `WORKSPACE_UNAVAILABLE`, `SESSION_NOT_FOUND`, `MODE_UNSUPPORTED` and `PARAM_INVALID`.
+Session and message reads are limited to the current workspace; session IDs from other workspaces return `SESSION_FORBIDDEN`. `sendMessage` / `setDraft` / `stop` / `openSession` / `deleteSession` require a live chat page ViewModel (true whenever the app main UI exists), otherwise `CHAT_UI_UNAVAILABLE`; a full request queue returns `CHAT_BUSY`. Other common codes are `PLUGIN_INACTIVE`, `WORKSPACE_UNAVAILABLE`, `SESSION_NOT_FOUND`, `MODE_UNSUPPORTED` and `PARAM_INVALID`.
 
 `sendMessage` only means the request is queued and never waits for the AI. Plugins can watch the page `chat.run.finished` event, the existing `agent.run.finished` hook (payload includes `sessionId`), or call `waitForRun` / `listMessages`. Message objects carry `id`, `role`, `content`, `timestamp`, `toolName`, `isError`, compaction markers, token counts, and optionally `reasoning` (up to 8000 characters), `toolCalls` (up to 50, each with arguments up to 4000 characters) and `attachments` (up to 20, without host local paths).
 
@@ -230,12 +230,14 @@ Session namespaces, tool scope, result shapes and error codes are in [tool catal
 
 | Method | Effect |
 | --- | --- |
-| `aicode.clipboard.read()` / `write(text)` | Reads or writes the system clipboard, capped at 1 MiB |
+| `aicode.clipboard.read()` / `write(text)` | Reads or writes the system clipboard: read returns `{text}` (empty string when empty or non-text), write returns `{ok}`; capped at 1 MiB of UTF-8 bytes |
 | `aicode.share.text(text, {title?})` | Opens the system share sheet; text up to 100000 characters |
+| `aicode.share.image(path, {title?})` | Shares an image file from any currently accessible path; ≤ 20 MiB (remote/SSH paths are copied locally first); over limit returns `TOO_LARGE` |
+| `aicode.share.file(path, {title?})` | Shares a file from any currently accessible path (no extension restriction); ≤ 20 MiB; missing paths or directories return `NOT_FOUND`, over limit returns `TOO_LARGE` |
 | `aicode.ui.openUrl(url)` | Opens an http/https link in the system browser; up to 4096 characters |
 | `aicode.app.info()` | Returns package name, version, SDK, language and foreground state |
-| `aicode.log.write(level, message, {tag?})` | Writes host logs; `level` is debug/info/warn/error, body up to 2000 characters |
-| `aicode.secrets.get(key)` / `set(key, value)` / `delete(key)` / `list()` | Plugin-private encrypted key-value store; values up to 64 KiB, `list` returns key names only |
+| `aicode.log.write(level, message, {tag?})` | Writes host logs; `level` is `debug` / `info` / `warn` / `error`, body up to 2000 characters, `tag` defaults to `plugin:<pluginId>` and is capped at 64 characters |
+| `aicode.secrets.get(key)` / `set(key, value)` / `delete(key)` / `list()` | Plugin-private encrypted key-value store; `key` must match `^[A-Za-z0-9._-]{1,64}$`, values up to 64 KiB of UTF-8; `get` returns `{value}` (empty string when missing), `set` / `delete` return `{ok}`, `list` returns only key names in `{keys}` |
 | `aicode.http.request({url, method?, headers?, body?, timeout?})` | Host-proxied HTTP request; http/https only, no redirect following, no host credentials injected; response body capped at 1 MiB |
 
 Secret values are encrypted with the Android Keystore and stored in the plugin private directory, with plaintext in memory only for the moment of use; never store API keys in plain `data://` files. HTTP headers come from the plugin itself, and plugins must keep secrets out of logs.
@@ -246,7 +248,7 @@ Secret values are encrypted with the Android Keystore and stored in the plugin p
 | --- | --- |
 | `aicode.invoke(handler, args)` | Calls a handler of the same plugin's resident process and returns its `result` |
 
-Only the plugin process belonging to the current page's plugin can be called, never across plugins. The host starts the plugin runtime on demand and waits at most 60 seconds per call. Plugin processes must handle `ui.invoke`.
+Only the plugin process belonging to the current page's plugin can be called, never across plugins. `handler` must match `^[A-Za-z][A-Za-z0-9_.-]{0,63}$`; `args` is capped at 256 KiB (about 262144 characters) of JSON text, otherwise `TOO_LARGE`. The host starts the plugin runtime on demand and waits at most 60 seconds per call; a plugin without a runtime returns `RUNTIME_UNAVAILABLE`. Plugin processes must handle `ui.invoke`.
 
 ### Shizuku
 

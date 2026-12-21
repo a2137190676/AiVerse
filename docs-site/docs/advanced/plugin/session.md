@@ -10,7 +10,7 @@ description: "contributes.sessions 新版外部会话源与旧版 sessionSources
 
 | 贡献键 | 协议 | 调用方式 | 现状 |
 |---|---|---|---|
-| `contributes.sessionSources` | 旧版（legacy） | `tool.invoke` / `params.handler` | 原有能力保留 |
+| `contributes.sessionSources` | 旧版（legacy） | `ui.invoke` / `params.handler` | 原有能力保留 |
 | `contributes.sessions` | 新版（sessions） | `sessions.invoke` / `params.handler` | 本轮新增；SDK 已放行 `sessions.invoke` |
 
 同一插件可以同时声明两类条目，宿主会各自建分组。
@@ -85,7 +85,8 @@ description: "contributes.sessions 新版外部会话源与旧版 sessionSources
 | `capabilities` | 字符串数组，原样透传给界面 |
 | `providerId` / `model` / `executionMode` | 透传 |
 | `workflowId` | 可选，绑定到该外部会话的插件工作流 id（去除首尾空白、最长 200 字符）；仅当该 id 已在宿主注册且归属于本会话所属插件时生效，否则回退为未绑定 |
-| `mode` | 可选，当前模式 `BUILD` / `PLAN` / `AUTO`（去除首尾空白、大小写不敏感；非法值忽略）。打开会话时作为初始模式，未声明时按 `BUILD` |
+| `mode` | 可选，当前模式 `BUILD` / `PLAN` / `AUTO` / `EXPERT`（去除首尾空白、大小写不敏感；非法值忽略）。打开会话时作为初始模式，未声明时按 `BUILD` |
+| `reasoningEffort` | 可选，思考强度 `NONE` / `AUTO` / `MINIMAL` / `LOW` / `MEDIUM` / `HIGH` / `XHIGH` / `MAX`（去除首尾空白、大小写不敏感）；打开会话时作为初始档位，未声明或非法按 `MEDIUM` |
 | `isPinned` / `pinned` | 置顶标记 |
 
 `readMessages` 响应统一用 `parsePage` 解析：
@@ -101,6 +102,7 @@ description: "contributes.sessions 新版外部会话源与旧版 sessionSources
 - 绑定有效工作流后，发送消息由宿主执行该工作流（不走 `sendMessage` / 远程提供商流）：宿主把已加载历史整理成 `recentMessages`，流式投影工作流事件；用户提问、助手与工具消息都会写入宿主覆盖存储，打开会话时与插件页面回放按消息 id 或同角色同正文合并去重（只存在于覆盖存储的用户提问会按时间戳插回对应助手回复之前），回合结束派发一次 `chat.messages.changed`。删除外部会话或卸载插件时，对应覆盖消息一并清理。详见[插件 Agent 工作流](/advanced/plugin/workflows#会话绑定与执行)。
 - 绑定工作流声明 `capabilities.attachments: false`（或未开启）时，给外部会话添加或随消息发送附件会被拦截，输入草稿和待发送附件保留；只有 `attachments: true` 的工作流才会收到附件描述符并通过 `host.workflows.readAttachment` 读取内容。
 - 外部会话当前模式优先采用会话摘要的 `mode` 字段（未声明或非法按 `BUILD`）；在聊天页切换模式时宿主更新活跃会话摘要并发出 `chat.mode.changed`，`previousMode` 为切换前的真实模式、`source` 为 `user`。
+- 外部会话当前思考强度优先采用会话摘要的 `reasoningEffort` 字段（未声明或非法按 `MEDIUM`）；在聊天页切换思考强度时宿主更新活跃会话摘要并发出 `chat.reasoning_effort.changed`，`previousEffort` 为切换前的真实档位、`effort` 为新档位、`sessionSource` 为 `external`，并带 `pluginId` / `sourceKey`。
 
 ### 推送界面状态：`host.sessionSource.*` / `host.sessions.*`
 
@@ -138,7 +140,7 @@ SDK 在 `index.ts` 导出了 `sessions` 辅助对象，均有类型签名：`ses
 ```
 
 - 只允许 `id`、`title`、`handlers`；`handlers` 只允许 `listSessions`、`readSession`、`sendMessage`、`interruptSession`、`createSession`、`refresh`，其中 `listSessions` 与 `readSession` 必填。数组上限 64 项。
-- 宿主用 `tool.invoke` 按 `params.handler` 调这些 handler；入参：
+- 宿主用 `ui.invoke` 按 `params.handler` 调这些 handler；入参：
   - `listSessions`：`{offset: 0, limit: 200}` → `{sessions:[...], errors?:[...]}`。
   - `readSession`：`{sessionId, cursor?, maxMessages}` → 同上的会话页结构。
   - `refresh`：`{sourceId}`（20 秒超时）；插件随后用 `host.sessionSource.setSessions` 推送。
@@ -153,6 +155,7 @@ SDK 在 `index.ts` 导出了 `sessions` 辅助对象，均有类型签名：`ses
 | 场景 | 超时 / 行为 |
 |---|---|
 | `refresh` | 20 秒；失败把 `PLUGIN_SESSION_REFRESH_FAILED:<原因>` 写入来源错误 |
+| `readAttachment` | 30 秒 |
 | 其它新版 handler、旧版 handler | 60 秒 |
 | 未声明 `refresh` 的旧版来源 | 标记错误 `PLUGIN_SESSION_REFRESH_UNSUPPORTED`；新版允许省略 |
 | 来源不存在 / 插件未启用 | `PLUGIN_SESSION_SOURCE_NOT_FOUND` / `PLUGIN_INACTIVE` |

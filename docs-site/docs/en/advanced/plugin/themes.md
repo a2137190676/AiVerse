@@ -46,7 +46,7 @@ Top-level keys allowed: `schemaVersion`, `name`, `app`, `icons`, `iconColors`, `
     "dark": { "background": "#1C1B1F", "foreground": "#E6E1E5", "comment": "#8B949E", "string": "#A5D6FF", "keyword": "#FF7B72", "number": "#79C0FF", "function": "#D2A8FF", "type": "#FFA657", "variable": "#E6E1E5", "constant": "#79C0FF", "operator": "#E6E1E5" }
   },
   "icons": {
-    "chat": { "file": "assets/chat.png", "lightColor": "#1C1B1F", "darkColor": "#E6E1E5" }
+    "chat.menu": { "file": "assets/chat.png", "lightColor": "#1C1B1F", "darkColor": "#E6E1E5" }
   },
   "iconColors": {
     "light": { "normal": "#1C1B1F", "muted": "#79747E", "selected": "#6750A4" },
@@ -63,11 +63,11 @@ Field rules:
 | `schemaVersion` | yes | Must be `1` |
 | `name` | yes | 1–80 characters, no ISO control characters |
 | `app` | no | `{ light, dark }`, each with 10 `#RRGGBB` seed colors: `primary`, `secondary`, `tertiary`, `background`, `surface`, `surfaceVariant`, `onSurface`, `onSurfaceVariant`, `outline`, `outlineVariant`; `light.background` luminance must be ≥ 0.5 and `dark.background` < 0.5 |
-| `icons` | no | Up to 256 entries; key matches `^[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9]*)+$` and ≤ 80 chars; each has `file?` (.png/.webp ≤ 256 KiB), `lightColor?`, `darkColor?`, at least one; colors are `#RRGGBB` |
+| `icons` | no | Up to 256 entries; key matches `^[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9]*)+$` (at least one dot, e.g. `chat.menu`) and ≤ 80 chars; each has `file?` (.png/.webp ≤ 256 KiB, max edge ≤ 256 px, must include an alpha channel), `lightColor?`, `darkColor?`, at least one; colors are `#RRGGBB` |
 | `iconColors` | no | `{ light?, dark? }`, each may set `normal`, `muted`, `selected` as `#RRGGBB`; the two groups cannot both be empty |
 | `terminal` | no | `{ background, foreground, cursor, ansi[16] }`, all `#RRGGBB`; `ansi` must have exactly 16 colors |
 | `editor` | no | `{ light?, dark? }`, at least one; each requires `background`, `foreground`, `comment`, `string`, `keyword`, `number`, `function`, `type`, `variable`, `constant`, `operator`, optional `selection`; `light.background` luminance ≥ 0.5, `dark.background` < 0.5 |
-| `background` | no | `{ file, opacity? }`; image .png/.webp/.jpg/.jpeg ≤ 4 MiB; `opacity` 0–0.2, default 0.15 |
+| `background` | no | `{ file, opacity? }`; image .png/.webp/.jpg/.jpeg ≤ 4 MiB, max edge ≤ 8192 px and total pixels ≤ 24 million; `opacity` 0–0.2, default 0.15 |
 
 - At least one appearance slot must be present (`app` / `icons` / `iconColors` / `terminal` / `editor` / `background`), otherwise `CONTAINS_INVALID` (`theme: no appearance data`).
 - Asset paths: length 1–200, at most 8 segments, no backslash/control characters, no empty segment/`.`/`..`, and must resolve inside the theme file's plugin directory; files must exist and be non-empty.

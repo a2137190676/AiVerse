@@ -187,7 +187,9 @@ const {models, selectedModel} = await aicode.providers.listModels('gateway');
 Limits and behavior:
 
 - `providerId` accepts either the local ID or the full ID returned by `model.listProviders()`; entries of other plugins or user-created entries return `PROVIDER_NOT_FOUND`.
-- A plugin may register up to 64 providers; each provider holds up to 500 models with names ≤ 200 chars.
+- A plugin may register up to 64 providers; the trimmed `register.name` must be 1–80 characters. Each provider holds up to 500 models (overflow returns `MODEL_LIMIT`); model names and `displayName` are ≤ 200 characters.
+- `addModel` numeric metadata: `contextTokens` 1–10,000,000; `inputTokens` / `outputTokens` / `reasoningBudgetMin` / `reasoningBudgetMax` are positive integers ≤ 100,000,000; `reasoningLevels` has at most 32 items of ≤ 64 characters each, `reasoningDefaultLevel` ≤ 64 characters; the four price fields accept 0–1,000,000.
+- `setApiKey` returns `{providerId, hasKey}`; whitespace is stripped, the UTF-8 value is capped at 16 KiB, and overflow returns `TOO_LARGE`.
 - `contextTokens` immediately affects the context budget; give an accurate value when it cannot be detected automatically.
 - `setApiKey` is stored encrypted by the host; if the user enabled multi-key mode, the multi-key list still wins over the single key, so the user should either turn multi-key off or maintain that list.
 

@@ -42,7 +42,7 @@ my-plugin/
 
 ## Runtime and SDK
 
-Standalone projects use the `@jieapi/plugin-sdk` npm package, contract version `0.2.0`, dependency range `^0.2.0`, matching `engines.pluginApi: "^1.1.0"` in the manifest. The SDK package version and the host plugin API version use different numbering. Register handlers in `src/index.ts`:
+Standalone projects use the `@jieapi/plugin-sdk` npm package, contract version `0.2.0`, dependency range `^0.2.0`; the standalone template's `engines.pluginApi` is `^1.0.0` (it still includes the host's current 1.1.0 and remains valid), and should be changed to `^1.1.0` when using newer capabilities such as the new sessions protocol or workflows. The SDK package version and the host plugin API version use different numbering. Register handlers in `src/index.ts`:
 
 ```ts
 import { definePlugin } from '@jieapi/plugin-sdk';

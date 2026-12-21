@@ -55,9 +55,12 @@ Host to plugin:
 
 | Method | Parameters | Notes |
 | --- | --- | --- |
-| `tool.invoke` | `{handler, args}` | Runs an AI tool |
+| `tool.invoke` | `{handler, args}` | Runs an AI plugin tool and delegated execution |
 | `hook.invoke` | `{handler, args}` | Runs a lifecycle hook |
-| `ui.invoke` | `{handler, args}` | A page calls the process via `aicode.invoke`; editor actions may return `edits` |
+| `ui.invoke` | `{handler, args}` | Slot actions, page `aicode.invoke`, legacy `sessionSources` handlers, overlay `overlay.message`, tip button callbacks; editor actions may return `edits` |
+| `backend.invoke` | `{handler, args}` | Runs execution-backend handlers (`executionBackends`) |
+| `workflow.invoke` | `{handler, args}` | Runs workflow handlers (`workflows`) |
+| `sessions.invoke` | `{handler, args}` | Runs modern external-session handlers (`sessions`) |
 
 The plugin replies with `result` or `error` under the same `id`:
 
@@ -134,15 +137,15 @@ Terminal tab ownership, visibility and lifecycle match the [page terminal interf
 | `host.chat.getSession` | `{sessionId}` | `{session}` |
 | `host.chat.renameSession` | `{sessionId, title}` | `{ok, session}`; renames, title up to 100 characters |
 | `host.chat.pinSession` | `{sessionId, pinned}` | `{ok, session}`; pins or unpins |
-| `host.chat.deleteSession` | `{sessionId}` | Deletes the session; needs a live chat page |
+| `host.chat.deleteSession` | `{sessionId}` | `{sessionId, accepted}`; queues the delete; needs a live chat page |
 | `host.chat.getRunState` | `{sessionId}` | `{sessionId, run}` |
-| `host.chat.waitForRun` | `{sessionId, timeoutMs?}` | `{timedOut, run}`; default 120 seconds, range 1–600 |
-| `host.chat.listApprovals` | `{sessionId}` | `{tool, question, plan}` |
+| `host.chat.waitForRun` | `{sessionId, timeoutMs?}` | `{sessionId, timedOut, run}`; default 120 seconds, range 1–600 |
+| `host.chat.listApprovals` | `{sessionId}` | `{sessionId, tool, question, plan}`; absent items are `null` |
 | `host.chat.resolveToolApproval` | `{sessionId, requestId, choice}` | `{ok}`; `choice` accepts `once` / `allow` / `always` / `reject` / `deny` |
 | `host.chat.resolveQuestion` | `{sessionId, requestId, answers}` | Answers `AskUserQuestion` |
 | `host.chat.resolvePlanApproval` | `{sessionId, requestId, choice}` | `approve` / `refine` |
 
-Session scope, message shapes, run state and approval behavior are in the [page session interface](/en/advanced/plugin/ui-pages#sessions-and-messages). Processes can wait with `host.chat.waitForRun` or the `agent.run.finished` hook; `sendMessage` only queues and never waits for the AI. `sendMessage` / `stop` / `openSession` / `deleteSession` need a live chat page, otherwise `CHAT_UI_UNAVAILABLE`.
+Session scope, message shapes, run state and approval behavior are in the [page session interface](/en/advanced/plugin/ui-pages#sessions-and-messages). Processes can wait with `host.chat.waitForRun` or the `agent.run.finished` hook; `sendMessage` only queues and never waits for the AI. `sendMessage` / `setDraft` / `stop` / `openSession` / `deleteSession` need a live chat page, otherwise `CHAT_UI_UNAVAILABLE`.
 
 ### System, secrets and network
 
@@ -151,16 +154,16 @@ Session scope, message shapes, run state and approval behavior are in the [page 
 | `host.notify` | `{title, body, key?}` | Title up to 100 characters, body up to 1000, `key` up to 64; the same `key` replaces the previous notification |
 | `host.tip` | `{title?, text, action?{label, handler}}` | Title up to 80 characters, text up to 500, button label up to 24; one live tip per plugin, queue of 3 |
 | `host.app.isForeground` | none | Whether any app Activity is STARTED |
-| `host.clipboard.read` / `write` | `{}` / `{text}` | Clipboard text, capped at 1 MiB |
-| `host.share.text` | `{text, title?}` | Opens the system share sheet; text up to 100000 characters |
+| `host.clipboard.read` / `write` | `{}` / `{text}` | Clipboard text: read returns `{text}` (an empty string when empty or non-text), write returns `{ok}`; capped at 1 MiB of UTF-8 bytes |
+| `host.share.text` | `{text, title?}` | Opens the system share sheet; text up to 100000 characters; non-empty `title` is used as both chooser title and subject |
 | `host.ui.openUrl` | `{url}` | http/https only, up to 4096 characters |
 | `host.app.info` | none | Package name, version, SDK, language, foreground state |
-| `host.log` / `host.log.write` | `{level, message, tag?}` | Writes host logs; body up to 2000 characters |
-| `host.secrets.get` / `set` / `delete` | `{key}` / `{key, value}` / `{key}` | Encrypted key-value store; values up to 64 KiB |
+| `host.log` / `host.log.write` | `{level, message, tag?}` | Writes host logs; `level` must be `debug` / `info` / `warn` / `error`, body up to 2000 characters, `tag` defaults to `plugin:<pluginId>` and is capped at 64 characters |
+| `host.secrets.get` / `set` / `delete` | `{key}` / `{key, value}` / `{key}` | Encrypted key-value store; `key` must match `^[A-Za-z0-9._-]{1,64}$`, values up to 64 KiB of UTF-8; `get` returns `{value}` (an empty string when missing), `set` / `delete` return `{ok}` |
 | `host.secrets.list` | none | `{keys}` with key names only |
 | `host.http.request` | `{url, method?, headers?, body?, timeout?}` | `{status, headers, body, truncated}`; no redirect following, no credential injection |
 
-`host.http.request` accepts http/https only; URLs up to 4096 characters, at most 64 headers with controlled ones such as Host/Content-Length forbidden, request and response bodies up to 1 MiB each, and timeouts from 1 to 60 seconds.
+`host.http.request` accepts http/https only; URLs up to 4096 characters; `method` is one of `GET` / `POST` / `PUT` / `PATCH` / `DELETE` / `HEAD` (default `GET`), and `GET` / `HEAD` may not carry a `body`; `timeout` defaults to 30 seconds and accepts 1–60 seconds. At most 64 headers, with names matching `^[A-Za-z0-9-]{1,64}$`, values up to 8192 characters using visible ASCII plus tab only, and `Host` / `Content-Length` / `Connection` / `Transfer-Encoding` / `Expect` / `Upgrade` forbidden; request and response bodies up to 1 MiB each; a request without `Content-Type` is sent as `application/json`, and `POST` / `PUT` / `PATCH` without a `body` send an empty body; multi-value response headers are joined with `, `.
 
 ### Tools and MCP
 
@@ -217,7 +220,7 @@ Handler parameters, return shapes and session fields are in the [external sessio
 | `host.sessions.requestQuestion` | `{sessionId, requestId, questions, timeoutMs?}` | Waits for the user; `{requestId, sessionId, status, answers?, reason?}` |
 | `host.sessions.cancelQuestion` | `{sessionId, requestId}` | `{requestId, sessionId, status, cancelled}` |
 
-- `questions` holds 1–4 questions with 2–4 options each; `multiSelect` defaults to `false`. `timeoutMs` is clamped between 5 seconds and 10 minutes, default 5 minutes.
+- `requestId` is trimmed to 1–200 characters, and `sessionId` is either a bare session ID or the composite `<sourceKey>|<sessionId>` ID. `questions` holds 1–4 questions with 2–4 options each, and `multiSelect` defaults to `false`; `question` is non-empty after trimming and ≤ 500 characters, `header` is trimmed and truncated to 64 characters, option `label` is non-empty after trimming, ≤ 200 characters and unique within its question, and `description` is ≤ 1000 characters. `timeoutMs` is clamped between 5 seconds and 10 minutes, default 5 minutes.
 - Requests dedupe by `requestId` within one plugin and session: repeating while still pending ends with `REQUEST_EXISTS`; a retry soon after a terminal state returns the resolved state with `previousStatus` without showing another card or resending answers.
 - Answers reach only the original suspended call, once. Tapping "supplement" returns `dismissed`; a timeout returns `timeout`; remote withdrawal, session removal, plugin disable/reinstall returns `cancelled` with `reason`. `cancelled` from `cancelQuestion` says whether this call actually withdrew: repeating a withdrawal or cancelling an answered/timed-out question returns the original terminal state with `cancelled: false`; an unknown `requestId` returns `not_found`.
 
@@ -269,7 +272,7 @@ When the policy resolves to ASK, `execute` suspends for confirmation; the reques
 | `id` | Request ID to pass to `resolve` |
 | `toolName` | Tool name |
 | `title` / `summary` | Title and summary |
-| `details` / `argsPreview` | Details and argument preview, up to 4000 characters each |
+| `details` / `argsPreview` | Details up to 4000 characters; argument preview `argsPreview` up to 500 characters |
 | `sessionId` | The plugin session that raised it |
 | `rememberablePatterns` | Rememberable scopes; hide "always allow" when empty |
 | `rememberDisabledReason?` | Why remembering is unavailable |

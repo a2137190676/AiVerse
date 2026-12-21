@@ -19,7 +19,7 @@ A plugin can provide its own agent workflow: once registered, it appears in the 
 - Local session bindings are written to the host session record. External plugin sessions may bind only a registered workflow declared by their own plugin; unknown or cross-plugin workflow ids are rejected and the previous selection stays. The `workflowId` field in an external session summary follows the same ownership check.
 - When a local session binds a plugin workflow, the host agent runner executes turns through the registered `AgentWorkflow`; invalid bindings or a disabled plugin fall back to the built-in workflow.
 - When an external session binds a valid plugin workflow, sending a message is executed by the host workflow instead of the plugin session `sendMessage` / remote-provider stream: the host converts the loaded external history into `recentMessages`, passes the session mode, and projects streaming events onto the external-session overlay. User prompts, assistant messages and tool messages from the turn are persisted by `sourceKey` + `sessionId` into the host overlay store (JSON files under the app-private `filesDir/plugin-workflow-messages`), reloaded when opening the session, and merged with the plugin page replay by message id or same role + same content (persisted-only user prompts are inserted back before their assistant reply by timestamp); one `chat.messages.changed` is emitted after the turn is persisted. Deleting the external session (`deleteSession` or `host.sessions.remove`) or uninstalling the plugin cleans up the corresponding overlay messages.
-- An external session may declare `mode` in its summary (`BUILD` / `PLAN` / `AUTO`, trimmed and case-insensitive; absent or invalid defaults to `BUILD`). Switching mode in chat updates the active session summary, so `chat.mode.changed` carries the real `previousMode` instead of always falling back to `BUILD`.
+- An external session may declare `mode` in its summary (`BUILD` / `PLAN` / `AUTO` / `EXPERT`, trimmed and case-insensitive; absent or invalid defaults to `BUILD`). Switching mode in chat updates the active session summary, so `chat.mode.changed` carries the real `previousMode` instead of always falling back to `BUILD`.
 
 ### Attachment admission
 
@@ -51,7 +51,7 @@ The host sends a JSON-RPC request:
 | `sessionId` | Current session id (may be empty) |
 | `turnId` | UUID for this turn; events and attachments use it |
 | `userRequest` | User input text |
-| `mode` | Current mode in lowercase, e.g. `agent` / `plan` |
+| `mode` | Current mode in lowercase: `build` / `plan` / `auto` / `expert` |
 | `workspacePath` | Current workspace root (may be empty) |
 | `providerId?` / `model?` | Selected provider / model for the session (present only if non-empty) |
 | `reasoningEffort?` | Session reasoning effort (present only if non-empty) |
@@ -125,7 +125,7 @@ Notification shape:
 | `compaction.started` | `estimatedTokens?` | Compaction started |
 | `compaction.finished` | optional `workflowState?` | Compaction finished |
 | `compaction.failed` | `message` or `reason` | Compaction failed |
-| `modeChanged` | `mode` (`agent` / `plan`, case-insensitive) | Mode change |
+| `modeChanged` | `mode` (`build` / `plan` / `auto` / `expert`, case-insensitive) | Mode change |
 | `turn.failed` / `workflow.failed` / `failed` / `error` | `error` or `message`, `code?` | Terminal failure (default code from `code`) |
 | `turn.completed` / `workflow.completed` / `completed` | optional `workflowState?` | Terminal completion (persists `workflowState` first) |
 | `turn.cancelled` / `workflow.cancelled` | `reason?` | Terminal failure with code `CANCELLED` |

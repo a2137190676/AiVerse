@@ -10,7 +10,7 @@ description: "AiVerse 文档「运行时进程协议与委托执行」：宿主�
 
 - 进程在**当前激活的 Linux 容器**里运行（远程 SSH 模式下仍在手机端容器），工作目录是插件安装目录在容器内的映射 `/root/.aiverse/plugins/<id>/`，因此可以直接读包内文件、`node_modules` 或 `.venv`；
 - 容器未初始化时进程无法启动，所有经进程的调用返回 `PLUGIN_RUNTIME_UNAVAILABLE`；
-- 启动时注入环境变量：`AICODE_PLUGIN_ID`、`AICODE_PLUGIN_VERSION`、`AICODE_DATA_DIR`（插件数据目录的容器路径）、`AICODE_WORKSPACE`（当前工作区根）、`AICODE_IPC_SOCKET`（二进制 IPC socket 的容器路径）、`AICODE_IPC_TOKEN`（本次进程的 IPC 令牌）；`AICODE_IPC_SOCKET` 缺失时自动回退 NDJSON；
+- 启动时注入环境变量：`AICODE_PLUGIN_ID`、`AICODE_PLUGIN_VERSION`、`AICODE_DATA_DIR`（插件数据目录的容器路径）、`AICODE_WORKSPACE`（当前工作区根）、`AICODE_IPC_SOCKET`（二进制 IPC socket 的容器路径）、`AICODE_IPC_TOKEN`（本次进程的 IPC 令牌），插件商店的下载镜像非空时还注入 `AICODE_GITHUB_MIRROR`（镜像变更需重启插件进程生效）；`AICODE_IPC_SOCKET` 缺失时自动回退 NDJSON；
 - 默认命令 `node <entry>` / `python3 <entry>`，可用 `runtime.command` 覆盖；
 - 非常驻进程空闲 10 分钟后回收；调用超时时，非常驻进程会被关闭，下次调用重启；常驻进程只在停用、卸载、版本替换或 App 退出时关闭。
 
@@ -30,9 +30,9 @@ description: "AiVerse 文档「运行时进程协议与委托执行」：宿主�
 
 | method | 触发 | `params.args` |
 | --- | --- | --- |
-| `tool.invoke` | AI 调用工具；槽位动作；会话源 handler；浮层消息；tip 按钮回调；委托执行 | 工具参数 / 入口上下文 / 会话源请求 / `{overlayId, payload}` / 委托操作 |
+| `tool.invoke` | AI 调用插件工具；委托执行 | 工具参数 / 委托操作 |
 | `hook.invoke` | 事件派发 | 事件载荷 |
-| `ui.invoke` | 槽位动作入口、会话源 handler、`sessionSource.follow` / `unfollow` | 见各节 |
+| `ui.invoke` | 槽位动作入口、页面 `aicode.invoke`、旧版 `sessionSources` handler 及 `sessionSource.follow` / `unfollow`、浮层 `overlay.message`、tip 按钮回调 | 入口上下文 / 页面 `args` / 会话源请求 / `{overlayId, payload}` / `{tipId, action}` |
 | `backend.invoke` | 插件执行后端 `executionBackends` 的文件、命令、终端与工作区 handler | 后端调用参数（如 `backendId`、`path`、`command` 等） |
 | `workflow.invoke` | 插件工作流 `workflows` 的 `startTurn` / `cancelTurn` / `compact` / `generateTitle` | 轮次上下文、会话请求或取消原因 |
 | `sessions.invoke` | 插件外部会话 handler | 会话请求（刷新、读消息、创建/删除/重命名/置顶等） |
@@ -43,7 +43,7 @@ description: "AiVerse 文档「运行时进程协议与委托执行」：宿主�
 
 handler 返回值序列化为 `result`；返回 `undefined` 时宿主收到 `null`；抛错转成 `error`。进程写到 stderr 的内容会转入应用日志；handler 还可返回 `logs` 数组（≤ 50 行、单行 500 字符）主动写日志。
 
-插件主动发出的通知只有 `plugin.event` 会被处理（转发给同插件已打开的页面），其它通知被忽略。
+除 `ipc.ready` 握手通知与 `workflow.event`（转发给工作流事件总线）外，插件主动发出的通知只有 `plugin.event` 会被处理（转发给同插件已打开的页面），其它通知被忽略。
 
 ### 最小 runtime（纯 Node，无 SDK）
 

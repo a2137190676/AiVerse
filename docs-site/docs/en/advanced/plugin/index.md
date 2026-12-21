@@ -93,7 +93,7 @@ The manifest also provides `contributes.executionBackends` (plugin execution bac
 
 - Once enabled, all declared capabilities of the plugin take effect together; the plugin process has file, network and command capabilities inside the container, and pages can also operate the current execution environment through the host bridge.
 - Sending messages to a session consumes tokens as usual and goes through the host's mode and tool permission checks; model handle requests count against the corresponding provider quota.
-- Shizuku, system overlay, backup and restore events require separate authorization in the plugin details.
+- Shizuku, the SSH bridge, backup and restore events, and chat display transforms require separate authorization in the plugin details; system overlays need the app's system "display over other apps" permission, and the first `overlay.create` records the plugin-level grant automatically.
 - Review handlers can approve pending calls, and HTTP hooks can read and rewrite request bodies; see [Lifecycle Hooks](./hooks) for the exact boundaries.
 
 ## Sample Plugins

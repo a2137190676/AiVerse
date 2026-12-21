@@ -51,6 +51,7 @@ ZIP 里的符号链接与权限位被忽略，所有条目以普通文件写出�
 | 运行时入口 | 2 MiB |
 | 页面 HTML（工作区工具 / 槽位 / 浮层 / 配置页） | 2 MiB |
 | 编辑器补全词表 JSON | 256 KiB |
+| 编辑器 TextMate 语法 JSON | 2 MiB |
 | 技能 / 子代理 Markdown | 512 KiB |
 | 工具 JSON Schema | 256 KiB |
 | MCP 配置 | 256 KiB |
@@ -81,18 +82,18 @@ python3 -c "import shutil; shutil.make_archive('../demo-kit-1.0.0', 'zip', '.')"
 2. 把项目目录放进容器的 `~/.aiverse/plugin-dev/<项目目录>/`（宿主侧为 `filesDir/aiverse/plugin-dev/`，始终在本机），每个目录须含 `plugin.json`。本地模式下可以直接让 AI 在这个目录里创建项目；
 3. 回到插件页「开发中」标签，点「安装」或「重载」；装好后在列表右侧开关里启用。保存文件自动重载，下拉可重新扫描。
 
-侧载打包会跳过 `.git`、`node_modules`、`.venv`、`__pycache__`、`.idea`，只接受普通文件；打包上限 2000 个文件、64 MiB，但安装时仍受上面的安装限制约束。侧载不参与在线更新。远程 SSH 模式下该目录位于远端服务器。
+侧载打包会跳过 `.git`、`node_modules`、`.venv`、`__pycache__`、`.idea`，只接受普通文件；打包上限 2000 个文件、64 MiB，但安装时仍受上面的安装限制约束。侧载不参与在线更新。该目录始终在本地容器中，远程 SSH 模式下也需把项目同步到这里，而不是远端服务器的 home。
 
 ### 准备依赖
 
-声明了 `runtime.dependencies` 时，插件详情出现「准备依赖」。宿主在本地容器、插件安装目录里执行固定命令（不接受插件传入）：
+声明了 `runtime.dependencies` 时，插件详情出现「准备依赖」。宿主按依赖指纹缓存（`aiverseDir/dependencies/<pluginId>/<fingerprint>`）：命中时把缓存的 `node_modules` / `.venv` 链接进插件安装目录，未命中则在 `dependencies/.staging/` 中执行固定命令（不接受插件传入）：
 
 | tool | 命令 |
 | --- | --- |
-| `npm` | 有 `package-lock.json` 则 `npm ci`，否则 `npm install --no-audit --no-fund` |
+| `npm` | 生成仅含生产 `dependencies` 的 `package.json`，执行 `npm install --no-save --package-lock=false --no-audit --no-fund` |
 | `pip` | `python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check -r <file>` |
 
-依赖文件变化（按摘要判断）后需重新准备；容器缺少 node / npm 或 python3 / venv 时会提示去终端「环境安装」。`node_modules` 与 `.venv` 留在插件目录内，进程可直接引用。
+插件安装目录中的 `node_modules` / `.venv` 可能是指向缓存的符号链接，不要打包进发布 zip。容器缺少 node / npm 或 python3 / venv 时会提示去终端「环境安装」。完整缓存与失效规则见[依赖准备](/advanced/plugin/tools-runtime#依赖准备)。
 
 ## 商店、索引与更新
 
@@ -215,7 +216,8 @@ App 启动后静默检查所有已安装插件（逐来源，单个来源失败�
 | `PLUGIN_RUNTIME_UNAVAILABLE` | 容器未安装 / 未初始化，先用「终端」初始化 |
 | `METHOD_UNKNOWN` | 调用了不存在的 `host.*`；用 `npm run check:host-methods` 对账 |
 | `MODEL_ACCESS_NOT_DECLARED` / `SHIZUKU_NOT_DECLARED` / `SSH_NOT_DECLARED` / `OVERLAY_NOT_DECLARED` | 未声明对应授权型贡献 |
-| `SHIZUKU_NOT_READY` / `SHIZUKU_NOT_AUTHORIZED` / `SSH_NOT_AUTHORIZED` / `OVERLAY_DENIED` / `OVERLAY_SYSTEM_PERMISSION_MISSING` | 使用者未在插件详情开启授权，或系统条件不满足（Shizuku 未运行、App 无悬浮窗权限） |
+| `SHIZUKU_NOT_READY` / `SHIZUKU_NOT_AUTHORIZED` / `SSH_NOT_AUTHORIZED` / `OVERLAY_SYSTEM_PERMISSION_MISSING` | 使用者未在插件详情开启授权，或系统条件不满足（Shizuku 未运行、App 无悬浮窗权限） |
+| `OVERLAY_LIMIT` / `OVERLAY_DENIED` / `OVERLAY_NOT_FOUND` / `SURFACE_NOT_FOUND` | 浮层窗口超过每插件 3 个或全局 8 个、窗口不属于本插件、overlayId 不存在，或 surface id 不存在 |
 | `TOO_LARGE` / `PATH_DENIED` / `PATH_INVALID` | 文件超过读写上限、试图修改根目录、路径含非法段 |
 | `TOOL_NOT_ALLOWED` | 经 `tools.execute` 调用了 `plugin__` 工具或需要会话的工具 |
 | `REPOSITORY_MISMATCH` / publisher 校验失败 | 商店条目与包内清单的 `repository` / `author` 不一致 |

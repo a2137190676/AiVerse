@@ -38,7 +38,7 @@ zip -r ../my-plugin-1.0.0.zip plugin.json dist schemas
 zip -r ../paper-theme-1.0.0.zip plugin.json themes images
 ```
 
-如仅提供配色，省略 `images`。主题包不需要构建，不支持开发者侧载，可用 ZIP 导入或按普通插件在商店发布。确认安装后先启用，再到「设置 → 外观」的「主题包」分组选择整套主题，或分别指定每一项的来源；启用不会自动改变当前外观。已选中的主题在更新时按同一局部 ID 继续使用，只有新版仍提供的外观部分会保留。停用或卸载主题包会撤销来自该包的选择，不改动其他来源的外观设置。
+如仅提供配色，省略 `images`。主题包不需要构建，可用[开发者侧载](/advanced/plugin/quick-start#_3-开发者侧载)、ZIP 导入或按普通插件在商店发布。确认安装后先启用，再到「设置 → 外观」的「主题包」分组选择整套主题，或分别指定每一项的来源；启用不会自动改变当前外观。已选中的主题在更新时按同一局部 ID 继续使用，只有新版仍提供的外观部分会保留。停用或卸载主题包会撤销来自该包的选择，不改动其他来源的外观设置。
 
 补全词表插件同样是纯资源包：清单声明 `contributes.completions`，把 JSON 词表放进 ZIP 即可，不需要 `runtime`，也不需要构建。参考 `plugins/samples/editor-completions/`。
 
@@ -77,6 +77,8 @@ python3 scripts/package-plugins.py <目录名>
 | 运行时入口 | 2 MiB |
 | 技能 / 子代理 Markdown | 512 KiB |
 | 页面 HTML | 2 MiB |
+| 编辑器补全词表 JSON | 256 KiB |
+| 编辑器 TextMate 语法 JSON | 2 MiB |
 | 工具 JSON Schema | 256 KiB |
 | MCP 配置 | 256 KiB |
 | 主题 JSON | 128 KiB |
@@ -120,7 +122,7 @@ python3 scripts/package-plugins.py <目录名>
 - 运行时启动失败时，检查本地容器是否已准备 Node.js / Python 环境，以及运行期依赖是否已安装。
 - 页面空白时，检查构建是否完成、清单页面路径与 assets 是否齐全，并在 AiVerse 真机上验证宿主桥调用。
 - 侧载未更新时，确认「开发者侧载」仍开启，构建结果已同步到侧载目录；必要时在项目详情手动重载。
-- Shizuku、浮层或备份事件失败时，先检查插件详情中的独立授权；提供商调用失败时，检查兼容服务是否就绪。
+- Shizuku、SSH 或备份事件失败时，先检查插件详情中的独立授权；浮层创建失败时，先检查 App 是否已获系统「显示在其他应用上层」权限；提供商调用失败时，检查兼容服务是否就绪。
 
 ## 发布前检查
 

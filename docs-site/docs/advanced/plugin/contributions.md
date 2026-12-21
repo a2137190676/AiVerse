@@ -107,11 +107,13 @@ description: "AiVerse 文档「贡献与授权声明」：介绍插件清单中 
 | `page` | 二选一 | 包内 `.html` / `.htm` |
 | `handler` | 二选一 | 进程 handler 名；需要 `runtime` |
 | `confirm` | 否 | 只能配合 `handler`，执行前弹确认框 |
+| `picker` | 否 | 仅动作入口：`{ "items": [{ "id", "label", "description?" }] }`，最多 20 项，选中项 id 以 `selected` 传给 handler |
 | `icon` | 否 | ≤ 32，默认 `book` |
 | `presentation` | 否 | 仅 `page` 入口：`fullscreen`（缺省，全屏）或 `sheet`（原生底部抽屉） |
-| `sheet` | 否 | 配 `presentation: "sheet"`：嵌套结构 `{ "height": { "mode": "content" \| "fixed", "initial", "max" } }`，`initial` / `max` 为相对屏幕高度 0.1–1 比例 |
+| `sheet` | 否 | 配 `presentation: "sheet"`：嵌套结构 `{ "height": { "mode": "content" \| "fixed", "initial", "max" } }`，`initial` / `max` 为相对屏幕高度 0.1–1 比例，默认 0.4 / 0.92 |
+| `when` | 否 | 仅 `editor.selection.menu`：按 `extensions` / `filenames`（各最多 16 项）决定是否显示 |
 
-规则：`page` 与 `handler` 必须且只能出现一个；**每个槽位最多 2 条**，数组总长 ≤ 64。动作入口以 `ui.invoke` 调用，`args` 固定带 `entryId`、`slot`，以及当前上下文里存在的 `sessionId`、`path`、`isDirectory`、`selection`、`language`、`lineStart`、`lineEnd`；返回 `{ "message": "..." }` 时宿主展示该文案。单次调用超时 120 秒，与插件工具调用一致；handler 可以等用户交互（例如 `host.askUser.pick` 弹单选面板）。
+规则：除 `backup.data`（只接受数据选项，不能写 `page` / `handler` / `confirm`，最多 1 条）外，`page` 与 `handler` 必须且只能出现一个；**其它每个槽位最多 2 条**，数组总长 ≤ 64。动作入口以 `ui.invoke` 调用，`args` 固定带 `entryId`、`slot`，以及当前上下文里存在的 `sessionId`、`path`、`isDirectory`、`selection`、`language`、`lineStart`、`lineEnd`；返回 `{ "message": "..." }` 时宿主展示该文案。单次调用超时 120 秒，与插件工具调用一致；handler 可以等用户交互（例如 `host.askUser.pick` 弹单选面板）。
 
 ### 6. hooks —— 生命周期 hook
 
@@ -208,11 +210,11 @@ description: "AiVerse 文档「贡献与授权声明」：介绍插件清单中 
 | `handlers.listSessions` / `readSession` | 是 | 进程 handler 名 |
 | `handlers.sendMessage` / `interruptSession` / `createSession` / `refresh` | 否 | 缺省时对应操作不可用 |
 
-生效方式：侧栏出现该来源的分组；旧版 `sessionSources` 通过 `tool.invoke` 调用上述 handler（最多 64 项），不把外部消息写入本地数据库。新版 `sessions` 贡献（最多 32 项、`readMessages` 必填、通过 `sessions.invoke` 调用，可与旧版共存）及两套协议的完整说明见[外部会话源协议](./session)。
+生效方式：侧栏出现该来源的分组；旧版 `sessionSources` 通过 `ui.invoke` 调用上述 handler（最多 64 项），不把外部消息写入本地数据库。新版 `sessions` 贡献（最多 32 项、`readMessages` 必填、通过 `sessions.invoke` 调用，可与旧版共存）及两套协议的完整说明见[外部会话源协议](./session)。
 
 ## 五个授权型声明
 
-`shizuku`、`ssh`、`backup`、`modelAccess` 都是 `{ "purpose": "..." }`（1～200 字符），`overlay` 多一个 `surfaces` 数组。它们只出现在安装预览与插件详情的授权界面，本身不授予任何能力。
+`shizuku`、`ssh`、`backup`、`modelAccess` 都是 `{ "purpose": "..." }`（1～200 字符），`overlay` 多一个 `surfaces` 数组。它们会出现在安装预览与插件详情的授权界面，声明本身不授予任何能力；其中 `shizuku`、`ssh`、`backup` 需使用者单独开启，`overlay` 在 App 有系统悬浮窗权限时首次创建自动授予插件级授权，`modelAccess` 声明即生效。
 
 | 声明 | 解锁的能力 | 授权方式 |
 | --- | --- | --- |
@@ -220,7 +222,7 @@ description: "AiVerse 文档「贡献与授权声明」：介绍插件清单中 
 | `ssh` | 进程 `host.ssh.list` / `host.ssh.exec`、页面 `aicode.ssh.*` | 使用者单独开启；只能在**使用者已配置**的 SSH 服务器上执行 |
 | `backup` | `backup.export.before` / `backup.import.finished` 事件；`backup.data` 槽位（备份页已挂载导出项） | 使用者单独开启 |
 | `modelAccess` | 进程 `host.model.*`、页面 `aicode.model.*` | **无需单独授权**，声明即可；未声明调用返回 `MODEL_ACCESS_NOT_DECLARED` |
-| `overlay` | 宿主托管的系统浮层 | 使用者单独开启，且 App 须有「显示在其他应用上层」权限 |
+| `overlay` | 宿主托管的系统浮层 | App 须有「显示在其他应用上层」权限；首次 `overlay.create` 自动开启该插件的浮层授权，详情开关可随后关闭并清理窗口 |
 
 ```json
 {

@@ -10,7 +10,7 @@ description: "AiVerse Docs — Runtime Process Protocol & Delegated Execution: H
 
 - The process runs in the **currently active Linux container** (in remote SSH mode it still runs in the on-device container), with the working directory set to the container mapping of the plugin install directory `/root/.aiverse/plugins/<id>/`, so package files, `node_modules` or `.venv` can be used directly;
 - If the container is not initialized the process cannot start and every process-backed call returns `PLUGIN_RUNTIME_UNAVAILABLE`;
-- Environment variables injected at launch: `AICODE_PLUGIN_ID`, `AICODE_PLUGIN_VERSION`, `AICODE_DATA_DIR` (container path of the plugin data directory), `AICODE_WORKSPACE` (current workspace root), `AICODE_IPC_SOCKET` (container path of the binary IPC socket) and `AICODE_IPC_TOKEN` (per-process IPC token); when `AICODE_IPC_SOCKET` is absent the transport falls back to NDJSON;
+- Environment variables injected at launch: `AICODE_PLUGIN_ID`, `AICODE_PLUGIN_VERSION`, `AICODE_DATA_DIR` (container path of the plugin data directory), `AICODE_WORKSPACE` (current workspace root), `AICODE_IPC_SOCKET` (container path of the binary IPC socket) and `AICODE_IPC_TOKEN` (per-process IPC token); `AICODE_GITHUB_MIRROR` is also injected when the plugin store's download mirror is non-empty (mirror changes take effect after the plugin process restarts); when `AICODE_IPC_SOCKET` is absent the transport falls back to NDJSON;
 - Default commands are `node <entry>` / `python3 <entry>`; override with `runtime.command`;
 - Non-resident processes are recycled after 10 idle minutes; on a call timeout a non-resident process is closed and restarted on the next call; resident processes are closed only on disable, uninstall, version replacement or app exit.
 
@@ -30,9 +30,9 @@ The host sends six `method` values to the plugin, all routed by `params.handler`
 
 | method | Triggered by | `params.args` |
 | --- | --- | --- |
-| `tool.invoke` | AI tool calls; slot actions; session-source handlers; overlay messages; tip button callbacks; delegated execution | tool arguments / entry context / session-source request / `{overlayId, payload}` / delegation operation |
+| `tool.invoke` | AI calls to plugin tools; delegated execution | tool arguments / delegation operation |
 | `hook.invoke` | event dispatch | event payload |
-| `ui.invoke` | slot action entries, session-source handlers, `sessionSource.follow` / `unfollow` | see each section |
+| `ui.invoke` | slot action entries, page `aicode.invoke`, legacy `sessionSources` handlers and `sessionSource.follow` / `unfollow`, overlay `overlay.message`, tip button callbacks | entry context / page `args` / session-source request / `{overlayId, payload}` / `{tipId, action}` |
 | `backend.invoke` | plugin execution backend `executionBackends` handlers for files, commands, terminals and workspaces | backend arguments (for example `backendId`, `path`, `command`) |
 | `workflow.invoke` | plugin workflow `workflows` handlers `startTurn` / `cancelTurn` / `compact` / `generateTitle` | turn context, session request or cancellation reason |
 | `sessions.invoke` | plugin external-session handler | session requests (refresh, read messages, create/delete/rename/pin, etc.) |
@@ -43,7 +43,7 @@ In addition to stdin/stdout NDJSON, the host creates a Unix domain socket under 
 
 The handler's return value is serialized as `result`; returning `undefined` yields `null` on the host side; a thrown error becomes `error`. Anything the process writes to stderr is forwarded to the app log; a handler may also return a `logs` array (≤ 50 lines, 500 characters each) to write log lines explicitly.
 
-Of the notifications a plugin can send, only `plugin.event` is handled (forwarded to the plugin's open pages); others are ignored.
+Besides the `ipc.ready` handshake notification and `workflow.event` (routed to the workflow event bus), only `plugin.event` notifications from a plugin are handled (forwarded to its open pages); others are ignored.
 
 ### Minimal runtime (plain Node, no SDK)
 

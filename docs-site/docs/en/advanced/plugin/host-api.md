@@ -34,17 +34,17 @@ Paths are real absolute paths of the current execution environment: container pa
 | `host.terminal.run` | `command`, `title` (≤ 120) | `{ tabId, state }`; new tab in the shared terminal, survives page close |
 | `host.terminal.poll` | `tabId`, `offset` | `{ output, offset, state, exitCode?, truncated }`; `state` is `running` / `finished` / `cancelled`, and the real `exitCode` is returned once the command finishes |
 | `host.terminal.write` | `tabId`, `text`, `appendNewline` (default true) | `{ ok }` |
-| `host.terminal.stop` | `tabId` | sends Ctrl-C; closes the tab if it does not exit in time |
+| `host.terminal.stop` | `tabId` | sends Ctrl-C; closes the tab if it does not exit within 2 seconds |
 | `host.terminal.close` | `tabId` | closes the tab |
 | `host.terminal.list` | — | tabs created by this plugin and their state |
-| `host.shizuku.exec` | `command`, `timeout` (seconds, default 120) | `{ output, exitCode, truncated }`; requires `shizuku` declared and granted |
+| `host.shizuku.exec` | `command` (non-empty after trimming, ≤4096 chars), `timeout?` (seconds, default 120, clamped 1–1800) | `{ output, exitCode, truncated }`; output capped at about 400,000 chars (`truncated` is always `false`); requires `shizuku` declared and granted |
 
 ### SSH (2, requires `ssh` declared and granted)
 
 | Method | Params | Returns |
 | --- | --- | --- |
-| `host.ssh.list` | — | `{ servers: [{ id, name }] }` for the servers the user configured within the plugin declaration |
-| `host.ssh.exec` | `serverId`, `command`, `timeout` (seconds, default 120) | `{ output, exitCode, truncated }`; dedicated connection, closed afterwards |
+| `host.ssh.list` | — | `{ servers: [{ id, name }] }`, listing all saved SFTP-protocol SSH connections of the user; declaring `ssh` does not narrow the server scope, so the plugin can see every such connection |
+| `host.ssh.exec` | `serverId`, `command` (non-empty after trimming, ≤4096 chars), `timeout?` (seconds, default 120, clamped 1–1800) | `{ output, exitCode, truncated }`; `serverId` must be a saved SFTP connection, otherwise `SSH_SERVER_NOT_FOUND`; stdout and stderr are merged into `output`, with `truncated: true` when capped; dedicated connection, closed afterwards |
 
 ### Port mappings (3)
 
@@ -62,24 +62,24 @@ All scoped to the current workspace.
 
 | Method | Params | Returns |
 | --- | --- | --- |
-| `host.chat.listSessions` | `includeSubagents` (default false), `limit` | `{ sessions: [...] }` |
-| `host.chat.createSession` | `title?`, `mode?` | `{ session }` |
-| `host.chat.listMessages` | `sessionId`, `limit`, `before` / `after` (timestamps, mutually exclusive) | `{ sessionId, messages, hasMore }` |
+| `host.chat.listSessions` | `includeSubagents?` (default false), `limit?` (default 50, range 1–200) | `{ sessions: [...] }` |
+| `host.chat.createSession` | `title?`, `mode?` (only `build` / `plan`; `auto` fails with `MODE_UNSUPPORTED`) | `{ session }` |
+| `host.chat.listMessages` | `sessionId`, `limit?` (default 50, range 1–200), `before` / `after` (timestamps, mutually exclusive) | `{ sessionId, messages, hasMore }`; total listed text over 1,000,000 chars is truncated and sets `hasMore: true` |
 | `host.chat.sendMessage` | `sessionId`, `text` | `{ sessionId, accepted }`; actually sends a conversational turn |
-| `host.chat.setDraft` | `sessionId?`, `text`, `append` (default false), `at?` (`"cursor"` inserts at the current cursor/selection, replaces the selection if any, cursor stops after the inserted text) | `{ accepted }` |
-| `host.chat.stop` | `sessionId` | `{ accepted }` |
-| `host.chat.openSession` | `sessionId` | navigates to the session |
+| `host.chat.setDraft` | `sessionId?`, `text`, `append` (default false), `at?` (`"cursor"` inserts at the current cursor/selection, replaces the selection if any, cursor stops after the inserted text) | `{ sessionId?, accepted }` |
+| `host.chat.stop` | `sessionId` | `{ sessionId, accepted }` |
+| `host.chat.openSession` | `sessionId` | `{ sessionId, accepted }`; navigates to the session |
 | `host.chat.getSession` | `sessionId` | `{ session }` |
 | `host.chat.setModel` | `sessionId`, `providerId`, `model` | `{ ok, session }`; switch the model used by that session |
 | `host.chat.renameSession` | `sessionId`, `title` | `{ ok, session }` |
 | `host.chat.pinSession` | `sessionId`, `pinned` | `{ ok, session }` |
-| `host.chat.deleteSession` | `sessionId` | `{ accepted }` |
+| `host.chat.deleteSession` | `sessionId` | `{ sessionId, accepted }` |
 | `host.chat.getRunState` | `sessionId` | `{ sessionId, run }` |
-| `host.chat.waitForRun` | `sessionId`, `timeoutMs` | `{ sessionId, timedOut, run }` |
-| `host.chat.listApprovals` | `sessionId` | `{ tool, question, plan }`, `null` when absent |
+| `host.chat.waitForRun` | `sessionId`, `timeoutMs?` (default 120000, range 1000–600000) | `{ sessionId, timedOut, run }` |
+| `host.chat.listApprovals` | `sessionId` | `{ sessionId, tool, question, plan }`, `null` when absent |
 | `host.chat.resolveToolApproval` | `sessionId`, `requestId`, `choice` (`once` / `allow` / `always` / `reject` / `deny`) | `{ ok }`; `always` on a non-rememberable request fails with `NOT_REMEMBERABLE` |
-| `host.chat.resolveQuestion` | `sessionId`, `requestId`, `answers: [{ question, selected: [...], customText? }]` | `{ ok }` |
-| `host.chat.resolvePlanApproval` | `sessionId`, `requestId`, `choice` | `{ ok }` |
+| `host.chat.resolveQuestion` | `sessionId`, `requestId`, `answers: [{ question, selected: [...], customText? }]`; `customText` is trimmed, non-empty and ≤ 2000 chars | `{ ok }`; throws `APPROVAL_NOT_FOUND` when no question is pending |
+| `host.chat.resolvePlanApproval` | `sessionId`, `requestId`, `choice` (`approve` / `refine`; `reject` is an alias for `refine`) | `{ ok }` |
 
 ### Model handles `host.model.*` (7, requires `modelAccess`)
 
@@ -91,7 +91,7 @@ The plugin never sees API keys; requests go through the host adapter and count a
 | `host.model.listModels` | `providerId` | `{ providerId, models: [...], truncated? }`; offline |
 | `host.model.create` | `providerId`, `model?`, `systemPrompt?`, `params?`, `name?` | `{ handle }`; `params` supports `temperature`, `maxOutputTokens`, `reasoningEffort` |
 | `host.model.start` | `handleId`, `messages`, `tools?`, `systemPrompt?`, `params?` | `{ streamId }` |
-| `host.model.read` | `streamId`, `cursor` (default 0), `maxEvents`, `waitMs` | `{ streamId, events, cursor, done, status?, final?, error? }`; event types `text` / `reasoning` / `retry` / `keySwitch` / `usage` |
+| `host.model.read` | `streamId`, `cursor?` (default 0), `maxEvents?` (default 100, range 1–500), `waitMs?` (default 10000, range 0–20000) | `{ streamId, events, cursor, done, status?, final?, error? }`; event types `text` / `reasoning` / `toolCall` / `retry` / `keySwitch` (`usage` is only returned in the terminal `final.usage`) |
 | `host.model.cancel` | `streamId` | `{ ok }` |
 | `host.model.close` | `handleId` | `{ ok }` |
 
@@ -116,7 +116,7 @@ Only affects providers the calling plugin registered itself; `providerId` accept
 
 | Method | Params | Notes |
 | --- | --- | --- |
-| `host.tools.list` | `includeSchema` (default false) | host AI tools and MCP server status (read-only) |
+| `host.tools.list` | `includeSchema` (default false) | returns the host tools currently exposed to the AI as `{ tools }` (up to 200 entries; `includeSchema` adds `inputSchema`; read-only) |
 | `host.tools.execute` | `name`, `arguments`, `timeoutMs?`, session context | runs a built-in / MCP tool; `plugin__` tools and session-bound tools are not allowed; subject to the permission policy, suspends for user approval when needed. **The in-app browser is the built-in `browser` tool**: `arguments` looks like `{ "action": "navigate", "url": "https://example.com" }`; actions are `navigate` / `click` (`selector`) / `type` (`selector` + `text`) / `getText` / `screenshot` / `evaluate` (`script`) / `scroll` / `back` / `forward` / `reload`, returning a JSON text result; calls go through tool authorization in the current session exactly like the AI calling the `browser` tool itself |
 | `host.tools.pending` | `sessionId` | pending approval requests initiated by this plugin: `{ approval }` |
 | `host.tools.resolve` | `requestId`, `choice` | relays the user's choice (only for requests this plugin initiated) |
@@ -134,13 +134,13 @@ Only affects providers the calling plugin registered itself; `providerId` accept
 
 Both naming families support legacy `sessionSources` and new `sessions` sources; `sourceId` also accepts a full `sourceKey` (matched by its last segment). Full protocol and limits: [External Session Source Protocol](/en/advanced/plugin/session).
 
+### Upstream session source aliases `host.sessions.*` (6)
+
 Upstream names are supported so plugins written against the upstream docs work unchanged:
 
 - `host.sessions.upsert`: adds or replaces the listed sessions by `sessionId` without dropping other existing sessions; returns `{ ok, count }`.
 - `host.sessions.replaceAll`: equivalent to `host.sessionSource.setSessions`, replacing the whole session list.
 - `host.sessions.remove`, `setLoading`, `setError`, `setThinking`: same behavior as the matching `host.sessionSource.*` methods.
-
-Full protocol: [Session source protocol](./session#session-source-protocol).
 
 ### System capabilities (14)
 
@@ -149,15 +149,15 @@ Full protocol: [Session source protocol](./session#session-source-protocol).
 | `host.clipboard.read` | — | `{ text }` |
 | `host.clipboard.write` | `text` | `{ ok }` |
 | `host.share.text` | `text`, `title?` | system share, text |
-| `host.share.image` | `path`, `title?` | share a workspace image (≤ 20 MiB) |
-| `host.share.file` | `path`, `title?` | share a workspace file (≤ 20 MiB) |
+| `host.share.image` | `path`, `title?` | share an image at any currently accessible path (workspace or local file; remote SSH paths are copied to the local cache first; ≤ 20 MiB) |
+| `host.share.file` | `path`, `title?` | share a file at any currently accessible path (workspace or local file; remote SSH paths are copied to the local cache first; ≤ 20 MiB) |
 | `host.ui.openUrl` | `url` (http / https) | **Opens in the system browser only**, never inside the app; to drive the in-app (sidebar) browser use `host.tools.execute` with the `browser` tool below |
 | `host.webview.login` | `loginUrl`, `targetDomain` / `cookieName` / `timeoutMs` / `localStorageKeys` / `userAgent` (or `url` + `cookieUrls`) | opens the login page in-app and captures that domain's cookies (incl. HttpOnly); requires user confirmation and a domain allowlist; cookies live in memory only and, once the login page closes, are cleared host by host under the target domain and its subdomains; cancel throws `CANCELLED`; returns `{ url, finalUrl, cookies, localStorage? }` |
-| `host.app.info` | — | `{ packageName, versionName, versionCode, sdkInt, languageTag }` |
+| `host.app.info` | — | `{ packageName, versionName, versionCode, sdkInt, languageTag, isForeground }` |
 | `host.app.isForeground` | — | boolean |
 | `host.log` / `host.log.write` | `level`, `message`, `tag?` | writes to the app log; `host.log.write` is an alias |
-| `host.notify` | `title`, `body`, `key?` | system notification; each plugin has its own tag and never overrides others |
-| `host.tip` | `text`, `title?`, `action?: { label, handler }` | in-chat tip banner; bounded queue, one per plugin; the button invokes `handler` via `tool.invoke` |
+| `host.notify` | `title` (≤ 100), `body` (≤ 1000), `key?` (≤ 64, no control chars) | `{ ok }`; tag is `plugin:<pluginId>[:key]` and the same key replaces the previous one; missing permission or notifications disabled throws `NOTIFICATION_PERMISSION_DENIED` / `NOTIFICATION_DISABLED` |
+| `host.tip` | `text` (≤ 500), `title?` (≤ 80), `action?: { label (≤ 24), handler (`^[A-Za-z][A-Za-z0-9_.-]{0,63}$`) }` | in-chat tip banner; queue holds at most 3 tips and one per plugin; the button invokes `handler` via `ui.invoke` (`{tipId, action:"primary"}`, 10s timeout), failures are only logged |
 | `host.http.request` | `url`, `method` (default GET), `headers?`, `body?`, `timeout` (seconds) | host-proxied HTTP; no redirects, no host credentials injected; response body capped at 1 MiB; a body without Content-Type is sent as `application/json`; returns `{ status, headers, body, truncated }` |
 
 ### In-app login `host.webview.login`
@@ -178,8 +178,8 @@ System back or the close button → `CANCELLED`; exceeding `timeoutMs` → `TIME
 
 | Param | Required | Description |
 | --- | --- | --- |
-| `loginUrl` | yes (or legacy `url`) | Login page URL, must be http / https, and its host must equal `targetDomain` or be a subdomain of it |
-| `targetDomain` | no | Domain used to decide login completion; only cookies of this domain and its subdomains are returned. Defaults to the first host in `cookieUrls`, then to the host of `loginUrl`. Legacy alias `cookieUrls` (array) |
+| `loginUrl` | yes (or legacy `url`, which takes priority) | Login page URL, must be http / https, and its host must equal the target domain or be a subdomain of it |
+| `targetDomain` | no | Domain used to decide login completion; only cookies of this domain and its subdomains are returned. Priority is the first host in `cookieUrls` > `targetDomain` > the login page's own host; when both `cookieUrls` and `targetDomain` are passed, the first `cookieUrls` host still wins |
 | `cookieName` | no | Return only the cookie with this name; if it is requested but not found, the call fails so that "not logged in" is never treated as success |
 | `timeoutMs` | no | Timeout in milliseconds, default 300000 (5 min), clamped to 10000 – 600000 |
 | `localStorageKeys` | no | Array of strings, at most 10, each limited to letters, digits and `_ . : -` (≤ 64 chars). When set, tapping "Save" reads these `localStorage` keys inside the login page and returns them in the `localStorage` field. Use it for sites that keep credentials in localStorage instead of cookies (e.g. DeepSeek web's `userToken`) |
@@ -264,7 +264,7 @@ Encrypted per-plugin key/value store, isolated by plugin ID.
 
 Before writing, `host.secrets.set` / `delete` validate the existing store file; if it is corrupted or has an unsupported schema version they return `STORAGE_FAILED` and do not overwrite or clear existing data.
 
-### Overlays `host.overlay.*` (4, requires `overlay` declared and granted)
+### Overlays `host.overlay.*` (4, requires `overlay` declared and the app's system overlay permission; the first create records the plugin grant automatically)
 
 | Method | Params | Notes |
 | --- | --- | --- |
@@ -279,9 +279,9 @@ Messages from an overlay page come back to the process as the `overlay.message` 
 
 | Method | Params | Returns |
 | --- | --- | --- |
-| `host.permissions.request` | `title` (≤ 200), `operation` (object, ≤ 8000 chars; `kind` labels the card), `timeoutMs` (1 s – 10 min, default 2 min) | `{ decision }`: `allow` / `deny` / `cancel`; on timeout `reason: "timeout"` |
-| `host.permissions.cancel` | `requestId` | cancels |
-| `host.askUser.pick` | `sessionId`, `title?`, `options: [{ id, label, description? }]`, `version?` | host-rendered single-select picker; returns `{ selected }` (option id) or `{ canceled: true }`; `{ status: "UNSUPPORTED" }` when the protocol version is unsupported |
+| `host.permissions.request` | `sessionId` (≤ 1024, must be a session of the current workspace or this plugin's external session), `requestId` (≤ 256, unique per plugin while pending), `title` (≤ 200), `description` (≤ 4000), `operation` (object, ≤ 8000 chars; `kind` ≤ 100 labels the card), `timeoutMs` (1 s – 10 min, default 2 min) | `{ decision }`: `allow` / `deny` / `cancel`; on timeout `reason: "timeout"` |
+| `host.permissions.cancel` | `requestId` (≤ 256) | `{ cancelled }`; `false` for unknown or already finished requests |
+| `host.askUser.pick` | `sessionId`, `title?` (≤ 200), `options: [{ id, label, description? }]` (1–20 items; non-empty unique `id` ≤ 100, non-empty `label` ≤ 200, `description` ≤ 500), `version?` (default 1) | host-rendered single-select picker; returns `{ selected }` (option id) or `{ canceled: true }`; `version > 1` returns `{ status: "UNSUPPORTED" }` |
 | `host.sessions.upsert` | `sourceId`, `sessions` (or `items`): session array, max 1000 items | Adds or replaces the listed sessions by `sessionId`, preserving other existing sessions; returns `{ ok, count }` |
 | `host.sessions.replaceAll` / `remove` / `setLoading` / `setError` / `setThinking` | same fields as the matching `host.sessionSource.*` method | upstream naming, identical behavior |
 | `host.workspaces.set` / `host.workspaces.upsert` | `backendId`, `items` (or `workspaces`): `[{ id, name, path, type?, available?, group?, capabilities? }]`, up to 500 items | `set` replaces and `upsert` merges by `id` the plugin execution backend's workspaces; `backendId` must be declared in this plugin's `executionBackends`; returns `{ ok, count }` |

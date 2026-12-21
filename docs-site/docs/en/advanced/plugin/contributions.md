@@ -107,11 +107,13 @@ Effect: appears in the project tools drawer on the right, grouped by `category`;
 | `page` | exactly one | In-package `.html` / `.htm` |
 | `handler` | exactly one | Process handler name; needs `runtime` |
 | `confirm` | no | Only with `handler`; shows a confirmation dialog before running |
+| `picker` | no | Action entries only: `{ "items": [{ "id", "label", "description?" }] }`, at most 20 items; the chosen id is passed to the handler as `selected` |
 | `icon` | no | ≤ 32, default `book` |
 | `presentation` | no | Page entries only: `fullscreen` (default, full screen) or `sheet` (native bottom drawer) |
-| `sheet` | no | With `presentation: "sheet"`: nested structure `{ "height": { "mode": "content" \| "fixed", "initial", "max" } }`; `initial` / `max` are 0.1–1 fractions of screen height |
+| `sheet` | no | With `presentation: "sheet"`: nested structure `{ "height": { "mode": "content" \| "fixed", "initial", "max" } }`; `initial` / `max` are 0.1–1 fractions of screen height, defaults 0.4 / 0.92 |
+| `when` | no | `editor.selection.menu` only: show based on `extensions` / `filenames` (up to 16 each) |
 
-Rules: exactly one of `page` / `handler`; **at most 2 entries per slot**, array length ≤ 64. Action entries are invoked with `ui.invoke`; `args` always contains `entryId` and `slot`, plus whichever of `sessionId`, `path`, `isDirectory`, `selection`, `language`, `lineStart`, `lineEnd` exist in the current context. Returning `{ "message": "..." }` shows that text in the host. Each call times out after 120 seconds, matching plugin tool calls; a handler may wait for user interaction (for example `host.askUser.pick`).
+Rules: except `backup.data` (data options only, no `page` / `handler` / `confirm`, at most 1), exactly one of `page` / `handler` is required; **at most 2 entries per other slot**, array length ≤ 64. Action entries are invoked with `ui.invoke`; `args` always contains `entryId` and `slot`, plus whichever of `sessionId`, `path`, `isDirectory`, `selection`, `language`, `lineStart`, `lineEnd` exist in the current context. Returning `{ "message": "..." }` shows that text in the host. Each call times out after 120 seconds, matching plugin tool calls; a handler may wait for user interaction (for example `host.askUser.pick`).
 
 ### 6. hooks — lifecycle hooks
 
@@ -208,11 +210,11 @@ The entry id is `plugin:<pluginId>:<localId>` and is marked as a plugin entry in
 | `handlers.listSessions` / `readSession` | yes | Process handler names |
 | `handlers.sendMessage` / `interruptSession` / `createSession` / `refresh` | no | The corresponding action is unavailable when omitted |
 
-Effect: a group for this source appears in the sidebar; legacy `sessionSources` (up to 64 items) invokes the handlers above via `tool.invoke` and never writes external messages into the local database. The newer `sessions` contribution (up to 32 items, `readMessages` required, invoked via `sessions.invoke`, may coexist with legacy) and both protocols are documented in [External Session Source Protocol](/en/advanced/plugin/session).
+Effect: a group for this source appears in the sidebar; legacy `sessionSources` (up to 64 items) invokes the handlers above via `ui.invoke` and never writes external messages into the local database. The newer `sessions` contribution (up to 32 items, `readMessages` required, invoked via `sessions.invoke`, may coexist with legacy) and both protocols are documented in [External Session Source Protocol](/en/advanced/plugin/session).
 
 ## The five authorization declarations
 
-`shizuku`, `ssh`, `backup`, `modelAccess` are all `{ "purpose": "..." }` (1–200 characters); `overlay` adds a `surfaces` array. They only appear in the install preview and the authorization UI of the plugin detail; by themselves they grant nothing.
+`shizuku`, `ssh`, `backup`, `modelAccess` are all `{ "purpose": "..." }` (1–200 characters); `overlay` adds a `surfaces` array. They appear in the install preview and the authorization UI of the plugin detail, and declaring them grants nothing by itself: `shizuku`, `ssh` and `backup` require a separate user toggle; `overlay` records the plugin-level grant automatically on the first creation when the app holds the system overlay permission; `modelAccess` works as soon as declared.
 
 | Declaration | Unlocks | How it is granted |
 | --- | --- | --- |
@@ -220,7 +222,7 @@ Effect: a group for this source appears in the sidebar; legacy `sessionSources` 
 | `ssh` | Process `host.ssh.list` / `host.ssh.exec`, page `aicode.ssh.*` | User toggles it; commands run only on servers the **user has already configured** |
 | `backup` | `backup.export.before` / `backup.import.finished` events; the `backup.data` slot (mounted as an export item on the backup page) | User toggles it |
 | `modelAccess` | Process `host.model.*`, page `aicode.model.*` | **No separate grant**; declaring is enough. Calling without it returns `MODEL_ACCESS_NOT_DECLARED` |
-| `overlay` | Host-managed system overlays | User toggles it, and the app needs the "display over other apps" permission |
+| `overlay` | Host-managed system overlays | The app needs the "display over other apps" permission; the first `overlay.create` enables this plugin's overlay grant automatically, and the detail switch can later turn it off and close its windows |
 
 ```json
 {

@@ -29,7 +29,7 @@ The table below uses page-side `aicode.model.*` signatures. Processes call `host
 
 `inputTokens` and `outputTokens` from `listModels` may be `null`, meaning no separate input or output cap is known; check for nulls before display or arithmetic.
 
-`params` accepts `reasoningEffort`, `maxOutputTokens` and `temperature`. When the model metadata forbids custom temperature, passing `temperature` returns `PARAM_UNSUPPORTED`; `maxOutputTokens` is clamped to the model output cap.
+`create` `name` is trimmed and capped at 64 characters; `systemPrompt` (same on `create` and `start`) is capped at 64 KiB characters. `params` accepts `reasoningEffort` (≤ 32 characters), `maxOutputTokens` (1–65536, otherwise `PARAM_INVALID`, then clamped to the model output cap before sending) and `temperature` (0.0–2.0, otherwise `PARAM_INVALID`). When the model metadata forbids custom temperature, passing `temperature` returns `PARAM_UNSUPPORTED`.
 
 `tools` only declares which tools the model may use; execution is covered in [tool loop](#tool-loop).
 

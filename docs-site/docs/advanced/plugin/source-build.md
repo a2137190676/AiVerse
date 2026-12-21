@@ -42,7 +42,7 @@ my-plugin/
 
 ## 运行时与 SDK
 
-独立项目使用 npm 包 `@jieapi/plugin-sdk`，当前契约版本为 `0.2.0`，依赖范围使用 `^0.2.0`，对应清单 `engines.pluginApi: "^1.1.0"`。SDK 包版本与宿主插件 API 版本不是同一编号。在 `src/index.ts` 注册 handler：
+独立项目使用 npm 包 `@jieapi/plugin-sdk`，当前契约版本为 `0.2.0`，依赖范围使用 `^0.2.0`；独立模板的 `engines.pluginApi` 为 `^1.0.0`（包含宿主当前 1.1.0，仍然有效），使用新版会话源、工作流等能力时建议改为 `^1.1.0`。SDK 包版本与宿主插件 API 版本不是同一编号。在 `src/index.ts` 注册 handler：
 
 ```ts
 import { definePlugin } from '@jieapi/plugin-sdk';

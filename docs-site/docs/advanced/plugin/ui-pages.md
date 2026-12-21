@@ -118,7 +118,7 @@ TypeScript 页面可直接使用 SDK 的 `@jieapi/plugin-sdk/page` 入口：它�
 
 | 方法 | 作用 |
 | --- | --- |
-| `aicode.fs.read(path, options?)` | 读取文件，返回 `{content, size}` |
+| `aicode.fs.read(path, options?)` | 读取文件，返回 `{content, size, returned, nextOffset}`；`options.offset` / `options.limit` 按字节窗口读取，不传 `limit` 且整文件超 512 KiB 报 `TOO_LARGE` |
 | `aicode.fs.write(path, content, options?)` | 原子写入文件 |
 | `aicode.fs.list(path, options?)` | 列出目录，返回 `{entries: [{name, isDir, size}]}` |
 | `aicode.fs.delete(path, options?)` | 删除文件或目录 |
@@ -177,7 +177,7 @@ const file = await aicode.fs.read(ctx.workspace + '/README.md', {contextKey: ctx
 | `aicode.chat.createSession(options?)` | 返回 `{session}`；`options.title` 最多 100 字，`options.mode` 仅支持 `build` / `plan`（`auto` 只能由使用者手动选择） |
 | `aicode.chat.listMessages(sessionId, options?)` | 返回 `{sessionId, messages, hasMore}`；`options.limit` 默认 50、上限 200，`options.before` / `options.after` 为毫秒时间戳，二者互斥 |
 | `aicode.chat.sendMessage(sessionId, text)` | 向会话追加用户消息并启动 AI 轮次；`text` 最多 32000 字符 |
-| `aicode.chat.setDraft(text, options?)` | 把文本写入输入框；`options.sessionId` 缺省当前会话，`options.append` 为 true 时追加。需要聊天页存活 |
+| `aicode.chat.setDraft(text, options?)` | 把文本写入输入框；`options.sessionId` 缺省当前会话，`options.append` 为 true 时追加，`options.at: "cursor"` 在当前光标/选区处插入（有选区则替换选区，写完光标停在插入内容末尾）。需要聊天页存活 |
 | `aicode.chat.stop(sessionId)` | 停止该会话正在运行的 AI 轮次 |
 | `aicode.chat.openSession(sessionId)` | 把聊天页切换到该会话 |
 | `aicode.chat.getSession(sessionId)` | 返回单个会话 |
@@ -185,13 +185,13 @@ const file = await aicode.fs.read(ctx.workspace + '/README.md', {contextKey: ctx
 | `aicode.chat.pinSession(sessionId, pinned)` | 置顶/取消置顶 |
 | `aicode.chat.deleteSession(sessionId)` | 返回 `{sessionId, accepted}`，表示删除请求已入队；由聊天页取消在途任务并删除会话及消息 |
 | `aicode.chat.getRunState(sessionId)` | 返回 `{sessionId, run}`，`run` 含 `running`、`status`、`startedAt`、`finishedAt`、`error?` |
-| `aicode.chat.waitForRun(sessionId, options?)` | 等待本轮结束；`options.timeoutMs` 默认 120000、范围 1000–600000；返回 `{timedOut, run}` |
-| `aicode.chat.listApprovals(sessionId)` | 返回 `{tool, question, plan}`，分别对应待确认工具、提问与计划审批 |
-| `aicode.chat.resolveToolApproval(sessionId, requestId, choice)` | `choice` 为 `once` / `always` / `reject`；`always` 仅在可记忆时可用 |
+| `aicode.chat.waitForRun(sessionId, options?)` | 等待本轮结束；`options.timeoutMs` 默认 120000、范围 1000–600000；返回 `{sessionId, timedOut, run}` |
+| `aicode.chat.listApprovals(sessionId)` | 返回 `{sessionId, tool, question, plan}`，分别对应待确认工具、提问与计划审批（无待处理项时为 `null`） |
+| `aicode.chat.resolveToolApproval(sessionId, requestId, choice)` | `choice` 为 `once` / `always` / `reject`（另接受别名 `allow` = `once`、`deny` = `reject`）；`always` 仅在可记忆时可用，否则报 `NOT_REMEMBERABLE` |
 | `aicode.chat.resolveQuestion(sessionId, requestId, answers)` | `answers` 为 `[{question, selected: [...], customText?}]` |
-| `aicode.chat.resolvePlanApproval(sessionId, requestId, choice)` | `choice` 为 `approve` / `refine` |
+| `aicode.chat.resolvePlanApproval(sessionId, requestId, choice)` | `choice` 为 `approve` / `refine`（`reject` 是 `refine` 的别名） |
 
-会话与消息读取仅限当前工作区；跨工作区的会话 id 返回 `SESSION_FORBIDDEN`。`sendMessage` / `stop` / `openSession` 需要聊天页 ViewModel 存活（App 主界面存在时即满足），否则返回 `CHAT_UI_UNAVAILABLE`；请求队列已满时返回 `CHAT_BUSY`。常见错误码还包括 `PLUGIN_INACTIVE`、`WORKSPACE_UNAVAILABLE`、`SESSION_NOT_FOUND`、`MODE_UNSUPPORTED` 与 `PARAM_INVALID`。
+会话与消息读取仅限当前工作区；跨工作区的会话 id 返回 `SESSION_FORBIDDEN`。`sendMessage` / `setDraft` / `stop` / `openSession` / `deleteSession` 需要聊天页 ViewModel 存活（App 主界面存在时即满足），否则返回 `CHAT_UI_UNAVAILABLE`；请求队列已满时返回 `CHAT_BUSY`。常见错误码还包括 `PLUGIN_INACTIVE`、`WORKSPACE_UNAVAILABLE`、`SESSION_NOT_FOUND`、`MODE_UNSUPPORTED` 与 `PARAM_INVALID`。
 
 `sendMessage` 只表示请求已入队，不等待 AI 完成。插件可以监听页面的 `chat.run.finished` 事件、已有的 `agent.run.finished` hook（payload 含 `sessionId`），或调用 `waitForRun` / `listMessages`。消息对象包含 `id`、`role`、`content`、`timestamp`、`toolName`、`isError`、压缩标记、token 计数，以及可选的 `reasoning`（最多 8000 字符）、`toolCalls`（最多 50 条，单条参数最多 4000 字符）与 `attachments`（最多 20 条，不含宿主本地路径）。
 
@@ -230,12 +230,14 @@ await aicode.chat.sendMessage(created.session.id, '用一句话介绍当前项�
 
 | 方法 | 作用 |
 | --- | --- |
-| `aicode.clipboard.read()` / `write(text)` | 读取或写入系统剪贴板，上限 1 MiB |
+| `aicode.clipboard.read()` / `write(text)` | 读取或写入系统剪贴板：读返回 `{text}`（空或非文本时为空串），写返回 `{ok}`；按 UTF-8 字节计上限 1 MiB |
 | `aicode.share.text(text, {title?})` | 拉起系统分享面板；文本最多 100000 字符 |
+| `aicode.share.image(path, {title?})` | 分享当前可访问路径下的图片文件；≤ 20 MiB（SSH/远程路径会先复制到本地副本），超限报 `TOO_LARGE` |
+| `aicode.share.file(path, {title?})` | 分享当前可访问路径下的文件（不限制扩展名）；≤ 20 MiB，不存在或为目录报 `NOT_FOUND`，超限报 `TOO_LARGE` |
 | `aicode.ui.openUrl(url)` | 用系统浏览器打开 http/https 链接；最长 4096 字符 |
 | `aicode.app.info()` | 返回包名、版本、SDK、语言与前后台状态 |
-| `aicode.log.write(level, message, {tag?})` | 写宿主日志；`level` 为 debug/info/warn/error，正文最多 2000 字符 |
-| `aicode.secrets.get(key)` / `set(key, value)` / `delete(key)` / `list()` | 插件私有加密键值存储；值最多 64 KiB，`list` 只返回键名 |
+| `aicode.log.write(level, message, {tag?})` | 写宿主日志；`level` 为 `debug` / `info` / `warn` / `error`，正文最多 2000 字符，`tag` 缺省 `plugin:<插件ID>` 且最多 64 字符 |
+| `aicode.secrets.get(key)` / `set(key, value)` / `delete(key)` / `list()` | 插件私有加密键值存储；`key` 须匹配 `^[A-Za-z0-9._-]{1,64}$`，值按 UTF-8 计最多 64 KiB；`get` 返回 `{value}`（不存在时为空串），`set` / `delete` 返回 `{ok}`，`list` 只返回键名 `{keys}` |
 | `aicode.http.request({url, method?, headers?, body?, timeout?})` | 宿主代理 HTTP 请求；仅 http/https，不跟随重定向，不注入宿主凭据；响应体上限 1 MiB |
 
 密钥值由 Android Keystore 加密后存放在插件私有目录，明文只在请求瞬间存在于内存；不要在 `data://` 明文保存 API Key。HTTP 请求的 headers 由插件自行提供，插件应避免把密钥写进日志。
@@ -246,7 +248,7 @@ await aicode.chat.sendMessage(created.session.id, '用一句话介绍当前项�
 | --- | --- |
 | `aicode.invoke(handler, args)` | 调用同一插件常驻进程的 handler，返回其 `result` |
 
-仅允许调用当前页面对应插件的进程，不可跨插件。宿主会按需启动插件 runtime，单次等待上限为 60 秒。插件进程需处理 `ui.invoke`。
+仅允许调用当前页面对应插件的进程，不可跨插件。`handler` 须匹配 `^[A-Za-z][A-Za-z0-9_.-]{0,63}$`；`args` 按 JSON 文本计最多 256 KiB（约 262144 字符），超限报 `TOO_LARGE`。宿主会按需启动插件 runtime，单次等待上限为 60 秒；插件没有 runtime 时报 `RUNTIME_UNAVAILABLE`。插件进程需处理 `ui.invoke`。
 
 ### Shizuku
 

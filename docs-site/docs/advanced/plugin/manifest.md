@@ -89,7 +89,7 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 
 ## contributes
 
-`contributes` 是一个对象，可用键如下。普通数组每类最多 64 项（`executionBackends`、`workflows` 最多 32 项；`languages`、`completions`、`languageServers` 最多 16 项），至少要有其中一项：
+`contributes` 是一个对象，可用键如下。普通数组每类最多 64 项（`sessions`、`executionBackends`、`workflows` 最多 32 项；`languages`、`completions`、`languageServers` 最多 16 项），至少要有其中一项：
 
 | 键 | 类型 | 作用 |
 | --- | --- | --- |
@@ -147,8 +147,8 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 | --- | --- | --- |
 | `id` | 是 | 局部 ID，同一插件内唯一 |
 | `file` | 是 | 包内 UTF-8 JSON 词表，最大 256 KiB |
-| `extensions` | 否 | 不带点的小写扩展名，最多 16 个 |
-| `filenames` | 否 | 精确匹配的文件名，最多 16 个 |
+| `extensions` | 否（与 `filenames` 至少一项） | 不带点的小写扩展名，最多 16 个；每项 1–16 位小写字母/数字 |
+| `filenames` | 否（与 `extensions` 至少一项） | 精确匹配的文件名，最多 16 个，每项 1–64 位字母/数字/`_`/`.`/`+`/`-` |
 
 词表结构如下：
 
@@ -405,7 +405,7 @@ if (result.decision === 'allow') {
 }
 ```
 
-`sessionId` 必须是当前工作区会话 ID。返回 `allow` / `deny` / `cancel`，只批准本次请求，不产生永久授权，也不覆盖宿主工具的权限判断。超时、工作区切换、会话移除或插件停用时取消。可用 `host.permissions.cancel({requestId})` 撤回；页面对应 `aicode.permissions.request(options)` / `cancel(requestId)`。卡片由 App 固定标注插件来源。请求默认等待 2 分钟，可用 `timeoutMs` 设置 1 秒至 10 分钟。
+`sessionId` 必须是当前工作区会话 ID（或本插件自己的外部会话），`requestId` 在等待期间按插件内唯一，重复提交返回 `REQUEST_EXISTS`；`title` ≤ 200、`description` ≤ 4000、`operation` ≤ 8000 字符且 `operation.kind` ≤ 100。返回 `allow` / `deny` / `cancel`，只批准本次请求，不产生永久授权，也不覆盖宿主工具的权限判断。超时、工作区切换、会话移除或插件停用时取消。可用 `host.permissions.cancel({requestId})` 撤回，返回 `{cancelled}`；页面对应 `aicode.permissions.request(options)` / `cancel(requestId)`。卡片由 App 固定标注插件来源。请求默认等待 2 分钟，可用 `timeoutMs` 设置 1 秒至 10 分钟。
 
 ### workspaceTools
 
@@ -429,8 +429,8 @@ if (result.decision === 'allow') {
 | `id` | 是 | 局部 ID |
 | `title` | 是 | 本地化名称，最多 80 字符 |
 | `description` | 否 | 本地化说明，最多 600 字符 |
-| `icon` | 否 | 图标名，默认 `play` |
-| `category` | 否 | 分类名，默认 `通用` |
+| `icon` | 否 | 图标名/短标签，默认 `play`，去首尾空白后非空、最多 32 字符且不含控制字符 |
+| `category` | 否 | 分类名，默认 `通用`，非空、最多 32 字符且不含控制字符 |
 | `pageFile` | 是 | 包内 `.html`/`.htm` 页面，最大 2 MiB |
 
 ### languages
@@ -454,10 +454,10 @@ if (result.decision === 'allow') {
 | --- | --- | --- |
 | `id` | 是 | 局部 ID，同一插件的语言不可重名 |
 | `name` | 是 | 本地化名称，最多 80 字符 |
-| `scopeName` | 是 | TextMate scope，以 `source.` 或 `text.` 开头，最多 120 字符 |
+| `scopeName` | 是 | TextMate scope，按 JSON Schema 要求以 `source.` 或 `text.` 开头、总长 ≤ 120 字符；宿主解析器实际接受 1–128 字符的标识符，但仍应按 Schema 书写 |
 | `grammar` | 是 | 包内 TextMate grammar JSON，最大 2 MiB |
-| `extensions` | 至少一个 | 不带点的小写扩展名，最多 16 个 |
-| `filenames` | 至少一个 | 精确匹配的文件名，最多 16 个，如 `Dockerfile` |
+| `extensions` | 否（与 `filenames` 至少一项） | 不带点的小写扩展名，最多 16 个；每项 1–16 位小写字母/数字（宿主实际校验 `^[a-z0-9]{1,16}$`） |
+| `filenames` | 否（与 `extensions` 至少一项） | 精确匹配的文件名，最多 16 个，每项 1–64 位字母/数字/`_`/`.`/`+`/`-`，如 `Dockerfile` |
 
 插件启用后，宿主在打开文件时注册尚未加载的 grammar；扩展名和文件名映射用于为对应文件启用 TextMate 语法。纯声明式语言包不需要 `runtime`。
 
@@ -490,8 +490,8 @@ if (result.decision === 'allow') {
 | `id` | 是 | 局部 ID，同一插件内不可重名 |
 | `name` | 是 | 本地化名称，最多 80 字符；只用于展示，不参与执行身份判断 |
 | `languageId` | 是 | LSP languageId，如 `go`、`typescriptreact`，最多 64 字符 |
-| `extensions` | 至少一个 | 不带点的小写扩展名，最多 16 个 |
-| `filenames` | 至少一个 | 精确匹配的文件名，最多 16 个 |
+| `extensions` | 否（与 `filenames` 至少一项） | 不带点的小写扩展名，最多 16 个；每项 1–16 位小写字母/数字 |
+| `filenames` | 否（与 `extensions` 至少一项） | 精确匹配的文件名，最多 16 个，每项 1–64 位字母/数字/`_`/`.`/`+`/`-` |
 | `command` | 是 | 非空 argv，直接交给 execve，不经 shell |
 | `install` | 否 | 用户点按安装按钮时在本地容器执行的 argv；首项限包管理器 |
 | `initializationOptions` | 否 | 透传给 LSP `initialize` 的 JSON 对象，序列化后不超过 32 KiB |
@@ -550,6 +550,9 @@ if (result.decision === 'allow') {
 | `handler` | 二选一 | runtime 的 handler 名；需要声明 `runtime` |
 | `confirm` | 否 | 仅动作入口：执行前弹确认框 |
 | `icon` | 否 | 图标名，默认 `book`，最长 32 字符 |
+| `picker` | 否 | 仅动作入口：`{ "items": [{ "id", "label", "description?" }] }`，最多 20 项；`id` 非空且 ≤ 100、`label` 非空且 ≤ 200、`description` ≤ 500，`id` 不可重复；选中项的 `id` 以 `selected` 传给 handler |
+| `presentation` | 否 | 仅页面入口：`fullscreen`（默认）或 `sheet`（原生底部抽屉） |
+| `sheet` | 否 | 仅 `presentation: "sheet"`：`{ "height": { "mode": "content" \| "fixed", "initial": 0.1–1, "max": 0.1–1 } }`；`initial` 默认 `0.4`、`max` 默认 `0.92`，`max` 小于 `initial` 时按 `initial` 处理 |
 | `when` | 否 | 仅 `editor.selection.menu`：按 `extensions` / `filenames` 决定是否显示入口 |
 
 除 `backup.data` 外，`page` 与 `handler` 必须且只能出现一个。`settings.*` 槽位只接受 `page`；`files.tree.menu` 与 `editor.selection.menu` 只接受 `handler`；`backup.data` 只接受数据选项（不能写 `page` / `handler` / `confirm`）。动作上下文与返回行为见[槽位入口](/advanced/plugin/ui-pages#槽位入口)。
@@ -652,7 +655,7 @@ if (result.decision === 'allow') {
 | `draggable` | 否 | 是否允许拖动，默认 `true` |
 | `snap` | 否 | 松手吸附轴：`none`、`x`、`y`、`both`，默认 `none` |
 
-浮层需要使用者单独授权，且 App 需获得「显示在其他应用上层」的系统权限。
+浮层需要 App 获得「显示在其他应用上层」的系统权限；满足后首次 `overlay.create` 会自动记录该插件的授权，无需提前在详情页单独开启（详情页开关可随时关闭并清理窗口）。
 
 ### backup
 

@@ -77,11 +77,11 @@ Available fields:
 | Field | Notes |
 | --- | --- |
 | `description` | When to dispatch this subagent, injected into the main agent's subagent list |
-| `mode` | `build`, `plan`, `auto`; can only be stricter than the main session, never looser |
+| `mode` | `build`, `plan`, `auto`, `expert` (case-insensitive, ignoring `-` / `_`); can only be stricter than the main session, never looser |
 | `tools` | Tool allowlist; omitted or empty inherits all tools |
 | `disallowedTools` | Tool denylist taking precedence over the allowlist; supports `mcp__server__*` wildcards |
-| `inject` | Prompt fragments to inject: `base`, `mainRules`, `skills`, `memory`, `projectRules` |
-| `reasoningEffort` | Reasoning effort `low`, `medium`, `high`; omitted inherits the main session |
+| `inject` | Prompt fragments to inject: `base`, `mainRules`, `skills`, `memory`, `projectRules`; `none` alone injects nothing |
+| `reasoningEffort` | Reasoning effort `none`, `auto`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` (case-insensitive); invalid values or omission inherit the main session |
 
 When enabled, plugin subagents appear in the **From Plugins** group under **Settings → Subagents**; they can be viewed but not edited, deleted, or batch-selected there, and follow plugin enable/disable state.
 
@@ -102,7 +102,7 @@ The host also names subagents `plugin-id:content-id`, and dispatch must use the 
 | `memory` | Global and project memory summaries |
 | `projectRules` | Project rules (`AGENTS.md` / `CLAUDE.md`) |
 
-Omitting `inject` uses the default combination `[base, skills, memory, projectRules]`. `base` and `mainRules` may be combined, with `mainRules` first.
+Omitting `inject` uses the default combination `[base, skills, memory, projectRules]`; `[none]` injects nothing, and a list whose values are all invalid also falls back to that default combination. `base` and `mainRules` may be combined, with `mainRules` first.
 
 ## MCP servers
 

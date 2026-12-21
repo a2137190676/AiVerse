@@ -38,7 +38,7 @@ Write `plugin.json` and the theme JSON according to the [theme manifest](/en/adv
 zip -r ../paper-theme-1.0.0.zip plugin.json themes images
 ```
 
-Omit `images` when you only provide colors. Theme packs need no build and do not support developer sideload; import them as a ZIP or publish them through the plugin store like any other plugin. After confirming the install, enable the plugin, then open the **Theme pack** group in **Settings → Appearance** to pick the whole theme or per-slot sources; enabling does not change the current appearance automatically. On update, selected themes continue by the same local ID and only the appearance parts still provided by the new version are kept. Disabling or uninstalling the pack revokes only selections that came from it, without changing sources from other places.
+Omit `images` when you only provide colors. Theme packs need no build and can be used via developer sideload, ZIP import, or the plugin store like any other plugin. After confirming the install, enable the plugin, then open the **Theme pack** group in **Settings → Appearance** to pick the whole theme or per-slot sources; enabling does not change the current appearance automatically. On update, selected themes continue by the same local ID and only the appearance parts still provided by the new version are kept. Disabling or uninstalling the pack revokes only selections that came from it, without changing sources from other places.
 
 Word-list completion plugins are pure resource packages as well: declare `contributes.completions` and drop the JSON word list into the ZIP; no `runtime`, no build. See `plugins/samples/editor-completions/`.
 
@@ -77,6 +77,8 @@ Declared files have their own per-file caps:
 | Runtime entry | 2 MiB |
 | Skill / subagent Markdown | 512 KiB |
 | Page HTML | 2 MiB |
+| Editor completion vocabulary JSON | 256 KiB |
+| Editor TextMate grammar JSON | 2 MiB |
 | Tool JSON Schema | 256 KiB |
 | MCP configuration | 256 KiB |
 | Theme JSON | 128 KiB |
@@ -120,7 +122,7 @@ The host records each plugin's interactions with the app by default: process sta
 - When the runtime fails to start, check whether the local container has a Node.js / Python environment and whether runtime dependencies are installed.
 - When a page stays blank, check that the build finished, that manifest page paths and assets exist, and verify bridge calls on a real AiVerse device.
 - When sideload does not refresh, confirm **Developer sideload** is still on and the build output reached the sideload directory; reload manually from the project detail if needed.
-- When Shizuku, overlay or backup events fail, check the separate grant on the plugin detail; when a provider call fails, check that the compatible service is ready.
+- When Shizuku, SSH or backup events fail, check the separate grant on the plugin detail; when overlay creation fails, check that the app has the system "display over other apps" permission; when a provider call fails, check that the compatible service is ready.
 
 ## Pre-release checklist
 
