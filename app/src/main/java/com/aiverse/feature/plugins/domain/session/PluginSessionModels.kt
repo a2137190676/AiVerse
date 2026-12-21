@@ -50,7 +50,9 @@ data class PluginSessionSummary(
     /** 外部会话绑定的插件工作流 id；由插件在会话行声明，宿主校验归属后使用。 */
     val workflowId: String? = null,
     /** 外部会话当前模式（BUILD/PLAN 等）；宿主切换时写入，用于 modeChanged 的 previousMode。 */
-    val mode: String? = null
+    val mode: String? = null,
+    /** 使用者为该外部会话选择的思考强度；随外部会话摘要回传，并在宿主切换时通知插件。 */
+    val reasoningEffort: String? = null
 )
 
 sealed interface PluginMessageBlock {
