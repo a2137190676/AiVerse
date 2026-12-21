@@ -1,6 +1,7 @@
 package com.aiverse.feature.plugins.runtime
 
 import com.aiverse.feature.agent.domain.container.BackendExecutionContext
+import com.aiverse.feature.agent.domain.session.ExternalSessionObservation
 import com.aiverse.feature.agent.domain.session.SessionUseCase
 import com.aiverse.feature.agent.data.local.entity.ChatSessionEntity
 import com.aiverse.feature.workspace.data.repository.WorkspaceRepository
