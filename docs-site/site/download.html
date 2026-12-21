@@ -68,14 +68,15 @@
       </div>
     </div>
   </div>
-  <div class="recent">
+  <div class="recent" id="recent">
     <p class="gtitle" style="padding:10px 12px 4px"><i></i>近期版本</p>
-      <a class="rrow" href="/release?tag=v1.0.7-rc1"><span class="rleft"><span class="rtag">v1.0.7-rc1</span><span class="pill pre">预览</span><span class="rdate">2026-12-13</span></span><span class="ic chev"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+    <div id="recentList"><a class="rrow" href="/release?tag=v1.0.7-rc1"><span class="rleft"><span class="rtag">v1.0.7-rc1</span><span class="pill pre">预览</span><span class="rdate">2026-12-13</span></span><span class="ic chev"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
       <a class="rrow" href="/release?tag=v1.0.6-rc1"><span class="rleft"><span class="rtag">v1.0.6-rc1</span><span class="pill pre">预览</span><span class="rdate">2026-12-02</span></span><span class="ic chev"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
       <a class="rrow" href="/release?tag=v1.0.5"><span class="rleft"><span class="rtag">v1.0.5</span><span class="pill stable">正式</span><span class="rdate">2026-11-29</span></span><span class="ic chev"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
       <a class="rrow" href="/release?tag=v1.0.5-rc2"><span class="rleft"><span class="rtag">v1.0.5-rc2</span><span class="pill pre">预览</span><span class="rdate">2026-11-27</span></span><span class="ic chev"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
       <a class="rrow" href="/release?tag=v1.0.5-rc1"><span class="rleft"><span class="rtag">v1.0.5-rc1</span><span class="pill pre">预览</span><span class="rdate">2026-11-22</span></span><span class="ic chev"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
       <a class="rrow" href="/release?tag=v1.0.4"><span class="rleft"><span class="rtag">v1.0.4</span><span class="pill stable">正式</span><span class="rdate">2026-11-19</span></span><span class="ic chev"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>
+    </div>
   </div>
   <footer class="foot"><span>基于 GPL-3.0 协议开源 · Copyright © 2026-至今 AiVerse</span><span>安装包经 GitCode Releases 分发</span></footer>
 </div>
@@ -90,5 +91,35 @@
 </nav>
 
 <script src="/assets/app.js" defer></script>
+
+<script>
+(function () {
+  var EN = (document.documentElement.lang || '').indexOf('en') === 0;
+  var box = document.getElementById('recentList');
+  if (!box) return;
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  fetch('/releases.php', { cache: 'no-store' })
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (list) {
+      if (!Array.isArray(list) || list.length < 2) return;
+      var rows = list.slice(1).map(function (r) {
+        var tag = String(r.tag_name || '');
+        if (!tag) return '';
+        var date = String(r.published_at || '').slice(0, 10);
+        var pre = !!r.prerelease;
+        var pill = pre ? (EN ? 'Preview' : '预览') : (EN ? 'Stable' : '正式');
+        var cls = pre ? 'pre' : 'stable';
+        var href = (EN ? '/en/release?tag=' : '/release?tag=') + encodeURIComponent(tag);
+        return '<a class="rrow" href="' + href + '"><span class="rleft"><span class="rtag">' + esc(tag) +
+          '</span><span class="pill ' + cls + '">' + pill + '</span><span class="rdate">' + esc(date) +
+          '</span></span><span class="ic chev"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></a>';
+      }).join('');
+      if (rows) box.innerHTML = rows;
+    })
+    .catch(function () {});
+})();
+</script>
 </body>
 </html>
