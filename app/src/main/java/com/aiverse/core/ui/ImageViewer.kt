@@ -330,10 +330,11 @@ fun ImageViewerHost(
                 onMore = { actionsNonce++ }
             )
             // 每次点三点换一个 key，强制下方 slot 重新组合，重置其内部 sheet 的可见态以便再次打开。
+            // key 只能带 actionsNonce：带 currentPage 会在切页时重建 slot，把已关闭的 sheet 重置回可见（issue #784）。
             // actions == null（core 内兜底）或 origin != FILE_TREE 时不组合任何东西 —— 点三点 no-op。
             if (isFileTree && actions != null && actionsNonce > 0) {
                 val currentRequest = remember(request, currentPage) { request.requestAt(currentPage) }
-                key(actionsNonce, currentPage) {
+                key(actionsNonce) {
                     actions(currentRequest, state::dismiss)
                 }
             }
