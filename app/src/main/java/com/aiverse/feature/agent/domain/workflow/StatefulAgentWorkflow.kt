@@ -21,6 +21,7 @@ import com.aiverse.feature.agent.domain.notification.AgentEventInjector
 import com.aiverse.feature.agent.domain.notification.AgentNotificationCenter
 import com.aiverse.feature.agent.domain.notification.AgentNotificationKind
 import com.aiverse.feature.agent.domain.notification.PendingNotification
+import com.aiverse.feature.agent.domain.session.ChatObservationEvents
 import com.aiverse.feature.agent.domain.session.SessionUseCase
 import com.aiverse.feature.agent.domain.session.MessagePersistenceUseCase
 import com.aiverse.feature.agent.domain.checkpoint.CheckpointManager
@@ -139,6 +140,7 @@ class StatefulAgentWorkflow @Inject constructor(
     internal val eventInjector: AgentEventInjector,
     internal val fileAccess: FileAccessProvider,
     internal val pluginHookDispatcher: PluginHookDispatcher,
+    internal val observationEvents: ChatObservationEvents = com.aiverse.feature.agent.domain.session.NoOpChatObservationEvents,
     internal val subscriptionAuthManager: SubscriptionAuthManager,
     @param:ApplicationContext internal val appContext: Context
 ) : AgentWorkflow {
@@ -864,6 +866,7 @@ class StatefulAgentWorkflow @Inject constructor(
                             var isError = runResult.isError
                             val (newCtx, updated) = checkAndUpdateMode(toolCall, isError, currentContext)
                             if (updated) {
+                                val previousMode = currentContext.mode
                                 val reason = (toolCall.arguments["reason"] as? JsonPrimitive)?.content?.trim()
                                     ?: toolCall.arguments["reason"]?.toString()?.replace("\"", "")?.trim()
                                     ?: ""
@@ -889,6 +892,14 @@ class StatefulAgentWorkflow @Inject constructor(
                                 } else {
                                     currentContext = newCtx
                                     rawResult = appendPlanModeNotice(rawResult, buildModeSwitchNotice(newCtx.mode))
+                                }
+                                if (!isError) {
+                                    observationEvents.modeChanged(
+                                        hookSessionId ?: currentContext.sessionId,
+                                        previousMode.name,
+                                        currentContext.mode.name,
+                                        source = "agent"
+                                    )
                                 }
                             }
                             if (!isError && hookSessionId != null) {

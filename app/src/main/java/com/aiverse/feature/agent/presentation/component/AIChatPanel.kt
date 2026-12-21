@@ -210,6 +210,7 @@ import com.aiverse.feature.agent.presentation.setGoalPaused
 import com.aiverse.feature.agent.presentation.setPendingAttachments
 import com.aiverse.feature.agent.presentation.setReasoningExpanded
 import com.aiverse.feature.agent.presentation.setSessionMode
+import com.aiverse.feature.agent.presentation.setSessionWorkflow
 import com.aiverse.feature.agent.presentation.setSessionProviderModel
 import com.aiverse.feature.agent.presentation.setSessionReasoningEffort
 import com.aiverse.feature.agent.presentation.setSessionServiceTier
@@ -434,6 +435,8 @@ fun AIChatPanel(
     val currentWorkspace = workspaceViewModel?.current?.collectAsStateWithLifecycle()?.value
     val projectRoot = currentWorkspace?.path ?: ""
     val currentMode by viewModel.currentSessionMode.collectAsStateWithLifecycle()
+    val workflows by viewModel.workflows.collectAsStateWithLifecycle()
+    val currentWorkflowId by viewModel.currentSessionWorkflowId.collectAsStateWithLifecycle()
     val currentGoal by viewModel.currentSessionGoal.collectAsStateWithLifecycle()
     val slashCommands by viewModel.slashCommands.collectAsStateWithLifecycle()
     val fileMentionState by viewModel.fileMentionState.collectAsStateWithLifecycle()
@@ -1459,7 +1462,7 @@ fun AIChatPanel(
             }
     }
 
-    val sendMessage: () -> Unit = {
+    val sendMessage: () -> Unit = send@{
         val text = inputText.trim()
         if (text.isNotEmpty() || pendingAttachments.isNotEmpty()) {
             val attachments = pendingAttachments
@@ -1469,7 +1472,7 @@ fun AIChatPanel(
             val images = if (modelSupportsVision) attachments.toAgentImages() else emptyList()
             // 统一走队列：AI 忙时入队（等本轮结束后自动发送下一条），空闲时直接发送。
             // 斜杠命令在 ViewModel 内（agent workflow 之前）分流执行，无需在此区分。
-            viewModel.enqueueAgentRequest(
+            val accepted = viewModel.enqueueAgentRequest(
                 request = text,
                 modelRequest = modelRequest,
                 currentFile = currentFile,
@@ -1478,6 +1481,8 @@ fun AIChatPanel(
                 inputImages = images,
                 inputAttachments = attachments.toAgentAttachments()
             )
+            // 工作流不支持附件时 ViewModel 拒绝发送：保留输入框草稿与待发送附件。
+            if (!accepted) return@send
             viewModel.clearInputDraft()
             viewModel.clearPendingAttachments()
             followBottom = true
@@ -2271,6 +2276,9 @@ fun AIChatPanel(
                 onOpenMessageTimeline = { showMessageTimeline = true },
                 currentRole = currentRole,
                 onOpenRoleSwitcher = { showRoleSwitcher = true },
+                workflows = workflows,
+                currentWorkflowId = currentWorkflowId,
+                onSelectWorkflow = { viewModel.setSessionWorkflow(it) },
                 reasoningEffortLabel = reasoningEffortLabel,
                 pluginHeaderEntries = headerPluginEntries,
                 pluginLanguageTag = pluginLanguageTag,

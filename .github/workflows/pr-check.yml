@@ -251,6 +251,13 @@ jobs:
                 --stacktrace
             }
 
+      # Android lint：静态检查必须执行，不跳过；失败直接阻断 PR。
+      - name: Run Android lint
+        run: >-
+          ./gradlew :app:lintUniversalDebug
+          -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m -XX:+UseParallelGC"
+          --stacktrace
+
       # 单测失败时保留 XML/HTML 报告，便于在不本地构建的情况下下载定位完整异常栈。
       - name: Upload unit test reports
         if: always()
@@ -260,13 +267,14 @@ jobs:
           path: |
             app/build/test-results/testUniversalDebugUnitTest/
             app/build/reports/tests/testUniversalDebugUnitTest/
+            app/build/reports/lint-results-universalDebug.html
           if-no-files-found: ignore
           retention-days: 7
 
   # 汇总门禁：等 build / unit-test 都结束后判定。
   # 仅当两者都成功（或被跳过）时放行，任一失败或被取消则拦截。
   gate:
-    name: Gate (build + tests)
+    name: Gate (build + tests + lint)
     needs: [build, unit-test]
     if: always()
     runs-on: ubuntu-latest

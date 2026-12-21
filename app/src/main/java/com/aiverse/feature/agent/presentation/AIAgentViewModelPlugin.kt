@@ -200,6 +200,7 @@ import com.aiverse.feature.settings.data.repository.InputBarPrefs
 import com.aiverse.feature.settings.data.repository.InputBarSettingsRepository
 import com.aiverse.feature.settings.data.repository.StartupSessionMode
 import com.aiverse.feature.agent.domain.model.AgentContext
+import com.aiverse.feature.agent.domain.model.AgentFileAttachment
 import com.aiverse.feature.agent.domain.model.AgentImage
 import com.aiverse.feature.agent.domain.model.AgentMode
 import com.aiverse.feature.agent.domain.model.GoalStatus
@@ -339,6 +340,13 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
         // 不走 updateSelectedSessionId：插件会话没有本地 run，不能让 AgentRunManager 把
         // 外部 id 当「选中的本地会话」跟踪（否则本地流式归属会指向一个不存在的会话）。
         _currentSessionId.value = session.id
+        viewModelScope.launch {
+            chatObservationEvents.sessionSelected(
+                previousSession?.id ?: localSessionIdBeforePlugin,
+                session.id,
+                workspacePath = _currentWorkspace.value
+            )
+        }
         _pluginStreaming.value = null
         _pluginMessagesState.value = ChatMessagesState(
             sessionId = session.id,
@@ -350,6 +358,7 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
         )
         startPluginStream(session)
         pluginLoadJob = viewModelScope.launch(Dispatchers.IO) {
+            pluginRemoteRunManager.reloadPersistedMessages(session)
             loadPluginPage(session, cursor = null, append = false)
             if (_activePluginSession.value?.id == session.id && session.executionMode == "remote" && session.running) {
                 pluginRemoteRunManager.start(session, null) {
@@ -432,9 +441,20 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
         val message = rawMessage.trim()
         // 只带文本时保持原行为；带附件时允许空文本（纯附件消息）。
         if (message.isEmpty() && attachments.isEmpty()) return
+        if (attachments.isNotEmpty() && currentSessionRejectsAttachments()) return
         val pluginAttachments = attachments.toPluginSessionAttachments()
         // 纯附件消息没有文本：气泡与远端 prompt 用文件名兜底，避免出现空气泡。
         val displayText = message.ifBlank { pluginAttachments.joinToString(" ") { it.name } }
+        val pluginWorkflowId = validPluginWorkflowId(session)
+        if (pluginWorkflowId != null) {
+            if (pluginRemoteRunManager.states.value[session.id]?.running == true) return
+            val workflow = runCatching { workflowRegistry.resolve(pluginWorkflowId) }.getOrNull()
+            if (workflow != null) {
+                appendOptimisticUserMessage(session, displayText)
+                runPluginWorkflowTurn(session, pluginWorkflowId, workflow, message.ifBlank { displayText }, attachments)
+                return
+            }
+        }
         if (session.executionMode == "remote") {
             if (pluginRemoteRunManager.states.value[session.id]?.running == true) return
             appendOptimisticUserMessage(session, displayText)
@@ -475,6 +495,71 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
             _pluginSessionError.value = null
             refreshPluginSessionAfterSend(session, baseline)
         }
+    }
+
+    private fun AIAgentViewModel.runPluginWorkflowTurn(
+        session: PluginSessionSummary,
+        workflowId: String,
+        workflow: AgentWorkflow,
+        message: String,
+        attachments: List<AgentAttachment>
+    ) {
+        val workspacePath = _currentWorkspace.value
+        val history = pluginRawMessages.mapNotNull { raw ->
+            val text = raw.blocks.filterIsInstance<PluginMessageBlock.Text>().joinToString("\n") { it.text }
+            val reasoning = raw.blocks.filterIsInstance<PluginMessageBlock.Reasoning>().joinToString("\n") { it.text }
+            when (raw.role.lowercase()) {
+                "user" -> text.takeIf { it.isNotBlank() }?.let { AgentMessage.UserMessage(id = raw.id, content = it) }
+                "assistant" -> (text.takeIf { it.isNotBlank() } != null).let {
+                    if (it) AgentMessage.AssistantMessage(
+                        id = raw.id,
+                        content = text,
+                        reasoning = reasoning
+                    ) else null
+                }
+                else -> null
+            }
+        }
+        val workflowSupportsAttachments = currentSessionUsesPluginAttachmentWorkflow()
+        val effectiveAttachments = if (workflowSupportsAttachments) attachments else emptyList()
+        val fileAttachments = effectiveAttachments.map { att ->
+            AgentFileAttachment(
+                fileName = att.fileName,
+                containerPath = att.containerPath,
+                localPath = att.localPath,
+                mimeType = att.mimeType,
+                sizeBytes = att.sizeBytes,
+                isImage = att.isImage
+            )
+        }
+        val images = effectiveAttachments.filter { it.isImage }.mapNotNull { att ->
+            val localPath = att.localPath.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val bytes = runCatching { java.io.File(localPath).readBytes() }.getOrNull() ?: return@mapNotNull null
+            AgentImage(mimeType = att.mimeType, base64Data = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP), path = localPath)
+        }
+        val providerModel = _pluginSessionProviderModel.value
+        val context = AgentContext(
+            currentFile = null,
+            selectedCode = null,
+            projectRoot = workspacePath,
+            language = null,
+            history = history,
+            inputImages = images,
+            inputAttachments = fileAttachments,
+            providerId = providerModel.first ?: session.providerId?.let { PluginProviderIds.idOf(session.pluginId, it) },
+            model = providerModel.second ?: session.model,
+            sessionId = session.id,
+            mode = session.mode?.let { runCatching { AgentMode.valueOf(it) }.getOrNull() } ?: AgentMode.BUILD
+        )
+        pluginRemoteRunManager.startWorkflow(
+            session = session,
+            workflow = workflow,
+            prompt = message,
+            context = context,
+            tools = agentRunManager.toolRegistry.getAvailableTools(),
+            workflowState = pluginRemoteRunManager.states.value[session.id]?.workflowState,
+            onFinished = {}
+        )
     }
 
     private fun AIAgentViewModel.pluginAttachmentContext(session: PluginSessionSummary): PluginSessionUiMapper.AttachmentContext =

@@ -2,6 +2,7 @@ package com.aiverse.feature.agent.domain.tool.mode
 
 import com.aiverse.core.util.FileLogger
 import com.aiverse.feature.agent.data.local.dao.ChatSessionDao
+import com.aiverse.feature.agent.domain.session.ChatObservationEvents
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -26,7 +27,8 @@ import kotlinx.coroutines.launch
  */
 @Singleton
 class PlanApprovalManager @Inject constructor(
-    private val chatSessionDao: ChatSessionDao
+    private val chatSessionDao: ChatSessionDao,
+    private val observationEvents: ChatObservationEvents = com.aiverse.feature.agent.domain.session.NoOpChatObservationEvents
 ) {
     private val pending = LinkedHashMap<String, Entry>()
     private val lock = Any()
@@ -51,9 +53,13 @@ class PlanApprovalManager @Inject constructor(
             publish()
         }
 
+        observationEvents.approvalChanged(sessionId, key, "plan", "pending")
         try {
-            return decision.await()
+            val choice = decision.await()
+            observationEvents.approvalChanged(sessionId, key, "plan", "resolved")
+            return choice
         } catch (e: CancellationException) {
+            observationEvents.approvalChanged(sessionId, key, "plan", "cancelled")
             // 用户未批准切换（点「停止」等取消路径）：SwitchModeTool 已把目标模式写入 DB，
             // 取消意味着未获批准，需回滚，否则模式会未经批准直接切过去。
             rollbackModeToPlan(sessionId)

@@ -138,4 +138,47 @@ class PluginObservationEventsTest {
         assertEquals(events.workspaceRefOf(background), event.workspaceRef)
         assertEquals("subagent", event.payload["source"]?.toString()?.trim('"'))
     }
+
+    @Test
+    fun externalSessionEvents_useProvidedWorkspacePath() = runTest {
+        val created = async(start = CoroutineStart.UNDISPATCHED) { events.changes.first() }
+        yield()
+        events.sessionCreated("external-1", source = "plugin", workspacePath = "/b")
+        val createdEvent = created.await()
+        assertEquals(events.workspaceRefOf(workspaceB), createdEvent.workspaceRef)
+        assertEquals("\"plugin\"", createdEvent.payload["source"].toString())
+
+        val selected = async(start = CoroutineStart.UNDISPATCHED) { events.changes.first() }
+        yield()
+        events.sessionSelected("previous-1", "external-1", workspacePath = "/b")
+        val selectedEvent = selected.await()
+        assertEquals("chat.session.selected", selectedEvent.name)
+        assertEquals(events.workspaceRefOf(workspaceB), selectedEvent.workspaceRef)
+
+        val model = async(start = CoroutineStart.UNDISPATCHED) { events.changes.first() }
+        yield()
+        events.modelChanged("external-1", "p-old", "m-old", "p-new", "m-new", workspacePath = "/b")
+        assertEquals(events.workspaceRefOf(workspaceB), model.await().workspaceRef)
+
+        val mode = async(start = CoroutineStart.UNDISPATCHED) { events.changes.first() }
+        yield()
+        events.modeChanged("external-1", "PLAN", "BUILD", source = "user", workspacePath = "/b")
+        val modePayload = mode.await().payload
+        assertEquals("\"user\"", modePayload["source"].toString())
+        assertEquals("\"PLAN\"", modePayload["previousMode"].toString())
+        assertEquals("\"BUILD\"", modePayload["mode"].toString())
+    }
+
+    @Test
+    fun approvalChanged_carriesKindAndStatus() = runTest {
+        val deferred = async(start = CoroutineStart.UNDISPATCHED) { events.changes.first() }
+        yield()
+        events.approvalChanged("s-a", "req-1", "plan", "cancelled")
+
+        val event = deferred.await()
+        assertEquals("chat.approval.changed", event.name)
+        assertEquals("\"req-1\"", event.payload["requestId"].toString())
+        assertEquals("\"plan\"", event.payload["kind"].toString())
+        assertEquals("\"cancelled\"", event.payload["status"].toString())
+    }
 }

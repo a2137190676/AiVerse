@@ -556,6 +556,7 @@ object AgentModule {
         eventInjector: AgentEventInjector,
         fileAccess: FileAccessProvider,
         pluginHookDispatcher: com.aiverse.feature.plugins.runtime.PluginHookDispatcher,
+        chatObservationEvents: com.aiverse.feature.agent.domain.session.ChatObservationEvents,
         subscriptionAuthManager: com.aiverse.feature.settings.data.auth.SubscriptionAuthManager,
         @ApplicationContext context: Context
     ): AgentWorkflow {
@@ -587,6 +588,7 @@ object AgentModule {
             eventInjector,
             fileAccess,
             pluginHookDispatcher,
+            chatObservationEvents,
             subscriptionAuthManager,
             context
         )

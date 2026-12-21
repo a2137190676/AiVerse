@@ -69,6 +69,7 @@ import com.aiverse.core.watch.FileChangeHub
 import com.aiverse.core.watch.asDirtySignal
 import com.aiverse.feature.agent.domain.subagent.SubAgentDigester
 import com.aiverse.feature.agent.domain.workflow.AgentWorkflow
+import com.aiverse.feature.plugins.domain.session.PluginSessionSummary
 import com.aiverse.feature.plugins.runtime.PluginChatDisplayService
 import com.aiverse.feature.plugins.runtime.PluginObservationEvents
 import com.aiverse.feature.terminal.domain.TabFinishedEvent
@@ -122,7 +123,6 @@ import com.aiverse.feature.agent.presentation.component.toolRunningLabelRes
 import com.aiverse.feature.agent.presentation.component.formatTokenCount
 import com.aiverse.feature.plugins.domain.session.PluginSessionAttachment
 import com.aiverse.feature.plugins.domain.session.PluginSessionGroup
-import com.aiverse.feature.plugins.domain.session.PluginSessionSummary
 import com.aiverse.feature.plugins.presentation.PluginSessionUiMapper
 import com.aiverse.feature.plugins.runtime.PluginEventBus
 import com.aiverse.feature.plugins.runtime.PluginProviderIds
@@ -331,21 +331,25 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
         isAutoTrigger: Boolean = false,
         persistUserMessage: Boolean = true,
         targetSessionId: String? = null
-    ) {
+    ): Boolean {
+        // 选中的插件工作流不具备附件能力时拦截发送：不消费草稿/附件，由调用方保留输入。
+        if ((inputAttachments.isNotEmpty() || inputImages.isNotEmpty()) && currentSessionRejectsAttachments()) {
+            return false
+        }
         // 插件会话由插件自己的 Agent 循环负责：不启动本地 AgentRunManager/workflow，
         // 只把用户文本转交给 sessionSource.sendMessage / 远端流式。
         val pluginSession = _activePluginSession.value
         if (pluginSession != null) {
             // 插件会话由插件自己的 Agent 循环接管：文本与附件元信息一起交给插件。
             sendPluginMessage(pluginSession, request.ifBlank { modelRequest }, inputAttachments)
-            return
+            return true
         }
         if (request.trimStart().startsWith("/")) {
             val sid = targetSessionId ?: _currentSessionId.value
             val resolved = slashCommandRegistry.resolve(request)
             if (resolved != null && sid != null) {
                 runResolvedCommand(resolved, request, sid)
-                return
+                return true
             }
         }
         agentRunManager.enqueueAgentRequest(
@@ -360,6 +364,7 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
             persistUserMessage = persistUserMessage,
             targetSessionId = targetSessionId ?: _currentSessionId.value
         )
+        return true
     }
 
     /** 从当前会话队列移除指定条目（队列面板删除按钮）。 */
@@ -507,10 +512,78 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
         updateSelectedSessionId(id)
     }
 
-    internal fun AIAgentViewModel.setSessionMode(mode: AgentMode) {
+    /** 为当前会话绑定/切换 Agent 工作流；null 或内置 id 表示回到内置工作流。 */
+    internal fun AIAgentViewModel.setSessionWorkflow(workflowId: String?) {
+        val raw = workflowId?.trim()?.takeIf { it.isNotEmpty() }
+        val normalized = workflowRegistry.normalizeWorkflowId(raw)
+        if (normalized != null && workflowRegistry.findDescriptor(normalized) == null) return
+        val pluginSession = _activePluginSession.value
+        if (pluginSession != null) {
+            val descriptor = normalized?.let { workflowRegistry.findDescriptor(it) }
+            // 外部会话只能绑定自己插件声明的工作流。
+            if (normalized != null && descriptor?.pluginId != pluginSession.pluginId) return
+            _activePluginSession.value = pluginSession.copy(workflowId = normalized)
+            pluginSessionSourceService.updateWorkflowId(pluginSession.sourceKey, pluginSession.sessionId, normalized)
+            return
+        }
         val sid = _currentSessionId.value ?: return
         viewModelScope.launch {
+            val session = sessionUseCase.getSessionById(sid) ?: return@launch
+            if (session.workflowId == normalized) return@launch
+            sessionUseCase.updateWorkflow(sid, normalized, workflowState = null)
+        }
+    }
+
+    /** 当前会话（本地或外部插件会话）是否声明了插件附件读取工作流。 */
+    internal fun AIAgentViewModel.currentSessionUsesPluginAttachmentWorkflow(): Boolean {
+        val pluginSession = _activePluginSession.value
+        val workflowId = pluginSession?.let(::validPluginWorkflowId)
+            ?: if (pluginSession == null) currentSessionState.value?.workflowId else null
+        if (workflowId.isNullOrBlank()) return false
+        return com.aiverse.feature.agent.domain.workflow.PluginAttachmentPolicy
+            .usesAttachmentWorkflow(workflowRegistry.findDescriptor(workflowId))
+    }
+
+    /** 当前会话明确选中了不支持附件的插件工作流时应在附件入口/入队前拒绝，保留输入草稿。 */
+    internal fun AIAgentViewModel.currentSessionRejectsAttachments(): Boolean {
+        val pluginSession = _activePluginSession.value
+        val workflowId = pluginSession?.let(::validPluginWorkflowId)
+            ?: if (pluginSession == null) currentSessionState.value?.workflowId else null
+        if (workflowId.isNullOrBlank()) return false
+        val descriptor = workflowRegistry.findDescriptor(workflowId) ?: return pluginSession == null
+        return com.aiverse.feature.agent.domain.workflow.PluginAttachmentPolicy
+            .rejectsWorkflowAttachments(descriptor)
+    }
+
+    internal fun AIAgentViewModel.validPluginWorkflowId(session: PluginSessionSummary): String? {
+        val id = session.workflowId?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val descriptor = workflowRegistry.findDescriptor(id) ?: return null
+        return id.takeIf { descriptor.pluginId == session.pluginId }
+    }
+
+    internal fun AIAgentViewModel.setSessionMode(mode: AgentMode) {
+        val pluginSession = _activePluginSession.value
+        if (pluginSession != null) {
+            val previous = pluginSession.mode?.let { runCatching { AgentMode.valueOf(it) }.getOrNull() } ?: AgentMode.BUILD
+            if (previous == mode) return
+            _activePluginSession.value = pluginSession.copy(mode = mode.name)
+            viewModelScope.launch {
+                chatObservationEvents.modeChanged(
+                    pluginSession.id,
+                    previous.name,
+                    mode.name,
+                    source = "user",
+                    workspacePath = _currentWorkspace.value
+                )
+            }
+            return
+        }
+        val sid = _currentSessionId.value ?: return
+        viewModelScope.launch {
+            val previous = sessionUseCase.getSessionById(sid)?.mode
+                ?.let { runCatching { AgentMode.valueOf(it) }.getOrNull() } ?: AgentMode.BUILD
             sessionUseCase.updateMode(sid, mode.name)
+            chatObservationEvents.modeChanged(sid, previous.name, mode.name, source = "user")
             // 只有用户在工具栏的主动切换才计入「上次选择」；AI 经 planMode 进出 PLAN 与 goal 强切 BUILD 都不算。
             generalSettingsRepository.rememberUserMode(mode)
             // 工作期间切换：把新模式作为系统事件投递给运行中的 agent，本轮即时生效（见 StatefulAgentWorkflow）。
@@ -560,13 +633,32 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
             }
             // 远程插件会话的 provider 由插件固定，不允许换；本地内存会话只记 model。
             if (pluginSession.executionMode == "remote" && providerId != expected) return
+            val previous = _pluginSessionProviderModel.value
             _pluginSessionProviderModel.value = providerId to model
             _activePluginSession.value = pluginSession.copy(model = model)
+            viewModelScope.launch {
+                chatObservationEvents.modelChanged(
+                    pluginSession.id,
+                    previous.first,
+                    previous.second,
+                    providerId,
+                    model,
+                    workspacePath = _currentWorkspace.value
+                )
+            }
             return
         }
         val sid = _currentSessionId.value ?: return
         viewModelScope.launch {
+            val previous = sessionUseCase.getSessionById(sid)
             sessionUseCase.updateProviderModel(sid, providerId, model)
+            chatObservationEvents.modelChanged(
+                sid,
+                previous?.providerId,
+                previous?.model,
+                providerId,
+                model
+            )
             agentRunManager.clearContextUsage(sid)
             // 空会话中的选择视为「新会话默认模型」，供下次新建会话沿用
             if (sessionUseCase.isSessionEmpty(sid)) {
@@ -832,7 +924,7 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
     internal suspend fun AIAgentViewModel.createAndUpsertSession(workspacePath: String): String {
         val s = createSession(workspacePath)
         sessionUseCase.upsertSession(s)
-        pluginObservationEvents.sessionCreated(s.id, "user", workspacePath)
+        chatObservationEvents.sessionCreated(s.id, "user", workspacePath)
         return s.id
     }
 

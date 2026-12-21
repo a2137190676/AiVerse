@@ -429,36 +429,5 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
         viewModelScope.launch {
             pluginSessionSourceService.sessionGroups.collect { _pluginSessionGroups.value = it }
         }
-        viewModelScope.launch {
-            var previous = currentSessionProviderModel.value
-            currentSessionProviderModel.drop(1).collect { (providerId, model) ->
-                val prev = previous
-                previous = providerId to model
-                pluginObservationEvents.modelChanged(
-                    _currentSessionId.value,
-                    prev.first,
-                    prev.second,
-                    providerId,
-                    model
-                )
-            }
-        }
-        viewModelScope.launch {
-            var previous = currentSessionMode.value
-            currentSessionMode.drop(1).collect { mode ->
-                val prev = previous
-                previous = mode
-                pluginObservationEvents.modeChanged(_currentSessionId.value, prev.name, mode.name, "user")
-            }
-        }
-        viewModelScope.launch {
-            pendingToolPermission.map { it?.id }.distinctUntilChanged().collect { id ->
-                val prev = observedApprovalId
-                val sid = _currentSessionId.value
-                if (prev != null && prev != id) pluginObservationEvents.approvalChanged(sid, prev, "tool", "resolved")
-                if (id != null) pluginObservationEvents.approvalChanged(sid, id, "tool", "pending")
-                observedApprovalId = id
-            }
-        }
         refreshPluginSessions()
     }
