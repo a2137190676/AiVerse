@@ -612,6 +612,23 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
     }
 
     internal fun AIAgentViewModel.setSessionReasoningEffort(effort: ReasoningEffort) {
+        val pluginSession = _activePluginSession.value
+        if (pluginSession != null) {
+            val previous = pluginSession.reasoningEffort
+            if (previous.equals(effort.name, ignoreCase = true)) return
+            _activePluginSession.value = pluginSession.copy(reasoningEffort = effort.name)
+            pluginSessionSourceService.updateReasoningEffort(pluginSession.sourceKey, pluginSession.sessionId, effort.name)
+            viewModelScope.launch {
+                chatObservationEvents.reasoningEffortChanged(
+                    pluginSession.id,
+                    previous,
+                    effort.name,
+                    workspacePath = _currentWorkspace.value,
+                    external = ExternalSessionObservation(pluginSession.pluginId, pluginSession.sourceKey)
+                )
+            }
+            return
+        }
         val sid = _currentSessionId.value ?: return
         viewModelScope.launch {
             sessionUseCase.updateReasoningEffort(sid, effort.name)

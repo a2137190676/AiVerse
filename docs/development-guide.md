@@ -242,13 +242,13 @@ unit-test (Unit tests) ────────┘
 |---|---|
 | `version` | 版本号，如 `1.0.7` |
 | `rc` | 留空 = 正式版；填数字 `1` = `1.0.7-rc1` 预发布 |
-| `notes` | 可选的一句话说明；多行公告请写到 `docs-site/release-notes/<版本号>.md` |
+| `notes` | 可选的一句话说明；多行公告请写中文到 `docs-site/release-notes/zh/<版本号>.md`、英文到 `docs-site/release-notes/en/<版本号>.md` |
 
 三个 job：
 
 - **prepare**：解析版本号（输出 `full` 和 `prerelease`）、迁移对账、还原签名。
 - **build**：matrix 并行构建三个 `release` 变体，带 `-PversionNameOverride=<版本号>`；APK 与 mapping 一并上传。
-- **release**：严格检查三个 APK 齐全（缺一个就失败），重命名为 `AiVerse-{universal|arm64|x86_64}-v<版本>.apk`；删除同名旧 Release；拼正文（输入的 notes 优先，否则读 `docs-site/release-notes/<版本号>.md`）；发布 GitHub Release；最后调用 `gh workflow run sync-mirror.yml` 触发镜像同步。
+- **release**：严格检查三个 APK 齐全（缺一个就失败），重命名为 `AiVerse-{universal|arm64|x86_64}-v<版本>.apk`；删除同名旧 Release；拼正文（输入的 notes 优先，否则读 `docs-site/release-notes/zh/<版本号>.md`）；发布 GitHub Release；最后调用 `gh workflow run sync-mirror.yml` 触发镜像同步。
 
 推送 `main` 或打 `v*` tag 都**不会**自动触发发版。
 
@@ -290,7 +290,7 @@ Release 同步是幂等的，已存在的会跳过。同一时刻只跑一份，
 ### 正式版 / rc
 
 1. 确认要进的改动都已合入 `main`。
-2. 在 `docs-site/release-notes/<版本号>.md` 写好公告（格式要求见 CLAUDE.md 5.8），并合入 `main`。
+2. 在 `docs-site/release-notes/zh/<版本号>.md` 与 `docs-site/release-notes/en/<版本号>.md` 写好中英文公告（格式要求见 CLAUDE.md 5.8），并合入 `main`。
 3. 打开 Actions → **Android Release** → Run workflow，填 `version`（和 `rc`）。
 4. 等三个 job 跑完，到 Releases 页确认三个 APK 和正文。
 5. `sync-mirror` 会被自动触发；若失败可在 Actions 页手动运行。

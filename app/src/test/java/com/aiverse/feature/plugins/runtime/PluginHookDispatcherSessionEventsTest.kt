@@ -105,4 +105,30 @@ class PluginHookDispatcherSessionEventsTest {
         assertEquals(JsonPrimitive("新内容"), edit["content"])
         assertEquals(JsonPrimitive("external"), events[1].payload["sessionSource"])
     }
+
+    @Test
+    fun externalReasoningEffortChangeCarriesSourceAndPreviousEffort() = runBlocking {
+        val f = Fixture("/w")
+        val meta = ExternalSessionObservation("demo.source", "demo.source:codex")
+        val events = mutableListOf<PluginObservationEvents.PageEvent>()
+        val collector = async {
+            f.observations.pageChanges.collect {
+                if (it.name == "chat.reasoning_effort.changed") events.add(it)
+            }
+        }
+        delay(100)
+
+        f.observations.reasoningEffortChanged("demo.source:codex|s1", "MEDIUM", "HIGH", "/w", meta)
+        f.observations.reasoningEffortChanged("demo.source:codex|s1", "HIGH", "HIGH", "/w", meta)
+        withTimeout(3_000) { while (events.isEmpty()) delay(10) }
+        delay(100)
+        collector.cancel()
+
+        val event = events.single()
+        assertEquals(JsonPrimitive("external"), event.payload["sessionSource"])
+        assertEquals(JsonPrimitive("demo.source"), event.payload["pluginId"])
+        assertEquals(JsonPrimitive("demo.source:codex"), event.payload["sourceKey"])
+        assertEquals(JsonPrimitive("MEDIUM"), event.payload["previousEffort"])
+        assertEquals(JsonPrimitive("HIGH"), event.payload["effort"])
+    }
 }

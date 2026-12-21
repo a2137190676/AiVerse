@@ -45,7 +45,9 @@ definePlugin({
 | `githubMirror()` / `githubUrl(url, mirror?)` | `githubMirror()` 读取 `AICODE_GITHUB_MIRROR`，`githubUrl` 默认使用它、也可由第二参显式传镜像前缀，把白名单 GitHub 地址套上镜像；`api.github.com` 不改写 |
 | `log(message)` | 写 stderr，宿主转入应用日志 |
 | `permissions.request(options)` / `cancel(requestId)` | 原生授权卡片 |
-| `workspaces.upsert/set/remove(backendId, …)` / `workspaces.setDefaultModel(options)` | `host.workspaces.*`（含 `host.workspaces.setDefaultModel`）的类型化封装 |
+| `workspaces.upsert/set/remove(backendId, …)` | `host.workspaces.*` 的类型化封装 |
+| `workspaces.setDefaultModel(backendId, providerId, model, workspaceId?)` | `host.workspaces.setDefaultModel` 的位置参数封装；省略 `workspaceId` 时写入后端级默认 |
+| `providers.register/setApiKey/listModels/addModel(params)` | 本插件运行时注册的供应商维护封装 |
 | `sessions.upsert/remove/replaceAll/setLoading/setError/setThinking/requestQuestion/cancelQuestion` | `host.sessions.*` 类型化封装 |
 | `sessionSource.setMessages(options)` / `pushEvent(options)` | 会话源推送 |
 | `workflows.readAttachment(attachmentId, turnId, options?)` | 工作流附件分块读取封装 |

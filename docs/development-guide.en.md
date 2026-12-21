@@ -242,13 +242,13 @@ Three jobs:
 |---|---|
 | `version` | Version number, e.g. `1.0.7` |
 | `rc` | Leave empty for a stable release; enter a number such as `1` for the `1.0.7-rc1` pre-release |
-| `notes` | Optional one-line summary; put multi-line notes in `docs-site/release-notes/<version>.md` |
+| `notes` | Optional one-line summary; put multi-line Chinese notes in `docs-site/release-notes/zh/<version>.md` and English notes in `docs-site/release-notes/en/<version>.md` |
 
 Three jobs:
 
 - **prepare**: resolves the version (outputs `full` and `prerelease`), runs the migration check and restores signing.
 - **build**: builds the three `release` variants in parallel with `-PversionNameOverride=<version>`; uploads APKs and mapping files.
-- **release**: strictly verifies all three APKs are present (fails on any missing one) and renames them to `AiVerse-{universal|arm64|x86_64}-v<version>.apk`; deletes any existing release with the same tag; assembles the body (the `notes` input wins, otherwise `docs-site/release-notes/<version>.md`); publishes the GitHub Release; finally calls `gh workflow run sync-mirror.yml` to trigger the mirror sync.
+- **release**: strictly verifies all three APKs are present (fails on any missing one) and renames them to `AiVerse-{universal|arm64|x86_64}-v<version>.apk`; deletes any existing release with the same tag; assembles the body (the `notes` input wins, otherwise `docs-site/release-notes/zh/<version>.md`); publishes the GitHub Release; finally calls `gh workflow run sync-mirror.yml` to trigger the mirror sync.
 
 Pushing to `main` or pushing a `v*` tag does **not** trigger a release.
 
@@ -290,7 +290,7 @@ The three sync workflows share `concurrency.group: sync-data-branch` so they run
 ### Stable release / rc
 
 1. Make sure every change intended for the release is merged into `main`.
-2. Write the announcement in `docs-site/release-notes/<version>.md` (format rules in CLAUDE.md 5.8) and merge it into `main`.
+2. Write the Chinese announcement in `docs-site/release-notes/zh/<version>.md` and the English announcement in `docs-site/release-notes/en/<version>.md` (format rules in CLAUDE.md 5.8), and merge them into `main`.
 3. Open Actions → **Android Release** → Run workflow and fill in `version` (and `rc` if applicable).
 4. Wait for the three jobs, then check the Releases page for the three APKs and the body.
 5. `sync-mirror` is triggered automatically; if it fails, run it manually from the Actions tab.
