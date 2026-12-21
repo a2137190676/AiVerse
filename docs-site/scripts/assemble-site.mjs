@@ -22,6 +22,11 @@ const appHashed = join(distDir, 'assets', `app.${appHash}.js`)
 copyFileSync(appSrc, appHashed)
 rmSync(appSrc)
 
+// style.css 同样按内容哈希输出，避免长期缓存；保留原名文件给旧页面兜底
+const styleSrc = join(distDir, 'assets', 'style.css')
+const styleHash = createHash('sha1').update(readFileSync(styleSrc)).digest('hex').slice(0, 10)
+copyFileSync(styleSrc, join(distDir, 'assets', `style.${styleHash}.css`))
+
 const staticPages = [
   'index.html', 'about.html', 'guide.html', 'download.html', 'release.html',
   'en/index.html', 'en/about.html', 'en/guide.html', 'en/download.html', 'en/release.html'
@@ -30,6 +35,7 @@ for (const rel of staticPages) {
   const p = join(distDir, rel)
   let html = readFileSync(p, 'utf8')
   html = html.replaceAll('/assets/app.js', `/assets/app.${appHash}.js`)
+  html = html.replaceAll('/assets/style.css', `/assets/style.${styleHash}.css`)
   writeFileSync(p, html)
 }
 
@@ -43,4 +49,4 @@ for (const route of cleanRoutes) {
   writeFileSync(out, html)
 }
 
-console.log(`assemble-site: 已叠加官网静态页，app.${appHash}.js，生成 ${cleanRoutes.length} 个目录入口`)
+console.log(`assemble-site: 已叠加官网静态页，app.${appHash}.js，style.${styleHash}.css，生成 ${cleanRoutes.length} 个目录入口`)
