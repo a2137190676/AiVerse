@@ -800,8 +800,12 @@ class AIAgentViewModel @Inject constructor(
                         overlay.filterNot { it.id == remoteAssistant.id } + remoteAssistant
                     } else overlay
                     val settled = remote?.settled.orEmpty()
-                    val ids = withAssistant.mapTo(HashSet()) { it.id }
-                    state.copy(messages = withAssistant + settled.filterNot { it.id in ids })
+                    state.copy(
+                        messages = com.aiverse.feature.plugins.runtime.mergePersistedWorkflowMessages(
+                            withAssistant,
+                            settled
+                        )
+                    )
                 }
             } else if (id == null) {
                 flowOf(ChatMessagesState(null, emptyList(), loaded = false))

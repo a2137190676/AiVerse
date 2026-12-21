@@ -14,15 +14,18 @@ fun String.truncateToUtf8Bytes(maxBytes: Int): String {
     if (maxBytes <= 0) return ""
     var bytes = 0
     var index = 0
-    for (char in this) {
-        bytes += utf8ByteWidth(char)
-        if (bytes > maxBytes) break
-        index++
+    while (index < length) {
+        val char = this[index]
+        val isPair = char.isHighSurrogate() && index + 1 < length && this[index + 1].isLowSurrogate()
+        val width = if (isPair) 6 else utf8ByteWidth(char)
+        if (bytes + width > maxBytes) break
+        bytes += width
+        index += if (isPair) 2 else 1
     }
     return if (index >= length) this else substring(0, index)
 }
 
-/** 单个 char 的 UTF-8 编码宽度：拉丁 1 字节、非 BMP 首/尾代理各按 3 字节计（合成 6 字节）。 */
+/** 单个 char 的 UTF-8 编码宽度；非 BMP 字符成对计 6 字节，避免截出半个代理对。 */
 private fun utf8ByteWidth(char: Char): Int = when {
     char.code <= 0x7F -> 1
     char.code <= 0x7FF -> 2

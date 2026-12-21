@@ -162,8 +162,11 @@ class PluginObservationEventsTest {
 
         val mode = async(start = CoroutineStart.UNDISPATCHED) { events.changes.first() }
         yield()
-        events.modeChanged("external-1", "PLAN", "BUILD", source = "goal", workspacePath = "/b")
-        assertEquals("\"goal\"", mode.await().payload["source"].toString())
+        events.modeChanged("external-1", "PLAN", "BUILD", source = "user", workspacePath = "/b")
+        val modePayload = mode.await().payload
+        assertEquals("\"user\"", modePayload["source"].toString())
+        assertEquals("\"PLAN\"", modePayload["previousMode"].toString())
+        assertEquals("\"BUILD\"", modePayload["mode"].toString())
     }
 
     @Test

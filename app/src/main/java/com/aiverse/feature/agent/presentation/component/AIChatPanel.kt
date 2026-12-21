@@ -1462,7 +1462,7 @@ fun AIChatPanel(
             }
     }
 
-    val sendMessage: () -> Unit = {
+    val sendMessage: () -> Unit = send@{
         val text = inputText.trim()
         if (text.isNotEmpty() || pendingAttachments.isNotEmpty()) {
             val attachments = pendingAttachments
@@ -1472,7 +1472,7 @@ fun AIChatPanel(
             val images = if (modelSupportsVision) attachments.toAgentImages() else emptyList()
             // 统一走队列：AI 忙时入队（等本轮结束后自动发送下一条），空闲时直接发送。
             // 斜杠命令在 ViewModel 内（agent workflow 之前）分流执行，无需在此区分。
-            viewModel.enqueueAgentRequest(
+            val accepted = viewModel.enqueueAgentRequest(
                 request = text,
                 modelRequest = modelRequest,
                 currentFile = currentFile,
@@ -1481,6 +1481,8 @@ fun AIChatPanel(
                 inputImages = images,
                 inputAttachments = attachments.toAgentAttachments()
             )
+            // 工作流不支持附件时 ViewModel 拒绝发送：保留输入框草稿与待发送附件。
+            if (!accepted) return@send
             viewModel.clearInputDraft()
             viewModel.clearPendingAttachments()
             followBottom = true

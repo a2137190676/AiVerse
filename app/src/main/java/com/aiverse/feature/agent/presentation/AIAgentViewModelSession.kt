@@ -331,21 +331,25 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
         isAutoTrigger: Boolean = false,
         persistUserMessage: Boolean = true,
         targetSessionId: String? = null
-    ) {
+    ): Boolean {
+        // 选中的插件工作流不具备附件能力时拦截发送：不消费草稿/附件，由调用方保留输入。
+        if ((inputAttachments.isNotEmpty() || inputImages.isNotEmpty()) && currentSessionRejectsAttachments()) {
+            return false
+        }
         // 插件会话由插件自己的 Agent 循环负责：不启动本地 AgentRunManager/workflow，
         // 只把用户文本转交给 sessionSource.sendMessage / 远端流式。
         val pluginSession = _activePluginSession.value
         if (pluginSession != null) {
             // 插件会话由插件自己的 Agent 循环接管：文本与附件元信息一起交给插件。
             sendPluginMessage(pluginSession, request.ifBlank { modelRequest }, inputAttachments)
-            return
+            return true
         }
         if (request.trimStart().startsWith("/")) {
             val sid = targetSessionId ?: _currentSessionId.value
             val resolved = slashCommandRegistry.resolve(request)
             if (resolved != null && sid != null) {
                 runResolvedCommand(resolved, request, sid)
-                return
+                return true
             }
         }
         agentRunManager.enqueueAgentRequest(
@@ -360,6 +364,7 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
             persistUserMessage = persistUserMessage,
             targetSessionId = targetSessionId ?: _currentSessionId.value
         )
+        return true
     }
 
     /** 从当前会话队列移除指定条目（队列面板删除按钮）。 */
@@ -532,19 +537,22 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
     /** 当前会话（本地或外部插件会话）是否声明了插件附件读取工作流。 */
     internal fun AIAgentViewModel.currentSessionUsesPluginAttachmentWorkflow(): Boolean {
         val pluginSession = _activePluginSession.value
-        val workflowId = pluginSession?.let(::validPluginWorkflowId) ?: currentSessionState.value?.workflowId
+        val workflowId = pluginSession?.let(::validPluginWorkflowId)
+            ?: if (pluginSession == null) currentSessionState.value?.workflowId else null
         if (workflowId.isNullOrBlank()) return false
-        val descriptor = workflowRegistry.findDescriptor(workflowId) ?: return false
-        return descriptor.pluginId != null && descriptor.capabilities.attachments
+        return com.aiverse.feature.agent.domain.workflow.PluginAttachmentPolicy
+            .usesAttachmentWorkflow(workflowRegistry.findDescriptor(workflowId))
     }
 
-    /** 当前本地会话明确选中了不支持附件的插件工作流时应在入队前拒绝，保留输入草稿。 */
+    /** 当前会话明确选中了不支持附件的插件工作流时应在附件入口/入队前拒绝，保留输入草稿。 */
     internal fun AIAgentViewModel.currentSessionRejectsAttachments(): Boolean {
-        if (_activePluginSession.value != null) return false
-        val workflowId = currentSessionState.value?.workflowId
+        val pluginSession = _activePluginSession.value
+        val workflowId = pluginSession?.let(::validPluginWorkflowId)
+            ?: if (pluginSession == null) currentSessionState.value?.workflowId else null
         if (workflowId.isNullOrBlank()) return false
-        val descriptor = workflowRegistry.findDescriptor(workflowId) ?: return true
-        return descriptor.pluginId != null && !descriptor.capabilities.attachments
+        val descriptor = workflowRegistry.findDescriptor(workflowId) ?: return pluginSession == null
+        return com.aiverse.feature.agent.domain.workflow.PluginAttachmentPolicy
+            .rejectsWorkflowAttachments(descriptor)
     }
 
     internal fun AIAgentViewModel.validPluginWorkflowId(session: PluginSessionSummary): String? {
@@ -556,11 +564,13 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
     internal fun AIAgentViewModel.setSessionMode(mode: AgentMode) {
         val pluginSession = _activePluginSession.value
         if (pluginSession != null) {
-            val previousMode = currentSessionState.value?.mode ?: AgentMode.BUILD
+            val previous = pluginSession.mode?.let { runCatching { AgentMode.valueOf(it) }.getOrNull() } ?: AgentMode.BUILD
+            if (previous == mode) return
+            _activePluginSession.value = pluginSession.copy(mode = mode.name)
             viewModelScope.launch {
                 chatObservationEvents.modeChanged(
                     pluginSession.id,
-                    previousMode.name,
+                    previous.name,
                     mode.name,
                     source = "user",
                     workspacePath = _currentWorkspace.value

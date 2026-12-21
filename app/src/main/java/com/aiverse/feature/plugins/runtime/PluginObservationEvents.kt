@@ -170,8 +170,8 @@ class PluginObservationEvents @Inject constructor(
     }
 
     /** 同一会话/工作区 80ms 内的高频消息变化合并为一次通知。 */
-    override suspend fun messagesChanged(sessionId: String) {
-        val ref = captureWorkspaceRefForSession(sessionId) ?: return
+    override suspend fun messagesChanged(sessionId: String, workspacePath: String?) {
+        val ref = resolveRef(sessionId, workspacePath) ?: return
         val key = sessionId to ref
         val schedule = synchronized(dirtySessions) {
             if (key in dirtySessions) return

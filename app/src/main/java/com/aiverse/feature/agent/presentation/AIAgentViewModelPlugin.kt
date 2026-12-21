@@ -358,6 +358,7 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
         )
         startPluginStream(session)
         pluginLoadJob = viewModelScope.launch(Dispatchers.IO) {
+            pluginRemoteRunManager.reloadPersistedMessages(session)
             loadPluginPage(session, cursor = null, append = false)
             if (_activePluginSession.value?.id == session.id && session.executionMode == "remote" && session.running) {
                 pluginRemoteRunManager.start(session, null) {
@@ -440,6 +441,7 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
         val message = rawMessage.trim()
         // 只带文本时保持原行为；带附件时允许空文本（纯附件消息）。
         if (message.isEmpty() && attachments.isEmpty()) return
+        if (attachments.isNotEmpty() && currentSessionRejectsAttachments()) return
         val pluginAttachments = attachments.toPluginSessionAttachments()
         // 纯附件消息没有文本：气泡与远端 prompt 用文件名兜底，避免出现空气泡。
         val displayText = message.ifBlank { pluginAttachments.joinToString(" ") { it.name } }
@@ -518,7 +520,9 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
                 else -> null
             }
         }
-        val fileAttachments = attachments.map { att ->
+        val workflowSupportsAttachments = currentSessionUsesPluginAttachmentWorkflow()
+        val effectiveAttachments = if (workflowSupportsAttachments) attachments else emptyList()
+        val fileAttachments = effectiveAttachments.map { att ->
             AgentFileAttachment(
                 fileName = att.fileName,
                 containerPath = att.containerPath,
@@ -528,7 +532,7 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
                 isImage = att.isImage
             )
         }
-        val images = attachments.filter { it.isImage }.mapNotNull { att ->
+        val images = effectiveAttachments.filter { it.isImage }.mapNotNull { att ->
             val localPath = att.localPath.takeIf { it.isNotBlank() } ?: return@mapNotNull null
             val bytes = runCatching { java.io.File(localPath).readBytes() }.getOrNull() ?: return@mapNotNull null
             AgentImage(mimeType = att.mimeType, base64Data = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP), path = localPath)
@@ -545,7 +549,7 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
             providerId = providerModel.first ?: session.providerId?.let { PluginProviderIds.idOf(session.pluginId, it) },
             model = providerModel.second ?: session.model,
             sessionId = session.id,
-            mode = AgentMode.BUILD
+            mode = session.mode?.let { runCatching { AgentMode.valueOf(it) }.getOrNull() } ?: AgentMode.BUILD
         )
         pluginRemoteRunManager.startWorkflow(
             session = session,

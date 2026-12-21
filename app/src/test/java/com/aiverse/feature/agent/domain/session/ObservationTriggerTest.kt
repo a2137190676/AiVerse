@@ -34,7 +34,7 @@ class ObservationTriggerTest {
         override suspend fun approvalChanged(sessionId: String?, requestId: String, kind: String, status: String) {
             approvals += Triple(kind, requestId, status)
         }
-        override suspend fun messagesChanged(sessionId: String) = Unit
+        override suspend fun messagesChanged(sessionId: String, workspacePath: String?) = Unit
     }
 
     private fun permission(id: String, session: String) = PendingToolPermission(

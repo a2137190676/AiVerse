@@ -54,6 +54,7 @@ import java.net.NetworkInterface
 import javax.inject.Inject
 import javax.inject.Singleton
 import com.aiverse.feature.agent.presentation.run.start
+import com.aiverse.feature.agent.domain.session.ChatObservationEvents
 
 /** 网页端服务器运行状态，供设置页展示。 */
 data class WebServerState(
@@ -90,7 +91,8 @@ class WebServerManager @Inject constructor(
     private val roleDao: RoleDao,
     private val inputBarSettingsRepository: InputBarSettingsRepository,
     private val generalSettingsRepository: GeneralSettingsRepository,
-    private val authManager: WebAuthManager
+    private val authManager: WebAuthManager,
+    private val chatObservationEvents: ChatObservationEvents = com.aiverse.feature.agent.domain.session.NoOpChatObservationEvents
 ) {
     companion object {
         private const val TAG = "WebServerManager"
@@ -153,7 +155,7 @@ class WebServerManager @Inject constructor(
                             }
                             authRoutes(authManager, settingsRepository)
                             sessionRoutes(sessionDao, messageDao, messageBridge, workspaceRepository)
-                            sessionManageRoutes(sessionUseCase, workspaceRepository, roleDao, generalSettingsRepository)
+                            sessionManageRoutes(sessionUseCase, workspaceRepository, roleDao, generalSettingsRepository, chatObservationEvents)
                             workspaceRoutes(workspaceRepository)
                             streamingRoutes(agentRunManager)
                             roleRoutes(roleDao)
