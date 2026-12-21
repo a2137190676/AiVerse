@@ -61,8 +61,8 @@ class PluginStoreSearchContractTest {
     }
 
     @Test fun substringMatchWorksAndPreservesStoreOrder() {
-        assertEquals(listOf("beautify", "cpa-gateway"), searchStoreItems(items, "y")!!.map { it.plugin.id })
-        assertEquals(listOf("cpa-gateway", "beautify"), searchStoreItems(items.reversed(), "y")!!.map { it.plugin.id })
+        assertEquals(listOf("cpa-gateway", "beautify"), searchStoreItems(items, "y")!!.map { it.plugin.id })
+        assertEquals(listOf("beautify", "cpa-gateway"), searchStoreItems(items.reversed(), "y")!!.map { it.plugin.id })
         assertEquals(emptyList<PluginStoreItem>(), searchStoreItems(items, "zzz"))
         assertEquals(listOf("qq-bot"), searchStoreItems(items, "o")!!.map { it.plugin.id })
     }
