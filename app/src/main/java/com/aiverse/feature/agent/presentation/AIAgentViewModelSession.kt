@@ -526,12 +526,17 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
             pluginSessionSourceService.updateWorkflowId(pluginSession.sourceKey, pluginSession.sessionId, normalized)
             return
         }
-        val sid = _currentSessionId.value ?: return
         viewModelScope.launch {
-            val session = sessionUseCase.getSessionById(sid) ?: return@launch
-            if (session.workflowId == normalized) return@launch
-            sessionUseCase.updateWorkflow(sid, normalized, workflowState = null)
+            persistLocalSessionWorkflow(normalized)
         }
+    }
+
+    /** 本地会话工作流写回；独立为 suspend 方法便于单测验证持久化行为。 */
+    internal suspend fun AIAgentViewModel.persistLocalSessionWorkflow(normalized: String?) {
+        val sid = _currentSessionId.value ?: return
+        val session = sessionUseCase.getSessionById(sid) ?: return
+        if (session.workflowId == normalized) return
+        sessionUseCase.updateWorkflow(sid, normalized, workflowState = null)
     }
 
     /** 当前会话（本地或外部插件会话）是否声明了插件附件读取工作流。 */

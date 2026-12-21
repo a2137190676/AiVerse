@@ -12,6 +12,19 @@ plugins {
     kotlin("plugin.serialization") version "2.2.21"
     id("com.google.dagger.hilt.android")
     id("com.google.devtools.ksp")
+    id("org.jetbrains.kotlinx.kover")
+}
+
+// 覆盖率门禁：行/分支覆盖率均不得低于基线，CI 中执行 koverVerifyUniversalDebug 强制阻断。
+kover {
+    reports {
+        verify {
+            rule {
+                minBound(17, kotlinx.kover.gradle.plugin.dsl.CoverageUnit.LINE)
+                minBound(14, kotlinx.kover.gradle.plugin.dsl.CoverageUnit.BRANCH)
+            }
+        }
+    }
 }
 
 // 从本地 keystore.properties 读取 release 签名密钥（已 gitignore，不入库）。
@@ -534,6 +547,7 @@ dependencies {
 
     // Testing
     testImplementation("junit:junit:4.13.2")
+    testImplementation("io.ktor:ktor-server-test-host:3.5.2")
     // 迁移测试：MigrationTestHelper + Robolectric（在 JVM 上跑 Room 迁移，需真实 resources）
     testImplementation("androidx.room:room-testing:2.7.1")
     testImplementation("org.robolectric:robolectric:4.18.1")

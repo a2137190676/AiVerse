@@ -60,7 +60,7 @@ JSON-RPC `method: "sessions.invoke"` with `params: { handler, args }`; SDK `defi
 | `watchMessages` | Once when starting to follow a session (60 s timeout) | `{sourceId, sourceKey, sessionId}` | Host currently **ignores the return value**; the call is only a notification. Push incremental updates via `host.sessions.*` or refresh with `readMessages`. `ExternalSessionWatchEvent` / `afterCursor` in SDK types are not wired into the host yet |
 | `readAttachment` | Reads an attachment block from loaded messages (the block needs a stable `id`) | `{sourceId, sourceKey, sessionId, messageId, attachmentId, offset?, maxBytes?}` | `{data, offset, size, eof, mimeType}` (`data` is Base64; chunk default/max 256 KiB, attachment max 32 MiB) |
 | `createSession` | Creates an external session | `{sourceId, sourceKey, title?}` | Returns `{session}` or a session object; sidebar updates |
-| `deleteSession` | Deletes an external session | `{sourceId, sourceKey, sessionId}` | Returns `{ok?}`/`{deleted?}`; sidebar removes it |
+| `deleteSession` | Deletes an external session | `{sourceId, sourceKey, sessionId}` | Returns `{ok?}`/`{deleted?}`; sidebar removes it and its persisted workflow overlay messages are deleted |
 | `renameSession` | Renames an external session | `{sourceId, sourceKey, sessionId, title}` | Returns `{session?}`; sidebar updates title |
 | `pinSession` | Pins/unpins an external session | `{sourceId, sourceKey, sessionId, pinned}` | Returns `{session?}`; sidebar updates pin state |
 
@@ -83,6 +83,7 @@ Each `sessions` entry in a `refresh` response may provide:
 | `capabilities` | String array passed through to UI |
 | `providerId` / `model` / `executionMode` | Passed through |
 | `workflowId` | Optional plugin workflow id bound to the external session (trimmed, ≤ 200 chars). Takes effect only when registered on the host and owned by the session's plugin; otherwise the session falls back to unbound |
+| `mode` | Optional current mode `BUILD` / `PLAN` / `AUTO` (trimmed, case-insensitive; invalid values ignored). Used as the initial mode when opening the session; defaults to `BUILD` when absent |
 | `isPinned` / `pinned` | Pinned flag |
 
 `readMessages` responses are normalized by `parsePage`:
@@ -95,9 +96,9 @@ Each `sessions` entry in a `refresh` response may provide:
 ### Binding a plugin workflow and mode
 
 - An external session can pre-bind a workflow through `workflowId` in its summary or switch it from the chat header workflow menu; the host accepts only registered workflows declared by the session's own plugin and ignores unknown or cross-plugin ids. Switching updates the source's session record.
-- With a valid bound workflow, sending is executed by the host workflow (not `sendMessage` / remote-provider streaming): loaded history is mapped to `recentMessages` and workflow events are projected live. Assistant and tool messages are written to the host overlay store, merged and deduplicated with the plugin page replay when reopening the session, and one `chat.messages.changed` is emitted after the turn ends. See [Plugin Agent Workflows](/en/advanced/plugin/workflows#session-binding-and-execution).
+- With a valid bound workflow, sending is executed by the host workflow (not `sendMessage` / remote-provider streaming): loaded history is mapped to `recentMessages` and workflow events are projected live. User prompts, assistant messages and tool messages are written to the host overlay store, merged and deduplicated with the plugin page replay by message id or same role + same content when reopening the session (persisted-only user prompts are inserted back before their assistant reply by timestamp), and one `chat.messages.changed` is emitted after the turn ends. Deleting the external session or uninstalling the plugin also cleans up the corresponding overlay messages. See [Plugin Agent Workflows](/en/advanced/plugin/workflows#session-binding-and-execution).
 - When the bound workflow declares `capabilities.attachments: false` (or omits it), adding attachments to the external session or sending them is rejected while the input draft and pending attachments are preserved; only workflows with `attachments: true` receive attachment descriptors and can read content via `host.workflows.readAttachment`.
-- The external session's current mode is kept in the active session summary (initially `BUILD`). Switching mode in chat emits `chat.mode.changed` with the real previous mode and `source = user`.
+- An external session's current mode prefers the `mode` field in its summary (defaults to `BUILD` when absent or invalid). Switching mode in chat updates the active session summary and emits `chat.mode.changed` with the real previous mode and `source = user`.
 
 ### Pushing UI state: `host.sessionSource.*` / `host.sessions.*`
 
@@ -107,7 +108,7 @@ Both names map to the same implementation and validate that `sourceId` is an ena
 |---|---|---|
 | `host.sessions.upsert` | `{sourceId, sessions | items}` | Add or replace the listed sessions by `sessionId`, preserving other sessions; up to 1000 items; returns `{ok, count}` |
 | `host.sessions.replaceAll` / `host.sessionSource.setSessions` | `{sourceId, sessions | items}` | Replace the source's session list; up to 1000 items; returns `{ok, count}` |
-| `host.sessions.remove` | `{sourceId, sessionIds}` | Remove given sessionIds |
+| `host.sessions.remove` | `{sourceId, sessionIds}` | Remove given sessionIds and delete their persisted workflow overlay messages |
 | `host.sessions.setLoading` / `host.sessionSource.setLoading` | `{sourceId, loading}` | Source loading state |
 | `host.sessions.setError` / `host.sessionSource.setError` | `{sourceId, error}` | Source error text (≤ 1000 chars) |
 | `host.sessions.setThinking` / `host.sessionSource.setThinking` | `{sourceId, sessionId, visible, text?}` | "Thinking" label (≤ 200, default "…") |

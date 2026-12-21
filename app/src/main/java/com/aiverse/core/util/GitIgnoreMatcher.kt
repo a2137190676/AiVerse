@@ -25,7 +25,7 @@ object GitIgnoreMatcher {
         // *.ext 文件模式：匹配任意层级的文件名
         if (p.startsWith("*.") && '/' !in p) {
             val ext = p.removePrefix("*.")
-            return parts.any { it.endsWith(ext) }
+            return parts.any { it.endsWith(".$ext") }
         }
         val segs = p.split('/')
         if (segs.size > parts.size) return false

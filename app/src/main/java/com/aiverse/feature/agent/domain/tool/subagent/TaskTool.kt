@@ -64,7 +64,7 @@ import javax.inject.Inject
  */
 class TaskTool @Inject constructor(
     private val sessionUseCase: SessionUseCase,
-    private val observationEvents: ChatObservationEvents = com.aiverse.feature.agent.domain.session.NoOpChatObservationEvents,
+    private val observationEvents: ChatObservationEvents,
     private val chatSessionDao: ChatSessionDao,
     private val agentMessageDao: AgentMessageDao,
     private val eventBus: SubAgentEventBus,

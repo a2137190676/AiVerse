@@ -20,7 +20,7 @@ object SpeechTextExtractor {
     private val heading = Regex("""^#{1,6}\s+""", RegexOption.MULTILINE)
     private val listItem = Regex("""^\s*[-*+]\s+""", RegexOption.MULTILINE)
     private val orderedItem = Regex("""^\s*\d+\.\s+""", RegexOption.MULTILINE)
-    private val blockquote = Regex("""^\s*>\s?""", RegexOption.MULTILINE)
+    private val blockquote = Regex("""^\s*(>\s?)+""", RegexOption.MULTILINE)
     private val hr = Regex("""^\s*([-*_]\s?){3,}$""", RegexOption.MULTILINE)
     private val tablePipe = Regex("""\|""")
     private val tableSep = Regex("""^\s*:?-+:?\s*\|""", RegexOption.MULTILINE)
@@ -49,6 +49,6 @@ object SpeechTextExtractor {
         text = emphasis.replace(text) { it.groupValues[2] }
         text = multiBlank.replace(text) { "\n\n" }
 
-        return text.trim().replace("\n", " ").replace("  ", " ").trim()
+        return text.trim().replace("\n", " ").replace(Regex(" {2,}"), " ").trim()
     }
 }

@@ -77,7 +77,7 @@ class PluginRemoteRunManager @Inject constructor(
     private val generalSettingsRepository: GeneralSettingsRepository,
     private val subscriptionAuthManager: SubscriptionAuthManager,
     private val workflowMessageStore: PluginSessionWorkflowMessageStore,
-    private val observationEvents: ChatObservationEvents = com.aiverse.feature.agent.domain.session.NoOpChatObservationEvents
+    private val observationEvents: ChatObservationEvents
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val jobs = mutableMapOf<String, Job>()
@@ -169,6 +169,15 @@ class PluginRemoteRunManager @Inject constructor(
                 val workflowWorkspacePath = context.projectRoot.takeIf { it.isNotBlank() }
                 try {
                     val requestContext = if (context.workflowState == workflowState) context else context.copy(workflowState = workflowState)
+                    val userMessage = AgentUIMessage(
+                        id = "workflow-user-${System.currentTimeMillis()}-${prompt.hashCode().toUInt()}",
+                        role = MessageRole.USER,
+                        content = prompt,
+                        timestamp = System.currentTimeMillis()
+                    )
+                    runCatching {
+                        workflowMessageStore.upsert(session.sourceKey, session.sessionId, userMessage)
+                    }
                     workflow.executeEvents(prompt, requestContext, tools).collect { event ->
                         when (event) {
                             is AgentEvent.AssistantDelta -> update(session.id) { state ->

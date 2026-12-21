@@ -92,7 +92,7 @@ class WebServerManager @Inject constructor(
     private val inputBarSettingsRepository: InputBarSettingsRepository,
     private val generalSettingsRepository: GeneralSettingsRepository,
     private val authManager: WebAuthManager,
-    private val chatObservationEvents: ChatObservationEvents = com.aiverse.feature.agent.domain.session.NoOpChatObservationEvents
+    private val chatObservationEvents: ChatObservationEvents
 ) {
     companion object {
         private const val TAG = "WebServerManager"

@@ -140,7 +140,7 @@ class StatefulAgentWorkflow @Inject constructor(
     internal val eventInjector: AgentEventInjector,
     internal val fileAccess: FileAccessProvider,
     internal val pluginHookDispatcher: PluginHookDispatcher,
-    internal val observationEvents: ChatObservationEvents = com.aiverse.feature.agent.domain.session.NoOpChatObservationEvents,
+    internal val observationEvents: ChatObservationEvents,
     internal val subscriptionAuthManager: SubscriptionAuthManager,
     @param:ApplicationContext internal val appContext: Context
 ) : AgentWorkflow {

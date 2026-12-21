@@ -22,15 +22,23 @@ class PluginWorkflowRegistrar @Inject constructor(
     private val workflowRegistry: AgentWorkflowRegistry,
     private val attachmentRegistry: PluginWorkflowAttachmentRegistry,
     private val workflowEventBus: PluginWorkflowEventBus,
-    private val hookDispatcher: PluginHookDispatcher
+    private val hookDispatcher: PluginHookDispatcher,
+    private val workflowMessageStore: PluginSessionWorkflowMessageStore
 ) {
     private val started = AtomicBoolean(false)
+    private var knownPluginIds: Set<String>? = null
 
     fun start(scope: CoroutineScope) {
         if (!started.compareAndSet(false, true)) return
         scope.launch {
             withContext(Dispatchers.IO) { runCatching { pluginManager.ensureLoaded() } }
             pluginManager.plugins.collectLatest { plugins ->
+                val currentIds = plugins.map { it.id }.toSet()
+                val removedIds = knownPluginIds?.minus(currentIds).orEmpty()
+                knownPluginIds = currentIds
+                removedIds.forEach { pluginId ->
+                    runCatching { workflowMessageStore.deleteByPlugin(pluginId) }
+                }
                 val activeIds = plugins.filter { it.isActive }.map { it.id }.toSet()
                 workflowRegistry.workflows.value.mapNotNull { it.pluginId }.distinct()
                     .filter { it !in activeIds }

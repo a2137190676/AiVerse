@@ -20,8 +20,8 @@ A plugin can contribute theme packs: the host loads JSON specs from the manifest
 }
 ```
 
-- `themes` is an array of references, up to **64** items. Each item allows only `id` (local id regex `^[A-Za-z][A-Za-z0-9_-]{0,63}$`, unique in the array) and `file` (safe relative path inside the package, ending in `.json`); unknown keys fail with `UNSUPPORTED_FIELD`, duplicate ids fail with `DUPLICATE_ID`.
-- `themes` does **not** require `runtime`: a pure theme pack can omit `runtime` and every process-backed contribution. The host exposes the id as `<pluginId>:<localId>`.
+- `themes` is an array of references, **1–8** items. Each item allows only `id` (local id regex `^[A-Za-z][A-Za-z0-9_-]{0,63}$`, unique in the array) and `file` (safe relative path inside the package, ending in `.json`); unknown keys fail with `UNSUPPORTED_FIELD`, duplicate ids fail with `DUPLICATE_ID`.
+- A non-empty `contributes.themes` requires a **theme-only plugin**: `themes` needs no `runtime`, and the manifest cannot also declare `runtime`, top-level `configPage` / `contributes.configPage`, or any other `contributes` entry (`tools`, `hooks`, `uiEntries`, `workflows`, `sessions`, `styleTokens`, etc.; reported as `FIELD_INVALID` / `UNSUPPORTED_CONTRIBUTION`). The host exposes the id as `<pluginId>:<localId>`.
 - Themes are available since `pluginApi 1.1.0`; older hosts reject the contribution as unknown, so declare `"engines": { "pluginApi": "^1.1.0" }`.
 - Each theme file is ≤ **128 KiB**. Parse errors, missing assets or validation failures make install/reload fail with `CONTENT_INVALID`.
 
@@ -81,5 +81,5 @@ Slot enum `ThemePackSlot`: `APP` (app accent palette), `ICONS` (icon overrides a
 - The host's Appearance → Plugin theme packs panel supports **independent per-slot selection**; a plugin may supply only some slots. A theme pack's plugin detail switch applies all slots it supplies.
 - After selection the host copies the theme JSON and assets into a prepared directory and records `installRevision`; active terminal/editor palettes and background image (including opacity) come from the current slot selection and plugin generation.
 - The SDK has no host method to select a theme pack; users enable and choose themes in Settings.
-- Theme loading does no runtime process call, so `contributes.themes` needs no `runtime`; it can coexist with process-backed contributions in the same manifest.
+- Theme loading does no runtime process call, so `contributes.themes` needs no `runtime`; themes are an exclusive contribution and cannot share a manifest with process-backed or other contributions — a pure theme plugin declares only `contributes.themes`.
 - Appearance UI and priority details: [Appearance Settings](/en/guide/appearance).

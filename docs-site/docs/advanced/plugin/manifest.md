@@ -114,7 +114,7 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 | `backup` | 对象 | 声明接收备份与还原事件 |
 | `modelAccess` | 对象 | 声明调用使用者已配置的 AI 供应商 |
 | `styleTokens` | 对象 | 宿主组件纯装饰外观 |
-| `themes` | 数组，最多 64 项 | 插件主题包（`schemaVersion: 1` 的 JSON） |
+| `themes` | 数组，1–8 项（仅主题插件） | 插件主题包（`schemaVersion: 1` 的 JSON） |
 | `configPage` | 字符串 | 插件详情中的配置页 |
 
 ### executionBackends
@@ -160,7 +160,7 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 
 ### themes
 
-主题包仅提供静态外观资源，不需要 `runtime`。纯资源主题包只声明 `contributes.themes`；每项使用 `{id, file}` 结构，`id` 在同包内唯一，`file` 为 ZIP 根目录下的 `.json` 相对路径，最多 64 项。
+主题包仅提供静态外观资源，不需要 `runtime`。声明非空 `contributes.themes` 时整个清单必须是**纯主题包**：数组 1–8 项，每项使用 `{id, file}` 结构，`id` 在同包内唯一，`file` 为 ZIP 根目录下的 `.json` 相对路径；不能同时声明顶层 `runtime`、`configPage`（顶层或 `contributes.configPage`）或 `tools` / `hooks` / `uiEntries` / `workflows` / `sessions` / `styleTokens` 等其它贡献，否则报 `FIELD_INVALID` / `UNSUPPORTED_CONTRIBUTION`。
 
 ```json
 {
@@ -830,7 +830,7 @@ if (result.decision === 'allow') {
 | `modelAccess` | 对象 | 声明调用使用者已配置的供应商 | 否 |
 | `overlay` | 对象 | 声明系统浮层 | 否 |
 | `styleTokens` | 对象 | 宿主组件纯装饰外观 | 否 |
-| `themes` | 数组 ≤ 64 | 主题包（`schemaVersion: 1` 的 JSON） | 否 |
+| `themes` | 数组 1–8（仅主题插件） | 主题包（`schemaVersion: 1` 的 JSON） | 否 |
 | `configPage` | 字符串 | 插件详情里的配置页 | 否 |
 
 所有数组内的 `id` 都是局部 ID：正则 `^[A-Za-z][A-Za-z0-9_-]{0,63}$`，同一数组内不可重复（`DUPLICATE_ID`）。

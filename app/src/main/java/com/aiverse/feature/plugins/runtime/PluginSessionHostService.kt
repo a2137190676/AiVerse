@@ -30,7 +30,8 @@ import kotlinx.serialization.json.put
 class PluginSessionHostService @Inject constructor(
     private val pluginManager: PluginManager,
     private val registry: PluginSessionRegistry,
-    private val eventBus: PluginSessionEventBus
+    private val eventBus: PluginSessionEventBus,
+    private val workflowMessageStore: PluginSessionWorkflowMessageStore
 ) {
 
     fun setSessions(pluginId: String, params: JsonObject): JsonElement {
@@ -61,12 +62,16 @@ class PluginSessionHostService @Inject constructor(
     }
 
     /** 上游 `host.sessions.remove`：按 id 移除自己此前推送的会话。 */
-    fun removeSessions(pluginId: String, params: JsonObject): JsonElement {
+    suspend fun removeSessions(pluginId: String, params: JsonObject): JsonElement {
         val (_, source) = requireSource(pluginId, params)
         val raw = params["sessionIds"] as? JsonArray
             ?: throw PluginHostException("PARAM_INVALID", "sessionIds is required")
         val ids = raw.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf(String::isNotEmpty) }
         registry.removeSessions(pluginId, source.localId, ids.toSet())
+        val sourceKey = pluginContributionName(pluginId, source.localId)
+        ids.forEach { id ->
+            runCatching { workflowMessageStore.delete(sourceKey, id) }
+        }
         return ok(count = ids.size)
     }
 
@@ -221,8 +226,15 @@ class PluginSessionHostService @Inject constructor(
             model = row.string("model"),
             executionMode = row.string("executionMode"),
             isPinned = row.bool("isPinned") == true || row.bool("pinned") == true,
-            workflowId = row.string("workflowId")?.trim()?.takeIf { it.isNotEmpty() }?.take(200)
+            workflowId = row.string("workflowId")?.trim()?.takeIf { it.isNotEmpty() }?.take(200),
+            mode = parseSessionMode(row.string("mode"))
         )
+    }
+
+    private fun parseSessionMode(raw: String?): String? {
+        val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return com.aiverse.feature.agent.domain.model.AgentMode.entries
+            .firstOrNull { it.name.equals(trimmed, ignoreCase = true) }?.name
     }
 
     private fun JsonObject.string(key: String): String? =

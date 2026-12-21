@@ -1176,6 +1176,7 @@
     <!-- AI Chat Panel -->
     <string name="chat_attachment_prefix">附件：</string>
     <string name="chat_attachment_max">最多可同时发送 %1$s 个附件</string>
+    <string name="chat_attachment_workflow_unsupported">当前工作流不支持附件，已保留输入内容</string>
     <string name="chat_attachment_uploaded">已上传 %1$s 个附件</string>
     <string name="chat_attachment_uploaded_partial">已上传 %1$s 个附件，部分附件未加入</string>
     <string name="chat_attachment_duplicate">该附件已在列表中，已跳过重复项</string>

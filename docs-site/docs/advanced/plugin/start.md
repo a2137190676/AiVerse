@@ -115,7 +115,7 @@ python3 -c "import shutil; shutil.make_archive('../demo-kit-1.0.0', 'zip', '.')"
 | `tags` | ≤ 4 个且不重复；当前 App 识别 `provider` / `tool` / `skill` / `agent` / `mcp` / `ui` / `integration` / `other`，未知标签（包括索引仓库 schema 中的 `editor`）会归入 `other` 而不是拒绝索引 |
 | `package_url` | 可选，插件包直链；有值时跳过仓库 Release 查询 |
 
-> 索引仓库 `yhdmgf/aiverserules` 的 `schema/index.schema.json` 额外约束了字段长度、`id` / `author` 的 ASCII 小写格式、仓库 URL 和标签枚举（含 `editor`，且填写时至少 1 个）；实际发布时以该 schema 与 `scripts/validate_index.py` 的校验结果为准。App 解析器对正文中的中文 `author`、`min_app_version`、`icon` 与未知标签更宽容。
+> 索引仓库 `yhdmgf/aiverserules` 的 `schema/index.schema.json` 额外约束了字段长度、`id` / `author` 的 ASCII 小写格式、仓库 URL 和标签枚举（含 `editor`，且填写时至少 1 个）；实际发布时以该 schema 与 `scripts/validate_index.py` 的校验结果为准。App 解析器对正文中的中文 `author`、`icon` 与未知标签更宽容，但 `version` / `min_app_version` / `min_plugin_api_version` 仍会校验为合法语义化版本，任一项非法会使整份索引解析失败。
 
 「官方」标记按 `author` 是否在官方白名单判定，不是 tag。
 

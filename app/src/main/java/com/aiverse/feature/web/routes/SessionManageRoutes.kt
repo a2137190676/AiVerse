@@ -31,7 +31,7 @@ fun Route.sessionManageRoutes(
     workspaceRepository: WorkspaceRepository,
     roleDao: RoleDao,
     generalSettingsRepository: GeneralSettingsRepository,
-    chatObservationEvents: ChatObservationEvents = com.aiverse.feature.agent.domain.session.NoOpChatObservationEvents
+    chatObservationEvents: ChatObservationEvents
 ) {
     route("/api/sessions") {
         // 新建会话：workspaceName 绑定指定项目；也兼容旧的 workspacePath。

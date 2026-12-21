@@ -36,6 +36,28 @@ internal class PluginManifestReader(internal val hostApi: SemVer) {
         val license = readText(obj, "license", MAX_LICENSE)
         val engines = readEngines(obj)
         val runtime = readRuntime(obj)
+        val rawContributes = obj["contributes"] as? JsonObject
+        val rawThemes = rawContributes?.get("themes") as? JsonArray
+        if (rawThemes != null && (rawThemes.isEmpty() || rawThemes.size > 8)) {
+            err(PluginErrorCode.FIELD_INVALID, "contributes.themes")
+        }
+        if (rawThemes != null && rawThemes.isNotEmpty()) {
+            if (obj.containsKey("runtime")) err(PluginErrorCode.FIELD_INVALID, "runtime")
+            if (obj.containsKey("configPage")) err(PluginErrorCode.FIELD_INVALID, "configPage")
+            if (rawContributes.containsKey("configPage")) {
+                err(PluginErrorCode.UNSUPPORTED_CONTRIBUTION, "contributes.configPage")
+            }
+            listOf(
+                "skills", "agents", "languages", "completions", "languageServers", "workspaceTools",
+                "uiEntries", "tools", "hooks", "mcp", "executionBackends", "workflows", "sessions",
+                "sessionSources", "shizuku", "overlay", "backup", "modelAccess", "providers",
+                "styleTokens"
+            ).forEach { key ->
+                if (rawContributes.containsKey(key)) {
+                    err(PluginErrorCode.UNSUPPORTED_CONTRIBUTION, "contributes.$key")
+                }
+            }
+        }
         val parsedContributes = readContributes(obj)
         val icon = readIcon(obj)
 
