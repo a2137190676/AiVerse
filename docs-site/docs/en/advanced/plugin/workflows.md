@@ -13,6 +13,20 @@ A plugin can provide its own agent workflow: once registered, it appears in the 
 - Disabling/uninstalling or removing the workflow declaration unregisters it and revokes all of the plugin's attachment handles (deleting the cache directory).
 - A non-empty `workflows` requires `runtime`.
 
+## Session binding and execution
+
+- The chat header subtitle shows the plugin workflow bound to the current session. When the registry contains more than one workflow, tapping the subtitle opens a menu to switch between the built-in and registered plugin workflows. Selecting the built-in workflow clears the session `workflowId`; selecting a plugin workflow stores `<pluginId>:<localId>`. With only one workflow the menu is not expandable.
+- Local session bindings are written to the host session record. External plugin sessions may bind only a registered workflow declared by their own plugin; unknown or cross-plugin workflow ids are rejected and the previous selection stays. The `workflowId` field in an external session summary follows the same ownership check.
+- When a local session binds a plugin workflow, the host agent runner executes turns through the registered `AgentWorkflow`; invalid bindings or a disabled plugin fall back to the built-in workflow.
+- When an external session binds a valid plugin workflow, sending a message is executed by the host workflow instead of the plugin session `sendMessage` / remote-provider stream: the host converts the loaded external history into `recentMessages`, passes the session mode, and projects streaming events onto the external-session overlay. Assistant and tool messages from the turn are persisted by `sourceKey` + `sessionId` into the host overlay store (JSON files under the app-private `filesDir/plugin-workflow-messages`), reloaded when opening the session, and merged with the plugin page replay by message id or same role + same content; one `chat.messages.changed` is emitted after the turn is persisted.
+- On external-session mode switches the host records the current mode in the active session summary (defaulting to `BUILD` when unset), so `chat.mode.changed` carries the real `previousMode` instead of always falling back to `BUILD`.
+
+### Attachment admission
+
+- When the bound workflow declares `capabilities.attachments: true`, attachment selection and sending are allowed; the workflow turn packs regular files and images into `inputAttachments` / `inputImages`, passes attachment descriptors in `startTurn`, and reads them in chunks via `host.workflows.readAttachment`.
+- When the bound workflow does not enable `attachments` (`false` or absent), both local and external session attachment pickers and send entry points reject attachments: adding an attachment fails, sending with attachments is refused, and the input draft plus pending attachments are preserved.
+- The built-in workflow is not subject to plugin workflow attachment admission; sessions without a bound plugin workflow keep the existing attachment pipeline.
+
 ## Process protocol
 
 The host sends a JSON-RPC request:

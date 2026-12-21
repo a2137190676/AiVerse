@@ -84,6 +84,7 @@ description: "contributes.sessions 新版外部会话源与旧版 sessionSources
 | `hostName` / `workspaceTitle` | 用于默认分组 |
 | `capabilities` | 字符串数组，原样透传给界面 |
 | `providerId` / `model` / `executionMode` | 透传 |
+| `workflowId` | 可选，绑定到该外部会话的插件工作流 id（去除首尾空白、最长 200 字符）；仅当该 id 已在宿主注册且归属于本会话所属插件时生效，否则回退为未绑定 |
 | `isPinned` / `pinned` | 置顶标记 |
 
 `readMessages` 响应统一用 `parsePage` 解析：
@@ -92,6 +93,13 @@ description: "contributes.sessions 新版外部会话源与旧版 sessionSources
 - 没有 `blocks` 时兼容扁平字段：`reasoning?`、`content` / `text`、`toolCalls?: [{id|callId, name, status, arguments|args, result|output}]`、`toolResult?` → 自动组装成块。
 - `blocks` 块类型：`text`、`reasoning` / `thinking`、`tool` / `tool_call`、`attachment` / `file` / `image`（`kind?`、`name?`/`fileName?`、`mimeType?`、`path?`/`url?`、`id?`、`size?`）、`notice` / `system` / `info`；未知类型若带 `text` 按文本块。`id` 是稳定附件 ID，`size` 是可选的总字节数；读取附件必须使用 `id`，不能使用 `path` / `url`。
 - 返回 `sessionId`、`title`（也接受 `session.title`）、`status`（也接受 `session.status`）、`hasMore`、`nextCursor`。
+
+### 外部会话绑定插件工作流与模式
+
+- 外部会话可通过会话摘要的 `workflowId` 预绑定工作流，也可在聊天头部的工作流菜单里切换；宿主只接受该会话所属插件自己声明并已注册的工作流，跨插件或未知 id 会被忽略。切换后宿主更新该来源的会话记录。
+- 绑定有效工作流后，发送消息由宿主执行该工作流（不走 `sendMessage` / 远程提供商流）：宿主把已加载历史整理成 `recentMessages`，流式投影工作流事件；助手与工具消息会写入宿主覆盖存储，打开会话时与插件页面回放合并去重，回合结束派发一次 `chat.messages.changed`。详见[插件 Agent 工作流](/advanced/plugin/workflows#会话绑定与执行)。
+- 绑定工作流声明 `capabilities.attachments: false`（或未开启）时，给外部会话添加或随消息发送附件会被拦截，输入草稿和待发送附件保留；只有 `attachments: true` 的工作流才会收到附件描述符并通过 `host.workflows.readAttachment` 读取内容。
+- 外部会话当前模式记录在活跃会话摘要中（初始按 `BUILD`），在聊天页切换模式时发出 `chat.mode.changed`，`previousMode` 为切换前的真实模式、`source` 为 `user`。
 
 ### 推送界面状态：`host.sessionSource.*` / `host.sessions.*`
 

@@ -82,6 +82,7 @@ Each `sessions` entry in a `refresh` response may provide:
 | `hostName` / `workspaceTitle` | Used for default grouping |
 | `capabilities` | String array passed through to UI |
 | `providerId` / `model` / `executionMode` | Passed through |
+| `workflowId` | Optional plugin workflow id bound to the external session (trimmed, ≤ 200 chars). Takes effect only when registered on the host and owned by the session's plugin; otherwise the session falls back to unbound |
 | `isPinned` / `pinned` | Pinned flag |
 
 `readMessages` responses are normalized by `parsePage`:
@@ -90,6 +91,13 @@ Each `sessions` entry in a `refresh` response may provide:
 - Without `blocks`, flat fields are converted into blocks: `reasoning?`, `content` / `text`, `toolCalls?: [{id|callId, name, status, arguments|args, result|output}]`, `toolResult?`.
 - Block types: `text`; `reasoning` / `thinking`; `tool` / `tool_call`; `attachment` / `file` / `image` (`kind?`, `name?`/`fileName?`, `mimeType?`, `path?`/`url?`, `id?`, `size?`); `notice` / `system` / `info`; unknown types carrying `text` become text blocks. `id` is the stable attachment ID and `size` is optional total bytes; reading an attachment must use `id`, never `path` / `url`.
 - Response returns `sessionId`, `title` (also `session.title`), `status` (also `session.status`), `hasMore`, `nextCursor`.
+
+### Binding a plugin workflow and mode
+
+- An external session can pre-bind a workflow through `workflowId` in its summary or switch it from the chat header workflow menu; the host accepts only registered workflows declared by the session's own plugin and ignores unknown or cross-plugin ids. Switching updates the source's session record.
+- With a valid bound workflow, sending is executed by the host workflow (not `sendMessage` / remote-provider streaming): loaded history is mapped to `recentMessages` and workflow events are projected live. Assistant and tool messages are written to the host overlay store, merged and deduplicated with the plugin page replay when reopening the session, and one `chat.messages.changed` is emitted after the turn ends. See [Plugin Agent Workflows](/en/advanced/plugin/workflows#session-binding-and-execution).
+- When the bound workflow declares `capabilities.attachments: false` (or omits it), adding attachments to the external session or sending them is rejected while the input draft and pending attachments are preserved; only workflows with `attachments: true` receive attachment descriptors and can read content via `host.workflows.readAttachment`.
+- The external session's current mode is kept in the active session summary (initially `BUILD`). Switching mode in chat emits `chat.mode.changed` with the real previous mode and `source = user`.
 
 ### Pushing UI state: `host.sessionSource.*` / `host.sessions.*`
 
