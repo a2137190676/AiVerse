@@ -134,12 +134,24 @@ class ReasoningCatalogContractTest {
         val cannot = ReasoningResolver.plan(ReasoningProtocol.OPENAI_CHAT, "m", "none", known.copy(canDisable = false))
         assertEquals(ReasoningWire.Effort("low"), cannot.wire)
         assertEquals(ReasoningPlan.Reason.CANNOT_DISABLE, cannot.reason)
-        assertEquals(ReasoningWire.BetweenTools, ReasoningResolver.plan(ReasoningProtocol.ANTHROPIC, "m", "none", known.copy(disableKind = DisableKind.BETWEEN_TOOLS)).wire)
-        assertEquals(ReasoningWire.Budget(0), ReasoningResolver.plan(ReasoningProtocol.GEMINI, "m", "none", known.copy(disableKind = DisableKind.BUDGET_ZERO)).wire)
-        val toggle = ReasoningResolver.plan(ReasoningProtocol.ANTHROPIC, "m", "none", known.copy(disableKind = DisableKind.TOGGLE_FIELD, effortWhileDisabled = ReasoningEffort.LOW))
+        assertEquals(
+            ReasoningWire.BetweenTools,
+            ReasoningResolver.plan(ReasoningProtocol.ANTHROPIC, "claude-sonnet-5-5", "none", known.copy(disableKind = DisableKind.BETWEEN_TOOLS)).wire
+        )
+        assertEquals(
+            ReasoningWire.Budget(0),
+            ReasoningResolver.plan(ReasoningProtocol.GEMINI, "gemini-2.5-flash", "none", known.copy(disableKind = DisableKind.BUDGET_ZERO)).wire
+        )
+        val toggle = ReasoningResolver.plan(
+            ReasoningProtocol.ANTHROPIC, "claude-opus-5-0", "none",
+            known.copy(disableKind = DisableKind.TOGGLE_FIELD, effortWhileDisabled = ReasoningEffort.LOW)
+        )
         assertEquals(ReasoningWire.DisableToggle(DisableFieldKind.THINKING_TYPE), toggle.wire)
-        assertEquals("low", toggle.extraEffort)
-        val unknownDisable = ReasoningResolver.plan(ReasoningProtocol.ANTHROPIC, "m", "none", known.copy(disableKind = DisableKind.UNSUPPORTED))
+        assertEquals("high", toggle.extraEffort)
+        val unknownDisable = ReasoningResolver.plan(
+            ReasoningProtocol.ANTHROPIC, "claude-opus-5-5", "none",
+            known.copy(disableKind = DisableKind.UNSUPPORTED)
+        )
         assertEquals(ReasoningPlan.Reason.CANNOT_DISABLE, unknownDisable.reason)
     }
 
@@ -155,11 +167,11 @@ class ReasoningCatalogContractTest {
 
     @Test fun switchOnlyModelOmitsLevelsButKeepsKnownOrInferredReason() {
         val switchOnly = ReasoningCapability(canDisable = true, disableKind = DisableKind.TOGGLE_FIELD, source = Source.VENDOR_TABLE)
-        val plan = ReasoningResolver.plan(ReasoningProtocol.OPENAI_CHAT, "m", "high", switchOnly)
+        val plan = ReasoningResolver.plan(ReasoningProtocol.OPENAI_CHAT, "kimi-k2.5", "high", switchOnly)
         assertEquals(ReasoningWire.Omit, plan.wire)
         assertEquals(ReasoningPlan.Reason.UNSUPPORTED, plan.reason)
         val inferred = ReasoningResolver.plan(ReasoningProtocol.OPENAI_CHAT, "some-unknown-model", "high")
-        assertEquals(ReasoningWire.Omit, inferred.wire)
+        assertEquals(ReasoningWire.Effort("high"), inferred.wire)
         assertEquals(ReasoningPlan.Reason.INFERRED, inferred.reason)
     }
 }

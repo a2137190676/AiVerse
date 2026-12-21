@@ -16,8 +16,8 @@ object LineDiff {
 
     /** 计算 [oldText] → [newText] 的行级差异。 */
     fun diff(oldText: String, newText: String): List<DiffLine> {
-        val a = oldText.split("\n")
-        val b = newText.split("\n")
+        val a = if (oldText.isEmpty()) emptyList() else oldText.split("\n")
+        val b = if (newText.isEmpty()) emptyList() else newText.split("\n")
         val n = a.size
         val m = b.size
 

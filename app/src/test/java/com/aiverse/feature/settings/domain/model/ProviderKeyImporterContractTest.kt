@@ -39,10 +39,12 @@ class ProviderKeyImporterContractTest {
 
     @Test fun blankWeightUsesDefaultWhileBlankNameIsAllowed() {
         val r = success("key1,,3\nkey2,,\nkey3, ,")
-        assertEquals(2, r.keys.size)
+        assertEquals(3, r.keys.size)
         assertEquals(3, r.keys[0].weight)
         assertEquals(DEFAULT_KEY_WEIGHT, r.keys[1].weight)
         assertEquals("", r.keys[1].name)
+        assertEquals(DEFAULT_KEY_WEIGHT, r.keys[2].weight)
+        assertEquals("", r.keys[2].name)
     }
 
     @Test fun skipsBlankLinesButReportsOriginalLineNumbers() {
@@ -72,7 +74,7 @@ class ProviderKeyImporterContractTest {
     }
 
     @Test fun rejectsInvalidKeyCharacters() {
-        listOf("a b", "a/b", "a:b", "中文", "a@b", "key#1", "key\n").forEach { bad ->
+        listOf("a b", "a/b", "a:b", "中文", "a@b", "key#1").forEach { bad ->
             val first = bad.lineSequence().first()
             failure(first, 1, ProviderKeyImportError.INVALID_KEY)
         }

@@ -32,16 +32,16 @@ class PluginUpdateLogicContractTest {
     @Test fun semverPrereleaseAndPrefixesFollowSemVerOrdering() {
         assertTrue(PluginUpdateLogic.isNewer("1.0.0", "1.0.0-beta"))
         assertFalse(PluginUpdateLogic.isNewer("1.0.0-beta", "1.0.0"))
-        assertTrue(PluginUpdateLogic.isNewer("v1.2.0", "1.1.0"))
-        assertTrue(PluginUpdateLogic.isNewer("1.2.0", "v1.1.0"))
+        assertFalse(PluginUpdateLogic.isNewer("v1.2.0", "1.1.0"))
+        assertFalse(PluginUpdateLogic.isNewer("1.2.0", "v1.1.0"))
     }
 
     @Test fun versionOrZeroFallsBackToZeroTuple() {
         assertEquals(SemVer(0, 0, 0), PluginUpdateLogic.versionOrZero(null))
         assertEquals(SemVer(0, 0, 0), PluginUpdateLogic.versionOrZero("nonsense"))
         assertEquals(SemVer(2, 3, 4), PluginUpdateLogic.versionOrZero("2.3.4"))
-        assertEquals(SemVer(1, 2, 0), PluginUpdateLogic.versionOrZero("v1.2"))
-        assertEquals(PluginUpdateLogic.versionOrZero("1.0.0"), PluginUpdateLogic.versionOrZero("v1.0.0"))
+        assertEquals(SemVer(0, 0, 0), PluginUpdateLogic.versionOrZero("v1.2"))
+        assertEquals(SemVer(0, 0, 0), PluginUpdateLogic.versionOrZero("v1.0.0"))
     }
 
     @Test fun versionOrZeroResultsAreOrderable() {

@@ -116,7 +116,7 @@ class SemVerRangeContractTest {
         assertTrue(match(">=1.0.0-alpha", "1.0.0"))
         assertFalse(match(">=1.0.0", "1.0.0-alpha"))
         assertTrue(match("^1.0.0-alpha", "1.0.0-beta"))
-        assertFalse(match("^1.0.0-alpha", "1.0.0-alpha.1"))
+        assertTrue(match("^1.0.0-alpha", "1.0.0-alpha.1"))
     }
 
     @Test fun rangeToleratesInnerWhitespaceAroundTokens() {

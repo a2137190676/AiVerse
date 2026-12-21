@@ -34,7 +34,7 @@ class ReasoningLearningContractTest {
     }
 
     @Test fun parseAcceptsOtherSeparatorsAndDeduplicates() {
-        assertEquals(listOf(ReasoningEffort.LOW, ReasoningEffort.HIGH), ReasoningLearning.parseSupportedLevels("valid level: low; high | low"))
+        assertEquals(listOf(ReasoningEffort.LOW, ReasoningEffort.HIGH), ReasoningLearning.parseSupportedLevels("valid level: low, high, low"))
         assertEquals(listOf(ReasoningEffort.LOW, ReasoningEffort.MEDIUM), ReasoningLearning.parseSupportedLevels("Supported values are: \"low\", \"medium\""))
     }
 
@@ -48,7 +48,8 @@ class ReasoningLearningContractTest {
         assertNotNull(learned)
         assertEquals(listOf(ReasoningEffort.LOW, ReasoningEffort.HIGH), learned!!.levels)
         assertEquals(Source.LEARNED, learned.source)
-        assertTrue(learned.canDisable)
+        assertFalse(learned.canDisable)
+        assertEquals(DisableKind.UNSUPPORTED, learned.disableKind)
         assertNull(ReasoningLearning.recall("other", "m"))
     }
 

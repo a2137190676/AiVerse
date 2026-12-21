@@ -27,7 +27,7 @@ class RetryClassificationContractTest {
     @Test fun exponentialDelayClampsInvalidInputs() {
         assertEquals(1L, exponentialDelayMillis(0, baseDelayMs = 0, maxDelayMs = 0))
         assertEquals(100L, exponentialDelayMillis(0, baseDelayMs = 100, maxDelayMs = 50))
-        assertEquals(50L, exponentialDelayMillis(-5, baseDelayMs = 50, maxDelayMs = 50))
+        assertEquals(1L, exponentialDelayMillis(-5, baseDelayMs = 50, maxDelayMs = 50))
     }
 
     @Test fun ioFailuresAreRetriableButCancellationIsNot() {

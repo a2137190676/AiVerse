@@ -33,10 +33,11 @@ class PatchDiffParserContractTest {
     @Test fun multipleHunksResetLineNumbers() {
         val patch = "@@ -1,1 +1,1 @@\n-a\n+b\n@@ -10,2 +20,2 @@\n c\n-d\n+e"
         val rows = PatchDiffParser.parsePatch(patch)
-        assertEquals(4, rows.size)
+        assertEquals(5, rows.size)
         assertEquals(10, rows[2].oldLineNum)
         assertEquals(20, rows[2].newLineNum)
-        assertEquals(20, rows[3].newLineNum)
+        assertEquals(11, rows[3].oldLineNum)
+        assertEquals(21, rows[4].newLineNum)
     }
 
     @Test fun noNewlineMarkerIsIgnored() {

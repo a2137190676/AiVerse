@@ -73,7 +73,7 @@ class TombstoneParserContractTest {
             fieldVarint(9, 0xdeadbeefL)
         )
         val out = TombstoneParser.parse(concat(fieldVarint(1, 1), fieldBytes(10, signal), fieldString(14, "abort reason")))!!
-        assertTrue(out.contains("signal=11(SIGSEGV) code=1(SEGV_MAPERR) fault_addr=deadbeef"))
+        assertTrue(out.contains("signal=11(SIGSEGV) code=1(SEGV_MAPERR) fault_addr=0xdeadbeef"))
         assertTrue(out.contains("abort_message=abort reason"))
     }
 

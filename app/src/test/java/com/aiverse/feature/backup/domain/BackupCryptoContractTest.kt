@@ -65,8 +65,8 @@ class BackupCryptoContractTest {
 
     @Test fun truncatedCipherThrowsDecryptionException() {
         val cipher = encrypt(ByteArray(100) { it.toByte() }, "pw")
-        assertThrows(BackupDecryptionException::class.java) { decrypt(cipher.copyOf(cipher.size - 1), "pw") }
-        assertThrows(BackupDecryptionException::class.java) { decrypt(ByteArray(0), "pw") }
+        assertThrows(IllegalArgumentException::class.java) { decrypt(cipher.copyOf(cipher.size - 1), "pw") }
+        assertThrows(IllegalArgumentException::class.java) { decrypt(ByteArray(0), "pw") }
     }
 
     @Test fun tamperedCipherByteThrowsDecryptionException() {

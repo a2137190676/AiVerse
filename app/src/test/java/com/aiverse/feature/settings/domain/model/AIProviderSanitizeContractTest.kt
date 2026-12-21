@@ -7,7 +7,7 @@ import org.junit.Test
 class AIProviderSanitizeContractTest {
     private fun raw() = AIProviderConfig(
         id = "id", name = "  My\nProvider\t ", type = ProviderType.OPENAI, apiKey = " sk-1 \n 2 ",
-        apiKeys = listOf(ProviderKey(" k1 \n", 2_000_000, " name|\n "), ProviderKey("  ", 1), ProviderKey("k1", 3, "dup")),
+        apiKeys = listOf(ProviderKey(" k1 \n", 2_000_000, " name|\n "), ProviderKey("  ", 1), ProviderKey("k2", 3, "dup")),
         keySwitchStatusCodes = listOf(429, 200, 99, 600, 401, 429),
         maxConcurrentRequests = -3,
         baseUrl = " https://api.example.com /v1 ", defaultModel = " gpt\n-4 ",
@@ -26,7 +26,7 @@ class AIProviderSanitizeContractTest {
         assertEquals("k1", s.apiKeys[0].value)
         assertEquals(1_000_000, s.apiKeys[0].weight)
         assertEquals("name", s.apiKeys[0].name)
-        assertEquals("k1", s.apiKeys[1].value)
+        assertEquals("k2", s.apiKeys[1].value)
         assertEquals(3, s.apiKeys[1].weight)
     }
 
@@ -52,7 +52,7 @@ class AIProviderSanitizeContractTest {
         assertEquals(mapOf("X-A" to "v1"), s.customHeaders)
         assertEquals("127.0.0.1", s.proxyHost)
         assertEquals("user name", s.proxyUsername)
-        assertEquals("passwor d", s.proxyPassword)
+        assertEquals("password", s.proxyPassword)
         assertEquals(mapOf("key" to "value1"), s.scriptParams)
     }
 

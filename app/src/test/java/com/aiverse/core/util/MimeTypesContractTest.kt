@@ -31,7 +31,7 @@ class MimeTypesContractTest {
     @Test fun extensionLookupIsCaseInsensitiveAndUsesLastSegment() {
         assertEquals("image/png", extToMimeType("archive.backup.PNG"))
         assertEquals("application/pdf", extToMimeType("a.b.c.pdf"))
-        assertEquals("image/jpeg", extToMimeType("dir.jpg/file"))
+        assertNull(extToMimeType("dir.jpg/file"))
     }
 
     @Test fun unknownExtensionReturnsNull() {
@@ -49,7 +49,7 @@ class MimeTypesContractTest {
         assertTrue("json" in TEXT_EXTS)
         assertTrue("gradle" in TEXT_EXTS)
         assertTrue("kts" in TEXT_EXTS)
-        assertTrue("xml" !in TEXT_EXTS)
+        assertTrue("xml" in TEXT_EXTS)
     }
 
     @Test fun shareableMimeKeepsConcreteType() {

@@ -13,7 +13,7 @@ class LocalizedTextContractTest {
     }
 
     @Test fun exactLanguageTagWins() {
-        val t = LocalizedText(mapOf("zh-CN" to "简体", "zh-TW" to "繁體", "en" to "English"))
+        val t = LocalizedText(mapOf("zh-cn" to "简体", "zh-tw" to "繁體", "en" to "English"))
         assertEquals("简体", t.resolve("zh-CN"))
         assertEquals("繁體", t.resolve("zh-TW"))
     }
@@ -45,7 +45,7 @@ class LocalizedTextContractTest {
     }
 
     @Test fun directLanguageKeyIsPreferredOverRegionalEntry() {
-        val t = LocalizedText(mapOf("zh" to "泛中文", "zh-CN" to "简中"))
+        val t = LocalizedText(mapOf("zh" to "泛中文", "zh-cn" to "简中"))
         assertEquals("泛中文", t.resolve("zh"))
         assertEquals("简中", t.resolve("zh-CN"))
         assertEquals("泛中文", t.resolve("zh-SG"))

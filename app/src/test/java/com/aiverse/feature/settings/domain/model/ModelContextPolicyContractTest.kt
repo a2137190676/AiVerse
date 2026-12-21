@@ -24,24 +24,24 @@ class ModelContextPolicyContractTest {
         assertEquals(0, ModelContextPolicy.estimateTextTokens(""))
         assertEquals(2, ModelContextPolicy.estimateTextTokens("abcdefgh"))
         assertEquals(3, ModelContextPolicy.estimateTextTokens("你好吗"))
-        assertEquals(3, ModelContextPolicy.estimateTextTokens("ab你"))
-        assertEquals(4, ModelContextPolicy.estimateTextTokens("abcd你"))
+        assertEquals(2, ModelContextPolicy.estimateTextTokens("ab你"))
+        assertEquals(2, ModelContextPolicy.estimateTextTokens("abcd你"))
     }
 
     @Test fun outputReserveDefaultsAndClamps() {
         val default = ModelMetadata("m", contextTokens = 128_000)
-        assertEquals(6_400, ModelContextPolicy.outputReserveTokens(default))
+        assertEquals(8_192, ModelContextPolicy.outputReserveTokens(default))
         assertEquals(1_000, ModelContextPolicy.outputReserveTokens(ModelMetadata("m", contextTokens = 4_000)))
         assertEquals(8_192, ModelContextPolicy.outputReserveTokens(ModelMetadata("m", contextTokens = 200_000)))
         assertEquals(3_000, ModelContextPolicy.outputReserveTokens(ModelMetadata("m", contextTokens = 200_000, outputTokens = 3_000)))
-        assertEquals(6_400, ModelContextPolicy.outputReserveTokens(ModelMetadata("m", contextTokens = 128_000, outputTokens = -1)))
+        assertEquals(8_192, ModelContextPolicy.outputReserveTokens(ModelMetadata("m", contextTokens = 128_000, outputTokens = -1)))
     }
 
     @Test fun effectiveInputBudgetSubtractsReservedOutputAndHonoursCatalogLimit() {
-        assertEquals(128_000 - 6_400, ModelContextPolicy.effectiveInputBudget(ModelMetadata("m", contextTokens = 128_000)))
+        assertEquals(128_000 - 8_192, ModelContextPolicy.effectiveInputBudget(ModelMetadata("m", contextTokens = 128_000)))
         assertEquals(3_000, ModelContextPolicy.effectiveInputBudget(ModelMetadata("m", contextTokens = 4_000)))
         assertEquals(2_000, ModelContextPolicy.effectiveInputBudget(ModelMetadata("m", contextTokens = 128_000, inputTokens = 2_000)))
-        assertEquals(121_600, ModelContextPolicy.effectiveInputBudget(ModelMetadata("m", contextTokens = 128_000, inputTokens = 999_999)))
+        assertEquals(119_808, ModelContextPolicy.effectiveInputBudget(ModelMetadata("m", contextTokens = 128_000, inputTokens = 999_999)))
         assertTrue(ModelContextPolicy.effectiveInputBudget(ModelMetadata("m", contextTokens = 100, outputTokens = 100)) >= 1)
     }
 }

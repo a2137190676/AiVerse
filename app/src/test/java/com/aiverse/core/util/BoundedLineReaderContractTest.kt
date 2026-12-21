@@ -54,7 +54,7 @@ class BoundedLineReaderContractTest {
     }
 
     @Test fun overflowAtNewlineStillReportsTruncated() {
-        val lines = readAll("abcd\r\nnext", 4)
+        val lines = readAll("abcde\r\nnext", 4)
         assertEquals("abcd", lines[0].text)
         assertTrue(lines[0].truncated)
         assertEquals("next", lines[1].text)
