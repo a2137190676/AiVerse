@@ -21,7 +21,7 @@ on:
         default: ''
         type: string
       notes:
-        description: '更新公告（可留空。多行内容请写进 docs-site/release-notes/<版本号>.md；这里只适合一句话，换行用 \n 转义）'
+        description: '更新公告（可留空。多行内容请写进 docs-site/release-notes/zh/<版本号>.md；这里只适合一句话，换行用 \n 转义）'
         required: false
         default: ''
         type: string
@@ -277,7 +277,7 @@ jobs:
           TAG="v${FULL}"
           gh release delete "$TAG" --repo yhdmgf/AiVerse --yes --cleanup-tag || true
 
-      # 正文拼装放在构建之后、发布之前：版本号此时已确定，按 docs-site/release-notes/<版本号>.md
+      # 正文拼装放在构建之后、发布之前：版本号此时已确定，按 docs-site/release-notes/zh/<版本号>.md
       # 读取预写好的公告（Markdown），拼在 APK 说明后面。dispatch 输入框是单行的，
       # 所以多行公告走版本化文件，notes 输入只做一句话兜底。
       - name: 生成发布正文
@@ -289,7 +289,7 @@ jobs:
           # 公告文件不存在 / 读不出来都只是"没有公告"，绝不能让发版失败。
           # 只做检测与读取：本次填了公告就用 prepare 阶段生成的 MD（显式输入优先），
           # 否则用按版本号预写的文件；都没有就跳过（不写占位文字，也不让发版失败）。
-          NOTES_FILE="docs-site/release-notes/$FULL.md"
+          NOTES_FILE="docs-site/release-notes/zh/$FULL.md"
           INPUT_NOTES=".release-notes/from-input.md"
           {
             echo "## APK 说明"
