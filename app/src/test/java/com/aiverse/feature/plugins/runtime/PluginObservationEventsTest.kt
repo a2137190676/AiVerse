@@ -208,7 +208,7 @@ class PluginObservationEventsTest {
         val external = ExternalSessionObservation("demo.source", "demo.source:codex")
         val received = async(start = CoroutineStart.UNDISPATCHED) { events.changes.take(2).toList() }
         events.messageEdited("external-1", "m1", "新内容", "/b", external)
-        events.messageEdited("s-a", "m2", "本地内容", null, null)
+        events.messageEdited("s-a", "m2", null, "/b", null)
 
         val emitted = withTimeout(5_000L) { received.await() }
         assertEquals("新内容", emitted[0].payload["content"]?.jsonPrimitive?.content)

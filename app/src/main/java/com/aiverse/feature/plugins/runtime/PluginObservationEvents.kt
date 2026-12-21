@@ -116,8 +116,12 @@ class PluginObservationEvents internal constructor(
         })
     }
 
-    private fun workspaceRefOfPath(path: String): ObservationWorkspaceRef? =
-        workspaceRefOf(workspaces.workspaces.value.firstOrNull { it.path == path && it.available })
+    private fun workspaceRefOfPath(path: String): ObservationWorkspaceRef? {
+        val normalized = path.trimEnd('/').ifEmpty { "/" }
+        return workspaceRefOf(workspaces.workspaces.value.firstOrNull {
+            it.path.trimEnd('/').ifEmpty { "/" } == normalized && it.available
+        })
+    }
 
     internal fun publishPage(name: String, payload: JsonObject, workspaceRef: ObservationWorkspaceRef? = null) {
         pageEvents.tryEmit(PageEvent(name, payload, workspaceRef))
