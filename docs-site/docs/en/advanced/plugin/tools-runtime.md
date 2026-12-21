@@ -151,16 +151,16 @@ Session scope, message shapes, run state and approval behavior are in the [page 
 | `host.notify` | `{title, body, key?}` | Title up to 100 characters, body up to 1000, `key` up to 64; the same `key` replaces the previous notification |
 | `host.tip` | `{title?, text, action?{label, handler}}` | Title up to 80 characters, text up to 500, button label up to 24; one live tip per plugin, queue of 3 |
 | `host.app.isForeground` | none | Whether any app Activity is STARTED |
-| `host.clipboard.read` / `write` | `{}` / `{text}` | Clipboard text, capped at 1 MiB |
-| `host.share.text` | `{text, title?}` | Opens the system share sheet; text up to 100000 characters |
+| `host.clipboard.read` / `write` | `{}` / `{text}` | Clipboard text: read returns `{text}` (an empty string when empty or non-text), write returns `{ok}`; capped at 1 MiB of UTF-8 bytes |
+| `host.share.text` | `{text, title?}` | Opens the system share sheet; text up to 100000 characters; non-empty `title` is used as both chooser title and subject |
 | `host.ui.openUrl` | `{url}` | http/https only, up to 4096 characters |
 | `host.app.info` | none | Package name, version, SDK, language, foreground state |
-| `host.log` / `host.log.write` | `{level, message, tag?}` | Writes host logs; body up to 2000 characters |
-| `host.secrets.get` / `set` / `delete` | `{key}` / `{key, value}` / `{key}` | Encrypted key-value store; values up to 64 KiB |
+| `host.log` / `host.log.write` | `{level, message, tag?}` | Writes host logs; `level` must be `debug` / `info` / `warn` / `error`, body up to 2000 characters, `tag` defaults to `plugin:<pluginId>` and is capped at 64 characters |
+| `host.secrets.get` / `set` / `delete` | `{key}` / `{key, value}` / `{key}` | Encrypted key-value store; `key` must match `^[A-Za-z0-9._-]{1,64}$`, values up to 64 KiB of UTF-8; `get` returns `{value}` (an empty string when missing), `set` / `delete` return `{ok}` |
 | `host.secrets.list` | none | `{keys}` with key names only |
 | `host.http.request` | `{url, method?, headers?, body?, timeout?}` | `{status, headers, body, truncated}`; no redirect following, no credential injection |
 
-`host.http.request` accepts http/https only; URLs up to 4096 characters, at most 64 headers with controlled ones such as Host/Content-Length forbidden, request and response bodies up to 1 MiB each, and timeouts from 1 to 60 seconds.
+`host.http.request` accepts http/https only; URLs up to 4096 characters; `method` is one of `GET` / `POST` / `PUT` / `PATCH` / `DELETE` / `HEAD` (default `GET`), and `GET` / `HEAD` may not carry a `body`; `timeout` defaults to 30 seconds and accepts 1–60 seconds. At most 64 headers, with names matching `^[A-Za-z0-9-]{1,64}$`, values up to 8192 characters using visible ASCII plus tab only, and `Host` / `Content-Length` / `Connection` / `Transfer-Encoding` / `Expect` / `Upgrade` forbidden; request and response bodies up to 1 MiB each; a request without `Content-Type` is sent as `application/json`, and `POST` / `PUT` / `PATCH` without a `body` send an empty body; multi-value response headers are joined with `, `.
 
 ### Tools and MCP
 

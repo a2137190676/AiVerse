@@ -37,14 +37,14 @@ Paths are real absolute paths of the current execution environment: container pa
 | `host.terminal.stop` | `tabId` | sends Ctrl-C; closes the tab if it does not exit within 2 seconds |
 | `host.terminal.close` | `tabId` | closes the tab |
 | `host.terminal.list` | — | tabs created by this plugin and their state |
-| `host.shizuku.exec` | `command`, `timeout` (seconds, default 120) | `{ output, exitCode, truncated }`; requires `shizuku` declared and granted |
+| `host.shizuku.exec` | `command` (non-empty after trimming, ≤4096 chars), `timeout?` (seconds, default 120, clamped 1–1800) | `{ output, exitCode, truncated }`; output capped at about 400,000 chars (`truncated` is always `false`); requires `shizuku` declared and granted |
 
 ### SSH (2, requires `ssh` declared and granted)
 
 | Method | Params | Returns |
 | --- | --- | --- |
-| `host.ssh.list` | — | `{ servers: [{ id, name }] }` for the servers the user configured within the plugin declaration |
-| `host.ssh.exec` | `serverId`, `command`, `timeout` (seconds, default 120) | `{ output, exitCode, truncated }`; dedicated connection, closed afterwards |
+| `host.ssh.list` | — | `{ servers: [{ id, name }] }`, listing all saved SFTP-protocol SSH connections of the user; declaring `ssh` does not narrow the server scope, so the plugin can see every such connection |
+| `host.ssh.exec` | `serverId`, `command` (non-empty after trimming, ≤4096 chars), `timeout?` (seconds, default 120, clamped 1–1800) | `{ output, exitCode, truncated }`; `serverId` must be a saved SFTP connection, otherwise `SSH_SERVER_NOT_FOUND`; stdout and stderr are merged into `output`, with `truncated: true` when capped; dedicated connection, closed afterwards |
 
 ### Port mappings (3)
 
@@ -91,7 +91,7 @@ The plugin never sees API keys; requests go through the host adapter and count a
 | `host.model.listModels` | `providerId` | `{ providerId, models: [...], truncated? }`; offline |
 | `host.model.create` | `providerId`, `model?`, `systemPrompt?`, `params?`, `name?` | `{ handle }`; `params` supports `temperature`, `maxOutputTokens`, `reasoningEffort` |
 | `host.model.start` | `handleId`, `messages`, `tools?`, `systemPrompt?`, `params?` | `{ streamId }` |
-| `host.model.read` | `streamId`, `cursor` (default 0), `maxEvents`, `waitMs` | `{ streamId, events, cursor, done, status?, final?, error? }`; event types `text` / `reasoning` / `toolCall` / `retry` / `keySwitch` (`usage` is only returned in the terminal `final.usage`) |
+| `host.model.read` | `streamId`, `cursor?` (default 0), `maxEvents?` (default 100, range 1–500), `waitMs?` (default 10000, range 0–20000) | `{ streamId, events, cursor, done, status?, final?, error? }`; event types `text` / `reasoning` / `toolCall` / `retry` / `keySwitch` (`usage` is only returned in the terminal `final.usage`) |
 | `host.model.cancel` | `streamId` | `{ ok }` |
 | `host.model.close` | `handleId` | `{ ok }` |
 

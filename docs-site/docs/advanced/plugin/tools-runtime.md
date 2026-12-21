@@ -151,16 +151,16 @@ TypeScript SDK 负责消息收发；使用其他语言或自行接入协议时�
 | `host.notify` | `{title, body, key?}` | 标题最多 100 字，正文最多 1000 字，`key` 最多 64 字；同一 `key` 覆盖上一条 |
 | `host.tip` | `{title?, text, action?{label, handler}}` | 标题最多 80 字，正文最多 500 字，按钮文字最多 24 字；同插件仅保留最新一条，队列最多 3 条 |
 | `host.app.isForeground` | 无 | App 是否有 Activity 处于 STARTED |
-| `host.clipboard.read` / `write` | `{}` / `{text}` | 剪贴板文本，上限 1 MiB |
-| `host.share.text` | `{text, title?}` | 拉起系统分享；文本最多 100000 字符 |
+| `host.clipboard.read` / `write` | `{}` / `{text}` | 剪贴板文本：读返回 `{text}`（空或非文本时为空串），写返回 `{ok}`；按 UTF-8 字节计上限 1 MiB |
+| `host.share.text` | `{text, title?}` | 拉起系统分享；文本最多 100000 字符，`title` 同时作为选择器标题与主题 |
 | `host.ui.openUrl` | `{url}` | 仅 http/https，最长 4096 字符 |
 | `host.app.info` | 无 | 包名、版本、SDK、语言、前后台 |
-| `host.log` / `host.log.write` | `{level, message, tag?}` | 写宿主日志；正文最多 2000 字符 |
-| `host.secrets.get` / `set` / `delete` | `{key}` / `{key, value}` / `{key}` | 加密键值；值最多 64 KiB |
+| `host.log` / `host.log.write` | `{level, message, tag?}` | 写宿主日志；`level` 仅 `debug` / `info` / `warn` / `error`，正文最多 2000 字符，`tag` 缺省 `plugin:<插件ID>` 且最多 64 字符 |
+| `host.secrets.get` / `set` / `delete` | `{key}` / `{key, value}` / `{key}` | 加密键值；`key` 须匹配 `^[A-Za-z0-9._-]{1,64}$`，值按 UTF-8 计最多 64 KiB；`get` 返回 `{value}`（不存在时为空串），`set` / `delete` 返回 `{ok}` |
 | `host.secrets.list` | 无 | `{keys}`，只返回键名 |
 | `host.http.request` | `{url, method?, headers?, body?, timeout?}` | `{status, headers, body, truncated}`；不跟随重定向、不注入凭据 |
 
-`host.http.request` 只接受 http/https；URL 最长 4096 字符，headers 最多 64 项且禁止 Host/Content-Length 等受控头，请求体与响应体各最多 1 MiB，超时 1–60 秒。
+`host.http.request` 只接受 http/https；URL 最长 4096 字符；`method` 仅 `GET` / `POST` / `PUT` / `PATCH` / `DELETE` / `HEAD`（默认 `GET`），`GET` / `HEAD` 不能带 `body`；`timeout` 默认 30 秒、范围 1–60 秒。请求头最多 64 项，名称匹配 `^[A-Za-z0-9-]{1,64}$`、值最长 8192 字符且仅允许可见 ASCII 与制表符，禁止 `Host` / `Content-Length` / `Connection` / `Transfer-Encoding` / `Expect` / `Upgrade`；请求体与响应体各最多 1 MiB；请求未设 `Content-Type` 时按 `application/json` 发送，`POST` / `PUT` / `PATCH` 无 `body` 时发送空体；响应头多值以 `, ` 合并。
 
 ### 工具与 MCP
 

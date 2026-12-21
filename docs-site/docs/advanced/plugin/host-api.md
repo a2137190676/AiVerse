@@ -37,14 +37,14 @@ description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程�
 | `host.terminal.stop` | `tabId` | 发 Ctrl-C；2 秒内未退出则直接关闭标签 |
 | `host.terminal.close` | `tabId` | 关闭标签 |
 | `host.terminal.list` | — | 本插件创建的标签及状态 |
-| `host.shizuku.exec` | `command`, `timeout`（秒，默认 120） | `{ output, exitCode, truncated }`；需声明并授权 `shizuku` |
+| `host.shizuku.exec` | `command`（去首尾空白后非空，≤4096 字符）, `timeout?`（秒，默认 120，钳制 1–1800） | `{ output, exitCode, truncated }`；输出上限约 400,000 字符（`truncated` 恒为 `false`）；需声明并授权 `shizuku` |
 
 ### SSH（2，需声明并授权 `ssh`）
 
 | 方法 | 入参 | 返回 |
 | --- | --- | --- |
-| `host.ssh.list` | — | `{ servers: [{ id, name }] }`，只列出使用者已配置且位于插件声明范围内的服务器 |
-| `host.ssh.exec` | `serverId`, `command`, `timeout`（秒，默认 120） | `{ output, exitCode, truncated }`；独立连接，用完即关 |
+| `host.ssh.list` | — | `{ servers: [{ id, name }] }`，列出使用者已保存的全部 SFTP 协议 SSH 连接；声明本身不按服务器收窄范围，插件可看到全部这类连接 |
+| `host.ssh.exec` | `serverId`, `command`（去首尾空白后非空，≤4096 字符）, `timeout?`（秒，默认 120，钳制 1–1800） | `{ output, exitCode, truncated }`；`serverId` 必须是已保存的 SFTP 连接，否则返回 `SSH_SERVER_NOT_FOUND`；stdout + stderr 合并为 `output`，超限时 `truncated` 为 `true`；独立连接，用完即关 |
 
 ### 端口映射（3）
 
@@ -91,7 +91,7 @@ description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程�
 | `host.model.listModels` | `providerId` | `{ providerId, models: [...], truncated? }`；不联网 |
 | `host.model.create` | `providerId`, `model?`, `systemPrompt?`, `params?`, `name?` | `{ handle }`；`params` 支持 `temperature`、`maxOutputTokens`、`reasoningEffort` |
 | `host.model.start` | `handleId`, `messages`, `tools?`, `systemPrompt?`, `params?` | `{ streamId }` |
-| `host.model.read` | `streamId`, `cursor`（默认 0）, `maxEvents`, `waitMs` | `{ streamId, events, cursor, done, status?, final?, error? }`；事件类型 `text` / `reasoning` / `toolCall` / `retry` / `keySwitch`（`usage` 只在终态 `final.usage` 中返回） |
+| `host.model.read` | `streamId`, `cursor?`（默认 0）, `maxEvents?`（默认 100，范围 1–500）, `waitMs?`（默认 10000，范围 0–20000） | `{ streamId, events, cursor, done, status?, final?, error? }`；事件类型 `text` / `reasoning` / `toolCall` / `retry` / `keySwitch`（`usage` 只在终态 `final.usage` 中返回） |
 | `host.model.cancel` | `streamId` | `{ ok }` |
 | `host.model.close` | `handleId` | `{ ok }` |
 
