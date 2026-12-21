@@ -128,11 +128,11 @@ Rules: exactly one of `page` / `handler`; **at most 2 entries per slot**, array 
 | Field | Required | Notes |
 | --- | --- | --- |
 | `id` | yes | Local ID |
-| `event` | yes | One of the 27 events |
+| `event` | yes | One of the 34 events |
 | `handler` | yes | Process handler name |
 | `mode` | no | `observe` (default), `transform`, `review`; **must exactly match the event's mode** |
 
-Payloads, return values and timeouts: [hooks: 27 events](./hooks#hooks-27-events). `backup.*` events also require `contributes.backup`.
+Payloads, return values and timeouts: [hooks: 34 events](./hooks#hooks-34-events). `backup.*` events also require `contributes.backup`.
 
 ### 7. mcp — MCP servers
 

@@ -1,10 +1,10 @@
 ---
-description: "AiVerse Docs — Process-side host.* API: reference for the 105 host methods available to plugin processes, covering files, terminal, sessions, network, notifications and error codes."
+description: "AiVerse Docs — Process-side host.* API: reference for the 106 host methods available to plugin processes, covering files, terminal, sessions, network, notifications and error codes."
 ---
 
 # Process-side host.* API
 
-## Process-side host.* methods (105)
+## Process-side host.* methods (106)
 
 The process calls `{"jsonrpc":"2.0","id":"...","method":"host.xxx","params":{...}}`; the host replies with `result` or `error` (`error.code` is a stable code such as `PARAM_MISSING`, `PATH_DENIED`, `TOO_LARGE`, `PLUGIN_INACTIVE`). Method names correspond one-to-one with the SDK `HostMethodMap`, verified by `scripts/check-host-methods.mjs`.
 
@@ -286,6 +286,7 @@ Messages from an overlay page come back to the process as the `overlay.message` 
 | `host.sessions.replaceAll` / `remove` / `setLoading` / `setError` / `setThinking` | same fields as the matching `host.sessionSource.*` method | upstream naming, identical behavior |
 | `host.workspaces.set` / `host.workspaces.upsert` | `backendId`, `items` (or `workspaces`): `[{ id, name, path, type?, available?, group?, capabilities? }]`, up to 500 items | `set` replaces and `upsert` merges by `id` the plugin execution backend's workspaces; `backendId` must be declared in this plugin's `executionBackends`; returns `{ ok, count }` |
 | `host.workspaces.remove` | `backendId`, `workspaceIds`: `string[]`, up to 500 items | Deletes workspaces by `id` and syncs the sidebar; returns `{ ok, count }` |
+| `host.workspaces.setDefaultModel` | `backendId`, `workspaceId?`, `providerId`, `model` | Sets the default model for a plugin execution backend workspace (`workspaceId` omitted or blank means backend-level); `backendId` must belong to this enabled plugin, `providerId` must be this plugin's provider (`plugin:<pluginId>:<localId>`) and `model` must be non-empty; returns `{ ok: true, backendId, workspaceId?, providerId, model }` |
 | `host.workflows.readAttachment` | `attachmentId`, `turnId`, `offset?` (default 0), `maxBytes?` (default and max 256 KiB) | Reads a staged turn attachment in chunks; returns `{ data, offset, size, eof, name, mimeType }` with Base64 `data`; throws `ATTACHMENT_EXPIRED` when the handle is invalid |
 | `host.sessions.requestQuestion` | `sessionId`, `requestId`, `questions: [{ question, header?, options: [{ label, description? }], multiSelect? }]`, `timeoutMs?` | shows question cards in the session (same UI the model uses); each question takes 2–4 options and the host appends an "Other" free-text choice. Returns `{ requestId, sessionId, status, answers?, reason? }` with `status` being `answered` / `dismissed` / `cancelled` / `timeout`; a duplicate in-flight `requestId` throws `REQUEST_EXISTS`, and at most 3 requests may wait per session |
 | `host.sessions.cancelQuestion` | `sessionId`, `requestId` | withdraws your own unanswered request; returns `{ requestId, sessionId, status, cancelled }`, with `status: "not_found"` when there is nothing to cancel |

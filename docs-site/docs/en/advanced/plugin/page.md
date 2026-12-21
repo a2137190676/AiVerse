@@ -141,9 +141,9 @@ Events pushed by the process via the SDK `emit(name, payload)` (the `plugin.even
 
 - Run state: `chat.run.started` / `chat.run.finished`;
 - Page lifecycle: `ui.lifecycle`;
-- Read-only observation events: `app.foreground.changed`, `workspace.changed`, `chat.session.created`, `chat.session.selected`, `chat.session.deleted`, `chat.session.rewound`, `chat.model.changed`, `chat.mode.changed`, `chat.messages.changed`, `chat.message.edited`, `chat.messages.deleted`, `chat.approval.changed`.
+- Read-only observation events: `app.foreground.changed`, `workspace.changed`, `chat.session.created`, `chat.session.selected`, `chat.session.deleted`, `chat.session.rewound`, `chat.model.changed`, `chat.mode.changed`, `chat.reasoning_effort.changed`, `chat.messages.changed`, `chat.message.edited`, `chat.messages.deleted`, `chat.approval.changed`.
 
-Observation events share their payload with the process-side `observe` hooks of the same name (see [Hooks](./hooks)). The host delivers them only to pages that are currently visible and belong to the current workspace (`app.foreground.changed` is exempt from the workspace check). Events are dropped without queueing while a page is hidden or in another workspace, so pages should re-read current state after becoming visible again. Returns an unsubscribe function.
+Observation events share their payload with the process-side `observe` hooks of the same name (see [Hooks](./hooks)); `provider.model.added` / `provider.model.removed` are delivered only to the owning plugin's process hook and are never pushed to pages. The host delivers them only to pages that are currently visible and belong to the current workspace (`app.foreground.changed` is exempt from the workspace check). Events are dropped without queueing while a page is hidden or in another workspace, so pages should re-read current state after becoming visible again. Returns an unsubscribe function.
 
 ## Slots and entry rendering
 

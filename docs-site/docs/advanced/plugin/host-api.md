@@ -1,10 +1,10 @@
 ---
-description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程可调用的 105 个宿主方法，涵盖文件、终端、会话、网络与通知等能力及错误码。"
+description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程可调用的 106 个宿主方法，涵盖文件、终端、会话、网络与通知等能力及错误码。"
 ---
 
 # 进程侧 host.* 接口
 
-## 进程侧 host.* 方法表（105 个）
+## 进程侧 host.* 方法表（106 个）
 
 进程用 `{"jsonrpc":"2.0","id":"...","method":"host.xxx","params":{...}}` 调用，宿主回 `result` 或 `error`（`error.code` 是稳定错误码，如 `PARAM_MISSING`、`PATH_DENIED`、`TOO_LARGE`、`PLUGIN_INACTIVE`）。方法名与 SDK `HostMethodMap` 一一对应，由 `scripts/check-host-methods.mjs` 校验。
 
@@ -292,6 +292,7 @@ await host.call('host.secrets.delete', { key: 'example_cookies' });
 | `host.sessions.replaceAll` / `remove` / `setLoading` / `setError` / `setThinking` | 与 `host.sessionSource.*` 对应方法同字段 | 上游命名，行为与对应 `host.sessionSource.*` 一致 |
 | `host.workspaces.set` / `host.workspaces.upsert` | `backendId`, `items`（或 `workspaces`）: `[{ id, name, path, type?, available?, group?, capabilities? }]`，最多 500 项 | `set` 整体替换、`upsert` 按 `id` 合并该插件执行后端的工作区；`backendId` 必须是本插件 `executionBackends` 声明的 id；返回 `{ ok, count }` |
 | `host.workspaces.remove` | `backendId`, `workspaceIds`: `string[]`，最多 500 项 | 按工作区 `id` 删除并同步侧栏；返回 `{ ok, count }` |
+| `host.workspaces.setDefaultModel` | `backendId`, `workspaceId?`, `providerId`, `model` | 为插件执行后端的工作区（`workspaceId` 省略或空白为后端级）设置默认模型；`backendId` 必须属于已启用的本插件，`providerId` 必须是本插件的插件提供商（`plugin:<pluginId>:<localId>`），`model` 非空；返回 `{ ok: true, backendId, workspaceId?, providerId, model }` |
 | `host.workflows.readAttachment` | `attachmentId`, `turnId`, `offset?`（默认 0）, `maxBytes?`（默认且最大 256 KiB） | 分块读取本轮暂存附件；返回 `{ data, offset, size, eof, name, mimeType }`，`data` 为 Base64；句柄失效抛 `ATTACHMENT_EXPIRED` |
 | `host.sessions.requestQuestion` | `sessionId`, `requestId`, `questions: [{ question, header?, options: [{ label, description? }], multiSelect? }]`, `timeoutMs?` | 在会话里插问答卡（与模型侧同一套 UI）；每题 2–4 个选项、宿主再追加「其他」自由输入。返回 `{ requestId, sessionId, status, answers?, reason? }`，`status` 为 `answered` / `dismissed` / `cancelled` / `timeout`；同一 `requestId` 在途时抛 `REQUEST_EXISTS`，同会话最多 3 个在途 |
 | `host.sessions.cancelQuestion` | `sessionId`, `requestId` | 撤回自己尚未回答的提问；返回 `{ requestId, sessionId, status, cancelled }`，未找到时 `status: "not_found"` |

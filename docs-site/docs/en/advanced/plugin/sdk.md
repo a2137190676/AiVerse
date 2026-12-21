@@ -45,7 +45,7 @@ definePlugin({
 | `githubMirror()` / `githubUrl(url, mirror?)` | `githubMirror()` reads `AICODE_GITHUB_MIRROR`; `githubUrl` uses it by default or an explicitly passed mirror prefix, and mirrors whitelisted GitHub URLs; never rewrites `api.github.com` |
 | `log(message)` | writes to stderr, forwarded to the app log |
 | `permissions.request(options)` / `cancel(requestId)` | native permission card |
-| `workspaces.upsert/set/remove(backendId, …)` | typed wrapper for `host.workspaces.*` |
+| `workspaces.upsert/set/remove(backendId, …)` / `workspaces.setDefaultModel(options)` | typed wrappers for `host.workspaces.*` (including `host.workspaces.setDefaultModel`) |
 | `sessions.upsert/remove/replaceAll/setLoading/setError/setThinking/requestQuestion/cancelQuestion` | typed wrapper for `host.sessions.*` |
 | `sessionSource.setMessages(options)` / `pushEvent(options)` | session source pushes |
 | `workflows.readAttachment(attachmentId, turnId, options?)` | chunked workflow attachment reader |

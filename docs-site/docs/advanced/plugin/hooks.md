@@ -29,10 +29,13 @@ Hooks 使插件可在 AI 运行的固定节点接收通知，或在工具执行�
 | `chat.session.rewound` | 使用者把会话回滚到某条消息并实际执行回滚后触发；`option` 为实际回滚范围：`code`（仅回滚代码）、`conversation`（仅回滚会话）或 `both`（两者）；外部会话仅回滚会话时为 `conversation` | `sessionId`、`messageId`、`option`、`sessionSource`；外部会话另带 `pluginId`、`sourceKey`（无 agent 公共字段） |
 | `chat.model.changed` | 会话模型变更 | `sessionId`、`providerId`、`model`、`previousProviderId`、`previousModel`（字段值可为 `null`；无 agent 公共字段） |
 | `chat.mode.changed` | 会话模式（BUILD/PLAN/AUTO）变更 | `sessionId`、`mode`、`previousMode`、`source`（`user` / `agent` / `goal`；无 agent 公共字段） |
+| `chat.reasoning_effort.changed` | 会话推理强度（reasoning effort）实际变化时触发：界面切换推理强度、Web 路由修改，或切换模型后自动收敛档位；相同值不派发 | `sessionId`、`previousEffort`（变更前档位，可为 `null`）、`effort`、`sessionSource`（无 agent 公共字段） |
 | `chat.messages.changed` | 消息落库或外部工作流回合结束后（80ms 合并）；不含编辑、删除与回滚 | `sessionId`（无 agent 公共字段） |
 | `chat.message.edited` | 使用者编辑消息正文后触发；本地会话与外部会话源提供的会话都会触发，外部会话 `content` 携带编辑后的正文 | `sessionId`、`messageId`、`sessionSource`；外部会话另带 `content`、`pluginId`、`sourceKey`（无 agent 公共字段） |
 | `chat.messages.deleted` | 使用者删除消息后触发；删除用户消息时，其后的整轮消息一并计入；本地会话与外部会话源提供的会话都会触发 | `sessionId`、`messageIds`、`sessionSource`；外部会话另带 `pluginId`、`sourceKey`（无 agent 公共字段） |
 | `chat.approval.changed` | 审批状态变化（工具 / 计划 / 提问） | `sessionId`、`requestId`、`kind`（`tool` / `plan` / `question`）、`status`（`pending` / `resolved` / `cancelled`；无 agent 公共字段） |
+| `provider.model.added` | 用户保存插件提供商配置后，按模型集合比较发现新增模型时逐个派发；只通知拥有该提供商的插件自身 | `providerId`、`model`、`source`（固定 `user`；无 agent 公共字段） |
+| `provider.model.removed` | 用户保存插件提供商配置后，按模型集合比较发现移除模型时逐个派发；只通知拥有该提供商的插件自身 | `providerId`、`model`、`source`（固定 `user`；无 agent 公共字段） |
 | `agent.run.started` | 一轮对话开始处理 | `status`、`toolCalls`、`errorCode` |
 | `agent.run.finished` | 一轮对话结束（成功 / 失败 / 取消） | `status`、`toolCalls`、`errorCode` |
 | `agent.request.started` | 一次模型请求即将发出 | `requestId`、`messageCount`、`toolCount`、`estimatedInputTokens` |
@@ -55,7 +58,9 @@ Hooks 使插件可在 AI 运行的固定节点接收通知，或在工具执行�
 
 `chat.session.created` 的 `source` 区分本地聊天与 Web 路由新建（`user`）、插件创建会话（`plugin`）和子代理会话（`subagent`）。`chat.session.deleted` 在会话删除成功后发出，本地会话级联删除的子会话逐条通知，外部会话删除后仍凭显式来源身份派发。`chat.session.rewound` 的 `option` 是实际回滚范围：只恢复代码检查点为 `code`，只回滚会话为 `conversation`，两者都执行才为 `both`；外部会话仅支持会话回滚，统一为 `conversation`。`chat.message.edited` 本地仅带消息 id（正文另行读取），外部会话额外带编辑后的 `content`；`chat.messages.deleted` 的 `messageIds` 包含删除用户消息时连带移除的后续消息。`chat.mode.changed` 的 `source`：用户主动切换为 `user`，模型通过计划模式工具切换为 `agent`，设定 goal 时从 PLAN 强制退出为 `goal`；外部插件会话切换模式时同样按 `user` 派发，并携带切换前的真实 `previousMode`（未记录时按 `BUILD`）。`chat.approval.changed` 覆盖工具授权（`tool`）、计划审批（`plan`）与结构化提问（`question`），每个挂起请求有独立的 `requestId`，从 `pending` 到 `resolved` 或因取消/停止进入 `cancelled`，多个请求排队时逐条派发。`chat.messages.changed` 在消息落库后派发（同长度内容修改、非末尾消息更新/重生成以及后台会话落库都会触发），外部会话工作流回合一并持久化结束后也会派发一次。
 
-`chat.*` 观察事件只针对当前工作区的会话派发：会话不属于当前工作区、或后台运行绑定了其他工作区时直接丢弃，不会串到前台项目。`chat.messages.changed` 会在 80ms 内合并同一会话的连续变更。插件页面也可通过 `aicode.events.on` 接收同名观察事件，但只投递给当前可见且属于当前工作区的页面（见[页面桥事件](/advanced/plugin/page#事件)）。
+`chat.*` 观察事件只针对当前工作区的会话派发：会话不属于当前工作区、或后台运行绑定了其他工作区时直接丢弃，不会串到前台项目。`chat.messages.changed` 会在 80ms 内合并同一会话的连续变更。插件页面也可通过 `aicode.events.on` 接收同名观察事件，但只投递给当前可见且属于当前工作区的页面（见[页面桥事件](/advanced/plugin/page#事件)）；`provider.model.added` / `provider.model.removed` 只派发给拥有该提供商的插件进程 Hook，不会推送给页面。
+
+`chat.reasoning_effort.changed` 在会话的推理强度实际发生变化时派发：相同档位不触发；`previousEffort` 为变更前档位（可能为 `null`），`effort` 为新档位。`provider.model.added` / `provider.model.removed` 在用户保存插件提供商配置时按模型集合比较得出新增与移除项，逐模型派发；`providerId` 为 `plugin:<pluginId>:<localId>` 形式的插件提供商，`model` 为变化的模型名，`source` 固定为 `user`。
 
 `plugin.installed` 与 `plugin.enabled` 异步派发，不阻塞安装或启用。`plugin.uninstalled` 与 `plugin.disabled` 在状态变更前同步等待，给插件清理自己数据的机会；单次最多等待 10 秒，超时或失败后继续卸载/停用，插件不能阻止操作。这四个事件只派发给事件对应的插件，不广播给其他插件。
 
@@ -311,11 +316,11 @@ Transform Hook 不批准工具或绕过模式限制，改写参数后仍由宿�
 
 ## 附录：本实现的事件速查
 
-## hooks：31 个事件
+## hooks：34 个事件
 
-所有 hook 共用的载荷字段：`runId`、`sessionId`、`mode`、`scope`、`agentName`（可为 null）。仅 `plugin.*` 四个事件的载荷是 `{ pluginId, version, ... }`，且**只派发给事件对应的插件自身**。
+所有 hook 共用的载荷字段：`runId`、`sessionId`、`mode`、`scope`、`agentName`（可为 null）。仅 `plugin.*` 四个事件的载荷是 `{ pluginId, version, ... }`，且**只派发给事件对应的插件自身**；`provider.model.*` 的载荷为 `{ providerId, model, source: "user" }`，同样只派发给拥有该提供商的插件自身。
 
-### observe（26 个，默认模式）
+### observe（29 个，默认模式）
 
 异步派发，返回值只用于日志，不影响主流程。单个 hook 超时 30 秒。
 
@@ -343,10 +348,13 @@ Transform Hook 不批准工具或绕过模式限制，改写参数后仍由宿�
 | `chat.session.rewound` | 会话回滚到某条消息 | `sessionId`, `messageId`, `option`（`code` / `conversation` / `both`）, `sessionSource`（外部另带 `pluginId`, `sourceKey`） |
 | `chat.model.changed` | 当前模型变化 | `sessionId`, `providerId`, `model`, `previousProviderId`, `previousModel`（可为 null）, `sessionSource`（外部另带 `pluginId`, `sourceKey`） |
 | `chat.mode.changed` | 当前对话模式变化 | `sessionId`, `mode`, `previousMode`, `source`（`user` / `agent` / `goal`） |
+| `chat.reasoning_effort.changed` | 当前推理强度变化 | `sessionId`, `previousEffort`（可为 null）, `effort`, `sessionSource`（外部另带 `pluginId`, `sourceKey`） |
 | `chat.messages.changed` | 消息落库或外部工作流回合结束（80ms 合并） | `sessionId` |
 | `chat.message.edited` | 消息正文被编辑 | `sessionId`, `messageId`, `sessionSource`（外部另带 `content`, `pluginId`, `sourceKey`） |
 | `chat.messages.deleted` | 消息被删除（含连带后续消息） | `sessionId`, `messageIds`, `sessionSource`（外部另带 `pluginId`, `sourceKey`） |
 | `chat.approval.changed` | 审批状态变化 | `sessionId`, `requestId`, `kind`（`tool` / `plan` / `question`）, `status`（`pending` / `resolved` / `cancelled`） |
+| `provider.model.added` | 插件提供商新增模型（仅所属插件自身） | `providerId`, `model`, `source`（固定 `user`） |
+| `provider.model.removed` | 插件提供商移除模型（仅所属插件自身） | `providerId`, `model`, `source`（固定 `user`） |
 
 同时运行的 hook RPC 上限 8；同一 hook 连续失败 3 次后熔断 60 秒。
 

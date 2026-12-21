@@ -102,17 +102,20 @@ description: "contributes.executionBackends 的 backend.invoke 协议：文件�
 - **本轮变化**：`fileWatch`、`portForward` 不再被适配器强制写死为 `false`，而是按清单原值透传给宿主 `BackendCapabilities`；但执行后端协议目前**没有**文件监听 / 端口转发 handler，声明为 true 只会让能力位为 true，插件侧还没有对应调用通道，实际文件监听仍走宿主页面桥 `fs.watch` / 本地 `host.ports.*`。
 - `isRemoteEnvironment` 决定 `workspaceList` 与 `host.workspaces.*` 中未写 `type` 的工作区默认归为 `remote` 还是 `internal`。
 
-## `host.workspaces.*`（3，进程侧）
+## `host.workspaces.*`（4，进程侧）
 
-要求插件处于启用状态，且 `backendId` 必须等于本插件某个后端的完整 ID `<pluginId>:<localId>`（源码按 `backend.key` 精确匹配；只写局部 id 会得到 `FORBIDDEN`）；写入 `PluginWorkspaceRegistry`。
+要求插件处于启用状态，且 `backendId` 必须等于本插件某个后端的完整 ID `<pluginId>:<localId>`（源码按 `backend.key` 精确匹配；只写局部 id 会得到 `FORBIDDEN`）；工作区列表写入 `PluginWorkspaceRegistry`，默认模型写入内存 `PluginWorkspaceModelRegistry`（不落盘）。
 
 | 方法 | 入参 | 返回 |
 |---|---|---|
 | `host.workspaces.set` | `backendId`, `workspaces`（兼容 `items`） | 整体替换该后端的工作区；`{ ok: true, count }` |
 | `host.workspaces.upsert` | 同上 | 按 `id` 合并；`{ ok: true, count }` |
 | `host.workspaces.remove` | `backendId`, `workspaceIds: string[]` | 删除指定 id；`{ ok: true, count }` |
+| `host.workspaces.setDefaultModel` | `backendId`, `workspaceId?`, `providerId`, `model` | 设置工作区级（有 `workspaceId`）或后端级（省略或空白）默认模型；`{ ok: true, backendId, workspaceId?, providerId, model }` |
 
 - 最多 500 项；每项对象必须有非空 `id`、`name`、`path`（否则 `PARAM_INVALID` / `WORKSPACE_INVALID`）。
 - `type` 可写 `internal` / `external_local` / `remote`，缺省由后端 `isRemoteEnvironment` 决定；`available` 默认 true；`group` 默认空串；`capabilities.createChild` / `delete` / `git` 必须布尔（默认 true）。
-- SDK 导出 `workspaces.upsert(backendId, workspaces)` / `workspaces.set(backendId, workspaces)` / `workspaces.remove(backendId, workspaceIds)`。
+- `setDefaultModel` 额外校验：插件已启用且 `backendId` 属于本插件（否则 `PLUGIN_INACTIVE` / `FORBIDDEN`）；`providerId` 必须是本插件的插件提供商（`plugin:<pluginId>:<localId>`，否则 `FORBIDDEN`）；`providerId` / `model` 去空白后不能为空（否则 `PARAM_INVALID`）；`workspaceId` 只接受字符串，空白按未写处理。
+- 默认模型读取先精确匹配 `workspaceId`，未命中再回退该后端的后端级默认；用于新建会话、空会话首次运行绑定模型与 Agent 解析 provider，在会话已绑定模型之后、全局默认模型之前生效；仅当提供商已配置、启用、有可用 Key 且模型在列表内时生效，否则回退全局默认。插件卸载、从启用列表移除或移除对应后端时会清理其默认模型。
+- SDK 导出 `workspaces.upsert(backendId, workspaces)` / `workspaces.set(backendId, workspaces)` / `workspaces.remove(backendId, workspaceIds)` / `workspaces.setDefaultModel(options)`。
 - `backendId` 为空报 `PARAM_INVALID`；不属于本插件报 `FORBIDDEN`；插件未启用报 `PLUGIN_INACTIVE`。页面侧没有 workspace 方法，只能由进程调用。

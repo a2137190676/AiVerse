@@ -17,8 +17,8 @@ Code and identifiers are in English. "Host" means the AiVerse app itself; "proce
 | Keys allowed at the top level of `plugin.json` | 15 | Includes optional `$schema`, `configPage`, `styleTokens`, `icon` |
 | Keys allowed in `contributes` | 23 | 16 arrays + 6 objects + the `configPage` string |
 | Host slots (`slot`) | 13 | 12 UI slots + 1 data slot |
-| Hook events | 27 | 22 observe, 4 transform, 1 review |
-| Process-side `host.*` methods | 105 | Issued by the plugin process over stdout, including the `host.sessions.*` and `host.log` upstream-compatible aliases |
+| Hook events | 34 | 29 observe, 4 transform, 1 review |
+| Process-side `host.*` methods | 106 | Issued by the plugin process over stdout, including the `host.sessions.*` and `host.log` upstream-compatible aliases |
 | Page bridge branches | 100 | Includes 11 page-only capabilities (3 of them `style.*` runtime appearance tokens) |
 | Style token fields | 20 | 6 radius, 5 opacity, 1 size, 1 shadow, 7 colors |
 | Bundled sample plugins | 19 | `plugins/samples/` |

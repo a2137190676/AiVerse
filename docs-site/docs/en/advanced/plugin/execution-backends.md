@@ -102,17 +102,20 @@ Terminal calls are blocking `runBlocking(Dispatchers.IO)` wrappers and return `f
 - **Change in this version**: `fileWatch` and `portForward` are no longer forced to `false` by the adapter; the manifest value is passed through to `BackendCapabilities`. However the execution backend protocol currently has **no** file-watch or port-forward handler; setting them true only flips capability bits, with no plugin call channel. File watching still uses page bridge `fs.watch` / local `host.ports.*`.
 - `isRemoteEnvironment` decides whether `workspaceList` and `host.workspaces.*` entries without `type` default to `remote` or `internal`.
 
-## `host.workspaces.*` (3, process side)
+## `host.workspaces.*` (4, process side)
 
-Requires an enabled plugin, and `backendId` must equal one of this plugin's full backend IDs `<pluginId>:<localId>` (exact match; a local-only id gets `FORBIDDEN`). Writes to `PluginWorkspaceRegistry`.
+Requires an enabled plugin, and `backendId` must equal one of this plugin's full backend IDs `<pluginId>:<localId>` (exact match; a local-only id gets `FORBIDDEN`). Workspace lists write to `PluginWorkspaceRegistry`, while default models write to the in-memory `PluginWorkspaceModelRegistry` (not persisted).
 
 | Method | Args | Return |
 |---|---|---|
 | `host.workspaces.set` | `backendId`, `workspaces` (also accepts `items`) | Replace all workspaces of the backend; `{ ok: true, count }` |
 | `host.workspaces.upsert` | same | Merge by `id`; `{ ok: true, count }` |
 | `host.workspaces.remove` | `backendId`, `workspaceIds: string[]` | Delete ids; `{ ok: true, count }` |
+| `host.workspaces.setDefaultModel` | `backendId`, `workspaceId?`, `providerId`, `model` | Sets the workspace-level (with `workspaceId`) or backend-level (omitted or blank) default model; `{ ok: true, backendId, workspaceId?, providerId, model }` |
 
 - Up to 500 entries; each object needs non-empty `id`, `name`, `path` (otherwise `PARAM_INVALID` / `WORKSPACE_INVALID`).
 - `type` accepts `internal` / `external_local` / `remote`, defaults from backend `isRemoteEnvironment`; `available` defaults true; `group` defaults to empty string; `capabilities.createChild` / `delete` / `git` must be booleans (default true).
-- SDK exports `workspaces.upsert(backendId, workspaces)` / `workspaces.set(...)` / `workspaces.remove(backendId, workspaceIds)`.
+- `setDefaultModel` additionally requires an enabled plugin with an owned `backendId` (otherwise `PLUGIN_INACTIVE` / `FORBIDDEN`), a `providerId` belonging to this plugin (`plugin:<pluginId>:<localId>`, otherwise `FORBIDDEN`), non-empty trimmed `providerId` / `model` (otherwise `PARAM_INVALID`); `workspaceId` must be a string, and a blank value is treated as omitted.
+- Default model lookup matches the exact `workspaceId` first and falls back to the backend-level default; it applies to new sessions, the initial model binding of an empty session and Agent provider resolution, after a session's bound model and before the global default model. It takes effect only when the provider is configured, enabled, has a usable key and lists the model; otherwise resolution falls back to the global default. Default models are cleared when the plugin is unloaded, removed from the enabled list or the backend is removed.
+- SDK exports `workspaces.upsert(backendId, workspaces)` / `workspaces.set(...)` / `workspaces.remove(backendId, workspaceIds)` / `workspaces.setDefaultModel(options)`.
 - Empty `backendId` throws `PARAM_INVALID`; another plugin's backend throws `FORBIDDEN`; disabled plugin throws `PLUGIN_INACTIVE`. Pages have no workspace methods; only the process can call them.
