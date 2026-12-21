@@ -2,7 +2,6 @@ package com.aiverse.feature.plugins.runtime
 
 import android.content.Context
 import com.aiverse.R
-import com.aiverse.core.util.FileLogger
 import com.aiverse.feature.agent.domain.tool.AgentTool
 import com.aiverse.feature.agent.domain.tool.PendingToolPermission
 import com.aiverse.feature.agent.domain.tool.ToolCapability
@@ -78,10 +77,10 @@ class PluginToolAdapter(
         } catch (e: CancellationException) {
             throw e
         } catch (e: PluginProcessException) {
-            FileLogger.w(TAG, "插件工具执行失败: $pluginId/${tool.localId} (${e.code})")
+            PluginLog.w(pluginId, "插件工具执行失败: ${tool.localId} (${e.code})")
             ToolResult.Error(e.message, e.code)
         } catch (e: Exception) {
-            FileLogger.e(TAG, "插件工具执行异常: $pluginId/${tool.localId}", e)
+            PluginLog.e(pluginId, "插件工具执行异常: ${tool.localId}", e)
             ToolResult.Error(
                 // TODO(适配): AiVerse 尚无 plugin_runtime_failed 资源键，需在后续阶段补进双语 strings.xml。
                 context.getString(R.string.plugin_runtime_failed),
@@ -126,8 +125,6 @@ class PluginToolAdapter(
     }
 
     private companion object {
-        const val TAG = "PluginTool"
-
         fun buildNamespacedName(pluginId: String, localId: String): String {
             val raw = "plugin__${sanitize(pluginId)}__${sanitize(localId)}"
             if (raw.length <= 64) return raw

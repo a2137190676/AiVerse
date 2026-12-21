@@ -21,6 +21,7 @@ import androidx.webkit.WebViewFeature
 import com.aiverse.R
 import com.aiverse.core.util.FileLogger
 import com.aiverse.feature.plugins.domain.newmodel.PluginPage
+import com.aiverse.feature.plugins.runtime.PluginLog
 import com.aiverse.feature.workspace.domain.FileAccessProvider
 import com.aiverse.feature.workspace.domain.PathHomeResolver
 import java.io.ByteArrayInputStream
@@ -73,7 +74,8 @@ object PluginWebViewFactory {
         context: Context,
         page: PluginPage,
         onPageFinished: (WebView) -> Unit,
-        onMainFrameError: () -> Unit
+        onMainFrameError: () -> Unit,
+        onRenderProcessGone: (WebView) -> Unit = {}
     ): WebView = create(
         context = context,
         page = page,
@@ -83,6 +85,7 @@ object PluginWebViewFactory {
         workspaceFiles = EmptyWorkspaceFiles,
         onPageFinished = onPageFinished,
         onMainFrameError = onMainFrameError,
+        onRenderProcessGone = onRenderProcessGone,
         onFileChooserRequest = null
     ).apply {
         setBackgroundColor(android.graphics.Color.TRANSPARENT)
@@ -211,6 +214,7 @@ object PluginWebViewFactory {
         workspaceFiles: WorkspaceFiles,
         onPageFinished: (WebView) -> Unit,
         onMainFrameError: () -> Unit,
+        onRenderProcessGone: (WebView) -> Unit = {},
         onFileChooserRequest: ((ValueCallback<Array<Uri>>, WebChromeClient.FileChooserParams) -> Unit)? = null
     ): WebView {
         val assetLoader = WebViewAssetLoader.Builder()
@@ -232,10 +236,12 @@ object PluginWebViewFactory {
             setBackgroundColor(backgroundColor)
             webChromeClient = object : WebChromeClient() {
                 override fun onConsoleMessage(message: ConsoleMessage): Boolean {
-                    FileLogger.d(
-                        "PluginWebView",
-                        "[${page.pluginId}] ${message.message()} (${message.sourceId()}:${message.lineNumber()})"
-                    )
+                    val text = "console ${message.message()} (${message.sourceId()}:${message.lineNumber()})"
+                    when (message.messageLevel()) {
+                        ConsoleMessage.MessageLevel.ERROR -> PluginLog.e(page.pluginId, text)
+                        ConsoleMessage.MessageLevel.WARNING -> PluginLog.w(page.pluginId, text)
+                        else -> PluginLog.d(page.pluginId, text)
+                    }
                     return true
                 }
 
@@ -252,7 +258,7 @@ object PluginWebViewFactory {
                         forward(filePathCallback, fileChooserParams)
                         true
                     } catch (e: Exception) {
-                        FileLogger.e("PluginWebView", "[${page.pluginId}] onShowFileChooser failed", e)
+                        PluginLog.e(page.pluginId, "onShowFileChooser failed", e)
                         filePathCallback.onReceiveValue(null)
                         false
                     }
@@ -278,7 +284,29 @@ object PluginWebViewFactory {
                     request: WebResourceRequest,
                     error: android.webkit.WebResourceError
                 ) {
-                    if (request.isForMainFrame) onMainFrameError()
+                    if (!request.isForMainFrame) return
+                    PluginLog.e(
+                        page.pluginId,
+                        "页面主框架加载失败: ${request.url} errorCode=${error.errorCode} ${error.description}"
+                    )
+                    onMainFrameError()
+                }
+
+                override fun onRenderProcessGone(
+                    view: WebView?,
+                    detail: android.webkit.RenderProcessGoneDetail?
+                ): Boolean {
+                    PluginLog.e(page.pluginId, "渲染进程退出: didCrash=${detail?.didCrash()}")
+                    if (view != null) {
+                        (view.parent as? android.view.ViewGroup)?.removeView(view)
+                        runCatching {
+                            view.stopLoading()
+                            view.destroy()
+                        }
+                        onRenderProcessGone(view)
+                    }
+                    onMainFrameError()
+                    return true
                 }
             }
         }

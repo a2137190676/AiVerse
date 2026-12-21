@@ -54,6 +54,7 @@ import com.aiverse.core.util.LogLevel
 import com.aiverse.feature.settings.presentation.LogFileItem
 import com.aiverse.feature.settings.presentation.LogLevelFilter
 import com.aiverse.feature.settings.presentation.LogSearchMode
+import com.aiverse.feature.settings.presentation.LogSourceFilter
 import com.aiverse.feature.settings.presentation.LogSourceTab
 import com.aiverse.feature.settings.presentation.LogViewerUiState
 import compose.icons.FeatherIcons
@@ -86,7 +87,7 @@ internal fun LogSection(
     onDeleteFile: (String) -> Unit,
     onSelectLevelFilter: (LogLevelFilter) -> Unit,
     onSelectTagFilter: (String?) -> Unit,
-    onClearMcpFilter: () -> Unit,
+    onClearSourceFilter: () -> Unit,
     onLoadEarlier: () -> Unit,
     onLoadAiDetail: (Int) -> Unit,
     onRefresh: () -> Unit
@@ -229,8 +230,8 @@ internal fun LogSection(
                     LogSourceTab.APP -> AppFilterChipsRow(
                         levelFilter = state.levelFilter,
                         onSelectLevelFilter = onSelectLevelFilter,
-                        mcpServerName = state.filterServerName,
-                        onClearMcpFilter = onClearMcpFilter,
+                        sourceFilter = state.sourceFilter,
+                        onClearSourceFilter = onClearSourceFilter,
                         tagFilter = state.filterTag,
                         onClearTagFilter = { onSelectTagFilter(null) },
                         modifier = Modifier.weight(1f)
@@ -479,13 +480,13 @@ private fun SearchModeTogglePill(
     }
 }
 
-/** 应用日志筛选胶囊行：等级快捷过滤 + 动态 MCP / Tag 过滤徽章。 */
+/** 应用日志筛选胶囊行：等级快捷过滤 + 动态来源（MCP / 插件）/ Tag 过滤徽章。 */
 @Composable
 private fun AppFilterChipsRow(
     levelFilter: LogLevelFilter,
     onSelectLevelFilter: (LogLevelFilter) -> Unit,
-    mcpServerName: String?,
-    onClearMcpFilter: () -> Unit,
+    sourceFilter: LogSourceFilter?,
+    onClearSourceFilter: () -> Unit,
     tagFilter: String?,
     onClearTagFilter: () -> Unit,
     modifier: Modifier = Modifier
@@ -519,10 +520,10 @@ private fun AppFilterChipsRow(
             accentColor = LogLevelColors.Info,
             onClick = { onSelectLevelFilter(LogLevelFilter.INFO_PLUS) }
         )
-        if (!mcpServerName.isNullOrBlank()) {
+        if (sourceFilter != null) {
             RemovableFilterChip(
-                label = stringResource(R.string.log_mcp_prefix, mcpServerName),
-                onClear = onClearMcpFilter
+                label = sourceFilter.label(),
+                onClear = onClearSourceFilter
             )
         }
         if (!tagFilter.isNullOrBlank()) {
@@ -532,6 +533,12 @@ private fun AppFilterChipsRow(
             )
         }
     }
+}
+
+@Composable
+private fun LogSourceFilter.label(): String = when (this) {
+    is LogSourceFilter.Mcp -> stringResource(R.string.log_mcp_prefix, serverName)
+    is LogSourceFilter.Plugin -> stringResource(R.string.log_plugin_prefix, pluginId)
 }
 
 /** AI 请求日志筛选胶囊行：全部 / 仅失败。 */

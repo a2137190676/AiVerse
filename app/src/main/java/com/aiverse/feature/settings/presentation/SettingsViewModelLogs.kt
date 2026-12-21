@@ -178,15 +178,16 @@ import kotlinx.coroutines.CancellationException
      * 要么是消息前缀 `[名字]`，要么是命名空间工具名 `mcp__名字__`。
      * 不能只按 server 名做子串匹配：那会把任何恰好提到该名字的无关日志一并捞进来。
      */
-    internal fun SettingsViewModel.refreshLogs(filterServerName: String? = _logViewerState.value.filterServerName, silent: Boolean = false) {
-        val normalizedServer = filterServerName?.takeIf { it.isNotBlank() }
+    internal fun SettingsViewModel.refreshLogs(sourceFilter: LogSourceFilter? = _logViewerState.value.sourceFilter, silent: Boolean = false) {
         val current = _logViewerState.value
-        val forceAppSource = normalizedServer != null && current.source != LogSourceTab.APP
+        val forceAppSource = sourceFilter != null && current.source != LogSourceTab.APP
+        // 切到另一个来源时重置 tag / 等级筛选；清除来源筛选则保留用户的其他条件。
+        val sourceChanged = sourceFilter != null && sourceFilter != current.sourceFilter
         loadLogs(
             source = if (forceAppSource) LogSourceTab.APP else current.source,
-            filterServerName = normalizedServer,
-            filterTag = if (normalizedServer != null && normalizedServer != current.filterServerName) null else current.filterTag,
-            levelFilter = if (normalizedServer != null && normalizedServer != current.filterServerName) LogLevelFilter.ALL else current.levelFilter,
+            sourceFilter = sourceFilter,
+            filterTag = if (sourceChanged) null else current.filterTag,
+            levelFilter = if (sourceChanged) LogLevelFilter.ALL else current.levelFilter,
             preferredFileName = if (forceAppSource) null else current.selectedFileName,
             maxVisibleLines = current.maxVisibleLines,
             maxVisibleAiBlocks = current.maxVisibleAiBlocks,
@@ -200,7 +201,7 @@ import kotlinx.coroutines.CancellationException
         lastLoadedLogSignature = null
         loadLogs(
             source = source,
-            filterServerName = if (source == LogSourceTab.APP) current.filterServerName else null,
+            sourceFilter = if (source == LogSourceTab.APP) current.sourceFilter else null,
             filterTag = if (source == LogSourceTab.APP) current.filterTag else null,
             levelFilter = if (source == LogSourceTab.APP) current.levelFilter else LogLevelFilter.ALL,
             preferredFileName = null,
@@ -215,7 +216,7 @@ import kotlinx.coroutines.CancellationException
         lastLoadedLogSignature = null
         loadLogs(
             source = current.source,
-            filterServerName = current.filterServerName,
+            sourceFilter = current.sourceFilter,
             filterTag = current.filterTag,
             levelFilter = current.levelFilter,
             preferredFileName = fileName,
@@ -231,7 +232,7 @@ import kotlinx.coroutines.CancellationException
         lastLoadedLogSignature = null
         loadLogs(
             source = current.source,
-            filterServerName = current.filterServerName,
+            sourceFilter = current.sourceFilter,
             filterTag = current.filterTag,
             levelFilter = levelFilter,
             preferredFileName = current.selectedFileName,
@@ -248,7 +249,7 @@ import kotlinx.coroutines.CancellationException
         lastLoadedLogSignature = null
         loadLogs(
             source = current.source,
-            filterServerName = current.filterServerName,
+            sourceFilter = current.sourceFilter,
             filterTag = normalized,
             levelFilter = current.levelFilter,
             preferredFileName = current.selectedFileName,
@@ -264,7 +265,7 @@ import kotlinx.coroutines.CancellationException
         lastLoadedLogSignature = null
         loadLogs(
             source = current.source,
-            filterServerName = current.filterServerName,
+            sourceFilter = current.sourceFilter,
             filterTag = current.filterTag,
             levelFilter = current.levelFilter,
             preferredFileName = current.selectedFileName,
@@ -321,7 +322,7 @@ import kotlinx.coroutines.CancellationException
             val nextPreferred = if (current.selectedFileName == fileName) null else current.selectedFileName
             loadLogs(
                 source = current.source,
-                filterServerName = current.filterServerName,
+                sourceFilter = current.sourceFilter,
                 filterTag = current.filterTag,
                 levelFilter = current.levelFilter,
                 preferredFileName = nextPreferred,
@@ -351,7 +352,7 @@ import kotlinx.coroutines.CancellationException
             }
             loadLogs(
                 source = current.source,
-                filterServerName = current.filterServerName,
+                sourceFilter = current.sourceFilter,
                 filterTag = current.filterTag,
                 levelFilter = current.levelFilter,
                 preferredFileName = null,
@@ -410,7 +411,7 @@ import kotlinx.coroutines.CancellationException
 
     internal fun SettingsViewModel.loadLogs(
         source: LogSourceTab,
-        filterServerName: String?,
+        sourceFilter: LogSourceFilter?,
         filterTag: String?,
         levelFilter: LogLevelFilter,
         preferredFileName: String?,
@@ -425,7 +426,7 @@ import kotlinx.coroutines.CancellationException
                     it.copy(
                         source = source,
                         loading = true,
-                        filterServerName = filterServerName,
+                        sourceFilter = sourceFilter,
                         filterTag = filterTag,
                         levelFilter = levelFilter,
                         maxVisibleLines = maxVisibleLines,
@@ -438,7 +439,7 @@ import kotlinx.coroutines.CancellationException
                 runCatching {
                     when (source) {
                         LogSourceTab.APP -> loadAppLogsState(
-                            filterServerName = filterServerName,
+                            sourceFilter = sourceFilter,
                             filterTag = filterTag,
                             levelFilter = levelFilter,
                             preferredFileName = preferredFileName,
@@ -457,7 +458,7 @@ import kotlinx.coroutines.CancellationException
                     if (e is kotlinx.coroutines.CancellationException) throw e
                     LogViewerUiState(
                         source = source,
-                        filterServerName = filterServerName,
+                        sourceFilter = sourceFilter,
                         filterTag = filterTag,
                         levelFilter = levelFilter,
                         maxVisibleLines = maxVisibleLines,
@@ -473,7 +474,7 @@ import kotlinx.coroutines.CancellationException
     }
 
     internal fun SettingsViewModel.loadAppLogsState(
-        filterServerName: String?,
+        sourceFilter: LogSourceFilter?,
         filterTag: String?,
         levelFilter: LogLevelFilter,
         preferredFileName: String?,
@@ -498,21 +499,21 @@ import kotlinx.coroutines.CancellationException
             return LogViewerUiState(
                 source = LogSourceTab.APP,
                 files = files,
-                filterServerName = filterServerName,
+                sourceFilter = sourceFilter,
                 filterTag = filterTag,
                 levelFilter = levelFilter,
                 maxVisibleLines = maxVisibleLines
             )
         }
 
-        val signature = "APP|${selected.name}|${selected.length()}|${selected.lastModified()}|$filterServerName|$filterTag|$levelFilter|$maxVisibleLines"
+        val signature = "APP|${selected.name}|${selected.length()}|${selected.lastModified()}|$sourceFilter|$filterTag|$levelFilter|$maxVisibleLines"
         if (silent && signature == lastLoadedLogSignature) {
             return null
         }
 
         val tail = LogViewerHelper.readFilteredAppLogTail(
             file = selected,
-            mcpServerName = filterServerName,
+            sourceFilter = sourceFilter,
             levelFilter = levelFilter,
             tagFilter = filterTag,
             maxLines = maxVisibleLines
@@ -522,7 +523,7 @@ import kotlinx.coroutines.CancellationException
             source = LogSourceTab.APP,
             files = files,
             selectedFileName = selected.name,
-            filterServerName = filterServerName,
+            sourceFilter = sourceFilter,
             filterTag = filterTag,
             levelFilter = levelFilter,
             maxVisibleLines = maxVisibleLines,

@@ -44,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -96,6 +97,7 @@ import com.aiverse.feature.backup.presentation.BackupScreen
 import androidx.compose.foundation.isSystemInDarkTheme
 import com.aiverse.feature.settings.data.repository.AppThemeMode
 import com.aiverse.feature.settings.domain.model.AIProviderConfig
+import com.aiverse.feature.settings.presentation.LogSourceFilter
 import com.aiverse.feature.settings.presentation.SettingsViewModel
 import com.aiverse.feature.settings.presentation.ShizukuViewModel
 import com.aiverse.feature.settings.presentation.AboutViewModel
@@ -536,6 +538,7 @@ fun SettingsScreen(
         if (fromChat && directEntry) initialSection.toInitialSettingsSection() else null
     }
     var logReturnSection by remember { mutableStateOf(SettingsSection.Menu) }
+    var pluginDetailReturnId by rememberSaveable { mutableStateOf<String?>(null) }
     var phoneControlGrantReturn by remember { mutableStateOf(SettingsSection.PhoneControl) }
     // 插件入口页：设置页里打开的插件 HTML 页面（contributes.uiEntries 的 page 贡献）。
     // 直接从插件快照算入口，不走 PluginManager.ensureLoaded：组合期间不能同步读盘。
@@ -858,7 +861,7 @@ fun SettingsScreen(
             onOpen = {
                 if (it == SettingsSection.Log) {
                     logReturnSection = SettingsSection.Menu
-                    viewModel.refreshLogs(filterServerName = null)
+                    viewModel.refreshLogs(sourceFilter = null)
                 }
                 section = it
             }
@@ -942,7 +945,13 @@ fun SettingsScreen(
             targetState = section,
             modifier = Modifier.fillMaxSize(),
             transitionSpec = {
-                val forward = targetState.depth() >= initialState.depth()
+                // 日志页是从任意位置临时跳过去看的终端页，进它永远是前进、离开永远是返回；
+                // 从二级详情页进来时层级相同，按深度判会把返回当成前进。
+                val forward = when {
+                    targetState == SettingsSection.Log -> true
+                    initialState == SettingsSection.Log -> false
+                    else -> targetState.depth() >= initialState.depth()
+                }
                 // sizeTransform 必须给 null：新旧内容尺寸本就一样，默认的尺寸补间只会让容器裁剪拖影。
                 ContentTransform(pageEnter(forward), pageExit(forward), sizeTransform = null)
             },
@@ -2105,7 +2114,7 @@ fun SettingsScreen(
                     onDeleteFile = { viewModel.deleteLogFile(it) },
                     onSelectLevelFilter = { viewModel.setLogLevelFilter(it) },
                     onSelectTagFilter = { viewModel.setLogTagFilter(it) },
-                    onClearMcpFilter = { viewModel.refreshLogs(filterServerName = null) },
+                    onClearSourceFilter = { viewModel.refreshLogs(sourceFilter = null) },
                     onLoadEarlier = { viewModel.loadEarlierLogs() },
                     onLoadAiDetail = { viewModel.loadAiBlockDetail(it) },
                     onRefresh = { viewModel.refreshLogs(silent = true) }
@@ -2256,7 +2265,14 @@ fun SettingsScreen(
                     initialTab = if (initialPluginTab == "installed") 0 else null,
                     onImport = { pluginImportTrigger = it },
                     onOpenSettings = { pluginSettingsTrigger = it },
-                    onDetailVisibilityChanged = { pluginDetailOpen = it }
+                    onDetailVisibilityChanged = { pluginDetailOpen = it },
+                    initialDetailPluginId = pluginDetailReturnId,
+                    onDetailPluginChanged = { pluginDetailReturnId = it },
+                    onOpenLogs = { pluginId ->
+                        logReturnSection = SettingsSection.Plugins
+                        viewModel.refreshLogs(sourceFilter = LogSourceFilter.Plugin(pluginId))
+                        section = SettingsSection.Log
+                    }
                 )
                 SettingsSection.PluginRepo -> PluginSettingsSection(
                     onImport = { pluginImportTrigger = it },
@@ -2368,7 +2384,7 @@ fun SettingsScreen(
                 {
                     showMcpDialog = false
                     logReturnSection = SettingsSection.Mcp
-                    viewModel.refreshLogs(filterServerName = existing.server.name)
+                    viewModel.refreshLogs(sourceFilter = LogSourceFilter.Mcp(existing.server.name))
                     section = SettingsSection.Log
                 }
             },

@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aiverse.R
 import com.aiverse.core.util.FileLogger
+import com.aiverse.feature.plugins.runtime.PluginLog
 import com.aiverse.core.watch.FileChangeHub
 import com.aiverse.core.watch.WatchFilter
 import com.aiverse.feature.agent.domain.container.CommandEngine
@@ -1228,7 +1229,7 @@ class PluginsViewModel @Inject constructor(
                 if (e is PluginProcessException && e.code == "PLUGIN_TIMEOUT") {
                     askPickerManager.cancelForPlugin(entry.pluginId)
                 }
-                FileLogger.w(TAG, "插件槽位动作失败: ${entry.pluginId}/${entry.localId}", e)
+                PluginLog.w(entry.pluginId, "插件槽位动作失败: ${entry.localId}", e)
                 PluginUiActionResult(message = e.message ?: context.getString(R.string.plugin_runtime_failed))
             }
             onMessage(resultAction.message)

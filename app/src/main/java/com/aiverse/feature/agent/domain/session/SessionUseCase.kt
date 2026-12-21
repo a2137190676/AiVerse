@@ -20,7 +20,8 @@ import javax.inject.Singleton
 class SessionUseCase @Inject constructor(
     private val chatSessionDao: ChatSessionDao,
     private val agentMessageDao: AgentMessageDao,
-    @param:ApplicationContext private val appContext: Context
+    @param:ApplicationContext private val appContext: Context,
+    private val observationEvents: ChatObservationEvents
 ) {
     companion object {
         private const val TAG = "SessionUseCase"
@@ -78,16 +79,28 @@ class SessionUseCase @Inject constructor(
 
     /** 删除会话及其全部子代理会话（消息 + 会话记录一并删除）。返回被删除的会话 id 列表。 */
     suspend fun deleteSession(id: String): List<String> {
+        val root = chatSessionDao.getById(id)
         val deleted = mutableListOf(id)
         // 递归收集子会话（v1 仅一层，循环即可）
-        chatSessionDao.getSubSessionsByParentOnce(id).forEach { child ->
+        val children = chatSessionDao.getSubSessionsByParentOnce(id)
+        children.forEach { child ->
             agentMessageDao.deleteBySession(child.id)
             chatSessionDao.delete(child.id)
             deleted.add(child.id)
         }
         agentMessageDao.deleteBySession(id)
         chatSessionDao.delete(id)
+        root?.let(::notifySessionDeleted)
+        children.forEach(::notifySessionDeleted)
         return deleted
+    }
+
+    private suspend fun notifySessionDeleted(session: ChatSessionEntity, fallbackPath: String? = null) {
+        observationEvents.sessionDeleted(
+            sessionId = session.id,
+            workspacePath = session.workspacePath.ifBlank { fallbackPath },
+            external = null
+        )
     }
 
     /** 删除某工作区下的全部会话（含子代理会话）及其消息，返回删除的会话数。 */
@@ -96,6 +109,7 @@ class SessionUseCase @Inject constructor(
         if (sessions.isEmpty()) return 0
         sessions.forEach { session -> agentMessageDao.deleteBySession(session.id) }
         chatSessionDao.deleteByWorkspace(workspacePath)
+        sessions.forEach { session -> notifySessionDeleted(session, workspacePath) }
         return sessions.size
     }
 

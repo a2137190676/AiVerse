@@ -15,6 +15,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aiverse.MainActivity
 import com.aiverse.R
+import com.aiverse.feature.agent.domain.session.ExternalSessionObservation
 import com.aiverse.core.util.FileLogger
 import com.aiverse.core.util.GitIgnoreMatcher
 import com.aiverse.core.util.toUserMessage
@@ -257,6 +258,8 @@ import com.aiverse.feature.agent.presentation.run.stopAllAgents
 import com.aiverse.feature.agent.presentation.run.suspendSessionForRewind
 import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
 
+data class ExternalRewindResult(val content: String, val attachments: List<AgentAttachment>)
+
 // 从 AIAgentViewModel 拆出的扩展函数：插件会话生命周期与事件流
 
     /** 通知所有插件刷新会话列表；失败静默（registry 已写入可展示的错误稳定码）。 */
@@ -305,8 +308,15 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val ok = pluginSessionSourceService.deleteSession(session.sourceKey, session.sessionId)
-                if (ok && wasActive) {
-                    withContext(Dispatchers.Main) { closePluginSession() }
+                if (ok) {
+                    chatObservationEvents.sessionDeleted(
+                        sessionId = session.id,
+                        workspacePath = _currentWorkspace.value,
+                        external = ExternalSessionObservation(session.pluginId, session.sourceKey)
+                    )
+                    if (wasActive) {
+                        withContext(Dispatchers.Main) { closePluginSession() }
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -344,7 +354,8 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
             chatObservationEvents.sessionSelected(
                 previousSession?.id ?: localSessionIdBeforePlugin,
                 session.id,
-                workspacePath = _currentWorkspace.value
+                workspacePath = _currentWorkspace.value,
+                external = ExternalSessionObservation(session.pluginId, session.sourceKey)
             )
         }
         _pluginStreaming.value = null
@@ -708,6 +719,80 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
                 )
             )
         }
+    }
+
+    /** 编辑当前外部插件会话消息的文本块；命中消息时同步更新宿主视图，返回是否命中。 */
+    internal fun AIAgentViewModel.editPluginMessage(messageId: String, newContent: String): Boolean {
+        val session = _activePluginSession.value ?: return false
+        val index = pluginRawMessages.indexOfFirst { it.id == messageId }
+        if (index < 0) return false
+        val target = pluginRawMessages[index]
+        val nextBlocks = ArrayList<PluginMessageBlock>(target.blocks.size + 1)
+        var textPlaced = false
+        for (block in target.blocks) {
+            if (block is PluginMessageBlock.Text) {
+                if (!textPlaced) {
+                    if (newContent.isNotEmpty()) nextBlocks.add(PluginMessageBlock.Text(newContent))
+                    textPlaced = true
+                }
+            } else {
+                nextBlocks.add(block)
+            }
+        }
+        if (!textPlaced && newContent.isNotEmpty()) nextBlocks.add(PluginMessageBlock.Text(newContent))
+        val next = pluginRawMessages.toMutableList()
+        next[index] = target.copy(blocks = nextBlocks)
+        applyLocalPluginMessages(session, next)
+        return true
+    }
+
+    /** 删除当前外部插件会话的一条消息；删除用户消息时连同后续消息一起移除，返回被移除的消息 id。 */
+    internal fun AIAgentViewModel.deletePluginMessage(messageId: String): List<String>? {
+        val session = _activePluginSession.value ?: return null
+        val index = pluginRawMessages.indexOfFirst { it.id == messageId }
+        if (index < 0) return null
+        val target = pluginRawMessages[index]
+        val isUser = target.role.equals("user", ignoreCase = true)
+        val deletedIds = if (isUser) {
+            pluginRawMessages.subList(index, pluginRawMessages.size).map { it.id }
+        } else {
+            listOf(target.id)
+        }
+        val next = if (isUser) pluginRawMessages.take(index) else pluginRawMessages.filterIndexed { i, _ -> i != index }
+        applyLocalPluginMessages(session, next)
+        return deletedIds
+    }
+
+    /**
+     * 回滚当前外部插件会话到指定消息之前：移除目标消息及其后的消息，返回目标消息的文本与附件供输入框回填。
+     */
+    internal fun AIAgentViewModel.rewindPluginMessage(
+        session: PluginSessionSummary,
+        messageId: String
+    ): ExternalRewindResult? {
+        val index = pluginRawMessages.indexOfFirst { it.id == messageId }
+        if (index < 0) return null
+        val target = pluginRawMessages[index]
+        val uiMessage = PluginSessionUiMapper.toUiMessages(
+            target,
+            pluginAttachmentContext(session)
+        ).firstOrNull { it.id == target.id } ?: return null
+        applyLocalPluginMessages(session, pluginRawMessages.take(index))
+        return ExternalRewindResult(uiMessage.content, uiMessage.attachments)
+    }
+
+    private fun AIAgentViewModel.applyLocalPluginMessages(
+        session: PluginSessionSummary,
+        messages: List<PluginSessionMessage>
+    ) {
+        pluginRawMessages = messages
+        val converted = PluginSessionUiMapper.toUiMessages(messages, pluginAttachmentContext(session))
+        _pluginMessagesState.value = _pluginMessagesState.value.copy(
+            sessionId = session.id,
+            messages = converted,
+            loaded = true
+        )
+        pluginRemoteRunManager.retainMessages(session.id, converted.mapTo(HashSet()) { it.id })
     }
 
     /** 订阅当前插件会话的实时事件（插件 session/follow 推送）。 */

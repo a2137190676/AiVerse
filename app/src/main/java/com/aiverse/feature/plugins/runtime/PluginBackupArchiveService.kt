@@ -78,7 +78,7 @@ class PluginBackupArchiveService @Inject constructor(
                     cleanupDirectory(directory)
                     throw e
                 } catch (e: Exception) {
-                    FileLogger.w(TAG, "plugin export staging failed: ${plugin.id}", e)
+                    PluginLog.w(plugin.id, "plugin export staging failed", e)
                     cleanupDirectory(directory)
                 }
             }
@@ -125,7 +125,7 @@ class PluginBackupArchiveService @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            FileLogger.w(TAG, "prepare plugin import staging failed: $pluginId", e)
+            PluginLog.w(pluginId, "prepare plugin import staging failed", e)
             null
         }
     }
@@ -167,7 +167,7 @@ class PluginBackupArchiveService @Inject constructor(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    FileLogger.w(TAG, "plugin import restore failed: ${plugin.id}", e)
+                    PluginLog.w(plugin.id, "plugin import restore failed", e)
                 } finally {
                     cleanupDirectory(directory)
                 }
@@ -204,7 +204,7 @@ class PluginBackupArchiveService @Inject constructor(
         val logs = (result as? JsonObject)?.get("logs") as? JsonArray ?: return
         logs.take(MAX_LOG_LINES).forEach { item ->
             val text = (item as? JsonPrimitive)?.contentOrNull?.take(MAX_LOG_CHARS) ?: return@forEach
-            FileLogger.i(TAG, "[${plugin.id}/${hook.localId}] $text")
+            PluginLog.i(plugin.id, "[${hook.localId}] $text")
         }
     }
 

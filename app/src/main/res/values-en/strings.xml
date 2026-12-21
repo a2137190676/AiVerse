@@ -478,6 +478,7 @@
     <string name="plugins_scripts_docs">View plugins documentation</string>
     <string name="plugins_more_actions">More actions</string>
     <string name="plugins_share">Share</string>
+    <string name="plugins_view_logs">View this plugin's logs</string>
     <string name="plugins_export">Export</string>
     <string name="plugins_share_chooser">Share plugin</string>
     <string name="plugins_share_failed">Share failed: unable to read plugin files</string>
@@ -1157,6 +1158,7 @@
     <!-- Log -->
     <string name="log_files">Log Files</string>
     <string name="log_mcp_prefix">MCP Log: %1$s</string>
+    <string name="log_plugin_prefix">Plugin Log: %1$s</string>
     <string name="log_no_match">No logs match the current filter</string>
     <string name="log_search_hint">Search logs</string>
     <string name="log_search_results">%1$s matches</string>

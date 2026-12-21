@@ -28,13 +28,17 @@ class ObservationTriggerTest {
         val approvals = mutableListOf<Triple<String, String, String>>()
         override fun captureWorkspaceRef(): ObservationWorkspaceRef? = null
         override suspend fun sessionCreated(sessionId: String, source: String, workspacePath: String?) = Unit
-        override suspend fun sessionSelected(previousSessionId: String?, sessionId: String, workspacePath: String?) = Unit
-        override suspend fun modelChanged(sessionId: String?, previousProviderId: String?, previousModel: String?, providerId: String?, model: String?, workspacePath: String?) = Unit
-        override suspend fun modeChanged(sessionId: String?, previousMode: String?, mode: String, source: String, workspacePath: String?) = Unit
+        override suspend fun sessionSelected(previousSessionId: String?, sessionId: String, workspacePath: String?, external: ExternalSessionObservation?) = Unit
+        override suspend fun modelChanged(sessionId: String?, previousProviderId: String?, previousModel: String?, providerId: String?, model: String?, workspacePath: String?, external: ExternalSessionObservation?) = Unit
+        override suspend fun modeChanged(sessionId: String?, previousMode: String?, mode: String, source: String, workspacePath: String?, external: ExternalSessionObservation?) = Unit
         override suspend fun approvalChanged(sessionId: String?, requestId: String, kind: String, status: String) {
             approvals += Triple(kind, requestId, status)
         }
         override suspend fun messagesChanged(sessionId: String, workspacePath: String?) = Unit
+        override suspend fun sessionDeleted(sessionId: String, workspacePath: String?, external: ExternalSessionObservation?) = Unit
+        override suspend fun sessionRewound(sessionId: String, messageId: String, option: String, workspacePath: String?, external: ExternalSessionObservation?) = Unit
+        override suspend fun messageEdited(sessionId: String, messageId: String, content: String?, workspacePath: String?, external: ExternalSessionObservation?) = Unit
+        override suspend fun messagesDeleted(sessionId: String, messageIds: List<String>, workspacePath: String?, external: ExternalSessionObservation?) = Unit
     }
 
     private fun permission(id: String, session: String) = PendingToolPermission(

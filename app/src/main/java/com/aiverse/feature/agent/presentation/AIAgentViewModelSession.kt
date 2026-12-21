@@ -15,6 +15,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aiverse.MainActivity
 import com.aiverse.R
+import com.aiverse.feature.agent.domain.session.ExternalSessionObservation
 import com.aiverse.core.util.FileLogger
 import com.aiverse.core.util.GitIgnoreMatcher
 import com.aiverse.core.util.toUserMessage
@@ -573,7 +574,8 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
                     previous.name,
                     mode.name,
                     source = "user",
-                    workspacePath = _currentWorkspace.value
+                    workspacePath = _currentWorkspace.value,
+                    external = ExternalSessionObservation(pluginSession.pluginId, pluginSession.sourceKey)
                 )
             }
             return
@@ -643,7 +645,8 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
                     previous.second,
                     providerId,
                     model,
-                    workspacePath = _currentWorkspace.value
+                    workspacePath = _currentWorkspace.value,
+                    external = ExternalSessionObservation(pluginSession.pluginId, pluginSession.sourceKey)
                 )
             }
             return
@@ -803,6 +806,36 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
         option: RewindOption,
         onFillPrompt: (String, List<AgentAttachment>) -> Unit
     ) = viewModelScope.launch {
+        val pluginSession = _activePluginSession.value
+        if (pluginSession != null) {
+            dismissRewindMenu()
+            val external = ExternalSessionObservation(pluginSession.pluginId, pluginSession.sourceKey)
+            val workspacePath = _currentWorkspace.value
+            if (option == RewindOption.RESTORE_CODE) {
+                chatObservationEvents.sessionRewound(
+                    sessionId = pluginSession.id,
+                    messageId = messageId,
+                    option = "code",
+                    workspacePath = workspacePath,
+                    external = external
+                )
+                return@launch
+            }
+            val result = rewindPluginMessage(pluginSession, messageId)
+            if (result != null) {
+                chatObservationEvents.sessionRewound(
+                    sessionId = pluginSession.id,
+                    messageId = messageId,
+                    option = "conversation",
+                    workspacePath = workspacePath,
+                    external = external
+                )
+                if (_currentSessionId.value == pluginSession.id) {
+                    withContext(Dispatchers.Main) { onFillPrompt(result.content, result.attachments) }
+                }
+            }
+            return@launch
+        }
         val sessionId = _currentSessionId.value ?: return@launch
         dismissRewindMenu()
 
@@ -815,25 +848,46 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
         if (targetMsgEntity.isCompactionMarker || targetMsgEntity.isContextSummary) return@launch
         val attachments = targetMsgEntity.toUIMessage().attachments
 
+        var codeRestored = false
+        var conversationRewound = false
         when (option) {
             RewindOption.RESTORE_CODE_AND_CONVERSATION -> {
                 if (checkpoint != null) {
                     val result = checkpointManager.restoreCodeToCheckpoint(sessionId, checkpoint.id)
                     _rewindConflicts.value = result.skipped
+                    codeRestored = true
                 }
                 messagePersistenceUseCase.rewindConversation(sessionId, targetMsgEntity.timestamp)
+                conversationRewound = true
                 withContext(Dispatchers.Main) { onFillPrompt(targetMsgEntity.content, attachments) }
             }
             RewindOption.RESTORE_CONVERSATION -> {
                 messagePersistenceUseCase.rewindConversation(sessionId, targetMsgEntity.timestamp)
+                conversationRewound = true
                 withContext(Dispatchers.Main) { onFillPrompt(targetMsgEntity.content, attachments) }
             }
             RewindOption.RESTORE_CODE -> {
                 if (checkpoint != null) {
                     val result = checkpointManager.restoreCodeToCheckpoint(sessionId, checkpoint.id)
                     _rewindConflicts.value = result.skipped
+                    codeRestored = true
                 }
             }
+        }
+        if (codeRestored || conversationRewound) {
+            val optionName = when {
+                codeRestored && conversationRewound -> "both"
+                conversationRewound -> "conversation"
+                else -> "code"
+            }
+            val workspacePath = sessionUseCase.getSessionById(sessionId)?.workspacePath ?: _currentWorkspace.value
+            chatObservationEvents.sessionRewound(
+                sessionId = sessionId,
+                messageId = messageId,
+                option = optionName,
+                workspacePath = workspacePath,
+                external = null
+            )
         }
     }
 
@@ -974,20 +1028,73 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
     }
 
     internal fun AIAgentViewModel.updateMessageContent(messageId: String, newContent: String) = viewModelScope.launch {
+        val pluginSession = _activePluginSession.value
+        if (pluginSession != null) {
+            if (editPluginMessage(messageId, newContent)) {
+                chatObservationEvents.messageEdited(
+                    sessionId = pluginSession.id,
+                    messageId = messageId,
+                    content = newContent,
+                    workspacePath = _currentWorkspace.value,
+                    external = ExternalSessionObservation(pluginSession.pluginId, pluginSession.sourceKey)
+                )
+            }
+            return@launch
+        }
         try {
+            val message = agentMessageDao.getMessageById(messageId)
             messagePersistenceUseCase.updateContent(messageId, newContent)
+            if (message != null && message.content != newContent) {
+                val workspacePath = sessionUseCase.getSessionById(message.sessionId)?.workspacePath
+                    ?: _currentWorkspace.value
+                chatObservationEvents.messageEdited(
+                    sessionId = message.sessionId,
+                    messageId = messageId,
+                    content = null,
+                    workspacePath = workspacePath,
+                    external = null
+                )
+            }
         } catch (e: Exception) {
             FileLogger.e(AIAgentViewModel.TAG, "更新消息失败", e)
         }
     }
 
     internal fun AIAgentViewModel.deleteMessage(messageId: String) = viewModelScope.launch {
+        val pluginSession = _activePluginSession.value
+        if (pluginSession != null) {
+            val deletedIds = deletePluginMessage(messageId)
+            if (!deletedIds.isNullOrEmpty()) {
+                chatObservationEvents.messagesDeleted(
+                    sessionId = pluginSession.id,
+                    messageIds = deletedIds,
+                    workspacePath = _currentWorkspace.value,
+                    external = ExternalSessionObservation(pluginSession.pluginId, pluginSession.sourceKey)
+                )
+            }
+            return@launch
+        }
         try {
             val msg = agentMessageDao.getMessageById(messageId)
+            val deletedIds = if (msg != null && msg.role == MessageRole.USER.name) {
+                listOf(msg.id) + agentMessageDao.getMessageIdsAfterTimestamp(msg.sessionId, msg.timestamp)
+            } else {
+                listOfNotNull(msg?.id)
+            }
             if (msg != null && msg.role == MessageRole.USER.name) {
                 agentMessageDao.deleteMessagesAfterTimestamp(msg.sessionId, msg.timestamp)
             }
             agentMessageDao.deleteMessageById(messageId)
+            if (msg != null) {
+                val workspacePath = sessionUseCase.getSessionById(msg.sessionId)?.workspacePath
+                    ?: _currentWorkspace.value
+                chatObservationEvents.messagesDeleted(
+                    sessionId = msg.sessionId,
+                    messageIds = deletedIds,
+                    workspacePath = workspacePath,
+                    external = null
+                )
+            }
         } catch (e: Exception) {
             FileLogger.e(AIAgentViewModel.TAG, "删除消息失败", e)
         }

@@ -31,9 +31,11 @@ No root is required; you can open it with the phone's built-in file manager.
 
 Workspace project files and AI configuration are stored in the app's private directory, which ordinary file managers cannot see; for how to access them see [File Browsing and Code Editing](https://www.aivapp.cn/en/guide/files#where-workspace-files-live-on-the-phone).
 
-## Filter by MCP Name
+## Filter by MCP Name or Plugin
 
 When troubleshooting an MCP connection problem, go to "Settings → MCP servers", edit a server, then tap the log button in the top-right corner. It jumps to the Logs page and filters by that server name automatically (a filter badge appears at the top of the page and can be cleared in one tap). The log button in the top-right of the list page shows all logs.
+
+When troubleshooting a plugin (tool calls do nothing, page buttons do nothing, overlay does not show), open the plugin detail under "Settings → Plugins" and tap the log button in the top-right corner. It likewise jumps to Logs showing only that plugin's records. The host records every plugin interaction with the app by default: process start/stop, stderr output, tool / hook calls and timing, page and overlay calls to host capabilities with error codes, and page `console.error`. Logs written by the plugin itself (runtime SDK `log()`, page `aicode.log.write`) appear alongside them.
 
 ## How Crashes Are Handled
 

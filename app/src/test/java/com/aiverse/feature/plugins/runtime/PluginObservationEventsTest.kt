@@ -12,12 +12,19 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Test
 
 class PluginObservationEventsTest {
@@ -167,6 +174,46 @@ class PluginObservationEventsTest {
         assertEquals("\"user\"", modePayload["source"].toString())
         assertEquals("\"PLAN\"", modePayload["previousMode"].toString())
         assertEquals("\"BUILD\"", modePayload["mode"].toString())
+    }
+
+    @Test
+    fun deletionEditAndRewindEventsCarryOnlyMetadata() = runTest {
+        val received = async(start = CoroutineStart.UNDISPATCHED) { events.changes.take(4).toList() }
+
+        events.sessionDeleted("s1", "/a", null)
+        events.sessionRewound("s1", "m1", "both", "/a", null)
+        events.messageEdited("s1", "m2", null, "/a", null)
+        events.messagesDeleted("s1", listOf("m1", "m2"), "/a", null)
+
+        val emitted = withTimeout(5_000L) { received.await() }
+        assertEquals(
+            listOf("chat.session.deleted", "chat.session.rewound", "chat.message.edited", "chat.messages.deleted"),
+            emitted.map { it.name }
+        )
+        assertEquals(setOf("sessionId"), emitted[0].payload.keys)
+        assertTrue(emitted[0].sessionGone)
+        assertEquals("/a", emitted[0].workspacePath)
+        assertEquals(JsonPrimitive("m1"), emitted[1].payload["messageId"])
+        assertEquals(JsonPrimitive("both"), emitted[1].payload["option"])
+        assertEquals(setOf("sessionId", "messageId"), emitted[2].payload.keys)
+        assertEquals(
+            JsonArray(listOf(JsonPrimitive("m1"), JsonPrimitive("m2"))),
+            emitted[3].payload["messageIds"]
+        )
+    }
+
+    @Test
+    fun externalEditCarriesSourceAndContentButLocalDoesNot() = runTest {
+        val external = ExternalSessionObservation("demo.source", "demo.source:codex")
+        val received = async(start = CoroutineStart.UNDISPATCHED) { events.changes.take(2).toList() }
+        events.messageEdited("external-1", "m1", "新内容", "/b", external)
+        events.messageEdited("s-a", "m2", "本地内容", null, null)
+
+        val emitted = withTimeout(5_000L) { received.await() }
+        assertEquals("新内容", emitted[0].payload["content"]?.jsonPrimitive?.content)
+        assertEquals(external, emitted[0].external)
+        assertEquals(null, emitted[1].payload["content"])
+        assertEquals(null, emitted[1].external)
     }
 
     @Test

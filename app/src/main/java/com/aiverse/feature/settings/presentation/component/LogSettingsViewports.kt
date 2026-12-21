@@ -84,7 +84,7 @@ internal fun TextLogsViewport(
     val t = LocalUIDensityTokens.current
     val isAppSource = state.source == LogSourceTab.APP
     val hasActiveFilter = query.isNotBlank() ||
-        state.filterServerName != null ||
+        state.sourceFilter != null ||
         state.filterTag != null ||
         state.levelFilter != LogLevelFilter.ALL
 
@@ -135,7 +135,7 @@ internal fun TextLogsViewport(
         }
     }
 
-    LaunchedEffect(followLatest, isAppSource, state.selectedFileName, state.filterServerName, state.filterTag, state.levelFilter) {
+    LaunchedEffect(followLatest, isAppSource, state.selectedFileName, state.sourceFilter, state.filterTag, state.levelFilter) {
         if (followLatest && isAppSource) {
             while (true) {
                 delay(3000)
@@ -144,7 +144,7 @@ internal fun TextLogsViewport(
         }
     }
 
-    LaunchedEffect(entries.size, state.selectedFileName, state.filterServerName, state.filterTag, state.levelFilter, followLatest) {
+    LaunchedEffect(entries.size, state.selectedFileName, state.sourceFilter, state.filterTag, state.levelFilter, followLatest) {
         if (followLatest && entries.isNotEmpty() && searchMode != LogSearchMode.FIND) {
             listState.scrollToItem(entries.lastIndex)
         }
