@@ -27,6 +27,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -57,6 +59,7 @@ import com.aiverse.core.theme.semanticColors
 import com.aiverse.core.util.FileLogger
 import com.aiverse.feature.agent.presentation.component.copyUriToWorkspace
 import com.aiverse.feature.plugins.domain.newmodel.PluginPage
+import com.aiverse.feature.plugins.runtime.PluginLog
 import com.aiverse.feature.workspace.domain.FileAccessProvider
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicReference
@@ -109,8 +112,10 @@ fun PluginWebPanelScreen(
     val currentVariables by rememberUpdatedState(variables)
     val backgroundColor = semantic.pageBackground.toArgb()
     val pageUrl = PluginWebViewFactory.pageUrl(page)
-    val cached = remember(page.cacheKey) { PluginWebViewCache.take(page.cacheKey) }
-    val cachedBridge = remember(page.cacheKey) {
+    var webViewEpoch by remember(page.cacheKey) { mutableIntStateOf(0) }
+    var renderGone by remember(page.cacheKey) { mutableStateOf(false) }
+    val cached = remember(page.cacheKey, webViewEpoch) { PluginWebViewCache.take(page.cacheKey) }
+    val cachedBridge = remember(page.cacheKey, webViewEpoch) {
         if (cached != null) PluginWebViewCache.takeBridge(page.cacheKey) else null
     }
     var failed by remember(page.cacheKey) { mutableStateOf(false) }
@@ -168,7 +173,7 @@ fun PluginWebPanelScreen(
     // 把 WebView 的文件选择请求转给上面的 launcher：记住回调与参数，再用 createIntent() 拉起系统选择器。
     // 回调在页面下一次 onShowFileChooser 时换成新的，取消/失败一律回调 null，避免页面一直等。
 
-    val webView = remember(page.cacheKey) {
+    val webView = remember(page.cacheKey, webViewEpoch) {
         (cached ?: PluginWebViewFactory.create(
             context = context,
             page = page,
@@ -178,10 +183,16 @@ fun PluginWebPanelScreen(
             workspaceFiles = workspaceFiles,
             onPageFinished = { view ->
                 failed = false
+                renderGone = false
                 PluginWebViewCache.markLoaded(page.cacheKey, pageUrl, view)
                 view.evaluateJavascript(PluginThemeTokens.applyScript(currentVariables), null)
             },
             onMainFrameError = { failed = true },
+            onRenderProcessGone = { dead ->
+                PluginWebViewCache.evictView(dead)
+                renderGone = true
+                failed = true
+            },
             onFileChooserRequest = { valueCallback, params ->
                 fileChooserCallback.set(valueCallback)
                 fileChooserParams.set(params)
@@ -190,6 +201,11 @@ fun PluginWebPanelScreen(
                         FileLogger.e("PluginWebView", "[${page.pluginId}] launch file chooser failed", e)
                         fileChooserCallback.getAndSet(null)?.onReceiveValue(null)
                     }
+            },
+            onPageBlank = { blankView ->
+                PluginLog.w(page.pluginId, "页面挂载为空，显示失败提示并提供重试")
+                PluginWebViewCache.clearLoaded(page.cacheKey, blankView)
+                failed = true
             }
         )).also { PluginWebViewCache.put(page.cacheKey, it) }
     }
@@ -245,6 +261,7 @@ fun PluginWebPanelScreen(
             !PluginWebViewCache.isLoaded(page.cacheKey, pageUrl) &&
             !PluginWebViewCache.isLoading(page.cacheKey, pageUrl)
         ) {
+            PluginLog.i(page.pluginId, "loadUrl: $pageUrl")
             webView.loadUrl(pageUrl)
         }
     }
@@ -343,22 +360,24 @@ fun PluginWebPanelScreen(
                 }
             )
     ) {
-        AndroidView(
-            factory = { webView },
-            modifier = Modifier
-                .fillMaxSize()
-                .imePadding()
-                .onGloballyPositioned { coordinates ->
-                    val origin = coordinates.positionInWindow()
-                    if (webViewOrigin.getAndSet(origin) != origin) {
-                        PluginOverlayController.refresh(page.cacheKey)
+        key(webViewEpoch) {
+            AndroidView(
+                factory = { webView },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .imePadding()
+                    .onGloballyPositioned { coordinates ->
+                        val origin = coordinates.positionInWindow()
+                        if (webViewOrigin.getAndSet(origin) != origin) {
+                            PluginOverlayController.refresh(page.cacheKey)
+                        }
                     }
-                }
-                .onSizeChanged { size ->
-                    webViewSize.set(IntSize(size.width, size.height))
-                    if (size.width > 0 && size.height > 0) viewportReady = true
-                }
-        )
+                    .onSizeChanged { size ->
+                        webViewSize.set(IntSize(size.width, size.height))
+                        if (size.width > 0 && size.height > 0) viewportReady = true
+                    }
+            )
+        }
 
         if (failed) {
             Column(
@@ -376,7 +395,12 @@ fun PluginWebPanelScreen(
                 )
                 TextButton(onClick = {
                     failed = false
-                    webView.loadUrl(pageUrl)
+                    if (renderGone) {
+                        renderGone = false
+                        webViewEpoch += 1
+                    } else {
+                        webView.loadUrl(pageUrl)
+                    }
                 }) {
                     Text(stringResource(R.string.plugin_web_page_retry))
                 }

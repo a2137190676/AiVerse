@@ -808,7 +808,10 @@ class PluginHookDispatcher @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            PluginLog.w(hook.pluginId, "可写 hook 调用失败: ${hook.event} (${e.javaClass.simpleName})")
+            PluginLog.w(
+                hook.pluginId,
+                "可写 hook 调用失败: ${hook.event} (${errorCategory(e)})${e.message?.let { " $it" } ?: ""}"
+            )
             null
         }
     }
@@ -1051,7 +1054,10 @@ class PluginHookDispatcher @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            PluginLog.w(hook.pluginId, "插件生命周期 hook 调用失败: ${hook.event} (${e.javaClass.simpleName})")
+            PluginLog.w(
+                hook.pluginId,
+                "插件生命周期 hook 调用失败: ${hook.event} (${errorCategory(e)})${e.message?.let { " $it" } ?: ""}"
+            )
         }
     }
 

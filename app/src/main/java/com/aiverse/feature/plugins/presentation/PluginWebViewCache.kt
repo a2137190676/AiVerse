@@ -92,6 +92,43 @@ internal object PluginWebViewCache {
         }
     }
 
+    /** 渲染进程异常退出时摘除已销毁的 WebView 并关闭其孤立桥，避免复用死实例。 */
+    fun evictView(view: WebView) {
+        val pageIterator = pages.entries.iterator()
+        while (pageIterator.hasNext()) {
+            val entry = pageIterator.next().value
+            if (entry.view === view) {
+                pageIterator.remove()
+                closeBridgeIfUnreferenced(entry.bridge)
+                entry.bridge = null
+            }
+        }
+        val retiredIterator = superseded.iterator()
+        while (retiredIterator.hasNext()) {
+            val entry = retiredIterator.next()
+            if (entry.view === view) {
+                retiredIterator.remove()
+                closeBridgeIfUnreferenced(entry.bridge)
+                entry.bridge = null
+            }
+        }
+    }
+
+    private fun closeBridgeIfUnreferenced(bridge: PluginWebBridge?) {
+        if (bridge == null) return
+        if (pages.values.none { it.bridge === bridge } && superseded.none { it.bridge === bridge }) {
+            bridge.close()
+        }
+    }
+
+    /** 页面挂载检查失败时清除已加载标记，保证下次打开或重试会重新加载，而不是复用白屏页面。 */
+    fun clearLoaded(pageKey: String, view: WebView) {
+        pages[pageKey]?.takeIf { it.view === view }?.let { entry ->
+            entry.loadedUrl = null
+            entry.loadingUrl = null
+        }
+    }
+
     fun invalidateBridge(bridge: PluginWebBridge) {
         val invalidated = pages.entries.filter { it.value.bridge === bridge }
             .map { it.key to it.value }
