@@ -571,6 +571,7 @@ internal fun AgentMessageItem(
                 if ((isUser || message.role == MessageRole.ASSISTANT) && hasAttachments) {
                     MessageAttachmentList(
                         attachments = message.attachments,
+                        messageId = message.id,
                         compact = false,
                         isUser = isUser
                     )

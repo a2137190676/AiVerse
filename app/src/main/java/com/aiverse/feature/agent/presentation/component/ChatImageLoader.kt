@@ -6,6 +6,7 @@ import coil.ImageLoader
 import coil.request.ImageRequest
 import coil.request.SuccessResult
 import com.aiverse.core.ui.ImageSource
+import com.aiverse.core.ui.ImageViewerItem
 import com.aiverse.core.ui.ImageViewerRequest
 import com.aiverse.core.ui.MediaKind
 import com.aiverse.core.ui.MediaSource
@@ -288,12 +289,18 @@ internal fun PendingUploadAttachment.toViewerRequest(): ImageViewerRequest = Ima
  * 带上 `containerPath` 兜底：远程模式下 `sendFile` 记的 `localPath` 来自 `createTempFile` +
  * `deleteOnExit`，进程重启或缓存被清掉后文件就没了，这时得能退回容器路径重新拉一次。
  */
-internal fun AgentAttachment.toViewerRequest(): ImageViewerRequest = ImageViewerRequest(
-    sources = listOfNotNull(
-        localPath.takeIf { it.isNotBlank() }?.let { ImageSource.LocalFile(it) },
-        containerPath.takeIf { it.isNotBlank() }?.let { ImageSource.ContainerPath(it) }
-    ),
+internal fun AgentAttachment.toViewerSources(): List<ImageSource> = listOfNotNull(
+    localPath.takeIf { it.isNotBlank() }?.let { ImageSource.LocalFile(it) },
+    containerPath.takeIf { it.isNotBlank() }?.let { ImageSource.ContainerPath(it) }
+)
+
+internal fun AgentAttachment.toViewerItem(): ImageViewerItem = ImageViewerItem(
+    sources = toViewerSources(),
     title = fileName
+)
+
+internal fun AgentAttachment.toViewerRequest(): ImageViewerRequest = ImageViewerRequest(
+    items = listOf(toViewerItem())
 )
 
 /**
