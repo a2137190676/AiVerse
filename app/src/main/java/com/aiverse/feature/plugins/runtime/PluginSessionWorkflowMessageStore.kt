@@ -179,7 +179,6 @@ internal fun mergePersistedWorkflowMessages(
     if (persisted.isEmpty()) return replay
     val ids = replay.mapTo(HashSet()) { it.id }
     val signatures = replay.asSequence()
-        .filter { it.role == MessageRole.ASSISTANT || it.role == MessageRole.TOOL }
         .map { it.role to it.content.trim() }
         .filter { it.second.isNotEmpty() }
         .toHashSet()
@@ -187,5 +186,29 @@ internal fun mergePersistedWorkflowMessages(
         val signature = message.role to message.content.trim()
         message.id !in ids && !(signature.second.isNotEmpty() && signature in signatures)
     }
-    return replay + appended
+    if (appended.isEmpty()) return replay
+    val merged = (replay + appended).toMutableList()
+    // 用户提问若只存在于持久层，不能因为插件回放缺少该条就落到助手回复之后；按时间戳插回合理位置。
+    val persistedUsers = appended.filter { it.role == MessageRole.USER }
+    for (user in persistedUsers) {
+        if (merged.firstOrNull()?.id == user.id) continue
+        val currentIndex = merged.indexOfFirst { it.id == user.id }
+        if (currentIndex <= 0) continue
+        val earlierAssistant = merged.withIndex().any { (i, m) ->
+            i < currentIndex && m.role == MessageRole.ASSISTANT && m.timestamp > 0L && m.timestamp <= user.timestamp
+        }
+        if (earlierAssistant) {
+            val insertAt = merged.indexOfFirst { it.id != user.id && it.role != MessageRole.USER && it.timestamp > 0L && it.timestamp >= user.timestamp }
+            if (insertAt >= 0 && insertAt < currentIndex) {
+                merged.removeAt(currentIndex)
+                merged.add(insertAt, user)
+            }
+        } else if (merged.take(currentIndex).none { it.role == MessageRole.USER }) {
+            // 回放无用户消息（常见于插件页只回放助手/工具）时，把持久层用户提问放在本轮助手/工具之前。
+            merged.removeAt(currentIndex)
+            val firstReply = merged.indexOfFirst { it.role == MessageRole.ASSISTANT || it.role == MessageRole.TOOL }
+            merged.add(if (firstReply >= 0) firstReply else 0, user)
+        }
+    }
+    return merged
 }

@@ -12,6 +12,19 @@ plugins {
     kotlin("plugin.serialization") version "2.2.21"
     id("com.google.dagger.hilt.android")
     id("com.google.devtools.ksp")
+    id("org.jetbrains.kotlinx.kover")
+}
+
+// 覆盖率门禁：行/分支覆盖率均不得低于基线，CI 中执行 koverVerifyUniversalDebug 强制阻断。
+kover {
+    reports {
+        verify {
+            rule {
+                minBound(60, kotlinx.kover.gradle.plugin.dsl.CoverageUnit.LINE)
+                minBound(45, kotlinx.kover.gradle.plugin.dsl.CoverageUnit.BRANCH)
+            }
+        }
+    }
 }
 
 // 从本地 keystore.properties 读取 release 签名密钥（已 gitignore，不入库）。

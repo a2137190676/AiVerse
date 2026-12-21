@@ -251,6 +251,13 @@ jobs:
                 --stacktrace
             }
 
+      # 覆盖率门禁：Kover 行/分支覆盖率阈值校验，低于基线直接阻断 PR。
+      - name: Verify coverage gate
+        run: >-
+          ./gradlew :app:koverVerifyUniversalDebug
+          -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m -XX:+UseParallelGC"
+          --stacktrace
+
       # Android lint：静态检查必须执行，不跳过；失败直接阻断 PR。
       - name: Run Android lint
         run: >-
