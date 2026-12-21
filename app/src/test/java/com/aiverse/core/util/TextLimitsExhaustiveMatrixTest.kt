@@ -500,50 +500,42 @@ class TextLimitsExhaustiveMatrixTest {
             CutCase(
                 " \n",
                 2,
-                " 
-",
+                " \n",
                 ),
             CutCase(
                 " \n",
                 3,
-                " 
-",
+                " \n",
                 ),
             CutCase(
                 " \n",
                 4,
-                " 
-",
+                " \n",
                 ),
             CutCase(
                 " \n",
                 5,
-                " 
-",
+                " \n",
                 ),
             CutCase(
                 " \n",
                 6,
-                " 
-",
+                " \n",
                 ),
             CutCase(
                 " \n",
                 7,
-                " 
-",
+                " \n",
                 ),
             CutCase(
                 " \n",
                 8,
-                " 
-",
+                " \n",
                 ),
             CutCase(
                 " \n",
                 9,
-                " 
-",
+                " \n",
                 ),
             CutCase(
                 "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
@@ -1518,242 +1510,202 @@ class TextLimitsExhaustiveMatrixTest {
             CutCase(
                 "line1\nline2",
                 6,
-                "line1
-",
+                "line1\n",
                 ),
             CutCase(
                 "line1\nline2",
                 7,
-                "line1
-l",
+                "line1\nl",
                 ),
             CutCase(
                 "line1\nline2",
                 8,
-                "line1
-li",
+                "line1\nli",
                 ),
             CutCase(
                 "line1\nline2",
                 9,
-                "line1
-lin",
+                "line1\nlin",
                 ),
             CutCase(
                 "line1\nline2",
                 10,
-                "line1
-line",
+                "line1\nline",
                 ),
             CutCase(
                 "line1\nline2",
                 11,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 12,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 13,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 14,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 15,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 16,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 17,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 18,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 19,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 20,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 21,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 22,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 23,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 24,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 25,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 26,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 27,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 28,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 29,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 30,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 31,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 32,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 33,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 34,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 35,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 36,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 37,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 38,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 39,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 40,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 41,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 42,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 43,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 44,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "line1\nline2",
                 45,
-                "line1
-line2",
+                "line1\nline2",
                 ),
             CutCase(
                 "你好abc😀",
@@ -2368,140 +2320,102 @@ line2",
             CutCase(
                 "a\nb\nc",
                 2,
-                "a
-",
+                "a\n",
                 ),
             CutCase(
                 "a\nb\nc",
                 3,
-                "a
-b",
+                "a\nb",
                 ),
             CutCase(
                 "a\nb\nc",
                 4,
-                "a
-b
-",
+                "a\nb\n",
                 ),
             CutCase(
                 "a\nb\nc",
                 5,
-                "a
-b
-c",
+                "a\nb\nc",
                 ),
             CutCase(
                 "a\nb\nc",
                 6,
-                "a
-b
-c",
+                "a\nb\nc",
                 ),
             CutCase(
                 "a\nb\nc",
                 7,
-                "a
-b
-c",
+                "a\nb\nc",
                 ),
             CutCase(
                 "a\nb\nc",
                 8,
-                "a
-b
-c",
+                "a\nb\nc",
                 ),
             CutCase(
                 "a\nb\nc",
                 9,
-                "a
-b
-c",
+                "a\nb\nc",
                 ),
             CutCase(
                 "a\nb\nc",
                 10,
-                "a
-b
-c",
+                "a\nb\nc",
                 ),
             CutCase(
                 "a\nb\nc",
                 11,
-                "a
-b
-c",
+                "a\nb\nc",
                 ),
             CutCase(
                 "a\nb\nc",
                 12,
-                "a
-b
-c",
+                "a\nb\nc",
                 ),
             CutCase(
                 "a\nb\nc",
                 13,
-                "a
-b
-c",
+                "a\nb\nc",
                 ),
             CutCase(
                 "a\nb\nc",
                 14,
-                "a
-b
-c",
+                "a\nb\nc",
                 ),
             CutCase(
                 "a\nb\nc",
                 15,
-                "a
-b
-c",
+                "a\nb\nc",
                 ),
             CutCase(
                 "a\nb\nc",
                 16,
-                "a
-b
-c",
+                "a\nb\nc",
                 ),
             CutCase(
                 "a\nb\nc",
                 17,
-                "a
-b
-c",
+                "a\nb\nc",
                 ),
             CutCase(
                 "a\nb\nc",
                 18,
-                "a
-b
-c",
+                "a\nb\nc",
                 ),
             CutCase(
                 "a\nb\nc",
                 19,
-                "a
-b
-c",
+                "a\nb\nc",
                 ),
             CutCase(
                 "a\nb\nc",
                 20,
-                "a
-b
-c",
+                "a\nb\nc",
                 ),
             CutCase(
                 "a\nb\nc",
                 21,
-                "a
-b
-c",
+                "a\nb\nc",
                 ),
             CutCase(
                 "  x  ",
