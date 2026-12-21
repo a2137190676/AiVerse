@@ -502,7 +502,7 @@ class PluginManifestParserExtensionsTest {
     @Test
     fun executionBackend_rejectsNameUnsupportedCapabilitiesAndConfigAliases() {
         val backend = """{"id":"cloud","title":"Cloud","handlers":{"fs":"fs","exec":"exec"}}"""
-        assertEquals("Cloud", success(backendManifest(backend.replace("\"title\"", "\"name\""))).executionBackends.single().title.resolve(""))
+        assertEquals("Cloud", success(backendManifest(backend.replace("\"title\"", "\"name\""))).executionBackends.single().name.resolve(""))
         listOf("fileWatch", "portForward").forEach { capability ->
             val parsed = success(backendManifest(backend.replace("\"handlers\"", "\"capabilities\":{\"$capability\":true},\"handlers\""))).executionBackends.single()
             assertEquals(true, if (capability == "fileWatch") parsed.capabilities.fileWatch else parsed.capabilities.portForward)
