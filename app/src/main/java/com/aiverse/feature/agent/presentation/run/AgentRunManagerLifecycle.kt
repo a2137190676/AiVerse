@@ -71,11 +71,9 @@ import com.aiverse.feature.settings.data.repository.AgentSoundSettingsRepository
 import com.aiverse.feature.settings.data.repository.ApprovalNotificationSettingsRepository
 import com.aiverse.feature.settings.data.repository.DefaultModelSettingsRepository
 import com.aiverse.feature.settings.data.repository.GeneralSettingsRepository
-import com.aiverse.feature.settings.data.repository.KeepaliveSettingsRepository
 import com.aiverse.feature.settings.data.repository.LiveNotificationSettingsRepository
 import com.aiverse.feature.terminal.domain.TabFinishedEvent
 import com.aiverse.feature.terminal.domain.TerminalKeepaliveService
-import com.aiverse.feature.terminal.domain.TerminalSessionManager
 import com.aiverse.feature.terminal.domain.TerminalSessionProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -167,10 +165,6 @@ import javax.inject.Singleton
             terminalSessionProvider.tabFinishedEvents.collect { event ->
                 handleBackgroundCommandFinished(event)
             }
-        }
-
-        scope.launch {
-            keepaliveSettings.enabledFlow.collect { userKeepaliveEnabled = it }
         }
 
         scope.launch {
@@ -385,7 +379,13 @@ import javax.inject.Singleton
     }
 
     internal fun AgentRunManager.acquireKeepalive() {
-        TerminalKeepaliveService.enablePersistent(context)
+        synchronized(keepaliveHoldLock) {
+            // 服务未运行说明上次登记被后台启动限制拒绝或在进程重启后丢失，重发即可补上。
+            if (!keepaliveSessionHeld || !TerminalKeepaliveService.isRunning(context)) {
+                keepaliveSessionHeld = true
+                TerminalKeepaliveService.startSession(context, AgentRunManager.KEEPALIVE_SESSION_KEY)
+            }
+        }
         if (!wakeLock.isHeld) {
             runCatching { wakeLock.acquire(AgentRunManager.KEEPALIVE_TIMEOUT_MS) }
                 .onFailure { FileLogger.e(AgentRunManager.TAG, "acquire wakeLock failed", it) }
@@ -400,8 +400,11 @@ import javax.inject.Singleton
             runCatching { wakeLock.release() }
                 .onFailure { FileLogger.e(AgentRunManager.TAG, "release wakeLock failed", it) }
         }
-        if (!userKeepaliveEnabled && !terminalSessionManager.hasBackgroundTabs()) {
-            TerminalKeepaliveService.disablePersistent(context)
+        synchronized(keepaliveHoldLock) {
+            if (keepaliveSessionHeld) {
+                keepaliveSessionHeld = false
+                TerminalKeepaliveService.stopSession(context, AgentRunManager.KEEPALIVE_SESSION_KEY)
+            }
         }
     }
 

@@ -8,7 +8,9 @@ description: "AiVerse Docs — Background Running: When enabled, it shows a fore
 
 ## Background Keep-Alive
 
-When enabled, it shows a foreground notification to prevent the app's process from being terminated by the system when it moves to the background. Even without any terminal sessions and with the AI idle, the process stays alive; after the system reclaims and rebuilds the process, this persistent state is restored automatically. Tapping the notification returns to the app's home page.
+When enabled, it shows a foreground notification to prevent the app's process from being terminated by the system when it moves to the background. Even without any terminal sessions and with the AI idle, the process stays alive; tapping the notification returns to the app's home page.
+
+If the system reclaims the process, this persistent state is restored automatically the next time you open the app. Android 12 and above does not allow background apps to start foreground services on their own, so the notification cannot be brought back in the background while the app is reclaimed; allowing autostart and background activity for this app in system settings (see below) can significantly reduce the chance of being reclaimed.
 
 It's recommended to enable this before running long tasks like compilation.
 

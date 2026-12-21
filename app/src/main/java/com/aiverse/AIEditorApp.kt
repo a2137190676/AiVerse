@@ -84,6 +84,8 @@ class AIEditorApp : Application(), Configuration.Provider {
         private const val CRASH_RESET_WINDOW_MS = 10_000L
         /** 密集崩溃达到 3 次触发硬熔断退出，杜绝死循环。 */
         private const val MAX_CONSECUTIVE_CRASHES = 3
+        /** SSH 连接期间在保活服务里的会话 key。 */
+        private const val SSH_KEEPALIVE_SESSION_KEY = "ssh"
 
         /** 当前导航路由（MainActivity 写入），崩溃时随报告带出，用于定位崩溃页面。 */
         @Volatile
@@ -576,16 +578,17 @@ class AIEditorApp : Application(), Configuration.Provider {
             }
         }
         // 远程 SSH 连接期间维持前台服务：否则远程模式下的空闲会话切后台会被冻结、连接被切断。
-        // 用会话计数（而非用户常驻开关）表达，连接断开即释放，不影响用户对保活开关的选择。
+        // 用会话 key 登记（而非用户常驻开关）表达，连接断开即撤销，不影响用户对保活开关的选择。
+        // 登记按 key 幂等：服务未运行说明上次请求被后台启动限制拒绝或进程重启后丢失，每次重发即可补上。
         appScope.launch {
             var held = false
             remoteSshConnection.connectionState.collect { state ->
                 val connected = state == com.aiverse.feature.agent.domain.container.ConnectionState.CONNECTED
-                if (connected && !held) {
-                    TerminalKeepaliveService.startSession(this@AIEditorApp)
+                if (connected && (!held || !TerminalKeepaliveService.isRunning(this@AIEditorApp))) {
+                    TerminalKeepaliveService.startSession(this@AIEditorApp, SSH_KEEPALIVE_SESSION_KEY)
                     held = true
                 } else if (!connected && held) {
-                    TerminalKeepaliveService.stopSession(this@AIEditorApp)
+                    TerminalKeepaliveService.stopSession(this@AIEditorApp, SSH_KEEPALIVE_SESSION_KEY)
                     held = false
                 }
             }
