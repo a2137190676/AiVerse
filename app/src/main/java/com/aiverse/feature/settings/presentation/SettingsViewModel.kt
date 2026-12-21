@@ -32,6 +32,7 @@ import com.aiverse.feature.agent.domain.container.RemoteSshConnection
 import com.aiverse.feature.agent.domain.container.RootfsSource
 import com.aiverse.feature.agent.domain.container.displayLabel
 import com.aiverse.feature.agent.domain.provider.ProviderRequestConcurrencyLimiter
+import com.aiverse.feature.agent.domain.repository.ProviderModelEvents
 import com.aiverse.feature.agent.domain.mcp.McpConfigRepository
 import com.aiverse.feature.agent.domain.mcp.McpManager
 import com.aiverse.feature.agent.domain.mcp.McpScope
