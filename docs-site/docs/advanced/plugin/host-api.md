@@ -34,7 +34,7 @@ description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程�
 | `host.terminal.run` | `command`, `title`（≤ 120） | `{ tabId, state }`；在共享终端新建标签，页面关闭不停止 |
 | `host.terminal.poll` | `tabId`, `offset` | `{ output, offset, state, exitCode?, truncated }`；`state` 为 `running` / `finished` / `cancelled`，命令结束后返回真实 `exitCode` |
 | `host.terminal.write` | `tabId`, `text`, `appendNewline`（默认 true） | `{ ok }` |
-| `host.terminal.stop` | `tabId` | 发 Ctrl-C；超时则关标签 |
+| `host.terminal.stop` | `tabId` | 发 Ctrl-C；2 秒内未退出则直接关闭标签 |
 | `host.terminal.close` | `tabId` | 关闭标签 |
 | `host.terminal.list` | — | 本插件创建的标签及状态 |
 | `host.shizuku.exec` | `command`, `timeout`（秒，默认 120） | `{ output, exitCode, truncated }`；需声明并授权 `shizuku` |
@@ -63,20 +63,20 @@ description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程�
 | 方法 | 入参 | 返回 |
 | --- | --- | --- |
 | `host.chat.listSessions` | `includeSubagents`（默认 false），`limit` | `{ sessions: [...] }` |
-| `host.chat.createSession` | `title?`, `mode?` | `{ session }` |
+| `host.chat.createSession` | `title?`, `mode?`（仅 `build` / `plan`，`auto` 返回 `MODE_UNSUPPORTED`） | `{ session }` |
 | `host.chat.listMessages` | `sessionId`, `limit`, `before` / `after`（时间戳，二选一） | `{ sessionId, messages, hasMore }` |
 | `host.chat.sendMessage` | `sessionId`, `text` | `{ sessionId, accepted }`；真正发送一轮对话 |
-| `host.chat.setDraft` | `sessionId?`, `text`, `append`（默认 false）, `at?`（`"cursor"` 在当前光标/选区处插入，有选区替换选区，写完光标停插入末尾） | `{ accepted }` |
-| `host.chat.stop` | `sessionId` | `{ accepted }` |
-| `host.chat.openSession` | `sessionId` | 跳转到该会话 |
+| `host.chat.setDraft` | `sessionId?`, `text`, `append`（默认 false）, `at?`（`"cursor"` 在当前光标/选区处插入，有选区替换选区，写完光标停插入末尾） | `{ sessionId?, accepted }` |
+| `host.chat.stop` | `sessionId` | `{ sessionId, accepted }` |
+| `host.chat.openSession` | `sessionId` | `{ sessionId, accepted }`；切换到该会话 |
 | `host.chat.getSession` | `sessionId` | `{ session }` |
 | `host.chat.setModel` | `sessionId`, `providerId`, `model` | `{ ok, session }`；切换该会话使用的模型 |
 | `host.chat.renameSession` | `sessionId`, `title` | `{ ok, session }` |
 | `host.chat.pinSession` | `sessionId`, `pinned` | `{ ok, session }` |
-| `host.chat.deleteSession` | `sessionId` | `{ accepted }` |
+| `host.chat.deleteSession` | `sessionId` | `{ sessionId, accepted }` |
 | `host.chat.getRunState` | `sessionId` | `{ sessionId, run }` |
 | `host.chat.waitForRun` | `sessionId`, `timeoutMs` | `{ sessionId, timedOut, run }` |
-| `host.chat.listApprovals` | `sessionId` | `{ tool, question, plan }`，无则为 `null` |
+| `host.chat.listApprovals` | `sessionId` | `{ sessionId, tool, question, plan }`，无则为 `null` |
 | `host.chat.resolveToolApproval` | `sessionId`, `requestId`, `choice`（`once` / `allow` / `always` / `reject` / `deny`） | `{ ok }`；不可记忆的请求写 `always` 报 `NOT_REMEMBERABLE` |
 | `host.chat.resolveQuestion` | `sessionId`, `requestId`, `answers: [{ question, selected: [...], customText? }]` | `{ ok }` |
 | `host.chat.resolvePlanApproval` | `sessionId`, `requestId`, `choice` | `{ ok }` |
@@ -91,7 +91,7 @@ description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程�
 | `host.model.listModels` | `providerId` | `{ providerId, models: [...], truncated? }`；不联网 |
 | `host.model.create` | `providerId`, `model?`, `systemPrompt?`, `params?`, `name?` | `{ handle }`；`params` 支持 `temperature`、`maxOutputTokens`、`reasoningEffort` |
 | `host.model.start` | `handleId`, `messages`, `tools?`, `systemPrompt?`, `params?` | `{ streamId }` |
-| `host.model.read` | `streamId`, `cursor`（默认 0）, `maxEvents`, `waitMs` | `{ streamId, events, cursor, done, status?, final?, error? }`；事件类型 `text` / `reasoning` / `retry` / `keySwitch` / `usage` |
+| `host.model.read` | `streamId`, `cursor`（默认 0）, `maxEvents`, `waitMs` | `{ streamId, events, cursor, done, status?, final?, error? }`；事件类型 `text` / `reasoning` / `toolCall` / `retry` / `keySwitch`（`usage` 只在终态 `final.usage` 中返回） |
 | `host.model.cancel` | `streamId` | `{ ok }` |
 | `host.model.close` | `handleId` | `{ ok }` |
 
@@ -116,7 +116,7 @@ description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程�
 
 | 方法 | 入参 | 说明 |
 | --- | --- | --- |
-| `host.tools.list` | `includeSchema`（默认 false） | 宿主 AI 工具与 MCP server 状态（只读） |
+| `host.tools.list` | `includeSchema`（默认 false） | 返回宿主当前对 AI 暴露的工具列表 `{ tools }`（最多 200 项，`includeSchema` 时附带 `inputSchema`；只读） |
 | `host.tools.execute` | `name`, `arguments`, `timeoutMs?`, 会话上下文 | 执行内置 / MCP 工具；`plugin__` 工具与需要会话的工具不允许；受权限策略约束，需确认时挂起等使用者处理。**应用内浏览器**就是内置工具 `browser`，`arguments` 形如 `{ "action": "navigate", "url": "https://example.com" }`，动作有 `navigate` / `click`（`selector`）/ `type`（`selector` + `text`）/ `getText` / `screenshot` / `evaluate`（`script`）/ `scroll` / `back` / `forward` / `reload`，返回 JSON 文本结果；经此调用会在当前会话里走工具授权，与 AI 自己调用 `browser` 工具一致 |
 | `host.tools.pending` | `sessionId` | 本插件发起的待审批请求 `{ approval }` |
 | `host.tools.resolve` | `requestId`, `choice` | 回传使用者的选择（仅限本插件发起的请求） |
@@ -153,7 +153,7 @@ description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程�
 | `host.share.file` | `path`, `title?` | 分享工作区文件（≤ 20 MiB） |
 | `host.ui.openUrl` | `url`（http / https） | **只用系统浏览器打开**，不会在应用内打开；要操作应用内（侧边栏）浏览器见下方 `host.tools.execute` + `browser` 工具 |
 | `host.webview.login` | `loginUrl`, `targetDomain` / `cookieName` / `timeoutMs` / `localStorageKeys` / `userAgent`（或 `url` + `cookieUrls`） | 应用内打开登录页并取该域 Cookie（含 HttpOnly）；需使用者确认且校验域名白名单；Cookie 只在内存传递、不落盘，登录页关闭后按目标域及其子域逐个 host 清理；取消抛 `CANCELLED`；返回 `{ url, finalUrl, cookies, localStorage? }` |
-| `host.app.info` | — | `{ packageName, versionName, versionCode, sdkInt, languageTag }` |
+| `host.app.info` | — | `{ packageName, versionName, versionCode, sdkInt, languageTag, isForeground }` |
 | `host.app.isForeground` | — | 布尔 |
 | `host.log` / `host.log.write` | `level`, `message`, `tag?` | 写应用日志；`host.log.write` 为同义别名 |
 | `host.notify` | `title`, `body`, `key?` | 系统通知；每个插件独立 tag，不覆盖他人通知 |

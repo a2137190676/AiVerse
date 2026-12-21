@@ -80,8 +80,8 @@ inject: [base, projectRules]
 | `mode` | `build`、`plan`、`auto`；仅可比主会话更严格，不可放大 |
 | `tools` | 工具白名单；省略或空表示继承全量工具 |
 | `disallowedTools` | 工具黑名单，先于白名单生效；支持 `mcp__server__*` 通配 |
-| `inject` | 注入的提示词片段：`base`、`mainRules`、`skills`、`memory`、`projectRules` |
-| `reasoningEffort` | 思考强度 `low`、`medium`、`high`；省略继承主会话 |
+| `inject` | 注入的提示词片段：`base`、`mainRules`、`skills`、`memory`、`projectRules`；单独写 `none` 表示不注入任何片段 |
+| `reasoningEffort` | 思考强度 `none`、`auto`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max`（忽略大小写）；非法值或省略时继承主会话 |
 
 生效后列在「设置 → 子代理」的「插件提供」分组里；可查看详情，但不能在该页编辑、删除或批量选择，随插件启停生效。
 
@@ -102,7 +102,7 @@ inject: [base, projectRules]
 | `memory` | 全局与项目记忆摘要 |
 | `projectRules` | 项目规则（`AGENTS.md` / `CLAUDE.md`） |
 
-省略 `inject` 时使用默认组合 `[base, skills, memory, projectRules]`。`base` 与 `mainRules` 可同时声明；同时声明时 `mainRules` 在前。
+省略 `inject` 时使用默认组合 `[base, skills, memory, projectRules]`；显式写 `[none]` 不注入任何内容，取值全部非法时也回退到默认组合。`base` 与 `mainRules` 可同时声明；同时声明时 `mainRules` 在前。
 
 ## MCP 服务器
 

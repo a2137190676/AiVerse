@@ -77,6 +77,8 @@ python3 scripts/package-plugins.py <目录名>
 | 运行时入口 | 2 MiB |
 | 技能 / 子代理 Markdown | 512 KiB |
 | 页面 HTML | 2 MiB |
+| 编辑器补全词表 JSON | 256 KiB |
+| 编辑器 TextMate 语法 JSON | 2 MiB |
 | 工具 JSON Schema | 256 KiB |
 | MCP 配置 | 256 KiB |
 | 主题 JSON | 128 KiB |

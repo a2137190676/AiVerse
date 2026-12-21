@@ -136,13 +136,13 @@ TypeScript SDK 负责消息收发；使用其他语言或自行接入协议时�
 | `host.chat.pinSession` | `{sessionId, pinned}` | `{ok, session}`；置顶/取消置顶 |
 | `host.chat.deleteSession` | `{sessionId}` | 删除会话；需要聊天页存活 |
 | `host.chat.getRunState` | `{sessionId}` | `{sessionId, run}` |
-| `host.chat.waitForRun` | `{sessionId, timeoutMs?}` | `{timedOut, run}`；默认 120 秒，范围 1–600 秒 |
-| `host.chat.listApprovals` | `{sessionId}` | `{tool, question, plan}` |
+| `host.chat.waitForRun` | `{sessionId, timeoutMs?}` | `{sessionId, timedOut, run}`；默认 120 秒，范围 1–600 秒 |
+| `host.chat.listApprovals` | `{sessionId}` | `{sessionId, tool, question, plan}`，无待处理项为 `null` |
 | `host.chat.resolveToolApproval` | `{sessionId, requestId, choice}` | `{ok}`；`choice` 接受 `once` / `allow` / `always` / `reject` / `deny` |
 | `host.chat.resolveQuestion` | `{sessionId, requestId, answers}` | 回答 `AskUserQuestion` |
 | `host.chat.resolvePlanApproval` | `{sessionId, requestId, choice}` | `approve` / `refine` |
 
-会话范围、消息格式、运行状态与审批行为见[页面会话接口](/advanced/plugin/ui-pages#会话与消息)。进程侧可用 `host.chat.waitForRun` 或 `agent.run.finished` Hook 等待结果；`sendMessage` 仅表示入队，不等待 AI 完成。`sendMessage` / `stop` / `openSession` / `deleteSession` 需要聊天页存活，否则返回 `CHAT_UI_UNAVAILABLE`。
+会话范围、消息格式、运行状态与审批行为见[页面会话接口](/advanced/plugin/ui-pages#会话与消息)。进程侧可用 `host.chat.waitForRun` 或 `agent.run.finished` Hook 等待结果；`sendMessage` 仅表示入队，不等待 AI 完成。`sendMessage` / `setDraft` / `stop` / `openSession` / `deleteSession` 需要聊天页存活，否则返回 `CHAT_UI_UNAVAILABLE`。
 
 ### 系统、密钥与网络
 

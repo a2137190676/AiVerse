@@ -134,15 +134,15 @@ Terminal tab ownership, visibility and lifecycle match the [page terminal interf
 | `host.chat.getSession` | `{sessionId}` | `{session}` |
 | `host.chat.renameSession` | `{sessionId, title}` | `{ok, session}`; renames, title up to 100 characters |
 | `host.chat.pinSession` | `{sessionId, pinned}` | `{ok, session}`; pins or unpins |
-| `host.chat.deleteSession` | `{sessionId}` | Deletes the session; needs a live chat page |
+| `host.chat.deleteSession` | `{sessionId}` | `{sessionId, accepted}`; queues the delete; needs a live chat page |
 | `host.chat.getRunState` | `{sessionId}` | `{sessionId, run}` |
-| `host.chat.waitForRun` | `{sessionId, timeoutMs?}` | `{timedOut, run}`; default 120 seconds, range 1–600 |
-| `host.chat.listApprovals` | `{sessionId}` | `{tool, question, plan}` |
+| `host.chat.waitForRun` | `{sessionId, timeoutMs?}` | `{sessionId, timedOut, run}`; default 120 seconds, range 1–600 |
+| `host.chat.listApprovals` | `{sessionId}` | `{sessionId, tool, question, plan}`; absent items are `null` |
 | `host.chat.resolveToolApproval` | `{sessionId, requestId, choice}` | `{ok}`; `choice` accepts `once` / `allow` / `always` / `reject` / `deny` |
 | `host.chat.resolveQuestion` | `{sessionId, requestId, answers}` | Answers `AskUserQuestion` |
 | `host.chat.resolvePlanApproval` | `{sessionId, requestId, choice}` | `approve` / `refine` |
 
-Session scope, message shapes, run state and approval behavior are in the [page session interface](/en/advanced/plugin/ui-pages#sessions-and-messages). Processes can wait with `host.chat.waitForRun` or the `agent.run.finished` hook; `sendMessage` only queues and never waits for the AI. `sendMessage` / `stop` / `openSession` / `deleteSession` need a live chat page, otherwise `CHAT_UI_UNAVAILABLE`.
+Session scope, message shapes, run state and approval behavior are in the [page session interface](/en/advanced/plugin/ui-pages#sessions-and-messages). Processes can wait with `host.chat.waitForRun` or the `agent.run.finished` hook; `sendMessage` only queues and never waits for the AI. `sendMessage` / `setDraft` / `stop` / `openSession` / `deleteSession` need a live chat page, otherwise `CHAT_UI_UNAVAILABLE`.
 
 ### System, secrets and network
 

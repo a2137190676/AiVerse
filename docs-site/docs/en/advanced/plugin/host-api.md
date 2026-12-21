@@ -34,7 +34,7 @@ Paths are real absolute paths of the current execution environment: container pa
 | `host.terminal.run` | `command`, `title` (≤ 120) | `{ tabId, state }`; new tab in the shared terminal, survives page close |
 | `host.terminal.poll` | `tabId`, `offset` | `{ output, offset, state, exitCode?, truncated }`; `state` is `running` / `finished` / `cancelled`, and the real `exitCode` is returned once the command finishes |
 | `host.terminal.write` | `tabId`, `text`, `appendNewline` (default true) | `{ ok }` |
-| `host.terminal.stop` | `tabId` | sends Ctrl-C; closes the tab if it does not exit in time |
+| `host.terminal.stop` | `tabId` | sends Ctrl-C; closes the tab if it does not exit within 2 seconds |
 | `host.terminal.close` | `tabId` | closes the tab |
 | `host.terminal.list` | — | tabs created by this plugin and their state |
 | `host.shizuku.exec` | `command`, `timeout` (seconds, default 120) | `{ output, exitCode, truncated }`; requires `shizuku` declared and granted |
@@ -63,20 +63,20 @@ All scoped to the current workspace.
 | Method | Params | Returns |
 | --- | --- | --- |
 | `host.chat.listSessions` | `includeSubagents` (default false), `limit` | `{ sessions: [...] }` |
-| `host.chat.createSession` | `title?`, `mode?` | `{ session }` |
+| `host.chat.createSession` | `title?`, `mode?` (only `build` / `plan`; `auto` fails with `MODE_UNSUPPORTED`) | `{ session }` |
 | `host.chat.listMessages` | `sessionId`, `limit`, `before` / `after` (timestamps, mutually exclusive) | `{ sessionId, messages, hasMore }` |
 | `host.chat.sendMessage` | `sessionId`, `text` | `{ sessionId, accepted }`; actually sends a conversational turn |
-| `host.chat.setDraft` | `sessionId?`, `text`, `append` (default false), `at?` (`"cursor"` inserts at the current cursor/selection, replaces the selection if any, cursor stops after the inserted text) | `{ accepted }` |
-| `host.chat.stop` | `sessionId` | `{ accepted }` |
-| `host.chat.openSession` | `sessionId` | navigates to the session |
+| `host.chat.setDraft` | `sessionId?`, `text`, `append` (default false), `at?` (`"cursor"` inserts at the current cursor/selection, replaces the selection if any, cursor stops after the inserted text) | `{ sessionId?, accepted }` |
+| `host.chat.stop` | `sessionId` | `{ sessionId, accepted }` |
+| `host.chat.openSession` | `sessionId` | `{ sessionId, accepted }`; navigates to the session |
 | `host.chat.getSession` | `sessionId` | `{ session }` |
 | `host.chat.setModel` | `sessionId`, `providerId`, `model` | `{ ok, session }`; switch the model used by that session |
 | `host.chat.renameSession` | `sessionId`, `title` | `{ ok, session }` |
 | `host.chat.pinSession` | `sessionId`, `pinned` | `{ ok, session }` |
-| `host.chat.deleteSession` | `sessionId` | `{ accepted }` |
+| `host.chat.deleteSession` | `sessionId` | `{ sessionId, accepted }` |
 | `host.chat.getRunState` | `sessionId` | `{ sessionId, run }` |
 | `host.chat.waitForRun` | `sessionId`, `timeoutMs` | `{ sessionId, timedOut, run }` |
-| `host.chat.listApprovals` | `sessionId` | `{ tool, question, plan }`, `null` when absent |
+| `host.chat.listApprovals` | `sessionId` | `{ sessionId, tool, question, plan }`, `null` when absent |
 | `host.chat.resolveToolApproval` | `sessionId`, `requestId`, `choice` (`once` / `allow` / `always` / `reject` / `deny`) | `{ ok }`; `always` on a non-rememberable request fails with `NOT_REMEMBERABLE` |
 | `host.chat.resolveQuestion` | `sessionId`, `requestId`, `answers: [{ question, selected: [...], customText? }]` | `{ ok }` |
 | `host.chat.resolvePlanApproval` | `sessionId`, `requestId`, `choice` | `{ ok }` |
@@ -91,7 +91,7 @@ The plugin never sees API keys; requests go through the host adapter and count a
 | `host.model.listModels` | `providerId` | `{ providerId, models: [...], truncated? }`; offline |
 | `host.model.create` | `providerId`, `model?`, `systemPrompt?`, `params?`, `name?` | `{ handle }`; `params` supports `temperature`, `maxOutputTokens`, `reasoningEffort` |
 | `host.model.start` | `handleId`, `messages`, `tools?`, `systemPrompt?`, `params?` | `{ streamId }` |
-| `host.model.read` | `streamId`, `cursor` (default 0), `maxEvents`, `waitMs` | `{ streamId, events, cursor, done, status?, final?, error? }`; event types `text` / `reasoning` / `retry` / `keySwitch` / `usage` |
+| `host.model.read` | `streamId`, `cursor` (default 0), `maxEvents`, `waitMs` | `{ streamId, events, cursor, done, status?, final?, error? }`; event types `text` / `reasoning` / `toolCall` / `retry` / `keySwitch` (`usage` is only returned in the terminal `final.usage`) |
 | `host.model.cancel` | `streamId` | `{ ok }` |
 | `host.model.close` | `handleId` | `{ ok }` |
 
@@ -116,7 +116,7 @@ Only affects providers the calling plugin registered itself; `providerId` accept
 
 | Method | Params | Notes |
 | --- | --- | --- |
-| `host.tools.list` | `includeSchema` (default false) | host AI tools and MCP server status (read-only) |
+| `host.tools.list` | `includeSchema` (default false) | returns the host tools currently exposed to the AI as `{ tools }` (up to 200 entries; `includeSchema` adds `inputSchema`; read-only) |
 | `host.tools.execute` | `name`, `arguments`, `timeoutMs?`, session context | runs a built-in / MCP tool; `plugin__` tools and session-bound tools are not allowed; subject to the permission policy, suspends for user approval when needed. **The in-app browser is the built-in `browser` tool**: `arguments` looks like `{ "action": "navigate", "url": "https://example.com" }`; actions are `navigate` / `click` (`selector`) / `type` (`selector` + `text`) / `getText` / `screenshot` / `evaluate` (`script`) / `scroll` / `back` / `forward` / `reload`, returning a JSON text result; calls go through tool authorization in the current session exactly like the AI calling the `browser` tool itself |
 | `host.tools.pending` | `sessionId` | pending approval requests initiated by this plugin: `{ approval }` |
 | `host.tools.resolve` | `requestId`, `choice` | relays the user's choice (only for requests this plugin initiated) |
@@ -134,13 +134,13 @@ Only affects providers the calling plugin registered itself; `providerId` accept
 
 Both naming families support legacy `sessionSources` and new `sessions` sources; `sourceId` also accepts a full `sourceKey` (matched by its last segment). Full protocol and limits: [External Session Source Protocol](/en/advanced/plugin/session).
 
+### Upstream session source aliases `host.sessions.*` (6)
+
 Upstream names are supported so plugins written against the upstream docs work unchanged:
 
 - `host.sessions.upsert`: adds or replaces the listed sessions by `sessionId` without dropping other existing sessions; returns `{ ok, count }`.
 - `host.sessions.replaceAll`: equivalent to `host.sessionSource.setSessions`, replacing the whole session list.
 - `host.sessions.remove`, `setLoading`, `setError`, `setThinking`: same behavior as the matching `host.sessionSource.*` methods.
-
-Full protocol: [Session source protocol](./session#session-source-protocol).
 
 ### System capabilities (14)
 
@@ -153,7 +153,7 @@ Full protocol: [Session source protocol](./session#session-source-protocol).
 | `host.share.file` | `path`, `title?` | share a workspace file (≤ 20 MiB) |
 | `host.ui.openUrl` | `url` (http / https) | **Opens in the system browser only**, never inside the app; to drive the in-app (sidebar) browser use `host.tools.execute` with the `browser` tool below |
 | `host.webview.login` | `loginUrl`, `targetDomain` / `cookieName` / `timeoutMs` / `localStorageKeys` / `userAgent` (or `url` + `cookieUrls`) | opens the login page in-app and captures that domain's cookies (incl. HttpOnly); requires user confirmation and a domain allowlist; cookies live in memory only and, once the login page closes, are cleared host by host under the target domain and its subdomains; cancel throws `CANCELLED`; returns `{ url, finalUrl, cookies, localStorage? }` |
-| `host.app.info` | — | `{ packageName, versionName, versionCode, sdkInt, languageTag }` |
+| `host.app.info` | — | `{ packageName, versionName, versionCode, sdkInt, languageTag, isForeground }` |
 | `host.app.isForeground` | — | boolean |
 | `host.log` / `host.log.write` | `level`, `message`, `tag?` | writes to the app log; `host.log.write` is an alias |
 | `host.notify` | `title`, `body`, `key?` | system notification; each plugin has its own tag and never overrides others |

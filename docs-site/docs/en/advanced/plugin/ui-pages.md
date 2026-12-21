@@ -118,7 +118,7 @@ Ordinary pages use the `AicodePageContext` type; overlay pages return `AicodeOve
 
 | Method | Effect |
 | --- | --- |
-| `aicode.fs.read(path, options?)` | Reads a file, returns `{content, size}` |
+| `aicode.fs.read(path, options?)` | Reads a file, returns `{content, size, returned, nextOffset}`; `options.offset` / `options.limit` read a byte window, and omitting `limit` on a file over 512 KiB fails with `TOO_LARGE` |
 | `aicode.fs.write(path, content, options?)` | Writes a file atomically |
 | `aicode.fs.list(path, options?)` | Lists a directory, returns `{entries: [{name, isDir, size}]}` |
 | `aicode.fs.delete(path, options?)` | Deletes a file or directory |
@@ -185,13 +185,13 @@ Plugins can create sessions in the current workspace, read sessions and messages
 | `aicode.chat.pinSession(sessionId, pinned)` | Pins or unpins |
 | `aicode.chat.deleteSession(sessionId)` | Returns `{sessionId, accepted}`, meaning the delete request is queued; the chat page cancels in-flight work and deletes the session and messages |
 | `aicode.chat.getRunState(sessionId)` | Returns `{sessionId, run}` where `run` has `running`, `status`, `startedAt`, `finishedAt`, `error?` |
-| `aicode.chat.waitForRun(sessionId, options?)` | Waits for the turn to finish; `options.timeoutMs` defaults to 120000, range 1000–600000; returns `{timedOut, run}` |
-| `aicode.chat.listApprovals(sessionId)` | Returns `{tool, question, plan}` for pending tool, question and plan approvals |
+| `aicode.chat.waitForRun(sessionId, options?)` | Waits for the turn to finish; `options.timeoutMs` defaults to 120000, range 1000–600000; returns `{sessionId, timedOut, run}` |
+| `aicode.chat.listApprovals(sessionId)` | Returns `{sessionId, tool, question, plan}` for pending tool, question and plan approvals (`null` when absent) |
 | `aicode.chat.resolveToolApproval(sessionId, requestId, choice)` | `choice` is `once` / `always` / `reject`; `always` only when rememberable |
 | `aicode.chat.resolveQuestion(sessionId, requestId, answers)` | `answers` is `[{question, selected: [...], customText?}]` |
 | `aicode.chat.resolvePlanApproval(sessionId, requestId, choice)` | `choice` is `approve` / `refine` |
 
-Session and message reads are limited to the current workspace; session IDs from other workspaces return `SESSION_FORBIDDEN`. `sendMessage` / `stop` / `openSession` require a live chat page ViewModel (true whenever the app main UI exists), otherwise `CHAT_UI_UNAVAILABLE`; a full request queue returns `CHAT_BUSY`. Other common codes are `PLUGIN_INACTIVE`, `WORKSPACE_UNAVAILABLE`, `SESSION_NOT_FOUND`, `MODE_UNSUPPORTED` and `PARAM_INVALID`.
+Session and message reads are limited to the current workspace; session IDs from other workspaces return `SESSION_FORBIDDEN`. `sendMessage` / `setDraft` / `stop` / `openSession` / `deleteSession` require a live chat page ViewModel (true whenever the app main UI exists), otherwise `CHAT_UI_UNAVAILABLE`; a full request queue returns `CHAT_BUSY`. Other common codes are `PLUGIN_INACTIVE`, `WORKSPACE_UNAVAILABLE`, `SESSION_NOT_FOUND`, `MODE_UNSUPPORTED` and `PARAM_INVALID`.
 
 `sendMessage` only means the request is queued and never waits for the AI. Plugins can watch the page `chat.run.finished` event, the existing `agent.run.finished` hook (payload includes `sessionId`), or call `waitForRun` / `listMessages`. Message objects carry `id`, `role`, `content`, `timestamp`, `toolName`, `isError`, compaction markers, token counts, and optionally `reasoning` (up to 8000 characters), `toolCalls` (up to 50, each with arguments up to 4000 characters) and `attachments` (up to 20, without host local paths).
 
@@ -232,6 +232,8 @@ Session namespaces, tool scope, result shapes and error codes are in [tool catal
 | --- | --- |
 | `aicode.clipboard.read()` / `write(text)` | Reads or writes the system clipboard, capped at 1 MiB |
 | `aicode.share.text(text, {title?})` | Opens the system share sheet; text up to 100000 characters |
+| `aicode.share.image(path, {title?})` | Shares an image file from any currently accessible path; ≤ 20 MiB (remote/SSH paths are copied locally first); over limit returns `TOO_LARGE` |
+| `aicode.share.file(path, {title?})` | Shares a file from any currently accessible path (no extension restriction); ≤ 20 MiB; missing paths or directories return `NOT_FOUND`, over limit returns `TOO_LARGE` |
 | `aicode.ui.openUrl(url)` | Opens an http/https link in the system browser; up to 4096 characters |
 | `aicode.app.info()` | Returns package name, version, SDK, language and foreground state |
 | `aicode.log.write(level, message, {tag?})` | Writes host logs; `level` is debug/info/warn/error, body up to 2000 characters |

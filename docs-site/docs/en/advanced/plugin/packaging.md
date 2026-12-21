@@ -77,6 +77,8 @@ Declared files have their own per-file caps:
 | Runtime entry | 2 MiB |
 | Skill / subagent Markdown | 512 KiB |
 | Page HTML | 2 MiB |
+| Editor completion vocabulary JSON | 256 KiB |
+| Editor TextMate grammar JSON | 2 MiB |
 | Tool JSON Schema | 256 KiB |
 | MCP configuration | 256 KiB |
 | Theme JSON | 128 KiB |

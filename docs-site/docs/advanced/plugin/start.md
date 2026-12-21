@@ -51,6 +51,7 @@ ZIP 里的符号链接与权限位被忽略，所有条目以普通文件写出�
 | 运行时入口 | 2 MiB |
 | 页面 HTML（工作区工具 / 槽位 / 浮层 / 配置页） | 2 MiB |
 | 编辑器补全词表 JSON | 256 KiB |
+| 编辑器 TextMate 语法 JSON | 2 MiB |
 | 技能 / 子代理 Markdown | 512 KiB |
 | 工具 JSON Schema | 256 KiB |
 | MCP 配置 | 256 KiB |
@@ -81,18 +82,18 @@ python3 -c "import shutil; shutil.make_archive('../demo-kit-1.0.0', 'zip', '.')"
 2. 把项目目录放进容器的 `~/.aiverse/plugin-dev/<项目目录>/`（宿主侧为 `filesDir/aiverse/plugin-dev/`，始终在本机），每个目录须含 `plugin.json`。本地模式下可以直接让 AI 在这个目录里创建项目；
 3. 回到插件页「开发中」标签，点「安装」或「重载」；装好后在列表右侧开关里启用。保存文件自动重载，下拉可重新扫描。
 
-侧载打包会跳过 `.git`、`node_modules`、`.venv`、`__pycache__`、`.idea`，只接受普通文件；打包上限 2000 个文件、64 MiB，但安装时仍受上面的安装限制约束。侧载不参与在线更新。远程 SSH 模式下该目录位于远端服务器。
+侧载打包会跳过 `.git`、`node_modules`、`.venv`、`__pycache__`、`.idea`，只接受普通文件；打包上限 2000 个文件、64 MiB，但安装时仍受上面的安装限制约束。侧载不参与在线更新。该目录始终在本地容器中，远程 SSH 模式下也需把项目同步到这里，而不是远端服务器的 home。
 
 ### 准备依赖
 
-声明了 `runtime.dependencies` 时，插件详情出现「准备依赖」。宿主在本地容器、插件安装目录里执行固定命令（不接受插件传入）：
+声明了 `runtime.dependencies` 时，插件详情出现「准备依赖」。宿主按依赖指纹缓存（`aiverseDir/dependencies/<pluginId>/<fingerprint>`）：命中时把缓存的 `node_modules` / `.venv` 链接进插件安装目录，未命中则在 `dependencies/.staging/` 中执行固定命令（不接受插件传入）：
 
 | tool | 命令 |
 | --- | --- |
-| `npm` | 有 `package-lock.json` 则 `npm ci`，否则 `npm install --no-audit --no-fund` |
+| `npm` | 生成仅含生产 `dependencies` 的 `package.json`，执行 `npm install --no-save --package-lock=false --no-audit --no-fund` |
 | `pip` | `python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check -r <file>` |
 
-依赖文件变化（按摘要判断）后需重新准备；容器缺少 node / npm 或 python3 / venv 时会提示去终端「环境安装」。`node_modules` 与 `.venv` 留在插件目录内，进程可直接引用。
+插件安装目录中的 `node_modules` / `.venv` 可能是指向缓存的符号链接，不要打包进发布 zip。容器缺少 node / npm 或 python3 / venv 时会提示去终端「环境安装」。完整缓存与失效规则见[依赖准备](/advanced/plugin/tools-runtime#依赖准备)。
 
 ## 商店、索引与更新
 
