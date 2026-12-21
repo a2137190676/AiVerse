@@ -75,14 +75,8 @@ class PluginProviderModelEventsTest {
             every { ensureLoaded() } just Runs
             every { plugins } returns MutableStateFlow(listOf(plugin))
         }
-        val runtime = mockk<PluginRuntimeManager>(relaxed = true) {
-            coEvery {
-                invoke(
-                    any<String>(), any<String>(), any<PluginRuntime>(), any<String>(),
-                    any<JsonObject>(), any<String>(), any<Long>()
-                )
-            } returns JsonObject(emptyMap())
-        }
+        val runtime = mockk<PluginRuntimeManager>(relaxed = true)
+        coEvery { runtime.invoke(any(), any(), any(), any(), any(), any(), any()) } returns JsonObject(emptyMap())
         val workspace = Workspace(name = "w", path = "/w", id = "w", backendId = "local")
         val workspaces = mockk<WorkspaceRepository>().apply {
             every { current } returns MutableStateFlow(workspace)
@@ -135,12 +129,7 @@ class PluginProviderModelEventsTest {
                 timeoutMs = any()
             )
         }
-        coVerify(exactly = 2) {
-            runtime.invoke(
-                any<String>(), any<String>(), any<PluginRuntime>(), any<String>(),
-                any<JsonObject>(), any<String>(), any<Long>()
-            )
-        }
+        coVerify(exactly = 2) { runtime.invoke(any(), any(), any(), any(), any(), any(), any()) }
         assertEquals(2, listOf(added, removed).size)
     }
 }
