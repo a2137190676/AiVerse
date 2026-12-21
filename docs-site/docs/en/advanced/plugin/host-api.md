@@ -78,7 +78,7 @@ All scoped to the current workspace.
 | `host.chat.waitForRun` | `sessionId`, `timeoutMs?` (default 120000, range 1000–600000) | `{ sessionId, timedOut, run }` |
 | `host.chat.listApprovals` | `sessionId` | `{ sessionId, tool, question, plan }`, `null` when absent |
 | `host.chat.resolveToolApproval` | `sessionId`, `requestId`, `choice` (`once` / `allow` / `always` / `reject` / `deny`) | `{ ok }`; `always` on a non-rememberable request fails with `NOT_REMEMBERABLE` |
-| `host.chat.resolveQuestion` | `sessionId`, `requestId`, `answers: [{ question, selected: [...], customText? }]` | `{ ok }` |
+| `host.chat.resolveQuestion` | `sessionId`, `requestId`, `answers: [{ question, selected: [...], customText? }]`; `customText` is trimmed, non-empty and ≤ 2000 chars | `{ ok }`; throws `APPROVAL_NOT_FOUND` when no question is pending |
 | `host.chat.resolvePlanApproval` | `sessionId`, `requestId`, `choice` (`approve` / `refine`; `reject` is an alias for `refine`) | `{ ok }` |
 
 ### Model handles `host.model.*` (7, requires `modelAccess`)
@@ -156,8 +156,8 @@ Upstream names are supported so plugins written against the upstream docs work u
 | `host.app.info` | — | `{ packageName, versionName, versionCode, sdkInt, languageTag, isForeground }` |
 | `host.app.isForeground` | — | boolean |
 | `host.log` / `host.log.write` | `level`, `message`, `tag?` | writes to the app log; `host.log.write` is an alias |
-| `host.notify` | `title`, `body`, `key?` | system notification; each plugin has its own tag and never overrides others |
-| `host.tip` | `text`, `title?`, `action?: { label, handler }` | in-chat tip banner; bounded queue, one per plugin; the button invokes `handler` via `ui.invoke` |
+| `host.notify` | `title` (≤ 100), `body` (≤ 1000), `key?` (≤ 64, no control chars) | `{ ok }`; tag is `plugin:<pluginId>[:key]` and the same key replaces the previous one; missing permission or notifications disabled throws `NOTIFICATION_PERMISSION_DENIED` / `NOTIFICATION_DISABLED` |
+| `host.tip` | `text` (≤ 500), `title?` (≤ 80), `action?: { label (≤ 24), handler (`^[A-Za-z][A-Za-z0-9_.-]{0,63}$`) }` | in-chat tip banner; queue holds at most 3 tips and one per plugin; the button invokes `handler` via `ui.invoke` (`{tipId, action:"primary"}`, 10s timeout), failures are only logged |
 | `host.http.request` | `url`, `method` (default GET), `headers?`, `body?`, `timeout` (seconds) | host-proxied HTTP; no redirects, no host credentials injected; response body capped at 1 MiB; a body without Content-Type is sent as `application/json`; returns `{ status, headers, body, truncated }` |
 
 ### In-app login `host.webview.login`

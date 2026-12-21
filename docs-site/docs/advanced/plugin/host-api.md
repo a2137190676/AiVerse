@@ -78,7 +78,7 @@ description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程�
 | `host.chat.waitForRun` | `sessionId`, `timeoutMs?`（默认 120000，范围 1000–600000） | `{ sessionId, timedOut, run }` |
 | `host.chat.listApprovals` | `sessionId` | `{ sessionId, tool, question, plan }`，无则为 `null` |
 | `host.chat.resolveToolApproval` | `sessionId`, `requestId`, `choice`（`once` / `allow` / `always` / `reject` / `deny`） | `{ ok }`；不可记忆的请求写 `always` 报 `NOT_REMEMBERABLE` |
-| `host.chat.resolveQuestion` | `sessionId`, `requestId`, `answers: [{ question, selected: [...], customText? }]` | `{ ok }` |
+| `host.chat.resolveQuestion` | `sessionId`, `requestId`, `answers: [{ question, selected: [...], customText? }]`；`customText` 去空白非空且 ≤ 2000 字符 | `{ ok }`；无待答问题报 `APPROVAL_NOT_FOUND` |
 | `host.chat.resolvePlanApproval` | `sessionId`, `requestId`, `choice`（`approve` / `refine`；`reject` 为 `refine` 别名） | `{ ok }` |
 
 ### 模型句柄 `host.model.*`（7，需声明 `modelAccess`）
@@ -156,8 +156,8 @@ description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程�
 | `host.app.info` | — | `{ packageName, versionName, versionCode, sdkInt, languageTag, isForeground }` |
 | `host.app.isForeground` | — | 布尔 |
 | `host.log` / `host.log.write` | `level`, `message`, `tag?` | 写应用日志；`host.log.write` 为同义别名 |
-| `host.notify` | `title`, `body`, `key?` | 系统通知；每个插件独立 tag，不覆盖他人通知 |
-| `host.tip` | `text`, `title?`, `action?: { label, handler }` | 聊天内提示条；队列有界，同一插件只留最新一条；点击按钮时以 `ui.invoke` 调用 `handler` |
+| `host.notify` | `title`（≤ 100）, `body`（≤ 1000）, `key?`（≤ 64，不含控制字符） | `{ ok }`；tag 为 `plugin:<pluginId>[:key]`，同一 key 覆盖；缺权限/通知关闭抛 `NOTIFICATION_PERMISSION_DENIED` / `NOTIFICATION_DISABLED` |
+| `host.tip` | `text`（≤ 500）, `title?`（≤ 80）, `action?: { label（≤ 24）, handler（`^[A-Za-z][A-Za-z0-9_.-]{0,63}$`） }` | 聊天内提示条；队列最多 3 条，同一插件只留最新一条；点击按钮时以 `ui.invoke` 调用 `handler`（`{tipId, action:"primary"}`，10 秒超时），失败仅记录日志 |
 | `host.http.request` | `url`, `method`（默认 GET）, `headers?`, `body?`, `timeout`（秒） | 宿主代理的 HTTP；不跟随重定向、不注入宿主凭据；响应体最多 1 MiB；有 body 未设 Content-Type 时按 `application/json`；返回 `{ status, headers, body, truncated }` |
 
 ### 应用内登录 `host.webview.login`
