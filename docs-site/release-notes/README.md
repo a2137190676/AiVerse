@@ -29,11 +29,15 @@ docs-site/release-notes/
 > [!NOTE]
 > 升级说明
 
+[English Release Notes](https://github.com/yhdmgf/AiVerse/blob/main/docs-site/release-notes/en/1.0.4.md)
+
 | 包名 | ABI | 适用设备 |
 |---|---|---|
 | AiVerse-arm64-v1.0.4.apk | arm64-v8a | 新手机（推荐） |
 …
 ```
+
+公告正文下方会自动追加一行 `[English Release Notes](…)` 链接，指向同版本号的 `en/<版本号>.md`（该文件存在时才追加）；APP 的更新弹窗渲染 Markdown 后点击即可跳转到这份英文公告。
 
 所以公告文件本身**从列表项开始写，不要再写 `##` 大标题**，否则会出现两个同级标题。
 
@@ -62,6 +66,7 @@ docs-site/release-notes/
    - `.release-notes/from-input.md` 存在 → 用本次输入的公告（显式输入优先）
    - 否则 `docs-site/release-notes/zh/<版本号>.md` 存在 → 用这份预写文件
    - 都没有 → 跳过，正文只有 APK 说明表
+   - 若 `docs-site/release-notes/en/<版本号>.md` 存在 → 在公告与 APK 表格之间追加 `[English Release Notes](…)` 链接
 
 所以「填了输入」会覆盖同版本号的预写文件；想用预写文件就别填 `notes`。
 
