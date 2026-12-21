@@ -163,7 +163,8 @@ internal fun DevPluginsPage(
 /**
  * 单个开发者项目行：图标 + 名称 + 版本/状态徽章 + 启用开关，支持左滑删除。
  *
- * 开关只控制已安装插件的启停；未安装的开发项目必须先点进详情安装 / 重载，不能直接开启。
+ * 开关可直接开启：未安装（或已安装但未激活）的开发项目会先自动打包安装，再启用；
+ * 清单无效的项目仍禁用开关。
  */
 @Composable
 private fun DevPluginRow(
@@ -241,7 +242,7 @@ private fun DevPluginRow(
             AppSwitch(
                 checked = installed?.record?.enabled == true,
                 onCheckedChange = onSetEnabled,
-                enabled = project.error == null && installed != null && installed.isActive
+                enabled = project.error == null
             )
 
             Spacer(modifier = Modifier.width(Spacing.xs))
