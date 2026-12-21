@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F6FAF6">
+<meta name="description" content="AiVerse —— 手机上的 AI 编程工具与移动工作站。">
+<title>版本详情 · AiVerse</title>
+<link rel="icon" href="/assets/logo-light.png">
+<link rel="stylesheet" href="/assets/style.css">
+<script>(function(){try{var s=localStorage.getItem('aiv-kz-theme')||'auto';var d=s==='dark'||(s!=='light'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';document.documentElement.style.colorScheme=d?'dark':'light';}catch(e){}})();</script>
+</head>
+<body data-page="download">
+
+<!-- 桌面端左侧导航轨（NavigationRail）：4 个入口 -->
+<nav class="rail" aria-label="主导航">
+  <a class="rail-brand" href="/" aria-label="AiVerse 首页"><img class="lgL" src="/assets/logo-light.png" alt=""><img class="lgD" src="/assets/logo-dark.png" alt=""></a>
+  <a class="rail-item" href="/"><span class="rail-ind"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7"/><path d="M6 10v9.5h12V10"/><path d="M10 19.5v-5h4v5"/></svg></span></span><span class="rail-lb">首页</span></a>
+  <a class="rail-item" href="/guide?k=guide"><span class="rail-ind"><span class="ic"><svg viewBox="0 0 24 24"><path d="M5 4.5A2 2 0 0 1 7 2.5h12v15H7a2 2 0 0 0-2 2z"/><path d="M5 19.5a2 2 0 0 0 2 2h12v-4"/></svg></span></span><span class="rail-lb">手册</span></a>
+  <a class="rail-item is-active" href="/download" aria-current="page"><span class="rail-ind"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="m7.5 11 4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg></span></span><span class="rail-lb">下载</span></a>
+  <a class="rail-item" href="/about"><span class="rail-ind"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.4"/></svg></span></span><span class="rail-lb">关于</span></a>
+  <span class="rail-sp"></span>
+  <a class="rail-item rail-tool" href="https://github.com/yhdmgf/AiVerse" target="_blank" rel="noopener" aria-label="GitHub"><span class="rail-ind"><span class="ic"><svg class="gh" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.17c-3.2.7-3.88-1.36-3.88-1.36-.52-1.34-1.28-1.7-1.28-1.7-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.7 5.4-5.26 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg></span></span><span class="rail-lb">GitHub</span></a>
+</nav>
+
+<!-- 顶部栏：语言切换 / 搜索 / GitHub / 深浅色 -->
+<header class="topbar" id="topbar">
+  <div class="topbar-in">
+    <div class="tb-lead">
+      <a class="tb-logo" href="/" aria-label="AiVerse 首页"><img class="lgL" src="/assets/logo-light.png" alt=""><img class="lgD" src="/assets/logo-dark.png" alt=""></a>
+      <span class="tb-title" id="tbTitle">版本详情</span>
+    </div>
+    <div class="tb-actions">
+      <a class="icon-btn lang-btn" href="/en/release" hreflang="en" lang="en" aria-label="Switch to English" title="Switch to English">EN</a>
+      <a class="icon-btn" href="/search/" aria-label="搜索文档" title="搜索文档"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.2 4.2"/></svg></span></a>
+      <a class="icon-btn" href="https://github.com/yhdmgf/AiVerse" target="_blank" rel="noopener" aria-label="GitHub" title="GitHub"><span class="ic"><svg class="gh" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.17c-3.2.7-3.88-1.36-3.88-1.36-.52-1.34-1.28-1.7-1.28-1.7-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.7 5.4-5.26 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg></span></a>
+      <button type="button" class="icon-btn" id="btnTheme" aria-label="切换深色 / 浅色" title="切换深色 / 浅色"><span class="ic i-moon"><svg viewBox="0 0 24 24"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></span><span class="ic i-sun"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg></span></button>
+    </div>
+  </div>
+</header>
+
+<main class="main">
+<div class="wrap">
+  <div class="page-head">
+    <h1 class="h1">版本详情</h1>
+    <p class="sub">查看该版本的更新公告，并选择适合你设备的安装包。</p>
+  </div>
+  <div id="relRoot" aria-live="polite">
+    <div class="rel alt rel-detail">
+      <div class="rel-top"><span class="rel-badge" id="relBadge">加载中</span></div>
+      <div class="rel-tag">…</div>
+      <p class="rel-meta">正在读取版本信息…</p>
+    </div>
+  </div>
+  <footer class="foot"><span>基于 GPL-3.0 协议开源 · Copyright © 2026-至今 AiVerse</span><span>安装包经 GitCode Releases 分发</span></footer>
+</div>
+</main>
+
+<!-- 底部导航栏（手机端 4 个导航） -->
+<nav class="bnav" aria-label="底部导航">
+  <a class="bn-item" href="/"><span class="bn-ind"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7"/><path d="M6 10v9.5h12V10"/><path d="M10 19.5v-5h4v5"/></svg></span></span><span class="bn-lb">首页</span></a>
+  <a class="bn-item" href="/guide?k=guide"><span class="bn-ind"><span class="ic"><svg viewBox="0 0 24 24"><path d="M5 4.5A2 2 0 0 1 7 2.5h12v15H7a2 2 0 0 0-2 2z"/><path d="M5 19.5a2 2 0 0 0 2 2h12v-4"/></svg></span></span><span class="bn-lb">手册</span></a>
+  <a class="bn-item is-active" href="/download" aria-current="page"><span class="bn-ind"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="m7.5 11 4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg></span></span><span class="bn-lb">下载</span></a>
+  <a class="bn-item" href="/about"><span class="bn-ind"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.4"/></svg></span></span><span class="bn-lb">关于</span></a>
+</nav>
+
+<script src="/assets/app.js" defer></script>
+<script>
+(function () {
+  var EN = (document.documentElement.lang || '').indexOf('en') === 0;
+  var API = '/releases.php';
+  var GITCODE_OWNER = 'aiverse', GITCODE_REPO = 'aiverse';
+  var root = document.getElementById('relRoot');
+  var tbTitle = document.getElementById('tbTitle');
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function apkUrl(tag, name) {
+    return 'https://gitcode.com/' + GITCODE_OWNER + '/' + GITCODE_REPO + '/releases/download/' +
+      encodeURIComponent(tag) + '/' + encodeURIComponent(name);
+  }
+  function icon(name) {
+    var p = {
+      arm64: '<rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M10.5 18.5h3"/>',
+      universal: '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5"/><path d="M12 12v9"/>',
+      x86_64: '<rect x="3" y="4" width="18" height="16" rx="2.8"/><path d="m7 9 3 3-3 3"/><path d="M13 15h4"/>',
+      download: '<path d="M12 4v11"/><path d="m7.5 11 4.5 4.5 4.5-4.5"/><path d="M5 20h14"/>',
+      stable: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+      preview: '<path d="m12 3.5 1.7 4.8 4.8 1.7-4.8 1.7L12 16.5l-1.7-4.8L5.5 10l4.8-1.7z"/><path d="m18.5 15.5.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>',
+      back: '<path d="m15 18-6-6 6-6"/>',
+      alert: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5"/><path d="M12 16.5h.01"/>'
+    };
+    return '<svg viewBox="0 0 24 24">' + (p[name] || '') + '</svg>';
+  }
+
+  var PKGS = [
+    { key: 'arm64', name: 'AiVerse-arm64', abi: 'arm64-v8a', desc: EN ? 'Most Android phones · smallest download' : '绝大多数安卓手机 · 体积最小', rec: true },
+    { key: 'universal', name: 'AiVerse-universal', abi: 'arm64-v8a + x86_64', desc: EN ? 'Universal build · ships both arm64 and x86_64' : '通用包 · 同时含 arm64 与 x86_64' },
+    { key: 'x86_64', name: 'AiVerse-x86_64', abi: 'x86_64', desc: EN ? 'Emulators / x86 devices' : '模拟器 / x86 设备' }
+  ];
+
+  function cleanNote(md) {
+    var lines = String(md || '').replace(/\r/g, '').split('\n');
+    var out = [], inTable = false, inCode = false;
+    for (var i = 0; i < lines.length; i++) {
+      var L = lines[i];
+      if (/^\s*```/.test(L)) { inCode = !inCode; continue; }
+      if (inCode) continue;
+      if (!inTable && L.indexOf('|') !== -1 && (lines[i + 1] || '').indexOf('-') !== -1 && /^\s*\|?[\s:|-]+\|?\s*$/.test(lines[i + 1] || '')) { inTable = true; continue; }
+      if (inTable) {
+        if (/^\s*\|?[\s:|-]+\|?\s*$/.test(L)) continue;
+        if (L.indexOf('|') !== -1 && !/^\s*$/.test(L)) continue;
+        inTable = false;
+      }
+      if (/Full\s+Changelog/i.test(L)) continue;
+      out.push(L);
+    }
+    return out.join('\n');
+  }
+  function stripRefs(html) {
+    return html
+      .replace(/<a\s+[^>]*href="[^"]*\/(?:issues|pull)\/\d+"[^>]*>[\s\S]*?<\/a>/gi, '')
+      .replace(/<a[^>]*>\s*#\d+\s*<\/a>/gi, '')
+      .replace(/[（(]\s*(?:#\d+|\d+)\s*[）)]\s*/g, '')
+      .replace(/[（(]\s*[\s\S]*?\s*#\d+\s*[\s\S]*?\s*[）)]\s*/g, '')
+      .replace(/\s*#\d+/g, '')
+      .replace(/[（(]\s*[）)]/g, '')
+      .replace(/[（(]\s*<br\s*\/?>\s*[）)]/gi, '')
+      .replace(/[（(]\s*[）)]\s*/g, '')
+      .replace(/\s{2,}/g, ' ')
+      .replace(/[ \t]+([。\.!?！？])/g, '$1');
+  }
+  function inline(s) {
+    return esc(s)
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+      .replace(/\[([^\]]+)\]\(((?:https?:\/\/|\/|#)[^)]*)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>');
+  }
+  function splitRow(row) {
+    row = row.trim();
+    if (row.charAt(0) === '|') row = row.slice(1);
+    if (row.charAt(row.length - 1) === '|') row = row.slice(0, -1);
+    return row.split('|').map(function (c) { return c.trim(); });
+  }
+  function renderMD(md) {
+    var lines = String(md || '').replace(/\r/g, '').split('\n');
+    var out = [], i = 0;
+    while (i < lines.length) {
+      var line = lines[i];
+      if (line.indexOf('|') !== -1 && (lines[i + 1] || '').indexOf('-') !== -1 && /^\s*\|?[\s:|-]+\|?\s*$/.test(lines[i + 1] || '')) {
+        var header = splitRow(line); i += 2;
+        var rows = [];
+        while (i < lines.length && lines[i].indexOf('|') !== -1 && !/^\s*$/.test(lines[i])) { rows.push(splitRow(lines[i])); i++; }
+        var t = '<table><thead><tr>';
+        header.forEach(function (c) { t += '<th>' + inline(c) + '</th>'; });
+        t += '</tr></thead><tbody>';
+        rows.forEach(function (r) { t += '<tr>'; header.forEach(function (_, ci) { t += '<td>' + inline(r[ci] || '') + '</td>'; }); t += '</tr>'; });
+        t += '</tbody></table>';
+        out.push(t); continue;
+      }
+      if (/^\s*([-*_])\s*(?:\1\s*){2,}$/.test(line)) { out.push('<hr>'); i++; continue; }
+      var hm = line.match(/^(#{1,6})\s+(.+)$/);
+      if (hm) { var lv = Math.min(hm[1].length + 1, 6); out.push('<h' + lv + '>' + inline(hm[2]) + '</h' + lv + '>'); i++; continue; }
+      if (/^\s*[-*+]\s+/.test(line) || /^\s*\d+\.\s+/.test(line)) {
+        var ordered = /^\s*\d+\.\s+/.test(line);
+        var items = [];
+        while (i < lines.length && (/^\s*[-*+]\s+/.test(lines[i]) || /^\s*\d+\.\s+/.test(lines[i]))) {
+          items.push(lines[i].replace(/^\s*(?:[-*+]|\d+\.)\s+/, '')); i++;
+        }
+        var tag = ordered ? 'ol' : 'ul', l = '<' + tag + '>';
+        items.forEach(function (it) { l += '<li>' + inline(it) + '</li>'; });
+        out.push(l + '</' + tag + '>'); continue;
+      }
+      if (/^\s*$/.test(line)) { i++; continue; }
+      if (/^\s*>/.test(line)) {
+        var q = [];
+        while (i < lines.length && /^\s*>/.test(lines[i])) { q.push(lines[i].replace(/^\s*>\s?/, '')); i++; }
+        var alertM = (q[0] || '').match(/^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$/i);
+        if (alertM) {
+          var type = alertM[1].toUpperCase(); var rest = alertM[2] || '';
+          if (/^\s*$/.test(rest)) q.shift(); else q[0] = rest;
+          var body = q.filter(function (x) { return !/^\s*$/.test(x); }).map(inline).join('<br>');
+          out.push('<div class="md-alert md-alert--' + type.toLowerCase() + '"><div class="md-alert-title">' + type + '</div><div class="md-alert-body">' + body + '</div></div>');
+        } else {
+          var qbody = q.filter(function (x) { return !/^\s*$/.test(x); }).map(inline).join('<br>');
+          out.push('<blockquote>' + qbody + '</blockquote>');
+        }
+        continue;
+      }
+      var para = [];
+      while (i < lines.length && !/^\s*$/.test(lines[i]) && !/^\s*(?:[-*+]|\d+\.)\s+/.test(lines[i]) && !/^#{1,6}\s/.test(lines[i]) && !/^\s*>/.test(lines[i]) && lines[i].indexOf('|') === -1) {
+        para.push(lines[i]); i++;
+      }
+      if (para.length) out.push('<p>' + para.map(inline).join('<br>') + '</p>');
+      else i++;
+    }
+    return out.join('\n');
+  }
+
+  function errorState(title, desc, retry) {
+    root.innerHTML = '<div class="rstate" role="alert"><span class="ic">' + icon('alert') + '</span>' +
+      '<div class="rstate-title">' + esc(title) + '</div><div class="rstate-desc">' + esc(desc) + '</div>' +
+      (retry ? '<button class="btn btn-tonal" type="button" data-action="retry">' + (EN ? 'Retry' : '重试') + '</button>' : '') +
+      '<a class="btn btn-tonal" href="' + (EN ? '/en/download' : '/download') + '">' + (EN ? 'Back to download' : '返回下载页') + '</a></div>';
+  }
+
+  function render(rel) {
+    var tag = rel.tag_name || '';
+    var pre = !!rel.prerelease;
+    var assets = rel.assets || [];
+    document.title = tag + ' · AiVerse';
+    if (tbTitle) tbTitle.textContent = tag || (EN ? 'Release' : '版本详情');
+
+    var d = new Date(rel.published_at);
+    var dateStr = isNaN(d) ? '' : d.toLocaleDateString(EN ? 'en-US' : 'zh-CN', { year: 'numeric', month: 'long', day: 'numeric' });
+    var badge = pre ? (EN ? 'Preview' : '预览版') : (EN ? 'Stable' : '正式版');
+    var meta = (dateStr ? (EN ? 'Released ' : '发布于 ') + dateStr : '');
+    meta += meta ? ' · ' : '';
+    meta += pre ? (EN ? 'Try new features early, may be unstable' : '尝鲜新功能，可能不稳定') : (EN ? 'Recommended for all users' : '推荐所有用户安装');
+
+    var pkgs = '';
+    PKGS.forEach(function (p) {
+      var a = assets.filter(function (x) { return String(x.name || '').toLowerCase().indexOf(p.key) !== -1; })[0];
+      if (!a) return;
+      var mb = (Number(a.size || 0) / 1024 / 1024).toFixed(1);
+      pkgs += '<a href="' + apkUrl(tag, a.name) + '" target="_blank" rel="noopener nofollow">' +
+        '<span class="ic arch-ic">' + icon(p.key) + '</span>' +
+        '<span class="arch-tx"><b>' + esc(p.name) + ' · ' + mb + ' MB' + (p.rec ? ' · ' + (EN ? 'Recommended' : '推荐') : '') + '</b>' +
+        '<small>' + esc(p.abi + ' · ' + p.desc) + '</small></span>' +
+        '<span class="ic arch-go">' + icon('download') + '</span></a>';
+    });
+    if (!pkgs) pkgs = '<p class="rel-note">' + (EN ? 'No installable packages found for this release.' : '该版本暂无可下载安装包。') + '</p>';
+
+    var note = stripRefs(renderMD(cleanNote(rel.body || '')));
+    if (!note) note = '<p>' + (EN ? 'No release notes.' : '暂无更新公告。') + '</p>';
+
+    root.innerHTML = '<article class="rel alt rel-detail">' +
+      '<div class="rel-top"><span class="rel-badge">' + icon(pre ? 'preview' : 'stable') + esc(badge) + '</span></div>' +
+      '<div class="rel-tag">' + esc(tag) + '</div>' +
+      '<p class="rel-meta">' + esc(meta) + '</p>' +
+      '<div class="arch">' + pkgs + '</div>' +
+      '<p class="rel-note">' + (EN ? 'Packages are served through the GitCode mirror — tap an item to start downloading the APK.' : '安装包经 GitCode 镜像分发，点击即开始下载 APK。') + '</p>' +
+      '<div class="rnote-head"><span class="ic">' + icon('stable') + '</span>' + (EN ? 'Release notes' : '更新公告') + '</div>' +
+      '<div class="rnote">' + note + '</div>' +
+      '<div class="rel-actions"><a class="btn btn-tonal" href="' + (EN ? '/en/download' : '/download') + '"><span class="ic">' + icon('back') + '</span>' + (EN ? 'Back to download' : '返回下载页') + '</a></div>' +
+      '</article>';
+  }
+
+  function load() {
+    var tag = '';
+    try { tag = (new URLSearchParams(location.search).get('tag') || '').trim(); } catch (e) {}
+    root.innerHTML = '<div class="rel alt rel-detail"><div class="rel-top"><span class="rel-badge">' + (EN ? 'Loading' : '加载中') + '</span></div>' +
+      '<div class="rel-tag">…</div><p class="rel-meta">' + (EN ? 'Loading release details…' : '正在读取版本信息…') + '</p></div>';
+    fetch(API, { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (list) {
+        if (!Array.isArray(list) || !list.length) {
+          errorState(EN ? 'No releases found' : '仓库暂无 Release', EN ? 'Please try again later.' : '请稍后重试。', false);
+          return;
+        }
+        var rel = null;
+        if (tag) {
+          rel = list.filter(function (r) { return r.tag_name === tag; })[0] || null;
+        } else {
+          rel = list.filter(function (r) { return !r.prerelease; })[0] || list[0];
+        }
+        if (!rel) {
+          errorState(EN ? 'Release not found' : '未找到该版本', (EN ? 'No release matches ' : '未找到版本 ') + tag + (EN ? '.' : '。'), false);
+          return;
+        }
+        render(rel);
+      })
+      .catch(function () {
+        errorState(EN ? 'Unable to load release' : '无法读取版本信息', EN ? 'Please check your network and try again.' : '请检查网络后重试。', true);
+      });
+  }
+
+  root.addEventListener('click', function (e) {
+    if (e.target && e.target.closest && e.target.closest('[data-action="retry"]')) load();
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>

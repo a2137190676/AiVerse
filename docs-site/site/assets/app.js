@@ -106,9 +106,16 @@
     if (!langBtn) return;
     var path = location.pathname.replace(/\/$/, '') || '/';
     var k = 'guide';
-    try { if (new URLSearchParams(location.search).get('k') === 'advanced') k = 'advanced'; } catch (e) {}
+    var tag = '';
+    try {
+      k = new URLSearchParams(location.search).get('k') === 'advanced' ? 'advanced' : 'guide';
+      tag = (new URLSearchParams(location.search).get('tag') || '').trim();
+    } catch (e) {}
     if (path === '/guide') langBtn.setAttribute('href', '/en/guide?k=' + k);
     else if (path === '/en/guide') langBtn.setAttribute('href', '/guide?k=' + k);
+    else if (path === '/release' || path === '/en/release') {
+      langBtn.setAttribute('href', (EN ? '/release' : '/en/release') + (tag ? '?tag=' + encodeURIComponent(tag) : ''));
+    }
     else {
       var other = EN ? path.replace(/^\/en(?=\/|$)/, '') || '/' : (path === '/' ? '/en' : '/en' + path);
       langBtn.setAttribute('href', other);
