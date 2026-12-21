@@ -1,5 +1,6 @@
 package com.aiverse.feature.plugins.runtime
 
+import com.aiverse.feature.agent.domain.repository.ProviderModelEvents
 import com.aiverse.feature.agent.domain.session.ChatObservationEvents
 import dagger.Binds
 import dagger.Module
@@ -14,4 +15,8 @@ abstract class PluginObservationModule {
     @Binds
     @Singleton
     abstract fun bindChatObservationEvents(impl: PluginObservationEvents): ChatObservationEvents
+
+    @Binds
+    @Singleton
+    abstract fun bindProviderModelEvents(impl: PluginProviderModelEvents): ProviderModelEvents
 }

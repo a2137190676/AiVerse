@@ -51,6 +51,7 @@ import com.aiverse.feature.agent.domain.tool.toTransportString
 import com.aiverse.feature.plugins.runtime.PermissionReviewDecision
 import com.aiverse.feature.plugins.runtime.PluginHookDispatcher
 import com.aiverse.feature.plugins.runtime.PluginProviderIds
+import com.aiverse.feature.plugins.runtime.PluginWorkspaceModelRegistry
 import com.aiverse.feature.plugins.runtime.ToolDelegation
 import com.aiverse.feature.agent.presentation.AgentAttachment
 import com.aiverse.feature.settings.data.remote.ModelMetadataService
@@ -78,6 +79,7 @@ import com.aiverse.feature.agent.domain.provider.toReasoningCapability
 import com.aiverse.feature.agent.domain.provider.wireSummary
 import com.aiverse.feature.settings.domain.repository.AIProviderRepository
 import com.aiverse.feature.workspace.domain.FileAccessProvider
+import com.aiverse.feature.workspace.data.repository.WorkspaceRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -129,6 +131,8 @@ class StatefulAgentWorkflow @Inject constructor(
     internal val titleModelSettingsRepository: TitleModelSettingsRepository,
     internal val optimizeInputModelSettingsRepository: OptimizeInputModelSettingsRepository,
     internal val defaultModelSettingsRepository: DefaultModelSettingsRepository,
+    internal val pluginWorkspaceModelRegistry: PluginWorkspaceModelRegistry,
+    internal val workspaceRepository: WorkspaceRepository,
     internal val generalSettingsRepository: GeneralSettingsRepository,
     internal val sessionUseCase: SessionUseCase,
     internal val messagePersistenceUseCase: MessagePersistenceUseCase,

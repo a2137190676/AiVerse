@@ -511,7 +511,8 @@ class SettingsViewModel @Inject constructor(
     internal val balanceSettingsRepository: BalanceSettingsRepository,
     internal val balanceFetcher: BalanceFetcher,
     internal val okHttpClient: OkHttpClient,
-    internal val subscriptionAuthManager: SubscriptionAuthManager
+    internal val subscriptionAuthManager: SubscriptionAuthManager,
+    internal val providerModelEvents: ProviderModelEvents
 ) : ViewModel() {
     internal companion object {
         /** 主题包 JSON 编解码：忽略未知字段，便于向前兼容。 */

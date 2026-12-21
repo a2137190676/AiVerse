@@ -21,7 +21,8 @@ import kotlinx.serialization.json.put
 @Singleton
 class PluginWorkspaceHostService @Inject constructor(
     private val pluginManager: PluginManager,
-    private val workspaceRegistry: PluginWorkspaceRegistry
+    private val workspaceRegistry: PluginWorkspaceRegistry,
+    private val workspaceModelRegistry: PluginWorkspaceModelRegistry
 ) {
     fun upsert(pluginId: String, params: JsonObject): JsonElement {
         val backend = requireOwnedBackend(pluginId, params)
@@ -42,6 +43,27 @@ class PluginWorkspaceHostService @Inject constructor(
         val items = parseWorkspaces(params, backend)
         workspaceRegistry.set(backend.key, items)
         return buildJsonObject { put("ok", true); put("count", items.size) }
+    }
+
+    fun setDefaultModel(pluginId: String, params: JsonObject): JsonElement {
+        val backend = requireOwnedBackend(pluginId, params)
+        val providerId = PluginHostPaths.requireString(params, "providerId").trim()
+        if (providerId.isEmpty()) throw PluginHostException("PARAM_INVALID", "providerId must not be empty")
+        if (PluginProviderIds.pluginIdOf(providerId) != pluginId) {
+            throw PluginHostException("FORBIDDEN", "providerId does not belong to plugin $pluginId: $providerId")
+        }
+        val model = PluginHostPaths.requireString(params, "model").trim()
+        if (model.isEmpty()) throw PluginHostException("PARAM_INVALID", "model must not be empty")
+        val workspaceId = (params["workspaceId"] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull?.trim()
+            ?.takeIf { it.isNotEmpty() }
+        workspaceModelRegistry.set(backend.key, workspaceId, providerId, model)
+        return buildJsonObject {
+            put("ok", true)
+            put("backendId", backend.key)
+            if (workspaceId != null) put("workspaceId", workspaceId)
+            put("providerId", providerId)
+            put("model", model)
+        }
     }
 
     private fun requireOwnedBackend(pluginId: String, params: JsonObject): PluginExecutionBackendDefinition {

@@ -18,7 +18,8 @@ class PluginExecutionBackendRegistrar @Inject constructor(
     private val pluginManager: PluginManager,
     private val runtimeManager: PluginRuntimeManager,
     private val backendRegistry: ExecutionBackendRegistry,
-    private val workspaceRegistry: PluginWorkspaceRegistry
+    private val workspaceRegistry: PluginWorkspaceRegistry,
+    private val workspaceModelRegistry: PluginWorkspaceModelRegistry
 ) {
     private val started = AtomicBoolean(false)
 
@@ -34,6 +35,7 @@ class PluginExecutionBackendRegistrar @Inject constructor(
                     .forEach { pluginId ->
                         backendRegistry.clearPlugin(pluginId)
                         workspaceRegistry.clearPlugin(pluginId)
+                        workspaceModelRegistry.clearPlugin(pluginId)
                     }
                 plugins.filter { it.isActive }.forEach { plugin ->
                     runCatching { syncPlugin(plugin.id) }
@@ -48,7 +50,10 @@ class PluginExecutionBackendRegistrar @Inject constructor(
         val defs = plugin.content?.executionBackends.orEmpty()
         val desired = defs.map { it.key }.toSet()
         backendRegistry.list().filter { it.id.startsWith("$pluginId:") && it.id !in desired }
-            .forEach { backendRegistry.unregister(it.id) }
+            .forEach {
+                backendRegistry.unregister(it.id)
+                workspaceModelRegistry.clearBackend(it.id)
+            }
         defs.forEach { def ->
             val adapter = PluginExecutionBackendAdapter(def, runtimeManager)
             backendRegistry.register(adapter)

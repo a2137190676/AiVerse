@@ -172,11 +172,18 @@ object PluginHookEvents {
     const val CHAT_SESSION_REWOUND = "chat.session.rewound"
     const val CHAT_MODEL_CHANGED = "chat.model.changed"
     const val CHAT_MODE_CHANGED = "chat.mode.changed"
+    const val CHAT_REASONING_EFFORT_CHANGED = "chat.reasoning_effort.changed"
     const val CHAT_MESSAGES_CHANGED = "chat.messages.changed"
     const val CHAT_MESSAGE_EDITED = "chat.message.edited"
     const val CHAT_MESSAGES_DELETED = "chat.messages.deleted"
     const val CHAT_APPROVAL_CHANGED = "chat.approval.changed"
     const val CHAT_MESSAGE_DISPLAY = "chat.message.display"
+
+    /** 插件提供商新增模型（按用户保存的提供商配置触发，只派发给所属插件）。 */
+    const val PROVIDER_MODEL_ADDED = "provider.model.added"
+
+    /** 插件提供商移除模型。 */
+    const val PROVIDER_MODEL_REMOVED = "provider.model.removed"
 
     const val AGENT_RUN_STARTED = "agent.run.started"
     const val AGENT_RUN_FINISHED = "agent.run.finished"
@@ -235,11 +242,14 @@ object PluginHookEvents {
         CHAT_SESSION_REWOUND,
         CHAT_MODEL_CHANGED,
         CHAT_MODE_CHANGED,
+        CHAT_REASONING_EFFORT_CHANGED,
         CHAT_MESSAGES_CHANGED,
         CHAT_MESSAGE_EDITED,
         CHAT_MESSAGES_DELETED,
         CHAT_APPROVAL_CHANGED,
         CHAT_MESSAGE_DISPLAY,
+        PROVIDER_MODEL_ADDED,
+        PROVIDER_MODEL_REMOVED,
         AGENT_RUN_STARTED,
         AGENT_RUN_FINISHED,
         AGENT_REQUEST_STARTED,

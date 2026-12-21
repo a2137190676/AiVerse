@@ -139,6 +139,24 @@ import com.aiverse.feature.agent.domain.provider.applySubscriptionConfig
                 }
             }
         }
+        // 其次回退：插件为当前工作区声明的默认模型。
+        val sessionWorkspace = sessionId?.let { sessionUseCase.getSessionById(it)?.workspacePath }
+            ?.takeIf { it.isNotBlank() }
+            ?.let { workspaceRepository.workspaceForPath(it) }
+        val workspaceDefault = sessionWorkspace?.let {
+            pluginWorkspaceModelRegistry.defaultModelFor(it.instanceId.ifBlank { it.backendId }, it.id)
+        }
+        if (workspaceDefault != null) {
+            val config = findProviderConfig(workspaceDefault.providerId)
+            if (config == null && PluginProviderIds.isPluginId(workspaceDefault.providerId)) {
+                throw IllegalStateException(appContext.getString(R.string.plugin_default_provider_missing))
+            }
+            if (config != null && config.isEnabled && config.hasUsableApiKey &&
+                workspaceDefault.model in config.models
+            ) {
+                return config.copy(selectedModel = workspaceDefault.model)
+            }
+        }
         // 回退：新会话默认模型（主页空会话中选择后记忆）；未设置则返回 null，由调用方报错引导。
         val defaultProviderId = defaultModelSettingsRepository.getDefaultProviderId()
         val defaultModel = defaultModelSettingsRepository.getDefaultModel()

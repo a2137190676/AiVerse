@@ -31,6 +31,7 @@ import com.aiverse.feature.agent.domain.notification.AgentNotificationKind
 import com.aiverse.feature.agent.domain.notification.NotificationOutcome
 import com.aiverse.feature.agent.domain.notification.PendingNotification
 import com.aiverse.feature.agent.domain.subagent.AgentDefinition
+import com.aiverse.feature.plugins.runtime.PluginWorkspaceModelRegistry
 import com.aiverse.feature.agent.domain.subagent.AgentDefinitionRepository
 import com.aiverse.feature.agent.domain.subagent.SubAgentDigest
 import com.aiverse.feature.agent.domain.subagent.SubAgentDigester
@@ -145,6 +146,7 @@ class AgentRunManager @Inject constructor(
     internal val messagePersistenceUseCase: MessagePersistenceUseCase,
     internal val checkpointManager: CheckpointManager,
     internal val defaultModelSettingsRepository: DefaultModelSettingsRepository,
+    internal val pluginWorkspaceModelRegistry: PluginWorkspaceModelRegistry,
     internal val agentChatRequestBus: AgentChatRequestBus,
     internal val agentRunStateStore: AgentRunStateStore,
     internal val planApprovalManager: PlanApprovalManager,

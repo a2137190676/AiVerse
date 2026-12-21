@@ -313,9 +313,12 @@ import kotlinx.coroutines.CancellationException
 
     internal fun SettingsViewModel.saveProvider(provider: AIProviderConfig) {
         viewModelScope.launch {
-            val removedModels = (repository.getProviderById(provider.id)?.models ?: emptyList())
-                .toSet() - provider.models.toSet()
+            val previousModels = repository.getProviderById(provider.id)?.models.orEmpty().toSet()
+            val currentModels = provider.models.toSet()
+            val removedModels = previousModels - currentModels
+            val addedModels = currentModels - previousModels
             repository.saveProvider(provider)
+            providerModelEvents.modelsChanged(provider.id, addedModels, removedModels)
             if (removedModels.isNotEmpty()) cleanupRemovedModels(provider, removedModels)
             // 保存后重置该提供商在内存中的面板状态，以便主页即时以最新脚本与配置重新加载
             _providerDashboards.update { it - provider.id }
