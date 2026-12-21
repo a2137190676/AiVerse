@@ -6,6 +6,7 @@ import com.aiverse.feature.agent.data.remote.openai.OpenAIApi
 import com.aiverse.feature.agent.domain.model.AgentContext
 import com.aiverse.feature.agent.domain.model.AgentMessage
 import com.aiverse.feature.agent.domain.session.ChatObservationEvents
+import com.aiverse.feature.agent.domain.session.ExternalSessionObservation
 import com.aiverse.feature.agent.domain.session.ObservationWorkspaceRef
 import com.aiverse.feature.agent.domain.tool.AgentTool
 import com.aiverse.feature.agent.domain.workflow.AgentEvent
