@@ -38,7 +38,7 @@ internal class PluginManifestReader(internal val hostApi: SemVer) {
         val runtime = readRuntime(obj)
         val rawContributes = obj["contributes"] as? JsonObject
         val rawThemes = rawContributes?.get("themes") as? JsonArray
-        if (rawThemes != null && rawThemes.isEmpty()) {
+        if (rawThemes != null && (rawThemes.isEmpty() || rawThemes.size() > 8)) {
             err(PluginErrorCode.FIELD_INVALID, "contributes.themes")
         }
         if (rawThemes != null && rawThemes.isNotEmpty()) {

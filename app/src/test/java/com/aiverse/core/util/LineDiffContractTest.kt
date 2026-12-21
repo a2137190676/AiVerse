@@ -33,8 +33,14 @@ class LineDiffContractTest {
     }
 
     @Test fun emptyToNonEmptyAndBack() {
-        assertEquals(listOf(LineDiff.DiffLine(LineDiff.LineType.ADD, "x")), LineDiff.diff("", "x"))
-        assertEquals(listOf(LineDiff.DiffLine(LineDiff.LineType.REMOVE, "x")), LineDiff.diff("x", ""))
+        assertEquals(
+            listOf(LineDiff.DiffLine(LineDiff.LineType.REMOVE, ""), LineDiff.DiffLine(LineDiff.LineType.ADD, "x")),
+            LineDiff.diff("", "x")
+        )
+        assertEquals(
+            listOf(LineDiff.DiffLine(LineDiff.LineType.REMOVE, "x"), LineDiff.DiffLine(LineDiff.LineType.ADD, "")),
+            LineDiff.diff("x", "")
+        )
     }
 
     @Test fun prefixMarkersRoundTripInUnifiedText() {

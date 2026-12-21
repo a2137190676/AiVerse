@@ -9,6 +9,8 @@ import com.aiverse.feature.plugins.domain.PluginExternalSessionHandlersRef
 import com.aiverse.feature.plugins.domain.PluginInstallOrigin
 import com.aiverse.feature.plugins.domain.PluginManager
 import com.aiverse.feature.plugins.domain.PluginManifest
+import com.aiverse.feature.plugins.domain.PluginSessionSourceHandlersRef
+import com.aiverse.feature.plugins.domain.newmodel.PluginSessionSourceDefinition
 import com.aiverse.feature.plugins.domain.newmodel.PluginContent
 import com.aiverse.feature.plugins.domain.newmodel.PluginExternalSessionDefinition
 import com.aiverse.feature.plugins.domain.newmodel.PluginRuntime
@@ -207,7 +209,18 @@ class PluginSessionModeAndCleanupMatrixTest {
     fun sourceListSessionsModeMatrix_parsesModeFromRows() = runBlocking {
         val pluginManager = mockk<PluginManager>(relaxed = true)
         val runtimeManager = mockk<PluginRuntimeManager>(relaxed = true)
-        every { pluginManager.plugins } returns MutableStateFlow(listOf(installed()))
+        val legacyManifest = mockk<PluginManifest>(relaxed = true)
+        every { legacyManifest.id } returns "test.modern"
+        val legacyContent = PluginContent(runtime = runtime, sessionSources = listOf(
+            PluginSessionSourceDefinition(
+                pluginId = "test.modern", localId = "remote", title = LocalizedText.single("Remote"),
+                handlers = PluginSessionSourceHandlersRef(listSessions = "sessionSource.listSessions", readSession = "sessionSource.readSession"),
+                pluginVersion = "1.0.0"
+            )
+        ))
+        val legacyRecord = PluginRecord("test.modern", "1.0.0", enabled = true, installedAt = 0L, origin = "local", archiveSha256 = "", manifestSha256 = "")
+        val legacyInstalled = InstalledPlugin(manifest = legacyManifest, installDir = File("."), enabled = true, content = legacyContent, source = PluginInstallOrigin(kind = legacyRecord.origin), record = legacyRecord)
+        every { pluginManager.plugins } returns MutableStateFlow(listOf(legacyInstalled))
         every { pluginManager.ensureLoaded() } returns Unit
         val store = PluginSessionWorkflowMessageStore(newStoreDirectory())
         val service = PluginSessionSourceService(pluginManager, runtimeManager, PluginSessionRegistry(), store)

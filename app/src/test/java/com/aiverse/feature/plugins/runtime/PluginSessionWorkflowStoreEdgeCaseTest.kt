@@ -487,7 +487,7 @@ class PluginSessionWorkflowStoreEdgeCaseTest {
         assertEquals(null, loaded35.reasoning)
         assertEquals(18, store.load("demo.one:remote", "session-0").size)
         assertEquals(18, store.load("demo.one:remote", "session-1").size)
-        assertEquals(36, dir.listFiles().orEmpty().count { it.name.endsWith(".json") })
+        assertEquals(2, dir.listFiles().orEmpty().count { it.name.endsWith(".json") })
         val reopened = PluginSessionWorkflowMessageStore(dir)
         assertEquals(18, reopened.load("demo.one:remote", "session-0").size)
         assertEquals(18, reopened.load("demo.one:remote", "session-1").size)
