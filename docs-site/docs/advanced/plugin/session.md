@@ -86,6 +86,7 @@ description: "contributes.sessions 新版外部会话源与旧版 sessionSources
 | `providerId` / `model` / `executionMode` | 透传 |
 | `workflowId` | 可选，绑定到该外部会话的插件工作流 id（去除首尾空白、最长 200 字符）；仅当该 id 已在宿主注册且归属于本会话所属插件时生效，否则回退为未绑定 |
 | `mode` | 可选，当前模式 `BUILD` / `PLAN` / `AUTO` / `EXPERT`（去除首尾空白、大小写不敏感；非法值忽略）。打开会话时作为初始模式，未声明时按 `BUILD` |
+| `reasoningEffort` | 可选，思考强度 `NONE` / `AUTO` / `MINIMAL` / `LOW` / `MEDIUM` / `HIGH` / `XHIGH` / `MAX`（去除首尾空白、大小写不敏感）；打开会话时作为初始档位，未声明或非法按 `MEDIUM` |
 | `isPinned` / `pinned` | 置顶标记 |
 
 `readMessages` 响应统一用 `parsePage` 解析：
@@ -101,6 +102,7 @@ description: "contributes.sessions 新版外部会话源与旧版 sessionSources
 - 绑定有效工作流后，发送消息由宿主执行该工作流（不走 `sendMessage` / 远程提供商流）：宿主把已加载历史整理成 `recentMessages`，流式投影工作流事件；用户提问、助手与工具消息都会写入宿主覆盖存储，打开会话时与插件页面回放按消息 id 或同角色同正文合并去重（只存在于覆盖存储的用户提问会按时间戳插回对应助手回复之前），回合结束派发一次 `chat.messages.changed`。删除外部会话或卸载插件时，对应覆盖消息一并清理。详见[插件 Agent 工作流](/advanced/plugin/workflows#会话绑定与执行)。
 - 绑定工作流声明 `capabilities.attachments: false`（或未开启）时，给外部会话添加或随消息发送附件会被拦截，输入草稿和待发送附件保留；只有 `attachments: true` 的工作流才会收到附件描述符并通过 `host.workflows.readAttachment` 读取内容。
 - 外部会话当前模式优先采用会话摘要的 `mode` 字段（未声明或非法按 `BUILD`）；在聊天页切换模式时宿主更新活跃会话摘要并发出 `chat.mode.changed`，`previousMode` 为切换前的真实模式、`source` 为 `user`。
+- 外部会话当前思考强度优先采用会话摘要的 `reasoningEffort` 字段（未声明或非法按 `MEDIUM`）；在聊天页切换思考强度时宿主更新活跃会话摘要并发出 `chat.reasoning_effort.changed`，`previousEffort` 为切换前的真实档位、`effort` 为新档位、`sessionSource` 为 `external`，并带 `pluginId` / `sourceKey`。
 
 ### 推送界面状态：`host.sessionSource.*` / `host.sessions.*`
 

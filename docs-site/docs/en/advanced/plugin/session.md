@@ -84,6 +84,7 @@ Each `sessions` entry in a `refresh` response may provide:
 | `providerId` / `model` / `executionMode` | Passed through |
 | `workflowId` | Optional plugin workflow id bound to the external session (trimmed, ≤ 200 chars). Takes effect only when registered on the host and owned by the session's plugin; otherwise the session falls back to unbound |
 | `mode` | Optional current mode `BUILD` / `PLAN` / `AUTO` / `EXPERT` (trimmed, case-insensitive; invalid values ignored). Used as the initial mode when opening the session; defaults to `BUILD` when absent |
+| `reasoningEffort` | Optional reasoning effort `NONE` / `AUTO` / `MINIMAL` / `LOW` / `MEDIUM` / `HIGH` / `XHIGH` / `MAX` (trimmed, case-insensitive). Used as the initial effort when opening the session; defaults to `MEDIUM` when absent or invalid |
 | `isPinned` / `pinned` | Pinned flag |
 
 `readMessages` responses are normalized by `parsePage`:
@@ -99,6 +100,7 @@ Each `sessions` entry in a `refresh` response may provide:
 - With a valid bound workflow, sending is executed by the host workflow (not `sendMessage` / remote-provider streaming): loaded history is mapped to `recentMessages` and workflow events are projected live. User prompts, assistant messages and tool messages are written to the host overlay store, merged and deduplicated with the plugin page replay by message id or same role + same content when reopening the session (persisted-only user prompts are inserted back before their assistant reply by timestamp), and one `chat.messages.changed` is emitted after the turn ends. Deleting the external session or uninstalling the plugin also cleans up the corresponding overlay messages. See [Plugin Agent Workflows](/en/advanced/plugin/workflows#session-binding-and-execution).
 - When the bound workflow declares `capabilities.attachments: false` (or omits it), adding attachments to the external session or sending them is rejected while the input draft and pending attachments are preserved; only workflows with `attachments: true` receive attachment descriptors and can read content via `host.workflows.readAttachment`.
 - An external session's current mode prefers the `mode` field in its summary (defaults to `BUILD` when absent or invalid). Switching mode in chat updates the active session summary and emits `chat.mode.changed` with the real previous mode and `source = user`.
+- An external session's current reasoning effort prefers the `reasoningEffort` field in its summary (defaults to `MEDIUM` when absent or invalid). Switching reasoning effort in chat updates the active session summary and emits `chat.reasoning_effort.changed` with the real previous effort, the new effort, `sessionSource = external`, and `pluginId` / `sourceKey`.
 
 ### Pushing UI state: `host.sessionSource.*` / `host.sessions.*`
 
