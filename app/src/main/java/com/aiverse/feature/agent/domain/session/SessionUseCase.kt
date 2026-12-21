@@ -90,8 +90,8 @@ class SessionUseCase @Inject constructor(
         }
         agentMessageDao.deleteBySession(id)
         chatSessionDao.delete(id)
-        root?.let(::notifySessionDeleted)
-        children.forEach(::notifySessionDeleted)
+        if (root != null) notifySessionDeleted(root)
+        for (child in children) notifySessionDeleted(child)
         return deleted
     }
 
