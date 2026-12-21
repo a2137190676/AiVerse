@@ -117,7 +117,19 @@ class PluginRemoteRunManager @Inject constructor(
                     )
                     provider.useResponseApi = false
                     val messages = prompt?.let { listOf(AgentMessage.UserMessage(content = it)) }.orEmpty()
-                    provider.completeStream("", messages, emptyList()).collect { chunk ->
+                    provider.completeStream(
+                        "",
+                        messages,
+                        emptyList(),
+                        reasoningEffort = session.reasoningEffort
+                            ?.trim()
+                            ?.takeIf { it.isNotEmpty() }
+                            ?.let { value ->
+                                com.aiverse.feature.agent.domain.model.ReasoningEffort.entries
+                                    .firstOrNull { it.name.equals(value, ignoreCase = true) }?.apiValue
+                                    ?: value
+                            }
+                    ).collect { chunk ->
                         when (chunk) {
                             is AIStreamChunk.RequestQueued, AIStreamChunk.RequestStarted -> Unit
                             is AIStreamChunk.TextDelta -> {

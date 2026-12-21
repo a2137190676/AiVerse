@@ -227,7 +227,8 @@ class PluginSessionHostService @Inject constructor(
             executionMode = row.string("executionMode"),
             isPinned = row.bool("isPinned") == true || row.bool("pinned") == true,
             workflowId = row.string("workflowId")?.trim()?.takeIf { it.isNotEmpty() }?.take(200),
-            mode = parseSessionMode(row.string("mode"))
+            mode = parseSessionMode(row.string("mode")),
+            reasoningEffort = row.string("reasoningEffort")?.trim()?.takeIf { it.isNotEmpty() }
         )
     }
 

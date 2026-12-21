@@ -1,6 +1,7 @@
 package com.aiverse.feature.plugins.presentation
 
 import com.aiverse.feature.agent.domain.model.ChatSession
+import com.aiverse.feature.agent.domain.model.ReasoningEffort
 import com.aiverse.feature.agent.presentation.AgentAttachment
 import com.aiverse.feature.agent.presentation.AgentUIMessage
 import com.aiverse.feature.agent.presentation.MessageRole
@@ -146,7 +147,11 @@ object PluginSessionUiMapper {
             createdAt = updatedAt,
             updatedAt = updatedAt,
             workspacePath = "",
-            mode = session.mode?.let { runCatching { com.aiverse.feature.agent.domain.model.AgentMode.valueOf(it) }.getOrNull() } ?: com.aiverse.feature.agent.domain.model.AgentMode.BUILD
+            mode = session.mode?.let { runCatching { com.aiverse.feature.agent.domain.model.AgentMode.valueOf(it) }.getOrNull() } ?: com.aiverse.feature.agent.domain.model.AgentMode.BUILD,
+            reasoningEffort = session.reasoningEffort
+                ?.takeIf { it.isNotBlank() }
+                ?.let { value -> ReasoningEffort.entries.firstOrNull { it.name.equals(value, ignoreCase = true) } }
+                ?: ReasoningEffort.MEDIUM
         )
     }
 }

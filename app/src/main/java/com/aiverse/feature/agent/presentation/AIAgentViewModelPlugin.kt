@@ -560,7 +560,8 @@ data class ExternalRewindResult(val content: String, val attachments: List<Agent
             providerId = providerModel.first ?: session.providerId?.let { PluginProviderIds.idOf(session.pluginId, it) },
             model = providerModel.second ?: session.model,
             sessionId = session.id,
-            mode = session.mode?.let { runCatching { AgentMode.valueOf(it) }.getOrNull() } ?: AgentMode.BUILD
+            mode = session.mode?.let { runCatching { AgentMode.valueOf(it) }.getOrNull() } ?: AgentMode.BUILD,
+            reasoningEffort = session.reasoningEffort
         )
         pluginRemoteRunManager.startWorkflow(
             session = session,

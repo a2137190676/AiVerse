@@ -403,6 +403,13 @@ class PluginSessionSourceService @Inject constructor(
         }
     }
 
+    /** 宿主侧记录用户为外部会话选择的思考强度；随摘要保留并在下次拉取前供工作流/UI 使用。 */
+    fun updateReasoningEffort(sourceKey: String, sessionId: String, reasoningEffort: String) {
+        registry.updateSession(sourceKey, sessionId) { current ->
+            current.copy(reasoningEffort = reasoningEffort)
+        }
+    }
+
     /** 查找当前启用且声明了该 sourceKey 的会话来源；插件停用或来源移除后返回 null。 */
     fun findSource(sourceKey: String): PluginSessionSource? =
         activeSources().firstOrNull { it.key == sourceKey }
@@ -614,7 +621,8 @@ class PluginSessionSourceService @Inject constructor(
             executionMode = row.string("executionMode"),
             isPinned = row.bool("isPinned") == true || row.bool("pinned") == true,
             workflowId = row.string("workflowId")?.trim()?.takeIf { it.isNotEmpty() }?.take(200),
-            mode = parseSessionMode(row.string("mode"))
+            mode = parseSessionMode(row.string("mode")),
+            reasoningEffort = row.string("reasoningEffort")?.trim()?.takeIf { it.isNotEmpty() }
         )
     }
 
@@ -769,7 +777,8 @@ class PluginSessionSourceService @Inject constructor(
                 executionMode = row.string("executionMode"),
                 isPinned = row.bool("isPinned") == true || row.bool("pinned") == true,
                 workflowId = row.string("workflowId")?.trim()?.takeIf { it.isNotEmpty() }?.take(200),
-                mode = parseSessionMode(row.string("mode"))
+                mode = parseSessionMode(row.string("mode")),
+                reasoningEffort = row.string("reasoningEffort")?.trim()?.takeIf { it.isNotEmpty() }
             )
         }
     }

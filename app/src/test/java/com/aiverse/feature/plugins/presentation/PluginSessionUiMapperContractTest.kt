@@ -186,5 +186,9 @@ class PluginSessionUiMapperContractTest {
         assertEquals(0L, fallback.createdAt)
         val noMode = PluginSessionUiMapper.toChatSession(summary("p", "P", "id3"))
         assertEquals(AgentMode.BUILD, noMode.mode)
+        val effort = PluginSessionUiMapper.toChatSession(summary("p", "P", "id4").copy(reasoningEffort = "high"))
+        assertEquals(com.aiverse.feature.agent.domain.model.ReasoningEffort.HIGH, effort.reasoningEffort)
+        val defaultEffort = PluginSessionUiMapper.toChatSession(summary("p", "P", "id5"))
+        assertEquals(com.aiverse.feature.agent.domain.model.ReasoningEffort.MEDIUM, defaultEffort.reasoningEffort)
     }
 }
