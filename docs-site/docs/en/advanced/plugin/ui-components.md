@@ -225,7 +225,8 @@ Rules:
 - locally this reuses filesystem notifications, batching around every 300ms with a snapshot check as fallback around every 2 seconds;
 - SSH workspaces and config directories use an on-demand remote snapshot about every 2 seconds; subscriptions inside one remote workspace share a single poll of the workspace root, then filter events by each sub-path using mtime and size; consecutive rewrites within the same timestamp precision and identical size cannot be told apart, so recalibrate when the page shows again;
 - watching runs while the page is visible, pauses when the page is left or the app goes to background, and resumes on return; it is rebuilt when the workspace, execution mode or SSH server changes;
-- each page may hold at most 16 subscriptions; pick narrow, necessary scopes instead of recursively watching a whole workspace;
+- each page may hold at most 16 subscriptions and exceeding this throws `TOO_MANY_WATCHES`; subscription IDs must match `^[A-Za-z0-9_-]{1,64}$` and be unique within the page, otherwise `PARAM_INVALID` is thrown; a closed page throws `PAGE_CLOSED`; pick narrow, necessary scopes instead of recursively watching a whole workspace;
+- when setup or watching fails, the callback receives a `{error: {code, message}}` event with `subscriptionId` and `path` (the host uses `WATCH_FAILED` when no specific code is available) and never fabricates `changes`;
 - file subscriptions are scope-limited too: you cannot recursively subscribe the whole filesystem, the home directory or the `~/.aiverse` root, avoiding a full-tree scan.
 
 File subscriptions only cover the given file source and never infer changes in databases, HTTP APIs or other plugin data. The plugin process pushes those through `plugin.event`, or the page recalibrates when shown.
