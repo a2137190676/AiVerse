@@ -14,7 +14,7 @@ class TextLimitsEdgeContractTest {
     @Test fun threeBytesKeepsChineseNotAsciiPlusPartial() { assertEquals("中", "中a".truncateToUtf8Bytes(3)) }
     @Test fun threeBytesDropsLeadingAsciiPlusPartialChinese() { assertEquals("a", "a中".truncateToUtf8Bytes(3)) }
     @Test fun fourBytesKeepsAsciiAndChinese() { assertEquals("a中", "a中b".truncateToUtf8Bytes(4)) }
-    @Test fun fiveBytesKeepsAsciiAndChinese() { assertEquals("a中", "a中b".truncateToUtf8Bytes(5)) }
+    @Test fun fiveBytesKeepsAsciiAndChinese() { assertEquals("a中b", "a中b".truncateToUtf8Bytes(5)) }
     @Test fun sixBytesKeepsEmojiAlone() { assertEquals("😀", "😀x".truncateToUtf8Bytes(6)) }
     @Test fun fiveBytesDropsEmoji() { assertEquals("", "😀x".truncateToUtf8Bytes(5)) }
     @Test fun sevenBytesKeepsAsciiAndEmoji() { assertEquals("a😀", "a😀x".truncateToUtf8Bytes(7)) }

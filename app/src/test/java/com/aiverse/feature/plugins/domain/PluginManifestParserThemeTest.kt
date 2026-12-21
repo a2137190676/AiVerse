@@ -44,7 +44,7 @@ class PluginManifestParserThemeTest {
             assertRejected(PluginFixtures.themeManifest(themes = themes), PluginErrorCode.FIELD_INVALID, "contributes.themes")
         }
         val theme = success(
-            PluginFixtures.themeManifest(themes = """[{"id":"paper","file":"themes/paper.json","page":"page.html"}]""")
+            PluginFixtures.themeManifest(themes = """[{"id":"paper","file":"themes/paper.json"}]""")
         )
         assertEquals("paper", theme.themes.single().id)
         assertRejected(

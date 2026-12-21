@@ -24,7 +24,7 @@ class SemVerEdgeContractTest {
     @Test fun majorIncrementIsNewer() { assertTrue(SemVer(2, 0, 0) > SemVer(1, 9, 9)) }
     @Test fun releaseGreaterThanAlpha() { assertTrue(SemVer(1, 0, 0) > SemVer(1, 0, 0, listOf("alpha"))) }
     @Test fun alphaGreaterThanNumericIdentifier() { assertTrue(SemVer(1, 0, 0, listOf("alpha")) > SemVer(1, 0, 0, listOf("1"))) }
-    @Test fun numericIdentifiersCompareByValue() { assertTrue(SemVer(1, 0, 0, listOf("2")) > SemVer(1, 0, 0, listOf("10"))) }
+    @Test fun numericIdentifiersCompareByValue() { assertTrue(SemVer(1, 0, 0, listOf("10")) > SemVer(1, 0, 0, listOf("2"))) }
     @Test fun longerPrereleaseWinsOnPrefix() { assertTrue(SemVer(1, 0, 0, listOf("a", "1")) > SemVer(1, 0, 0, listOf("a"))) }
     @Test fun caretZeroZeroOneRejectsNextPatch() { assertFalse(SemVerRange.parse("^0.0.1")!!.matches(SemVer(0, 0, 2))) }
     @Test fun tildeBoundsIncludeLowerExcludeUpper() { val r = SemVerRange.parse("~1.2.3")!!; assertTrue(r.matches(SemVer(1, 2, 3))); assertFalse(r.matches(SemVer(1, 3, 0))) }

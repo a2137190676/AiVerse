@@ -122,6 +122,10 @@ class RetryClassificationContractTest {
         assertFalse(g2.expire())
         var closed = 0
         g2.attach { closed++ }
+        assertEquals(0, closed)
+        g2.closeBody()
+        assertEquals(1, closed)
+        g2.closeBody()
         assertEquals(1, closed)
         g.closeBody()
         g.closeBody()

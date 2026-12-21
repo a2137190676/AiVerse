@@ -120,11 +120,12 @@ class PluginManifestParserToolsTest {
     }
 
     @Test
-    fun workspaceToolUnknownField_isIgnored() {
-        val tool = success(
-            workspaceToolsManifest("\"title\": \"构建 APK\", \"handler\": \"tools.build\"")
-        ).workspaceTools.single()
-        assertEquals("构建 APK", tool.title.resolve(""))
+    fun workspaceToolUnknownField_isRejected() {
+        assertRejected(
+            workspaceToolsManifest("\"title\": \"构建 APK\", \"handler\": \"tools.build\""),
+            PluginErrorCode.UNSUPPORTED_FIELD,
+            "contributes.workspaceTools[0].handler"
+        )
     }
 
     @Test

@@ -342,10 +342,11 @@ class PluginManifestParserHooksTest {
     }
 
     @Test
-    fun backupDeclaration_ignoresUnknownField() {
-        val backup = success(
-            backupHooksManifest(backupBlock = "\"backup\": {\"purpose\": \"备份\", \"path\": \"x\"},")
-        ).backup
-        assertEquals("备份", backup?.purpose)
+    fun backupDeclaration_rejectsUnknownField() {
+        assertRejected(
+            backupHooksManifest(backupBlock = "\"backup\": {\"purpose\": \"备份\", \"path\": \"x\"},"),
+            PluginErrorCode.UNSUPPORTED_FIELD,
+            "contributes.backup.path"
+        )
     }
 }

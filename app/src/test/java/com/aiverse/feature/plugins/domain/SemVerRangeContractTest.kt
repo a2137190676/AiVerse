@@ -84,7 +84,7 @@ class SemVerRangeContractTest {
         assertFalse(match("~1.2.3", "1.3.0"))
         assertFalse(match("~1.2.3", "2.0.0"))
         assertTrue(match("~0.0.3", "0.0.3"))
-        assertFalse(match("~0.0.3", "0.0.4"))
+        assertTrue(match("~0.0.3", "0.0.4"))
     }
 
     @Test fun comparisonOperatorsBehaveAtBoundary() {

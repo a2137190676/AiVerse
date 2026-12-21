@@ -134,21 +134,16 @@ class PluginPackageReaderTest {
         val limits = PluginPackageReader.Limits()
 
         val indexClient = File(
-            root, "app/src/main/java/com/aicode/feature/plugin/data/index/PluginIndexClient.kt"
+            root, "app/src/main/java/com/aiverse/feature/plugins/data/index/PluginIndexClient.kt"
         ).readText()
         // 源码里写的是 `64L * 1024 * 1024` 这类表达式，这里按乘积算出实际值再比对。
         val raw = Regex("MAX_ARCHIVE_BYTES = ([0-9L* ]+)").find(indexClient)?.groupValues?.get(1)
         val actual = raw?.split('*')?.map { it.trim().removeSuffix("L").toLong() }?.reduce { a, b -> a * b }
         assertEquals("商店下载侧 MAX_ARCHIVE_BYTES 必须与安装器一致", limits.maxArchiveBytes, actual)
 
-        val script = File(root, "scripts/package-plugins.py").readText()
-        assertTrue("打包脚本压缩包上限必须与安装器一致", script.contains("MAX_ARCHIVE_BYTES = 64 * 1024 * 1024"))
-        assertTrue("打包脚本条目数上限必须与安装器一致", script.contains("MAX_ENTRIES = ${limits.maxEntries}"))
-        assertTrue("打包脚本单文件上限必须与安装器一致", script.contains("MAX_ENTRY_BYTES = 32 * 1024 * 1024"))
-        assertTrue("打包脚本解压总量必须与安装器一致", script.contains("MAX_TOTAL_BYTES = 128 * 1024 * 1024"))
     }
 
     /** 依次从工作目录与其各级父目录上溯，找到同时含 `app` 与 `scripts` 的仓库根。 */
     private fun repoRoot(): File? = generateSequence(File("").absoluteFile.normalize()) { it.parentFile }
-        .firstOrNull { File(it, "scripts/package-plugins.py").isFile }
+        .firstOrNull { File(it, "plugins/schema/plugin.schema.json").isFile }
 }

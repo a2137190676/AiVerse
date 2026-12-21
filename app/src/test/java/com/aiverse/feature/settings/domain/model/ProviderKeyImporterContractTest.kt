@@ -91,7 +91,7 @@ class ProviderKeyImporterContractTest {
         listOf("x", "-1", "1000001", "1.5", "inf").forEach { bad ->
             failure("key,,$bad", 1, ProviderKeyImportError.INVALID_WEIGHT)
         }
-        failure("ok\nkey,bad", 2, ProviderKeyImportError.INVALID_WEIGHT)
+        failure("ok\nkey,name,bad", 2, ProviderKeyImportError.INVALID_WEIGHT)
     }
 
     @Test fun acceptsWeightBoundaryValues() {

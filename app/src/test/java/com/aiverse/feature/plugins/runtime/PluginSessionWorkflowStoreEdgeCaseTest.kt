@@ -14,7 +14,7 @@ import org.junit.Test
 
 class PluginSessionWorkflowStoreEdgeCaseTest {
     @Test
-    fun roundTripFieldMatrix_preservesEveryStoredField() = runBlocking {
+    fun roundTripFieldMatrix_preservesEveryStoredField(): Unit = runBlocking {
         val dir = newStoreDirectory()
         val store = PluginSessionWorkflowMessageStore(dir)
         store.upsert("demo.one:remote", "session-0", AgentUIMessage(
@@ -494,7 +494,7 @@ class PluginSessionWorkflowStoreEdgeCaseTest {
     }
 
     @Test
-    fun keyMatrix_isDeterministicAndIsolatesSourcesAndSessions() {
+    fun keyMatrix_isDeterministicAndIsolatesSourcesAndSessions(): Unit {
         val dir = newStoreDirectory()
         val store = PluginSessionWorkflowMessageStore(dir)
         val keys = HashSet<String>()
@@ -747,7 +747,7 @@ class PluginSessionWorkflowStoreEdgeCaseTest {
     }
 
     @Test
-    fun upsertMatrix_replacesByIdAndPreservesInsertionOrder() = runBlocking {
+    fun upsertMatrix_replacesByIdAndPreservesInsertionOrder(): Unit = runBlocking {
         val dir = newStoreDirectory()
         val store = PluginSessionWorkflowMessageStore(dir)
         store.upsert("p:remote", "s", testUiMessage(id = "id-0", role = MessageRole.USER, content = "v0-0", timestamp = 0L))
@@ -876,7 +876,7 @@ class PluginSessionWorkflowStoreEdgeCaseTest {
     }
 
     @Test
-    fun deleteAndPluginCleanupMatrix_onlyRemovesTargetFiles() = runBlocking {
+    fun deleteAndPluginCleanupMatrix_onlyRemovesTargetFiles(): Unit = runBlocking {
         val dir = newStoreDirectory()
         val store = PluginSessionWorkflowMessageStore(dir)
         store.upsert("alpha:remote", "s-1", testUiMessage(id = "alpha-1", content = "alpha-1"))
@@ -959,7 +959,7 @@ class PluginSessionWorkflowStoreEdgeCaseTest {
     }
 
     @Test
-    fun legacyArrayFormatAndCorruptFallback_areHandled() = runBlocking {
+    fun legacyArrayFormatAndCorruptFallback_areHandled(): Unit = runBlocking {
         val dir = newStoreDirectory()
         val store = PluginSessionWorkflowMessageStore(dir)
         dir.mkdirs()
@@ -990,7 +990,7 @@ class PluginSessionWorkflowStoreEdgeCaseTest {
     }
 
     @Test
-    fun mergeMatrix_dedupsIdsAndRoleSignaturesAndHandlesUsers() {
+    fun mergeMatrix_dedupsIdsAndRoleSignaturesAndHandlesUsers(): Unit {
         run {
             val replay = listOf(AgentUIMessage(id = "r-0", role = MessageRole.USER, content = "text-0", timestamp = 0L))
             val persisted = listOf(AgentUIMessage(id = "p-0", role = MessageRole.USER, content = "  text-0  ", timestamp = 1L))
@@ -1794,7 +1794,7 @@ class PluginSessionWorkflowStoreEdgeCaseTest {
     }
 
     @Test
-    fun mergeRegression_userDuplicateWithDifferentIdStaysSingleAndBeforeAssistant() {
+    fun mergeRegression_userDuplicateWithDifferentIdStaysSingleAndBeforeAssistant(): Unit {
         run {
             val replay = listOf(
                 AgentUIMessage(id = "replay-user-0", role = MessageRole.USER, content = "question 0", timestamp = 100L),
@@ -2138,7 +2138,7 @@ class PluginSessionWorkflowStoreEdgeCaseTest {
     }
 
     @Test
-    fun mergeRegression_persistedUserOnly_isPlacedBeforeReplayReplies() {
+    fun mergeRegression_persistedUserOnly_isPlacedBeforeReplayReplies(): Unit {
         run {
             val replay = listOf(
                 AgentUIMessage(id = "a-0", role = MessageRole.ASSISTANT, content = "reply 0", timestamp = 200L),

@@ -26,8 +26,8 @@ class AgentMessageContractTest {
 
     @Test fun toolResultUsesExplicitMessageIdAndFallbackResult() {
         val m = AgentMessage.ToolResultMessage(toolName = "t", result = "full", messageId = "msg-1")
-        assertEquals("msg-1", m.id)
-        assertEquals("tool-msg-1", m.messageId)
+        assertEquals("msg-1", m.messageId)
+        assertEquals("msg-1", (m as AgentMessage).id)
         assertEquals("full", m.result)
         assertEquals(null, m.modelResult)
     }
@@ -35,7 +35,7 @@ class AgentMessageContractTest {
     @Test fun toolResultGeneratedMessageIdHasToolPrefix() {
         val m = AgentMessage.ToolResultMessage(toolName = "t", result = "r")
         assertTrue(m.messageId.startsWith("tool_"))
-        assertEquals(m.messageId, m.id)
+        assertEquals(m.messageId, (m as AgentMessage).id)
     }
 
     @Test fun agentMessageExtensionMatchesIds() {
@@ -44,8 +44,9 @@ class AgentMessageContractTest {
         val t = AgentMessage.ToolResultMessage(id = "tid", toolName = "n", result = "z", messageId = "mid")
         assertEquals("u", u.id)
         assertEquals("a", a.id)
-        assertEquals("mid", t.id)
+        assertEquals("tid", t.id)
         assertEquals("mid", t.messageId)
+        assertEquals("mid", (t as AgentMessage).id)
     }
 
     @Test fun dataClassCopyAndInequality() {

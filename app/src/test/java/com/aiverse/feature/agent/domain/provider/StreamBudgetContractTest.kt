@@ -43,7 +43,9 @@ class StreamBudgetContractTest {
     }
 
     @Test fun countsByCharactersNotUtf8Bytes() {
-        val b = StreamBudget(2)
+        val b = StreamBudget(3)
         b.add("中😀")
+        val c = StreamBudget(2)
+        assertThrows(StreamApiException::class.java) { c.add("中😀") }
     }
 }

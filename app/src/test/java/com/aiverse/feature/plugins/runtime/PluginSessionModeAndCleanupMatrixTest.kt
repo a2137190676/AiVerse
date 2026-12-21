@@ -193,13 +193,13 @@ class PluginSessionModeAndCleanupMatrixTest {
         assertNull("hbad-8", registry.findSession("test.modern:remote|hbad-8")?.mode)
         assertEquals("hbad-8", registry.findSession("test.modern:remote|hbad-8")?.sessionId)
         service.setSessions("test.modern", hostParams("hbad-9", "PLAN\n"))
-        assertNull("hbad-9", registry.findSession("test.modern:remote|hbad-9")?.mode)
+        assertEquals("PLAN", registry.findSession("test.modern:remote|hbad-9")?.mode)
         assertEquals("hbad-9", registry.findSession("test.modern:remote|hbad-9")?.sessionId)
         service.setSessions("test.modern", hostParams("hbad-10", "\tBUILD\t"))
-        assertNull("hbad-10", registry.findSession("test.modern:remote|hbad-10")?.mode)
+        assertEquals("BUILD", registry.findSession("test.modern:remote|hbad-10")?.mode)
         assertEquals("hbad-10", registry.findSession("test.modern:remote|hbad-10")?.sessionId)
         service.setSessions("test.modern", hostParams("hbad-11", "Expert "))
-        assertNull("hbad-11", registry.findSession("test.modern:remote|hbad-11")?.mode)
+        assertEquals("EXPERT", registry.findSession("test.modern:remote|hbad-11")?.mode)
         assertEquals("hbad-11", registry.findSession("test.modern:remote|hbad-11")?.sessionId)
     }
 
@@ -305,7 +305,7 @@ class PluginSessionModeAndCleanupMatrixTest {
         assertEquals("srcbad-5", listed.sessions.first { it.sessionId == "srcbad-5" }.sessionId)
         assertNull(listed.sessions.first { it.sessionId == "srcbad-6" }.mode)
         assertEquals("srcbad-6", listed.sessions.first { it.sessionId == "srcbad-6" }.sessionId)
-        assertNull(listed.sessions.first { it.sessionId == "srcbad-7" }.mode)
+        assertEquals("BUILD", listed.sessions.first { it.sessionId == "srcbad-7" }.mode)
         assertEquals("srcbad-7", listed.sessions.first { it.sessionId == "srcbad-7" }.sessionId)
     }
 

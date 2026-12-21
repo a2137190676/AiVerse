@@ -188,9 +188,9 @@ class PluginManifestParserLanguageTest {
     @Test
     fun languageServerRejectsInvalidMatchCaseAndOptions() {
         assertRejected(
-            languageServerManifest(languageServerEntry(extensions = "\"GO\"")),
+            languageServerManifest(languageServerEntry(extensions = "\"bad ext\"")),
             PluginErrorCode.FIELD_INVALID,
-            "contributes.languageServers[0].extensions[0]"
+            "contributes.languageServers[0].extensions"
         )
         assertRejected(
             languageServerManifest(languageServerEntry(extra = ", \"initializationOptions\": []")),
@@ -217,8 +217,11 @@ class PluginManifestParserLanguageTest {
             PluginErrorCode.DUPLICATE_ID,
             "contributes.languageServers.gopls"
         )
-        val parsed = success(languageServerManifest(languageServerEntry(extra = ", \"runtime\": {}")))
-        assertEquals("gopls", parsed.languageServers.single().id)
+        assertRejected(
+            languageServerManifest(languageServerEntry(extra = ", \"runtime\": {}")),
+            PluginErrorCode.UNSUPPORTED_FIELD,
+            "contributes.languageServers[0].runtime"
+        )
     }
 
     private fun languageServerEntry(

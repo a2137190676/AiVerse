@@ -25,7 +25,7 @@ import org.robolectric.annotation.Config
 class FileCredentialRepositoryTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
-    private val file: File get() = File(File(context.filesDir, "aicode"), "git-credentials")
+    private val file: File get() = File(File(context.filesDir, "aiverse"), "git-credentials")
 
     private fun writePlain(text: String) {
         file.parentFile?.mkdirs()

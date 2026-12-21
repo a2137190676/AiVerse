@@ -362,7 +362,7 @@ class TextLimitsBoundaryMatrixTest {
             val source = "😀😀"
             val actual = source.truncateToUtf8Bytes(6)
             assertEquals("😀", actual)
-            assertEquals(1, actual.length)
+            assertEquals(2, actual.length)
             assertTrue(actual.length <= source.length)
             assertTrue(source.startsWith(actual))
             assertTrue(actual.toByteArray(Charsets.UTF_8).size >= 0)
@@ -371,7 +371,7 @@ class TextLimitsBoundaryMatrixTest {
             val source = "😀😀"
             val actual = source.truncateToUtf8Bytes(7)
             assertEquals("😀", actual)
-            assertEquals(1, actual.length)
+            assertEquals(2, actual.length)
             assertTrue(actual.length <= source.length)
             assertTrue(source.startsWith(actual))
             assertTrue(actual.toByteArray(Charsets.UTF_8).size >= 0)
@@ -380,7 +380,7 @@ class TextLimitsBoundaryMatrixTest {
             val source = "😀😀"
             val actual = source.truncateToUtf8Bytes(8)
             assertEquals("😀", actual)
-            assertEquals(1, actual.length)
+            assertEquals(2, actual.length)
             assertTrue(actual.length <= source.length)
             assertTrue(source.startsWith(actual))
             assertTrue(actual.toByteArray(Charsets.UTF_8).size >= 0)
@@ -389,7 +389,7 @@ class TextLimitsBoundaryMatrixTest {
             val source = "😀😀"
             val actual = source.truncateToUtf8Bytes(9)
             assertEquals("😀", actual)
-            assertEquals(1, actual.length)
+            assertEquals(2, actual.length)
             assertTrue(actual.length <= source.length)
             assertTrue(source.startsWith(actual))
             assertTrue(actual.toByteArray(Charsets.UTF_8).size >= 0)
@@ -398,7 +398,7 @@ class TextLimitsBoundaryMatrixTest {
             val source = "😀😀"
             val actual = source.truncateToUtf8Bytes(10)
             assertEquals("😀", actual)
-            assertEquals(1, actual.length)
+            assertEquals(2, actual.length)
             assertTrue(actual.length <= source.length)
             assertTrue(source.startsWith(actual))
             assertTrue(actual.toByteArray(Charsets.UTF_8).size >= 0)
@@ -974,7 +974,7 @@ class TextLimitsBoundaryMatrixTest {
             val source = "🙂🙃😀"
             val actual = source.truncateToUtf8Bytes(6)
             assertEquals("🙂", actual)
-            assertEquals(1, actual.length)
+            assertEquals(2, actual.length)
             assertTrue(actual.length <= source.length)
             assertTrue(source.startsWith(actual))
             assertTrue(actual.toByteArray(Charsets.UTF_8).size >= 0)
@@ -983,7 +983,7 @@ class TextLimitsBoundaryMatrixTest {
             val source = "🙂🙃😀"
             val actual = source.truncateToUtf8Bytes(7)
             assertEquals("🙂", actual)
-            assertEquals(1, actual.length)
+            assertEquals(2, actual.length)
             assertTrue(actual.length <= source.length)
             assertTrue(source.startsWith(actual))
             assertTrue(actual.toByteArray(Charsets.UTF_8).size >= 0)
@@ -992,7 +992,7 @@ class TextLimitsBoundaryMatrixTest {
             val source = "🙂🙃😀"
             val actual = source.truncateToUtf8Bytes(8)
             assertEquals("🙂", actual)
-            assertEquals(1, actual.length)
+            assertEquals(2, actual.length)
             assertTrue(actual.length <= source.length)
             assertTrue(source.startsWith(actual))
             assertTrue(actual.toByteArray(Charsets.UTF_8).size >= 0)

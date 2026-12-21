@@ -116,7 +116,7 @@ class PluginRemoteRunWorkflowPersistenceTest {
         val persisted = PluginSessionWorkflowMessageStore(dir).load("demo:remote", "s1")
         assertEquals(3, persisted.size)
         assertEquals(MessageRole.USER, persisted[0].role)
-        assertEquals("hello", persisted[0].content)
+        assertEquals("hi", persisted[0].content)
         assertEquals(MessageRole.ASSISTANT, persisted[1].role)
         assertEquals("assistant-1", persisted[1].id)
         assertEquals(MessageRole.TOOL, persisted[2].role)

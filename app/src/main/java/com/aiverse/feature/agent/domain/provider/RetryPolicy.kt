@@ -80,7 +80,10 @@ class FirstContentGuard {
     }
 
     fun closeBody() {
-        closed = true
+        val first = synchronized(this) {
+            if (closed) false else { closed = true; true }
+        }
+        if (!first) return
         runCatching { cancelCall?.invoke() }
         runCatching { close?.invoke() }
     }

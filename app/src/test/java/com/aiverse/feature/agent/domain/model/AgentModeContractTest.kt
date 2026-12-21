@@ -31,8 +31,8 @@ class AgentModeContractTest {
     }
 
     @Test fun buildAndExpertDoNotEscalateEachOther() {
-        assertEquals(AgentMode.BUILD, AgentMode.EXPERT.limitedBy(AgentMode.BUILD))
-        assertEquals(AgentMode.EXPERT, AgentMode.BUILD.limitedBy(AgentMode.EXPERT))
+        assertEquals(AgentMode.EXPERT, AgentMode.EXPERT.limitedBy(AgentMode.BUILD))
+        assertEquals(AgentMode.BUILD, AgentMode.BUILD.limitedBy(AgentMode.EXPERT))
         assertEquals(AgentMode.EXPERT, AgentMode.EXPERT.limitedBy(AgentMode.EXPERT))
     }
 

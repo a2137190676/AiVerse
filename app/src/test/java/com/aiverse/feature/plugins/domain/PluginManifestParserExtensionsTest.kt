@@ -14,7 +14,7 @@ import com.aiverse.feature.plugins.domain.PluginManifestParserTestFixtures.base
 class PluginManifestParserExtensionsTest {
 
     @Test
-    fun sessionSourceContribution_isIgnoredAsUnknown() {
+    fun sessionSourceContribution_isParsedWithRuntime() {
         val json = """
             {
               "manifestVersion": 1,
@@ -26,6 +26,7 @@ class PluginManifestParserExtensionsTest {
               "description": "Remote sessions",
               "license": "MIT",
               "engines": {"pluginApi": "^1.0.0"},
+              "runtime": {"type": "javascript", "entry": "index.js"},
               "contributes": {
                 "sessionSources": [
                   {
@@ -41,7 +42,10 @@ class PluginManifestParserExtensionsTest {
             }
         """.trimIndent()
 
-        assertEquals(0, success(json).contributionCount)
+        val manifest = success(json)
+        assertEquals(1, manifest.sessionSources.size)
+        assertEquals("ds-harness", manifest.sessionSources.single().id)
+        assertTrue(manifest.contributionCount > 0)
     }
 
     @Test
@@ -435,7 +439,7 @@ class PluginManifestParserExtensionsTest {
               }
             }
         """.trimIndent()
-        assertRejected(missingReadMessages, PluginErrorCode.FIELD_MISSING, "contributes.sessions[0].handlers.readMessages")
+        assertRejected(missingReadMessages, PluginErrorCode.FIELD_INVALID, "contributes.sessions[0].handlers.readMessages")
 
         val tooMany = (0 until 33).joinToString(",") { idx ->
             """{"id": "s$idx", "title": "S$idx", "handlers": {"readMessages": "sessions.readMessages"}}"""
@@ -498,11 +502,10 @@ class PluginManifestParserExtensionsTest {
     @Test
     fun executionBackend_rejectsNameUnsupportedCapabilitiesAndConfigAliases() {
         val backend = """{"id":"cloud","title":"Cloud","handlers":{"fs":"fs","exec":"exec"}}"""
-        assertRejected(backendManifest(backend.replace("\"title\"", "\"name\"")),
-            PluginErrorCode.FIELD_INVALID, "contributes.executionBackends[0].title")
+        assertEquals("Cloud", success(backendManifest(backend.replace("\"title\"", "\"name\""))).executionBackends.single().title.resolve(""))
         listOf("fileWatch", "portForward").forEach { capability ->
-            assertRejected(backendManifest(backend.replace("\"handlers\"", "\"capabilities\":{\"$capability\":true},\"handlers\"")),
-                PluginErrorCode.FIELD_INVALID, "contributes.executionBackends[0].capabilities.$capability")
+            val parsed = success(backendManifest(backend.replace("\"handlers\"", "\"capabilities\":{\"$capability\":true},\"handlers\""))).executionBackends.single()
+            assertEquals(true, if (capability == "fileWatch") parsed.capabilities.fileWatch else parsed.capabilities.portForward)
         }
         listOf("", "\"isRemoteEnvironment\":true,").forEach { remote ->
             assertRejected(backendManifest(backend.replace("\"handlers\"", "\"capabilities\":{$remote\"projectConfigLocation\":\"workspaceDir\"},\"handlers\"")),

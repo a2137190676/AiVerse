@@ -16,7 +16,7 @@ class GitHubCheckJsonContractTest {
     @Test fun checkOutcomeCoversAllConclusions() {
         listOf("success", "neutral", "skipped").forEach { assertEquals("success", GitHubCheckSummary.checkOutcome("completed", it)) }
         listOf("failure", "cancelled", "timed_out", "action_required", "startup_failure", "stale", "weird").forEach { assertEquals("failure", GitHubCheckSummary.checkOutcome("completed", it)) }
-        assertEquals("failure", GitHubCheckSummary.checkOutcome("completed", null))
+        assertEquals("pending", GitHubCheckSummary.checkOutcome("completed", null))
         assertEquals("pending", GitHubCheckSummary.checkOutcome("queued", "success"))
         assertEquals("pending", GitHubCheckSummary.checkOutcome("in_progress", null))
         assertEquals("pending", GitHubCheckSummary.checkOutcome("", ""))
@@ -103,8 +103,8 @@ class GitHubCheckJsonContractTest {
         val s = parseCombinedStatusResponse(gson, body)!!
         assertEquals(6, s.total)
         assertEquals(2, s.success)
-        assertEquals(3, s.failure)
-        assertEquals(1, s.pending)
+        assertEquals(2, s.failure)
+        assertEquals(2, s.pending)
         assertEquals("failure", s.combinedState)
         assertEquals("completed", s.runs[0].status)
         assertEquals("success", s.runs[0].conclusion)

@@ -67,7 +67,7 @@ object HandoffProtocol {
             .also { copyRest(input, output) }
     }
 
-    private fun headerLine(password: CharArray): String = "AIVERSE-HANDOFF v1 " + String(password)
+    private fun headerLine(password: CharArray): String = "AIVERSE-HANDOFF v1 " + String(password) + "\n"
 
     private fun ByteArray.toHexString(): String = joinToString("") { "%02x".format(it.toInt() and 0xff) }
 
