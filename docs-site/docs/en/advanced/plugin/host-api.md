@@ -262,6 +262,8 @@ Encrypted per-plugin key/value store, isolated by plugin ID.
 | `host.secrets.delete` | `key` | `{ ok }` |
 | `host.secrets.list` | — | `{ keys: [...] }`, names only |
 
+Before writing, `host.secrets.set` / `delete` validate the existing store file; if it is corrupted or has an unsupported schema version they return `STORAGE_FAILED` and do not overwrite or clear existing data.
+
 ### Overlays `host.overlay.*` (4, requires `overlay` declared and granted)
 
 | Method | Params | Notes |

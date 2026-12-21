@@ -48,6 +48,7 @@ class FileCredentialRepository @Inject constructor(
     }
 
     override suspend fun save(credential: GitCredential) = mutex.withLock {
+        if (hasUnreadableStore()) return@withLock
         val host = credential.host.trim().lowercase()
         if (host.isEmpty()) return@withLock
         val updated = _credentials.value
@@ -59,6 +60,7 @@ class FileCredentialRepository @Inject constructor(
     }
 
     override suspend fun delete(id: String) = mutex.withLock {
+        if (hasUnreadableStore()) return@withLock
         val updated = _credentials.value.filterNot { it.id == id }
         writeFile(updated)
         _credentials.value = updated
@@ -80,20 +82,34 @@ class FileCredentialRepository @Inject constructor(
 
     /** 逐行解析 git-credentials 内容（每行 `https://user:token@host`）；格式异常的行跳过。 */
     private fun parseCredentials(content: String): List<GitCredential> = content.lines().mapNotNull { line ->
+        runCatching { parseCredentialLine(line) }.getOrNull()
+    }
+
+    private fun parseCredentialLine(line: String): GitCredential? {
         val trimmed = line.trim()
-        if (trimmed.isEmpty()) return@mapNotNull null
+        if (trimmed.isEmpty()) return null
         // https://user:token@host
         val at = trimmed.lastIndexOf('@')
-        if (at < 0) return@mapNotNull null
+        if (at < 0) return null
         val host = trimmed.substring(at + 1).trim().lowercase()
         val cred = trimmed.substring(0, at)
         val rest = cred.substringAfter("://", "")
         val sep = rest.indexOf(':')
-        if (sep < 0) return@mapNotNull null
+        if (sep < 0) return null
         val username = URLDecoder.decode(rest.substring(0, sep), "UTF-8")
         val token = URLDecoder.decode(rest.substring(sep + 1), "UTF-8")
-        if (host.isEmpty() || username.isEmpty()) null
+        return if (host.isEmpty() || username.isEmpty()) null
         else GitCredential(id = host, host = host, username = username, token = token)
+    }
+
+    /** 文件存在、非空却解析不出任何凭据时视为损坏，拒绝覆盖写回。 */
+    private fun hasUnreadableStore(): Boolean {
+        val file = credentialsFile
+        if (!file.isFile) return false
+        val raw = runCatching { file.readText() }.getOrNull() ?: return true
+        if (raw.isBlank()) return false
+        val content = tryDecode(raw) ?: raw
+        return content.isNotBlank() && parseCredentials(content).isEmpty()
     }
 
     /** 按 git-credentials 格式写文件（先写 .tmp 再 rename，避免 git 读到半截文件）。 */
@@ -166,6 +182,7 @@ class FileCredentialRepository @Inject constructor(
     /** 把旧版明文凭据文件迁移为编码格式（幂等）。 */
     suspend fun migrateToEncoded() = mutex.withLock {
         if (!credentialsFile.isFile) return@withLock
+        if (hasUnreadableStore()) return@withLock
         val raw = runCatching { credentialsFile.readText() }.getOrNull() ?: return@withLock
         if (tryDecode(raw) != null) return@withLock
         writeFile(_credentials.value)

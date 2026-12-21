@@ -1,6 +1,7 @@
 package com.aiverse.feature.plugins.runtime
 
 import com.aiverse.core.util.FileLogger
+import com.aiverse.feature.agent.domain.model.AgentMode
 import com.aiverse.feature.plugins.domain.PluginManager
 import com.aiverse.feature.plugins.domain.session.PluginMessageBlock
 import com.aiverse.feature.plugins.domain.session.PluginSessionAttachment
@@ -16,7 +17,9 @@ import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -39,7 +42,8 @@ import kotlinx.serialization.json.put
 class PluginSessionSourceService @Inject constructor(
     private val pluginManager: PluginManager,
     private val runtimeManager: PluginRuntimeManager,
-    private val registry: PluginSessionRegistry
+    private val registry: PluginSessionRegistry,
+    private val workflowMessageStore: PluginSessionWorkflowMessageStore
 ) {
     private data class AttachmentIdentity(
         val pluginId: String,
@@ -317,6 +321,9 @@ class PluginSessionSourceService @Inject constructor(
         if (ok) {
             registry.removeSessions(source.pluginId, localIdOf(source), setOf(rawSessionId))
             forgetAttachments(source.key, rawSessionId)
+            withContext(Dispatchers.IO) {
+                runCatching { workflowMessageStore.delete(source.key, rawSessionId) }
+            }
         }
         return ok
     }
@@ -606,7 +613,8 @@ class PluginSessionSourceService @Inject constructor(
             model = row.string("model"),
             executionMode = row.string("executionMode"),
             isPinned = row.bool("isPinned") == true || row.bool("pinned") == true,
-            workflowId = row.string("workflowId")?.trim()?.takeIf { it.isNotEmpty() }?.take(200)
+            workflowId = row.string("workflowId")?.trim()?.takeIf { it.isNotEmpty() }?.take(200),
+            mode = parseSessionMode(row.string("mode"))
         )
     }
 
@@ -760,9 +768,15 @@ class PluginSessionSourceService @Inject constructor(
                 model = row.string("model"),
                 executionMode = row.string("executionMode"),
                 isPinned = row.bool("isPinned") == true || row.bool("pinned") == true,
-                workflowId = row.string("workflowId")?.trim()?.takeIf { it.isNotEmpty() }?.take(200)
+                workflowId = row.string("workflowId")?.trim()?.takeIf { it.isNotEmpty() }?.take(200),
+                mode = parseSessionMode(row.string("mode"))
             )
         }
+    }
+
+    private fun parseSessionMode(raw: String?): String? {
+        val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return AgentMode.entries.firstOrNull { it.name.equals(trimmed, ignoreCase = true) }?.name
     }
 
     private fun parseErrors(response: JsonElement): List<String> {

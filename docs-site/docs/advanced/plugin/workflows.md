@@ -18,13 +18,13 @@ description: "contributes.workflows 的 workflow.invoke 协议：startTurn、流
 - 聊天头部的副标题会显示当前会话绑定的插件工作流名称；注册表包含多个工作流时，点击副标题可打开菜单，在内置工作流与已注册插件工作流之间切换。选择内置工作流会清空会话的 `workflowId`，选择插件工作流会写入 `<pluginId>:<localId>`；只有一个工作流时菜单不可展开。
 - 本地会话的绑定写入宿主会话记录；外部插件会话只能绑定该会话所属插件自己声明且已注册的工作流，跨插件或未知的工作流 id 会被拒绝并保持原选择。外部会话摘要的 `workflowId` 字段同样遵守此归属校验。
 - 本地会话绑定插件工作流后，由宿主的 Agent 运行器通过注册的 `AgentWorkflow` 执行回合；绑定失效或插件停用后回退内置工作流。
-- 外部会话绑定有效插件工作流后，发送消息改由宿主执行该工作流（不走插件外部会话 `sendMessage` 或远程提供商流）：宿主把该外部会话已加载历史转为 `recentMessages`、按模式传入上下文，并把流式事件投影到外部会话覆盖层。回合产生的助手与工具消息会按 `sourceKey` + `sessionId` 写入宿主覆盖存储（App 私有 `filesDir/plugin-workflow-messages` 下的 JSON 文件），打开外部会话时重新载入，并按消息 id 或同角色同正文与插件页面回放合并去重；回合结束（含落库）后派发一次 `chat.messages.changed`。
-- 外部会话模式切换时，宿主把当前模式记录在活跃会话摘要中（未记录按 `BUILD`），因此 `chat.mode.changed` 的 `previousMode` 是切换前的真实模式，而不是始终按 `BUILD` 兜底。
+- 外部会话绑定有效插件工作流后，发送消息改由宿主执行该工作流（不走插件外部会话 `sendMessage` 或远程提供商流）：宿主把该外部会话已加载历史转为 `recentMessages`、按模式传入上下文，并把流式事件投影到外部会话覆盖层。回合产生的用户提问、助手与工具消息会按 `sourceKey` + `sessionId` 写入宿主覆盖存储（App 私有 `filesDir/plugin-workflow-messages` 下的 JSON 文件），打开外部会话时重新载入，并按消息 id 或同角色同正文与插件页面回放合并去重（只存在于覆盖存储的用户提问会按时间戳插回对应助手回复之前）；回合结束（含落库）后派发一次 `chat.messages.changed`。删除外部会话（来源 `deleteSession` 或 `host.sessions.remove`）或卸载插件时，对应覆盖消息一并清理。
+- 外部会话可在会话摘要中声明 `mode`（`BUILD` / `PLAN` / `AUTO`，去除首尾空白、大小写不敏感；未声明或非法按 `BUILD`）；在聊天页切换模式时宿主更新活跃会话摘要，因此 `chat.mode.changed` 的 `previousMode` 是切换前的真实模式，而不是始终按 `BUILD` 兜底。
 
 ### 附件准入
 
 - 绑定工作流声明 `capabilities.attachments: true` 时，附件的选择与发送正常放行；工作流回合会把普通文件与图片分别装进 `inputAttachments` / `inputImages`，在 `startTurn` 中给出附件描述符并由 `host.workflows.readAttachment` 分块读取。
-- 绑定工作流未开启 `attachments`（`false` 或缺失）时，本地会话与外部会话的附件入口及发送入口都会拦截：添加附件返回失败、带附件的发送被拒绝，并保留输入框草稿与待发送附件。
+- 绑定工作流未开启 `attachments`（`false` 或缺失）时，本地会话与外部会话的附件入口及发送入口都会拦截：添加附件返回失败并提示「当前工作流不支持附件，已保留输入内容」，带附件的发送被拒绝，并保留输入框草稿与待发送附件。
 - 内置工作流不受插件工作流附件准入限制；未绑定插件工作流的普通会话仍按原有附件链路处理。
 
 ## 进程侧协议

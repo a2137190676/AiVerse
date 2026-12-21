@@ -64,10 +64,7 @@ internal fun parseIssueRepo(url: String): Triple<IssuePlatform, String, String>?
             rest.substring(0, idx).lowercase() to rest.substring(idx + 1)
         }
         else -> {
-            val withoutScheme = trimmed
-                .removePrefix("https://")
-                .removePrefix("http://")
-                .removePrefix("ssh://")
+            val withoutScheme = trimmed.replaceFirst(Regex("^(?i:https?|ssh)://"), "")
             val idx = withoutScheme.indexOf('/')
             if (idx <= 0) return null
             withoutScheme.substring(0, idx).lowercase() to withoutScheme.substring(idx + 1)

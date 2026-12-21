@@ -249,9 +249,24 @@ internal suspend fun cleanupUploadedFile(
     fileAccess: FileAccessProvider,
     uploaded: UploadedWorkspaceFile
 ) {
+    cleanupAttachmentPaths(fileAccess, uploaded.containerPath, uploaded.localPath)
+}
+
+internal suspend fun cleanupPendingAttachment(
+    fileAccess: FileAccessProvider,
+    attachment: PendingUploadAttachment
+) {
+    cleanupAttachmentPaths(fileAccess, attachment.containerPath, attachment.localPath)
+}
+
+private suspend fun cleanupAttachmentPaths(
+    fileAccess: FileAccessProvider,
+    containerPath: String,
+    localPath: String
+) {
     withContext(Dispatchers.IO) {
-        runCatching { fileAccess.delete(uploaded.containerPath) }
-        runCatching { File(uploaded.localPath).delete() }
+        runCatching { fileAccess.delete(containerPath) }
+        runCatching { File(localPath).delete() }
     }
 }
 

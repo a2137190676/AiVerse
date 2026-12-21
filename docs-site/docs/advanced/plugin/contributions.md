@@ -260,7 +260,7 @@ description: "AiVerse 文档「贡献与授权声明」：介绍插件清单中 
 }
 ```
 
-`file` 是 ZIP 根目录下的主题 JSON，最多 64 项，每项 `id` 唯一。主题包只提供 App 配色、图标、终端配色、编辑器配色与聊天背景，不需要 `runtime`，也不会申请额外授权；安装并启用后由使用者在「设置 → 外观」的「主题包」分组选择。字段与图片限制见[插件主题包](./themes)及[主题包清单](./manifest#themes)。
+`file` 是 ZIP 根目录下的主题 JSON，1–8 项，每项 `id` 唯一。主题包只提供 App 配色、图标、终端配色、编辑器配色与聊天背景，不需要 `runtime`，也不会申请额外授权；声明主题时清单必须是纯主题插件，不能混入 `runtime`、`configPage` 或其它 `contributes` 贡献。安装并启用后由使用者在「设置 → 外观」的「主题包」分组选择。字段与图片限制见[插件主题包](./themes)及[主题包清单](./manifest#themes)。
 
 ## styleTokens 与 configPage
 

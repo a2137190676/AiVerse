@@ -89,7 +89,7 @@ class PluginSecretStore internal constructor(
             }
             writeMutex.withLock {
                 val file = fileFor(pluginId)
-                val values = load(file)
+                val values = loadForWrite(file)
                 values[name] = cipher.encrypt(value)
                 save(file, values)
             }
@@ -102,7 +102,7 @@ class PluginSecretStore internal constructor(
         val name = requireKey(key)
         writeMutex.withLock {
             val file = fileFor(pluginId)
-            val values = load(file)
+            val values = loadForWrite(file)
             if (values.remove(name) != null) save(file, values)
         }
         buildJsonObject { put("ok", true) }
@@ -140,6 +140,25 @@ class PluginSecretStore internal constructor(
         if (parsed.schema != SECRET_SCHEMA) {
             FileLogger.w(TAG, "插件密钥文件版本不支持，按空处理: ${file.name}")
             return mutableMapOf()
+        }
+        return parsed.values.filterKeys { KEY_PATTERN.matches(it) }.toMutableMap()
+    }
+
+    /** 写入前校验：已存在的文件损坏或版本不支持时拒绝覆盖，避免把可恢复数据静默清空。 */
+    private fun loadForWrite(file: File): MutableMap<String, String> {
+        if (!file.isFile) return mutableMapOf()
+        val raw = try {
+            file.readText(Charsets.UTF_8)
+        } catch (e: Exception) {
+            throw PluginHostException("STORAGE_FAILED", "无法读取密钥存储")
+        }
+        val parsed = try {
+            JSON.decodeFromString<SecretFile>(raw)
+        } catch (e: Exception) {
+            throw PluginHostException("STORAGE_FAILED", "密钥存储文件已损坏")
+        }
+        if (parsed.schema != SECRET_SCHEMA) {
+            throw PluginHostException("STORAGE_FAILED", "密钥存储版本不支持")
         }
         return parsed.values.filterKeys { KEY_PATTERN.matches(it) }.toMutableMap()
     }

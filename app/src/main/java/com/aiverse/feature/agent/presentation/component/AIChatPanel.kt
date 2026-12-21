@@ -170,6 +170,7 @@ import com.aiverse.feature.agent.presentation.openMessageTimeline
 import com.aiverse.feature.agent.presentation.acknowledgeRenderedAssistant
 import com.aiverse.feature.agent.presentation.addPendingAttachment
 import com.aiverse.feature.agent.presentation.addPendingAttachmentIfAbsent
+import com.aiverse.feature.agent.presentation.currentSessionRejectsAttachments
 import com.aiverse.feature.agent.presentation.approvePlanAndBuild
 import com.aiverse.feature.agent.presentation.cancelOptimize
 import com.aiverse.feature.agent.presentation.clearGoal
@@ -986,6 +987,12 @@ fun AIChatPanel(
         }
     }
 
+    fun rejectAttachmentIfWorkflowUnsupported(): Boolean {
+        if (!viewModel.currentSessionRejectsAttachments()) return false
+        Toast.makeText(context, context.getString(R.string.chat_attachment_workflow_unsupported), Toast.LENGTH_SHORT).show()
+        return true
+    }
+
     /**
      * 逐个把 uri 落盘到工作区附件目录，返回（成功列表，失败消息列表）。
      * 不弹任何提示、不写待发送列表：由调用方决定后续（选图直接入附件、粘贴图片先预览确认）。
@@ -1019,6 +1026,7 @@ fun AIChatPanel(
 
     fun handlePickedAttachments(uris: List<Uri>, images: Boolean) {
         if (uris.isEmpty()) return
+        if (rejectAttachmentIfWorkflowUnsupported()) return
         if (projectRoot.isBlank()) {
             Toast.makeText(context, emptyWorkspaceMessage(context), Toast.LENGTH_SHORT).show()
             return
@@ -1030,6 +1038,11 @@ fun AIChatPanel(
         val selected = selectedAttachments(uris, pendingAttachments.size)
         scope.launch {
             val (uploaded, failures) = uploadUrisToWorkspace(selected, images)
+            if (viewModel.currentSessionRejectsAttachments()) {
+                uploaded.forEach { cleanupUploadedFile(viewModel.fileAccess, it) }
+                Toast.makeText(context, context.getString(R.string.chat_attachment_workflow_unsupported), Toast.LENGTH_SHORT).show()
+                return@launch
+            }
             // 同内容附件幂等追加：已存在则跳过，不重复占用名额（issue #448）。
             val addedCount = uploaded.count {
                 viewModel.addPendingAttachmentIfAbsent(it.toPendingAttachment())
@@ -1069,6 +1082,7 @@ fun AIChatPanel(
             }
             return
         }
+        if (rejectAttachmentIfWorkflowUnsupported()) return
         if (projectRoot.isBlank()) {
             Toast.makeText(context, emptyWorkspaceMessage(context), Toast.LENGTH_SHORT).show()
             return
@@ -1080,6 +1094,11 @@ fun AIChatPanel(
         val selected = selectedAttachments(uris, pendingAttachments.size)
         scope.launch {
             val (uploaded, failures) = uploadUrisToWorkspace(selected, images = true)
+            if (viewModel.currentSessionRejectsAttachments()) {
+                uploaded.forEach { cleanupUploadedFile(viewModel.fileAccess, it) }
+                Toast.makeText(context, context.getString(R.string.chat_attachment_workflow_unsupported), Toast.LENGTH_SHORT).show()
+                return@launch
+            }
             failures.forEach { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
             if (uploaded.isEmpty()) return@launch
             // 从输入框按钮主动点进来时不做二次确认，直接进待发送附件；
@@ -1127,6 +1146,7 @@ fun AIChatPanel(
     /** 粘贴大段文本（issue #710）：写入 txt 附件加入待发送列表，不进入输入框状态。 */
     fun handlePastedLargeText(text: String) {
         if (text.isEmpty()) return
+        if (rejectAttachmentIfWorkflowUnsupported()) return
         if (projectRoot.isBlank()) {
             Toast.makeText(context, emptyWorkspaceMessage(context), Toast.LENGTH_SHORT).show()
             return
@@ -1138,8 +1158,12 @@ fun AIChatPanel(
         scope.launch {
             runCatching { savePastedTextAttachment(text, viewModel.fileAccess) }
                 .onSuccess { attachment ->
-                    viewModel.addPendingAttachment(attachment)
-                    Toast.makeText(context, context.getString(R.string.chat_pasted_text_as_attachment), Toast.LENGTH_SHORT).show()
+                    if (viewModel.addPendingAttachment(attachment)) {
+                        Toast.makeText(context, context.getString(R.string.chat_pasted_text_as_attachment), Toast.LENGTH_SHORT).show()
+                    } else {
+                        cleanupPendingAttachment(viewModel.fileAccess, attachment)
+                        Toast.makeText(context, context.getString(R.string.chat_attachment_workflow_unsupported), Toast.LENGTH_SHORT).show()
+                    }
                 }
                 .onFailure {
                     Toast.makeText(context, uploadFallbackError(context), Toast.LENGTH_LONG).show()
@@ -1163,11 +1187,16 @@ fun AIChatPanel(
         val toSend = pendingPaste
         pendingPaste = emptyList()
         showPasteSheet = false
-        toSend.forEach { viewModel.addPendingAttachment(it.toPendingAttachment()) }
+        val rejected = toSend.filterNot { viewModel.addPendingAttachment(it.toPendingAttachment()) }
+        if (rejected.isNotEmpty()) {
+            Toast.makeText(context, context.getString(R.string.chat_attachment_workflow_unsupported), Toast.LENGTH_SHORT).show()
+            scope.launch { rejected.forEach { cleanupUploadedFile(viewModel.fileAccess, it) } }
+        }
     }
 
     // 导出已安装应用为附件：单 APK 直传，含分包先打 .apks(zip)。落盘后与其它附件一样进入待发送列表。
     fun handleExportApp(app: InstalledApp) {
+        if (rejectAttachmentIfWorkflowUnsupported()) return
         if (projectRoot.isBlank()) {
             Toast.makeText(context, emptyWorkspaceMessage(context), Toast.LENGTH_SHORT).show()
             return
@@ -1184,7 +1213,11 @@ fun AIChatPanel(
             ).show()
             runCatching { exportInstalledApp(context, app, viewModel.fileAccess) }
                 .onSuccess { attachment ->
-                    viewModel.addPendingAttachment(attachment)
+                    if (!viewModel.addPendingAttachment(attachment)) {
+                        cleanupPendingAttachment(viewModel.fileAccess, attachment)
+                        Toast.makeText(context, context.getString(R.string.chat_attachment_workflow_unsupported), Toast.LENGTH_SHORT).show()
+                        return@onSuccess
+                    }
                     val messageRes = if (app.hasSplits) {
                         R.string.chat_upload_app_split_hint
                     } else {
@@ -2485,6 +2518,9 @@ fun AIChatPanel(
                     onDismiss = { showSketchCanvas = false },
                     onConfirm = { bitmap ->
                         showSketchCanvas = false
+                        if (rejectAttachmentIfWorkflowUnsupported()) {
+                            return@SketchCanvasDialog
+                        }
                         if (projectRoot.isBlank()) {
                             Toast.makeText(context, emptyWorkspaceMessage(context), Toast.LENGTH_SHORT).show()
                             return@SketchCanvasDialog
@@ -2496,8 +2532,12 @@ fun AIChatPanel(
                         scope.launch {
                             runCatching { saveSketchAttachment(bitmap, viewModel.fileAccess) }
                                 .onSuccess {
-                                    viewModel.addPendingAttachment(it)
-                                    Toast.makeText(context, uploadSuccessMessage(context, 1), Toast.LENGTH_SHORT).show()
+                                    if (viewModel.addPendingAttachment(it)) {
+                                        Toast.makeText(context, uploadSuccessMessage(context, 1), Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        cleanupPendingAttachment(viewModel.fileAccess, it)
+                                        Toast.makeText(context, context.getString(R.string.chat_attachment_workflow_unsupported), Toast.LENGTH_SHORT).show()
+                                    }
                                 }
                                 .onFailure {
                                     Toast.makeText(context, uploadFallbackError(context), Toast.LENGTH_LONG).show()
@@ -2558,8 +2598,12 @@ fun AIChatPanel(
                         // 读盘 + base64 放 IO 线程（远程临时副本可能已失效，
                         // toPendingAttachment 内部会按 containerPath 兜底），完成后写入当前会话待发送列表。
                         scope.launch {
-                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                viewModel.addPendingAttachment(attachment.toPendingAttachment())
+                            val pending = attachment.toPendingAttachment()
+                            val added = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                viewModel.addPendingAttachment(pending)
+                            }
+                            if (!added) {
+                                Toast.makeText(context, context.getString(R.string.chat_attachment_workflow_unsupported), Toast.LENGTH_SHORT).show()
                             }
                         }
                     }

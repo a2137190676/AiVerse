@@ -34,7 +34,7 @@ class MessagePersistenceUseCaseHistoryCacheTest {
             ApplicationProvider.getApplicationContext(),
             AgentDatabase::class.java
         ).allowMainThreadQueries().build()
-        useCase = MessagePersistenceUseCase(db.agentMessageDao(), db)
+        useCase = MessagePersistenceUseCase(db.agentMessageDao(), db, com.aiverse.feature.agent.domain.session.NoOpChatObservationEvents)
     }
 
     @After

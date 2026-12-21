@@ -121,7 +121,7 @@ class PluginSessionSourceServiceTest {
             if (arg<String>(3) == handlers.listSessions) listJson else readJson
         }
 
-        val service = PluginSessionSourceService(pluginManager, runtimeManager, PluginSessionRegistry())
+        val service = PluginSessionSourceService(pluginManager, runtimeManager, PluginSessionRegistry(), PluginSessionWorkflowMessageStore(newStoreDirectory()))
         val listed = service.listSessions()
         assertEquals(1, listed.sessions.size)
         assertEquals("test.remote:remote", listed.sessions.single().sourceKey)
@@ -223,7 +223,7 @@ class PluginSessionSourceServiceTest {
             }
         }
 
-        val service = PluginSessionSourceService(pluginManager, runtimeManager, PluginSessionRegistry())
+        val service = PluginSessionSourceService(pluginManager, runtimeManager, PluginSessionRegistry(), PluginSessionWorkflowMessageStore(newStoreDirectory()))
         assertTrue(service.supportsAttachmentRead("test.remote:remote"))
 
         val page = service.readSession("test.remote:remote", "test.remote:remote|session-1")

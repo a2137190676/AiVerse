@@ -1179,6 +1179,7 @@
     <!-- AI Chat Panel -->
     <string name="chat_attachment_prefix">Attachments:</string>
     <string name="chat_attachment_max">Up to %1$s attachments at once</string>
+    <string name="chat_attachment_workflow_unsupported">This workflow does not support attachments; your draft was kept</string>
     <string name="chat_attachment_uploaded">%1$s attachments uploaded</string>
     <string name="chat_attachment_uploaded_partial">%1$s attachments uploaded, some were not added</string>
     <string name="chat_attachment_duplicate">This attachment is already in the list; duplicates skipped</string>

@@ -79,7 +79,7 @@ class PluginChatService @Inject constructor(
     private val askUserQuestionManager: AskUserQuestionManager,
     private val planApprovalManager: PlanApprovalManager,
     private val askPickerManager: AskPickerManager,
-    private val observationEvents: ChatObservationEvents = com.aiverse.feature.agent.domain.session.NoOpChatObservationEvents
+    private val observationEvents: ChatObservationEvents
 ) {
 
     /** 插件原生问答的待答表（key = 插件 + 会话 + 请求 id），用于幂等与撤回。 */

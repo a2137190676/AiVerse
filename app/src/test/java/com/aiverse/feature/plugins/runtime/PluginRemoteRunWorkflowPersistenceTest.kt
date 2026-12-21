@@ -4,6 +4,7 @@ import com.aiverse.feature.agent.data.remote.anthropic.AnthropicApi
 import com.aiverse.feature.agent.data.remote.gemini.GeminiApi
 import com.aiverse.feature.agent.data.remote.openai.OpenAIApi
 import com.aiverse.feature.agent.domain.model.AgentContext
+import com.aiverse.feature.agent.presentation.MessageRole
 import com.aiverse.feature.agent.domain.model.AgentMessage
 import com.aiverse.feature.agent.domain.session.ChatObservationEvents
 import com.aiverse.feature.agent.domain.session.ExternalSessionObservation
@@ -118,7 +119,13 @@ class PluginRemoteRunWorkflowPersistenceTest {
         }
 
         val persisted = PluginSessionWorkflowMessageStore(dir).load("demo:remote", "s1")
-        assertEquals(listOf("assistant-1", "workflow-tool-call-1"), persisted.map { it.id })
+        assertEquals(3, persisted.size)
+        assertEquals(MessageRole.USER, persisted[0].role)
+        assertEquals("hi", persisted[0].content)
+        assertEquals(MessageRole.ASSISTANT, persisted[1].role)
+        assertEquals("assistant-1", persisted[1].id)
+        assertEquals(MessageRole.TOOL, persisted[2].role)
+        assertEquals("workflow-tool-call-1", persisted[2].id)
         assertEquals(listOf(session.id to "/workspace"), observer.changed)
         assertEquals(listOf("assistant-1", "workflow-tool-call-1"), manager.states.value[session.id]?.settled?.map { it.id })
     }

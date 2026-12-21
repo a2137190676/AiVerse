@@ -115,7 +115,7 @@ Store index URLs can be added in plugin settings (multiple allowed); the default
 | `tags` | ≤ 4, no duplicates; the current app recognizes `provider` / `tool` / `skill` / `agent` / `mcp` / `ui` / `integration` / `other`; unknown tags (including `editor` in the index repository schema) normalize to `other` instead of rejecting the index |
 | `package_url` | optional, direct package URL; skips repository Release lookup when present |
 
-> The index repository `yhdmgf/aiverserules` also enforces `schema/index.schema.json`: field lengths, ASCII lowercase `id` / `author`, repository URL format, and a tag enum (which includes `editor`, and requires at least 1 tag when present). Publishing follows that schema and `scripts/validate_index.py`. The app parser is more permissive for Unicode `author`, `min_app_version`, `icon`, and unknown tags.
+> The index repository `yhdmgf/aiverserules` also enforces `schema/index.schema.json`: field lengths, ASCII lowercase `id` / `author`, repository URL format, and a tag enum (which includes `editor`, and requires at least 1 tag when present). Publishing follows that schema and `scripts/validate_index.py`. The app parser is more permissive for Unicode `author`, `icon`, and unknown tags, but still validates `version` / `min_app_version` / `min_plugin_api_version` as valid semver; any invalid value fails parsing of the whole index.
 
 The "official" mark is decided by whether `author` is on the official allowlist, not by a tag.
 
