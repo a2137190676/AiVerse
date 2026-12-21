@@ -4,7 +4,7 @@ description: "Plugin execution backends (contributes.executionBackends): backend
 
 # Plugin Execution Backends
 
-A plugin can register an execution backend in the host's global `ExecutionBackendRegistry`. Once a model or agent selects that backend, file access, command execution and terminal I/O are forwarded to plugin process handlers. Sources: `PluginManifestParser.kt`, `PluginExecutionBackendAdapter.kt`, `PluginExecutionBackendRegistrar.kt`, `PluginBackendSupport.kt`, `PluginFileAccessProvider.kt`, `PluginCommandEngine.kt`, `PluginTerminalSessionProvider.kt`, `PluginBackendWorkspace.kt`, `PluginWorkspaceHostService.kt`, `WorkspaceRepository.kt`.
+A plugin can register an execution backend in the host's global `ExecutionBackendRegistry`. Once a model or agent selects that backend, file access, command execution and terminal I/O are forwarded to plugin process handlers.
 
 ## Registration and lifecycle
 

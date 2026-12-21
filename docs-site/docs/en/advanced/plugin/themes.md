@@ -4,8 +4,6 @@ description: "Theme pack plugins (contributes.themes): manifest declaration, The
 
 # Theme Pack Plugins
 
-Sources: `PluginManifestParser.kt`, `newmodel/PluginContent.kt`, `core/theme/ThemePackSpec.kt`, `feature/plugins/data/PluginThemeRepository.kt`, `ThemePackRepository`.
-
 A plugin can contribute theme packs: the host loads JSON specs from the manifest, validates the theme JSON and asset files, and offers per-slot selection in Settings. Selections are stored in the host's unified `ThemePackSelection` store.
 
 ## Manifest declaration

@@ -4,7 +4,7 @@ description: "External session sources: contributes.sessions (new sessions.invok
 
 # External Session Source Protocol
 
-A plugin can connect external services (remote hosts, third-party chats) into the AiVerse sidebar. Two protocols are supported side by side. Sources: `domain/PluginManifestParser.kt`, `domain/session/PluginSessionModels.kt`, `runtime/PluginSessionSourceService.kt`, `runtime/PluginSessionHostService.kt`, `runtime/PluginSessionRegistry.kt`, SDK `types/host.d.ts`.
+A plugin can connect external services (remote hosts, third-party chats) into the AiVerse sidebar. Two protocols are supported side by side.
 
 | Contribution | Protocol | Invocation | Status |
 |---|---|---|---|

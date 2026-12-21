@@ -4,7 +4,7 @@ description: "Plugin agent workflows (contributes.workflows): workflow.invoke pr
 
 # Plugin Agent Workflows
 
-A plugin can provide its own agent workflow: once registered, it appears in the workflow registry, and when a user/session binds `workflowId` to `<pluginId>:<localId>`, turns are driven by the plugin process. Sources: `PluginManifestParser.kt`, `PluginAgentWorkflowAdapter.kt`, `PluginWorkflowRegistrar.kt`, `PluginWorkflowEventBus.kt`, `PluginWorkflowAttachmentRegistry.kt`.
+A plugin can provide its own agent workflow: once registered, it appears in the workflow registry, and when a user/session binds `workflowId` to `<pluginId>:<localId>`, turns are driven by the plugin process.
 
 ## Registration and lifecycle
 

@@ -4,8 +4,6 @@ description: "contributes.themes 主题包 JSON（schemaVersion 1）、槽位、
 
 # 插件主题包
 
-规则来源：`PluginManifestParser.kt`、`newmodel/PluginContent.kt`、`core/theme/ThemePackSpec.kt`、`feature/plugins/data/PluginThemeRepository.kt`、`ThemePackRepository`。
-
 插件可以把配色包作为「主题包」贡献出来：宿主从清单加载 JSON 规格，校验主题 JSON 与资产文件，在设置里提供按槽位选择；选择结果落入宿主统一的 `ThemePackSelection` 存储。
 
 ## 清单声明

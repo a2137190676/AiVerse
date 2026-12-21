@@ -4,8 +4,6 @@ description: "contributes.sessions 新版外部会话源与旧版 sessionSources
 
 # 外部会话源协议
 
-规则来源：`domain/PluginManifestParser.kt`、`domain/session/PluginSessionModels.kt`、`runtime/PluginSessionSourceService.kt`、`runtime/PluginSessionHostService.kt`、`runtime/PluginSessionRegistry.kt` 与 SDK `types/host.d.ts`。
-
 插件可以把外部服务（如远端主机或第三方聊天）的会话接进 AiVerse 侧栏。当前源码同时支持两套协议：
 
 | 贡献键 | 协议 | 调用方式 | 现状 |
