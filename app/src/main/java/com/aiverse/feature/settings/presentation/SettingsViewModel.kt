@@ -32,6 +32,7 @@ import com.aiverse.feature.agent.domain.container.RemoteSshConnection
 import com.aiverse.feature.agent.domain.container.RootfsSource
 import com.aiverse.feature.agent.domain.container.displayLabel
 import com.aiverse.feature.agent.domain.provider.ProviderRequestConcurrencyLimiter
+import com.aiverse.feature.agent.domain.repository.ProviderModelEvents
 import com.aiverse.feature.agent.domain.mcp.McpConfigRepository
 import com.aiverse.feature.agent.domain.mcp.McpManager
 import com.aiverse.feature.agent.domain.mcp.McpScope
@@ -511,7 +512,8 @@ class SettingsViewModel @Inject constructor(
     internal val balanceSettingsRepository: BalanceSettingsRepository,
     internal val balanceFetcher: BalanceFetcher,
     internal val okHttpClient: OkHttpClient,
-    internal val subscriptionAuthManager: SubscriptionAuthManager
+    internal val subscriptionAuthManager: SubscriptionAuthManager,
+    internal val providerModelEvents: ProviderModelEvents
 ) : ViewModel() {
     internal companion object {
         /** 主题包 JSON 编解码：忽略未知字段，便于向前兼容。 */

@@ -204,7 +204,18 @@ export interface PluginObservationPayloads {
     pluginId?: string;
     sourceKey?: string;
   };
+  'chat.reasoning_effort.changed': {
+    sessionId: string;
+    previousEffort: string | null;
+    effort: string;
+    sessionSource?: 'local' | 'external';
+    pluginId?: string;
+    sourceKey?: string;
+  };
   'chat.messages.changed': { sessionId: string };
+  /** 插件提供商新增/移除模型；只派发给提供该供应商的插件。 */
+  'provider.model.added': { providerId: string; model: string; source: 'user' };
+  'provider.model.removed': { providerId: string; model: string; source: 'user' };
   /** 单条消息正文被编辑后触发；外部会话额外携带编辑后的 `content`，本地会话不带正文。 */
   'chat.message.edited': {
     sessionId: string;
@@ -1708,6 +1719,11 @@ export interface HostMethodMap {
   'host.workspaces.set': {
     params: WorkspaceSetParams;
     result: { ok: boolean; count: number };
+  };
+  /** 设置插件执行后端工作区默认模型；workspaceId 省略时写入后端级默认。 */
+  'host.workspaces.setDefaultModel': {
+    params: { backendId: string; workspaceId?: string; providerId: string; model: string };
+    result: OkResult;
   };
 
   // 外部会话源

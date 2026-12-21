@@ -595,6 +595,7 @@ class PluginRuntimeManager @Inject constructor(
             "host.workspaces.set" -> hostCall { workspaceHostService.set(pluginId, params) }
             "host.workspaces.upsert" -> hostCall { workspaceHostService.upsert(pluginId, params) }
             "host.workspaces.remove" -> hostCall { workspaceHostService.remove(pluginId, params) }
+            "host.workspaces.setDefaultModel" -> hostCall { workspaceHostService.setDefaultModel(pluginId, params) }
             "host.sessions.requestQuestion" -> hostCall { chatService.requestQuestion(pluginId, params) }
             "host.sessions.cancelQuestion" -> hostCall { chatService.cancelQuestion(pluginId, params) }
             "host.clipboard.read" -> hostCall { systemService.clipboardRead(pluginId) }

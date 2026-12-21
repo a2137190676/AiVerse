@@ -4,6 +4,7 @@ import com.aiverse.feature.agent.data.local.dao.RoleDao
 import com.aiverse.feature.agent.data.local.entity.ChatSessionEntity
 import com.aiverse.feature.agent.domain.model.AgentMode
 import com.aiverse.feature.agent.domain.session.ChatObservationEvents
+import com.aiverse.feature.agent.domain.session.ExternalSessionObservation
 import com.aiverse.feature.agent.domain.session.ObservationWorkspaceRef
 import com.aiverse.feature.agent.domain.session.SessionUseCase
 import com.aiverse.feature.settings.data.repository.GeneralSettingsRepository
@@ -34,11 +35,16 @@ class SessionManageRoutesTest {
         override suspend fun sessionCreated(sessionId: String, source: String, workspacePath: String?) {
             created += Triple(sessionId, source, workspacePath)
         }
-        override suspend fun sessionSelected(previousSessionId: String?, sessionId: String, workspacePath: String?) = Unit
-        override suspend fun modelChanged(sessionId: String?, previousProviderId: String?, previousModel: String?, providerId: String?, model: String?, workspacePath: String?) = Unit
-        override suspend fun modeChanged(sessionId: String?, previousMode: String?, mode: String, source: String, workspacePath: String?) = Unit
+        override suspend fun sessionSelected(previousSessionId: String?, sessionId: String, workspacePath: String?, external: ExternalSessionObservation?) = Unit
+        override suspend fun modelChanged(sessionId: String?, previousProviderId: String?, previousModel: String?, providerId: String?, model: String?, workspacePath: String?, external: ExternalSessionObservation?) = Unit
+        override suspend fun modeChanged(sessionId: String?, previousMode: String?, mode: String, source: String, workspacePath: String?, external: ExternalSessionObservation?) = Unit
+        override suspend fun reasoningEffortChanged(sessionId: String?, previousEffort: String?, effort: String, workspacePath: String?, external: ExternalSessionObservation?) = Unit
         override suspend fun approvalChanged(sessionId: String?, requestId: String, kind: String, status: String) = Unit
         override suspend fun messagesChanged(sessionId: String, workspacePath: String?) = Unit
+        override suspend fun sessionDeleted(sessionId: String, workspacePath: String?, external: ExternalSessionObservation?) = Unit
+        override suspend fun sessionRewound(sessionId: String, messageId: String, option: String, workspacePath: String?, external: ExternalSessionObservation?) = Unit
+        override suspend fun messageEdited(sessionId: String, messageId: String, content: String?, workspacePath: String?, external: ExternalSessionObservation?) = Unit
+        override suspend fun messagesDeleted(sessionId: String, messageIds: List<String>, workspacePath: String?, external: ExternalSessionObservation?) = Unit
     }
 
     @Test

@@ -968,6 +968,27 @@ class PluginHookDispatcher @Inject constructor(
         var probeInFlight = false
     }
 
+    /** 提供商模型列表新增/移除：只发给声明该提供商所属插件的 hook。 */
+    suspend fun dispatchProviderModelsChanged(
+        providerId: String,
+        added: Collection<String>,
+        removed: Collection<String>
+    ) {
+        if (added.isEmpty() && removed.isEmpty()) return
+        val pluginId = PluginProviderIds.pluginIdOf(providerId) ?: return
+        val plugin = findPlugin(pluginId) ?: return
+        suspend fun notify(event: String, model: String) {
+            val payload = buildJsonObject {
+                put("providerId", providerId)
+                put("model", model)
+                put("source", "user")
+            }
+            dispatchToPlugin(event, plugin, payload)
+        }
+        added.forEach { notify(PluginHookEvents.PROVIDER_MODEL_ADDED, it) }
+        removed.forEach { notify(PluginHookEvents.PROVIDER_MODEL_REMOVED, it) }
+    }
+
     /** 派发任意只读观察事件（异步，不阻塞主流程）。 */
     fun dispatchObserve(event: String, payload: JsonObject) {
         dispatch(event, payload)
@@ -1124,6 +1145,7 @@ class PluginHookDispatcher @Inject constructor(
             "chat.session.rewound",
             "chat.model.changed",
             "chat.mode.changed",
+            "chat.reasoning_effort.changed",
             "chat.message.edited",
             "chat.messages.deleted"
         )

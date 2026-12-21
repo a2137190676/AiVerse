@@ -178,6 +178,23 @@ class PluginObservationEventsTest {
     }
 
     @Test
+    fun reasoningEffortChanged_emitsOnlyOnActualChangeAndCarriesMetadata() = runTest {
+        val received = async(start = CoroutineStart.UNDISPATCHED) { events.changes.take(2).toList() }
+        events.reasoningEffortChanged("s1", "MEDIUM", "HIGH", workspacePath = "/a")
+        events.reasoningEffortChanged("s1", "HIGH", "HIGH", workspacePath = "/a")
+        events.reasoningEffortChanged("external-1", "HIGH", "LOW", workspacePath = "/a", external = ExternalSessionObservation("demo.source", "demo.source:codex"))
+
+        val emitted = withTimeout(5_000L) { received.await() }
+        assertEquals(listOf("chat.reasoning_effort.changed", "chat.reasoning_effort.changed"), emitted.map { it.name })
+        assertEquals(JsonPrimitive("MEDIUM"), emitted[0].payload["previousEffort"])
+        assertEquals(JsonPrimitive("HIGH"), emitted[0].payload["effort"])
+        assertEquals(null, emitted[0].external)
+        assertEquals(JsonPrimitive("HIGH"), emitted[1].payload["previousEffort"])
+        assertEquals(JsonPrimitive("LOW"), emitted[1].payload["effort"])
+        assertEquals("demo.source", emitted[1].external?.pluginId)
+    }
+
+    @Test
     fun deletionEditAndRewindEventsCarryOnlyMetadata() = runTest {
         val received = async(start = CoroutineStart.UNDISPATCHED) { events.changes.take(4).toList() }
 

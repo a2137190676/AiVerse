@@ -82,7 +82,9 @@ export const workspaces = {
   remove: (backendId: string, workspaceIds: string[]) =>
     hostCall('host.workspaces.remove', { backendId, workspaceIds }),
   set: (backendId: string, workspaceList: WorkspaceItem[]) =>
-    hostCall('host.workspaces.set', { backendId, workspaces: workspaceList })
+    hostCall('host.workspaces.set', { backendId, workspaces: workspaceList }),
+  setDefaultModel: (options: HostParamsOf<'host.workspaces.setDefaultModel'>) =>
+    hostCall('host.workspaces.setDefaultModel', options)
 };
 
 export const sessions = {

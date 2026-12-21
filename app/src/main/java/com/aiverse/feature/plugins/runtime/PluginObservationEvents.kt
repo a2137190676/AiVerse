@@ -188,6 +188,21 @@ class PluginObservationEvents internal constructor(
         }
     }
 
+    override suspend fun reasoningEffortChanged(
+        sessionId: String?,
+        previousEffort: String?,
+        effort: String,
+        workspacePath: String?,
+        external: ExternalSessionObservation?
+    ) {
+        if (sessionId.isNullOrBlank() || previousEffort == effort) return
+        val ref = resolveRef(sessionId, workspacePath) ?: return
+        emit("chat.reasoning_effort.changed", sessionId, ref, external = external) {
+            put("previousEffort", previousEffort)
+            put("effort", effort)
+        }
+    }
+
     override suspend fun approvalChanged(
         sessionId: String?,
         requestId: String,

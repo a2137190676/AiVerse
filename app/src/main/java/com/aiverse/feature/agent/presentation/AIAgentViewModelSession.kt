@@ -1012,8 +1012,14 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
      * 未设置默认模型时回退全局 active provider。所有新建会话的入口（冷启动、新建、删除兜底、ensureSession）都走这里。
      */
     internal suspend fun AIAgentViewModel.createSession(workspacePath: String): ChatSessionEntity {
-        val providerId = defaultModelSettingsRepository.getDefaultProviderId().takeIf { it.isNotBlank() }
-        val model = defaultModelSettingsRepository.getDefaultModel().takeIf { it.isNotBlank() }
+        val workspace = workspaceRepository.workspaceForPath(workspacePath)
+        val workspaceDefault = workspace?.let {
+            pluginWorkspaceModelRegistry.defaultModelFor(it.instanceId.ifBlank { it.backendId }, it.id)
+        }
+        val providerId = workspaceDefault?.providerId?.takeIf { it.isNotBlank() }
+            ?: defaultModelSettingsRepository.getDefaultProviderId().takeIf { it.isNotBlank() }
+        val model = workspaceDefault?.model?.takeIf { it.isNotBlank() }
+            ?: defaultModelSettingsRepository.getDefaultModel().takeIf { it.isNotBlank() }
         val effort = if (providerId != null && model != null) {
             modelReasoningEffortRepository.get(providerId, model) ?: ReasoningEffort.MEDIUM.name
         } else {

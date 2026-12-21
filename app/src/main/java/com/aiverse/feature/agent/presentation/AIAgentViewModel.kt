@@ -70,6 +70,7 @@ import com.aiverse.core.watch.asDirtySignal
 import com.aiverse.feature.agent.domain.subagent.SubAgentDigester
 import com.aiverse.feature.agent.domain.workflow.AgentWorkflow
 import com.aiverse.feature.agent.domain.workflow.AgentWorkflowRegistry
+import com.aiverse.feature.plugins.runtime.PluginWorkspaceModelRegistry
 import com.aiverse.feature.plugins.runtime.PluginChatDisplayService
 import com.aiverse.feature.agent.domain.session.ChatObservationEvents
 import com.aiverse.feature.terminal.domain.TabFinishedEvent
@@ -286,6 +287,7 @@ class AIAgentViewModel @Inject constructor(
     internal val modelCostCalculator: ModelCostCalculator,
     internal val aiProviderRepository: AIProviderRepository,
     internal val defaultModelSettingsRepository: DefaultModelSettingsRepository,
+    internal val pluginWorkspaceModelRegistry: PluginWorkspaceModelRegistry,
     internal val defaultRoleSettingsRepository: DefaultRoleSettingsRepository,
     internal val modelReasoningEffortRepository: ModelReasoningEffortRepository,
     internal val modelMetadataService: ModelMetadataService,

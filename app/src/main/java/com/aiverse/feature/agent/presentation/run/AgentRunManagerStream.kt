@@ -162,8 +162,13 @@ import javax.inject.Singleton
         coroutineContext[Job]?.let { sessionJobs[sessionId] = it }
         val currentSession = sessionUseCase.getSessionById(sessionId)
         if (currentSession != null && (currentSession.providerId.isNullOrBlank() || currentSession.model.isNullOrBlank())) {
-            val defaultProviderId = defaultModelSettingsRepository.getDefaultProviderId().takeIf { it.isNotBlank() }
-            val defaultModel = defaultModelSettingsRepository.getDefaultModel().takeIf { it.isNotBlank() }
+            val workspaceDefault = boundWorkspace?.let {
+                pluginWorkspaceModelRegistry.defaultModelFor(it.instanceId.ifBlank { it.backendId }, it.id)
+            }
+            val defaultProviderId = workspaceDefault?.providerId?.takeIf { it.isNotBlank() }
+                ?: defaultModelSettingsRepository.getDefaultProviderId().takeIf { it.isNotBlank() }
+            val defaultModel = workspaceDefault?.model?.takeIf { it.isNotBlank() }
+                ?: defaultModelSettingsRepository.getDefaultModel().takeIf { it.isNotBlank() }
             if (defaultProviderId != null && defaultModel != null) {
                 sessionUseCase.updateProviderModel(sessionId, defaultProviderId, defaultModel)
             }

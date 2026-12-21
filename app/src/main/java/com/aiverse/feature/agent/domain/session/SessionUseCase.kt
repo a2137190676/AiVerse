@@ -260,7 +260,15 @@ class SessionUseCase @Inject constructor(
     }
 
     suspend fun updateReasoningEffort(sessionId: String, effort: String) {
+        val previous = chatSessionDao.getById(sessionId)?.reasoningEffort
+        if (previous == effort) return
         chatSessionDao.updateReasoningEffort(sessionId, effort)
+        observationEvents.reasoningEffortChanged(
+            sessionId = sessionId,
+            previousEffort = previous,
+            effort = effort,
+            workspacePath = chatSessionDao.getById(sessionId)?.workspacePath
+        )
     }
 
     suspend fun updateServiceTier(sessionId: String, tier: String) {
