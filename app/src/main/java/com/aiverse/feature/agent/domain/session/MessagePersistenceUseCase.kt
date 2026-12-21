@@ -22,7 +22,7 @@ import javax.inject.Singleton
 class MessagePersistenceUseCase @Inject constructor(
     private val agentMessageDao: AgentMessageDao,
     private val agentDatabase: AgentDatabase,
-    private val observationEvents: ChatObservationEvents = NoOpChatObservationEvents
+    private val observationEvents: ChatObservationEvents
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 

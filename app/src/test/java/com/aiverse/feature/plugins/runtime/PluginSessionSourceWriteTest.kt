@@ -89,7 +89,8 @@ class PluginSessionSourceWriteTest {
         every { pluginManager.plugins } returns MutableStateFlow(listOf(installed()))
         every { pluginManager.ensureLoaded() } returns Unit
         val registry = PluginSessionRegistry()
-        val service = PluginSessionSourceService(pluginManager, runtimeManager, registry)
+        val store = PluginSessionWorkflowMessageStore(newStoreDirectory())
+        val service = PluginSessionSourceService(pluginManager, runtimeManager, registry, store)
         service.syncDeclaredSources()
 
         val readJson = buildJsonObject {
@@ -119,6 +120,7 @@ class PluginSessionSourceWriteTest {
                     put("session", buildJsonObject {
                         put("sessionId", "s-new")
                         put("title", "New")
+                        put("mode", "plan")
                     })
                 }
                 "sessions.rename" -> buildJsonObject { put("title", "Renamed") }
@@ -143,6 +145,7 @@ class PluginSessionSourceWriteTest {
         val created = service.createSession("test.modern:remote", "New")
         assertEquals("s-new", created.sessionId)
         assertEquals("New", registry.findSession(created.id)?.title)
+        assertEquals("PLAN", registry.findSession(created.id)?.mode)
 
         service.renameSession("test.modern:remote", "s-new", "Renamed")
         assertEquals("Renamed", registry.findSession(created.id)?.title)
@@ -150,7 +153,10 @@ class PluginSessionSourceWriteTest {
         service.pinSession("test.modern:remote", "s-new", true)
         assertEquals(true, registry.findSession(created.id)?.isPinned)
 
+        store.upsert(created.sourceKey, created.sessionId, testUiMessage(id = "persisted-user", role = com.aiverse.feature.agent.presentation.MessageRole.USER, content = "hi"))
+        assertEquals(1, store.load(created.sourceKey, created.sessionId).size)
         assertEquals(true, service.deleteSession("test.modern:remote", "s-new"))
         assertNull(registry.findSession(created.id))
+        assertEquals(0, store.load(created.sourceKey, created.sessionId).size)
     }
 }

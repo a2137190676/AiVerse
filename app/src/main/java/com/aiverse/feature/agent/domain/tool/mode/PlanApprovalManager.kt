@@ -28,7 +28,7 @@ import kotlinx.coroutines.launch
 @Singleton
 class PlanApprovalManager @Inject constructor(
     private val chatSessionDao: ChatSessionDao,
-    private val observationEvents: ChatObservationEvents = com.aiverse.feature.agent.domain.session.NoOpChatObservationEvents
+    private val observationEvents: ChatObservationEvents
 ) {
     private val pending = LinkedHashMap<String, Entry>()
     private val lock = Any()

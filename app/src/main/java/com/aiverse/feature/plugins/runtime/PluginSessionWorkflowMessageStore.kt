@@ -40,6 +40,13 @@ class PluginSessionWorkflowMessageStore internal constructor(
         val reasoning: String? = null
     )
 
+    @Serializable
+    private data class StoredEnvelope(
+        val sourceKey: String = "",
+        val sessionId: String = "",
+        val messages: List<StoredMessage> = emptyList()
+    )
+
     private val mutex = Mutex()
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -62,24 +69,52 @@ class PluginSessionWorkflowMessageStore internal constructor(
             val stored = message.toStored()
             val index = current.indexOfFirst { it.id == stored.id }
             if (index >= 0) current[index] = stored else current += stored
-            writeLocked(file, current)
+            writeLocked(file, sourceKey, sessionId, current)
         }
     }
 
     suspend fun delete(sourceKey: String, sessionId: String) = withContext(Dispatchers.IO) {
-        mutex.withLock { fileFor(sourceKey, sessionId).delete() }
+        mutex.withLock {
+            val file = fileFor(sourceKey, sessionId)
+            file.delete()
+            file.parentFile?.deleteIfEmpty()
+        }
+    }
+
+    /** 卸载插件或来源消失时清理该插件名下所有会话的工作流消息文件。 */
+    suspend fun deleteByPlugin(pluginId: String) = withContext(Dispatchers.IO) {
+        if (pluginId.isBlank()) return@withContext
+        mutex.withLock {
+            val prefix = "$pluginId:"
+            baseDir.listFiles { file -> file.isFile && file.name.endsWith(".json") }.orEmpty().forEach { file ->
+                val envelope = readEnvelopeLocked(file)
+                if (envelope?.sourceKey?.startsWith(prefix) == true) {
+                    file.delete()
+                }
+            }
+            baseDir.deleteIfEmpty()
+        }
+    }
+
+    private fun File.deleteIfEmpty() {
+        if (isDirectory && listFiles().orEmpty().isEmpty()) delete()
     }
 
     private fun fileFor(sourceKey: String, sessionId: String): File = File(baseDir, "${keyOf(sourceKey, sessionId)}.json")
 
-    private fun readLocked(file: File): List<StoredMessage> {
-        if (!file.isFile) return emptyList()
+    private fun readLocked(file: File): List<StoredMessage> = readEnvelopeLocked(file)?.messages.orEmpty()
+
+    private fun readEnvelopeLocked(file: File): StoredEnvelope? {
+        if (!file.isFile) return null
+        val raw = runCatching { file.readText() }.getOrNull() ?: return null
+        runCatching { json.decodeFromString<StoredEnvelope>(raw) }.getOrNull()?.let { return it }
+        // 兼容升级前的纯消息数组文件。
         return runCatching {
-            json.decodeFromString<List<StoredMessage>>(file.readText())
-        }.getOrDefault(emptyList())
+            StoredEnvelope(messages = json.decodeFromString<List<StoredMessage>>(raw))
+        }.getOrNull()
     }
 
-    private fun writeLocked(file: File, messages: List<StoredMessage>) {
+    private fun writeLocked(file: File, sourceKey: String, sessionId: String, messages: List<StoredMessage>) {
         if (messages.isEmpty()) {
             file.delete()
             return
@@ -87,7 +122,7 @@ class PluginSessionWorkflowMessageStore internal constructor(
         val dir = file.parentFile
         if (dir != null && !dir.isDirectory) dir.mkdirs()
         val temp = File(file.parentFile, "${file.name}.tmp")
-        temp.writeText(json.encodeToString(messages))
+        temp.writeText(json.encodeToString(StoredEnvelope(sourceKey, sessionId, messages)))
         if (!temp.renameTo(file)) {
             file.writeText(temp.readText())
             temp.delete()
