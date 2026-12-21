@@ -11,6 +11,7 @@ import com.aiverse.feature.agent.domain.tool.AgentTool
 import com.aiverse.feature.agent.domain.workflow.AgentEvent
 import com.aiverse.feature.agent.domain.workflow.AgentWorkflow
 import com.aiverse.feature.agent.domain.workflow.OptimizeResult
+import com.aiverse.feature.plugins.domain.InstalledPlugin
 import com.aiverse.feature.plugins.domain.PluginManager
 import com.aiverse.feature.plugins.domain.session.PluginSessionSummary
 import com.aiverse.feature.settings.data.auth.SubscriptionAuthManager
@@ -23,7 +24,6 @@ import io.mockk.mockk
 import java.nio.file.Files
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -60,8 +60,12 @@ class PluginRemoteRunWorkflowPersistenceTest {
     fun startWorkflowPersistsMessagesAndEmitsMessagesChangedOnce() = runBlocking {
         val dir = Files.createTempDirectory("plugin-workflow-run").toFile()
         val observer = RecordingObserver()
+        val activePlugin = mockk<InstalledPlugin>(relaxed = true) {
+            every { id } returns "demo"
+            every { isActive } returns true
+        }
         val pluginManager = mockk<PluginManager>(relaxed = true) {
-            every { plugins } returns emptyFlow()
+            every { plugins } returns MutableStateFlow(listOf(activePlugin))
         }
         val manager = PluginRemoteRunManager(
             providerRepository = mockk<AIProviderRepository>(relaxed = true),
