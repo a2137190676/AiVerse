@@ -210,7 +210,7 @@ The entry id is `plugin:<pluginId>:<localId>` and is marked as a plugin entry in
 | `handlers.listSessions` / `readSession` | yes | Process handler names |
 | `handlers.sendMessage` / `interruptSession` / `createSession` / `refresh` | no | The corresponding action is unavailable when omitted |
 
-Effect: a group for this source appears in the sidebar; legacy `sessionSources` (up to 64 items) invokes the handlers above via `tool.invoke` and never writes external messages into the local database. The newer `sessions` contribution (up to 32 items, `readMessages` required, invoked via `sessions.invoke`, may coexist with legacy) and both protocols are documented in [External Session Source Protocol](/en/advanced/plugin/session).
+Effect: a group for this source appears in the sidebar; legacy `sessionSources` (up to 64 items) invokes the handlers above via `ui.invoke` and never writes external messages into the local database. The newer `sessions` contribution (up to 32 items, `readMessages` required, invoked via `sessions.invoke`, may coexist with legacy) and both protocols are documented in [External Session Source Protocol](/en/advanced/plugin/session).
 
 ## The five authorization declarations
 

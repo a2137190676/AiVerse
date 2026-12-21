@@ -30,9 +30,9 @@ The host sends six `method` values to the plugin, all routed by `params.handler`
 
 | method | Triggered by | `params.args` |
 | --- | --- | --- |
-| `tool.invoke` | AI tool calls; slot actions; session-source handlers; overlay messages; tip button callbacks; delegated execution | tool arguments / entry context / session-source request / `{overlayId, payload}` / delegation operation |
+| `tool.invoke` | AI calls to plugin tools; delegated execution | tool arguments / delegation operation |
 | `hook.invoke` | event dispatch | event payload |
-| `ui.invoke` | slot action entries, session-source handlers, `sessionSource.follow` / `unfollow` | see each section |
+| `ui.invoke` | slot action entries, page `aicode.invoke`, legacy `sessionSources` handlers and `sessionSource.follow` / `unfollow`, overlay `overlay.message`, tip button callbacks | entry context / page `args` / session-source request / `{overlayId, payload}` / `{tipId, action}` |
 | `backend.invoke` | plugin execution backend `executionBackends` handlers for files, commands, terminals and workspaces | backend arguments (for example `backendId`, `path`, `command`) |
 | `workflow.invoke` | plugin workflow `workflows` handlers `startTurn` / `cancelTurn` / `compact` / `generateTitle` | turn context, session request or cancellation reason |
 | `sessions.invoke` | plugin external-session handler | session requests (refresh, read messages, create/delete/rename/pin, etc.) |

@@ -8,7 +8,7 @@ A plugin can connect external services (remote hosts, third-party chats) into th
 
 | Contribution | Protocol | Invocation | Status |
 |---|---|---|---|
-| `contributes.sessionSources` | legacy | `tool.invoke` / `params.handler` | Kept |
+| `contributes.sessionSources` | legacy | `ui.invoke` / `params.handler` | Kept |
 | `contributes.sessions` | new | `sessions.invoke` / `params.handler` | Added; SDK accepts `sessions.invoke` |
 
 A plugin may declare both kinds; each gets its own group.
@@ -136,7 +136,7 @@ SDK `index.ts` exports a typed `sessions` helper: `sessions.upsert(sourceId, ses
 ```
 
 - Only `id`, `title`, `handlers` are allowed; handlers only `listSessions`, `readSession`, `sendMessage`, `interruptSession`, `createSession`, `refresh`, with `listSessions` and `readSession` required. Up to 64 items.
-- The host calls these with `tool.invoke` via `params.handler`; args:
+- The host calls these with `ui.invoke` via `params.handler`; args:
   - `listSessions`: `{offset: 0, limit: 200}` → `{sessions:[...], errors?:[...]}`.
   - `readSession`: `{sessionId, cursor?, maxMessages}` → same page structure as above.
   - `refresh`: `{sourceId}` (20 s timeout); the plugin then pushes via `host.sessionSource.setSessions`.

@@ -30,9 +30,9 @@ description: "AiVerse 文档「运行时进程协议与委托执行」：宿主�
 
 | method | 触发 | `params.args` |
 | --- | --- | --- |
-| `tool.invoke` | AI 调用工具；槽位动作；会话源 handler；浮层消息；tip 按钮回调；委托执行 | 工具参数 / 入口上下文 / 会话源请求 / `{overlayId, payload}` / 委托操作 |
+| `tool.invoke` | AI 调用插件工具；委托执行 | 工具参数 / 委托操作 |
 | `hook.invoke` | 事件派发 | 事件载荷 |
-| `ui.invoke` | 槽位动作入口、会话源 handler、`sessionSource.follow` / `unfollow` | 见各节 |
+| `ui.invoke` | 槽位动作入口、页面 `aicode.invoke`、旧版 `sessionSources` handler 及 `sessionSource.follow` / `unfollow`、浮层 `overlay.message`、tip 按钮回调 | 入口上下文 / 页面 `args` / 会话源请求 / `{overlayId, payload}` / `{tipId, action}` |
 | `backend.invoke` | 插件执行后端 `executionBackends` 的文件、命令、终端与工作区 handler | 后端调用参数（如 `backendId`、`path`、`command` 等） |
 | `workflow.invoke` | 插件工作流 `workflows` 的 `startTurn` / `cancelTurn` / `compact` / `generateTitle` | 轮次上下文、会话请求或取消原因 |
 | `sessions.invoke` | 插件外部会话 handler | 会话请求（刷新、读消息、创建/删除/重命名/置顶等） |

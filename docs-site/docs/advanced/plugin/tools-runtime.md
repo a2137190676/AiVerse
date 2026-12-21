@@ -55,9 +55,12 @@ TypeScript SDK 负责消息收发；使用其他语言或自行接入协议时�
 
 | 方法 | 参数 | 说明 |
 | --- | --- | --- |
-| `tool.invoke` | `{handler, args}` | 执行 AI 工具 |
+| `tool.invoke` | `{handler, args}` | 执行 AI 插件工具与委托执行 |
 | `hook.invoke` | `{handler, args}` | 执行生命周期 hook |
-| `ui.invoke` | `{handler, args}` | 页面通过 `aicode.invoke` 调用进程；编辑器动作可返回 `edits` |
+| `ui.invoke` | `{handler, args}` | 槽位动作、页面 `aicode.invoke`、旧版 `sessionSources` handler、浮层 `overlay.message`、tip 按钮回调；编辑器动作可返回 `edits` |
+| `backend.invoke` | `{handler, args}` | 执行后端 handler（`executionBackends`） |
+| `workflow.invoke` | `{handler, args}` | 工作流 handler（`workflows`） |
+| `sessions.invoke` | `{handler, args}` | 新版外部会话源 handler（`sessions`） |
 
 插件使用同一条 `id` 返回 `result` 或 `error`：
 
@@ -217,7 +220,7 @@ TypeScript SDK 负责消息收发；使用其他语言或自行接入协议时�
 | `host.sessions.requestQuestion` | `{sessionId, requestId, questions, timeoutMs?}` | 等待用户作答；`{requestId, sessionId, status, answers?, reason?}` |
 | `host.sessions.cancelQuestion` | `{sessionId, requestId}` | `{requestId, sessionId, status, cancelled}` |
 
-- `questions` 为 1–4 题，每题 2–4 个选项；`multiSelect` 默认为 `false`。`timeoutMs` 会被收紧到 5 秒至 10 分钟，默认 5 分钟。
+- `requestId` 去首尾空白后 1–200 字符，`sessionId` 为裸会话 ID 或 `<sourceKey>|<sessionId>` 复合 ID。`questions` 为 1–4 题，每题 2–4 个选项，`multiSelect` 默认为 `false`；`question` 去空白后非空且 ≤ 500 字符，`header` 去空白后超过 64 字符会被截断，选项 `label` 去空白后非空、≤ 200 字符且同题内不可重复，`description` ≤ 1000 字符。`timeoutMs` 会被收紧到 5 秒至 10 分钟，默认 5 分钟。
 - 同一插件、同一会话内按 `requestId` 去重：请求仍在等待时重复调用以 `REQUEST_EXISTS` 错误结束；终态后在短期窗口内重试返回已解决状态与 `previousStatus`，不会重新出卡，也不重发答案。
 - 答案只返回给首次挂起的原调用一次。用户点「补充」时返回 `dismissed`；超时返回 `timeout`；远端撤回、会话被移除、插件停用或重装时返回 `cancelled` 并带 `reason`。`cancelQuestion` 的 `cancelled` 表示本次调用是否真的撤回；重复撤回或撤销已答 / 已超时问题时只返回原终态且 `cancelled: false`；未知 `requestId` 返回 `not_found`。
 

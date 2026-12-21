@@ -10,7 +10,7 @@ description: "contributes.sessions 新版外部会话源与旧版 sessionSources
 
 | 贡献键 | 协议 | 调用方式 | 现状 |
 |---|---|---|---|
-| `contributes.sessionSources` | 旧版（legacy） | `tool.invoke` / `params.handler` | 原有能力保留 |
+| `contributes.sessionSources` | 旧版（legacy） | `ui.invoke` / `params.handler` | 原有能力保留 |
 | `contributes.sessions` | 新版（sessions） | `sessions.invoke` / `params.handler` | 本轮新增；SDK 已放行 `sessions.invoke` |
 
 同一插件可以同时声明两类条目，宿主会各自建分组。
@@ -138,7 +138,7 @@ SDK 在 `index.ts` 导出了 `sessions` 辅助对象，均有类型签名：`ses
 ```
 
 - 只允许 `id`、`title`、`handlers`；`handlers` 只允许 `listSessions`、`readSession`、`sendMessage`、`interruptSession`、`createSession`、`refresh`，其中 `listSessions` 与 `readSession` 必填。数组上限 64 项。
-- 宿主用 `tool.invoke` 按 `params.handler` 调这些 handler；入参：
+- 宿主用 `ui.invoke` 按 `params.handler` 调这些 handler；入参：
   - `listSessions`：`{offset: 0, limit: 200}` → `{sessions:[...], errors?:[...]}`。
   - `readSession`：`{sessionId, cursor?, maxMessages}` → 同上的会话页结构。
   - `refresh`：`{sourceId}`（20 秒超时）；插件随后用 `host.sessionSource.setSessions` 推送。

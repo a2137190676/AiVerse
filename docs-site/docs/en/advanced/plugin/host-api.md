@@ -157,7 +157,7 @@ Upstream names are supported so plugins written against the upstream docs work u
 | `host.app.isForeground` | — | boolean |
 | `host.log` / `host.log.write` | `level`, `message`, `tag?` | writes to the app log; `host.log.write` is an alias |
 | `host.notify` | `title`, `body`, `key?` | system notification; each plugin has its own tag and never overrides others |
-| `host.tip` | `text`, `title?`, `action?: { label, handler }` | in-chat tip banner; bounded queue, one per plugin; the button invokes `handler` via `tool.invoke` |
+| `host.tip` | `text`, `title?`, `action?: { label, handler }` | in-chat tip banner; bounded queue, one per plugin; the button invokes `handler` via `ui.invoke` |
 | `host.http.request` | `url`, `method` (default GET), `headers?`, `body?`, `timeout` (seconds) | host-proxied HTTP; no redirects, no host credentials injected; response body capped at 1 MiB; a body without Content-Type is sent as `application/json`; returns `{ status, headers, body, truncated }` |
 
 ### In-app login `host.webview.login`

@@ -55,9 +55,12 @@ Host to plugin:
 
 | Method | Parameters | Notes |
 | --- | --- | --- |
-| `tool.invoke` | `{handler, args}` | Runs an AI tool |
+| `tool.invoke` | `{handler, args}` | Runs an AI plugin tool and delegated execution |
 | `hook.invoke` | `{handler, args}` | Runs a lifecycle hook |
-| `ui.invoke` | `{handler, args}` | A page calls the process via `aicode.invoke`; editor actions may return `edits` |
+| `ui.invoke` | `{handler, args}` | Slot actions, page `aicode.invoke`, legacy `sessionSources` handlers, overlay `overlay.message`, tip button callbacks; editor actions may return `edits` |
+| `backend.invoke` | `{handler, args}` | Runs execution-backend handlers (`executionBackends`) |
+| `workflow.invoke` | `{handler, args}` | Runs workflow handlers (`workflows`) |
+| `sessions.invoke` | `{handler, args}` | Runs modern external-session handlers (`sessions`) |
 
 The plugin replies with `result` or `error` under the same `id`:
 
@@ -217,7 +220,7 @@ Handler parameters, return shapes and session fields are in the [external sessio
 | `host.sessions.requestQuestion` | `{sessionId, requestId, questions, timeoutMs?}` | Waits for the user; `{requestId, sessionId, status, answers?, reason?}` |
 | `host.sessions.cancelQuestion` | `{sessionId, requestId}` | `{requestId, sessionId, status, cancelled}` |
 
-- `questions` holds 1–4 questions with 2–4 options each; `multiSelect` defaults to `false`. `timeoutMs` is clamped between 5 seconds and 10 minutes, default 5 minutes.
+- `requestId` is trimmed to 1–200 characters, and `sessionId` is either a bare session ID or the composite `<sourceKey>|<sessionId>` ID. `questions` holds 1–4 questions with 2–4 options each, and `multiSelect` defaults to `false`; `question` is non-empty after trimming and ≤ 500 characters, `header` is trimmed and truncated to 64 characters, option `label` is non-empty after trimming, ≤ 200 characters and unique within its question, and `description` is ≤ 1000 characters. `timeoutMs` is clamped between 5 seconds and 10 minutes, default 5 minutes.
 - Requests dedupe by `requestId` within one plugin and session: repeating while still pending ends with `REQUEST_EXISTS`; a retry soon after a terminal state returns the resolved state with `previousStatus` without showing another card or resending answers.
 - Answers reach only the original suspended call, once. Tapping "supplement" returns `dismissed`; a timeout returns `timeout`; remote withdrawal, session removal, plugin disable/reinstall returns `cancelled` with `reason`. `cancelled` from `cancelQuestion` says whether this call actually withdrew: repeating a withdrawal or cancelling an answered/timed-out question returns the original terminal state with `cancelled: false`; an unknown `requestId` returns `not_found`.
 

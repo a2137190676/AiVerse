@@ -210,7 +210,7 @@ description: "AiVerse 文档「贡献与授权声明」：介绍插件清单中 
 | `handlers.listSessions` / `readSession` | 是 | 进程 handler 名 |
 | `handlers.sendMessage` / `interruptSession` / `createSession` / `refresh` | 否 | 缺省时对应操作不可用 |
 
-生效方式：侧栏出现该来源的分组；旧版 `sessionSources` 通过 `tool.invoke` 调用上述 handler（最多 64 项），不把外部消息写入本地数据库。新版 `sessions` 贡献（最多 32 项、`readMessages` 必填、通过 `sessions.invoke` 调用，可与旧版共存）及两套协议的完整说明见[外部会话源协议](./session)。
+生效方式：侧栏出现该来源的分组；旧版 `sessionSources` 通过 `ui.invoke` 调用上述 handler（最多 64 项），不把外部消息写入本地数据库。新版 `sessions` 贡献（最多 32 项、`readMessages` 必填、通过 `sessions.invoke` 调用，可与旧版共存）及两套协议的完整说明见[外部会话源协议](./session)。
 
 ## 五个授权型声明
 
