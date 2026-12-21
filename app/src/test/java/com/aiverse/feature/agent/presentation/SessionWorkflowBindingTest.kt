@@ -2,7 +2,7 @@ package com.aiverse.feature.agent.presentation
 
 import com.aiverse.feature.agent.domain.model.AgentContext
 import com.aiverse.feature.agent.domain.model.AgentMode
-import com.aiverse.feature.agent.domain.model.ChatSession
+import com.aiverse.feature.agent.data.local.entity.ChatSessionEntity
 import com.aiverse.feature.agent.domain.session.SessionUseCase
 import com.aiverse.feature.agent.domain.tool.AgentTool
 import com.aiverse.feature.agent.domain.workflow.AgentEvent
@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -102,13 +104,11 @@ class SessionWorkflowBindingTest {
         val sessionUseCase = mockk<SessionUseCase>(relaxed = true)
         every { vm._currentSessionId } returns MutableStateFlow("local-1")
         every { vm.sessionUseCase } returns sessionUseCase
-        every { sessionUseCase.getSessionById("local-1") } returns ChatSession(
-            id = "local-1", title = "t", createdAt = 1L, updatedAt = 1L
-        )
+        coEvery { sessionUseCase.getSessionById("local-1") } returns ChatSessionEntity(id = "local-1", title = "t", createdAt = 1L, updatedAt = 1L)
 
         vm.persistLocalSessionWorkflow("demo.one:flow")
 
-        verify(exactly = 1) { sessionUseCase.updateWorkflow("local-1", "demo.one:flow", null) }
+        coVerify(exactly = 1) { sessionUseCase.updateWorkflow("local-1", "demo.one:flow", null) }
     }
 
     @Test
@@ -117,13 +117,11 @@ class SessionWorkflowBindingTest {
         val sessionUseCase = mockk<SessionUseCase>(relaxed = true)
         every { vm._currentSessionId } returns MutableStateFlow("local-1")
         every { vm.sessionUseCase } returns sessionUseCase
-        every { sessionUseCase.getSessionById("local-1") } returns ChatSession(
-            id = "local-1", title = "t", createdAt = 1L, updatedAt = 1L, workflowId = "demo.one:flow"
-        )
+        coEvery { sessionUseCase.getSessionById("local-1") } returns ChatSessionEntity(id = "local-1", title = "t", createdAt = 1L, updatedAt = 1L, workflowId = "demo.one:flow")
 
         vm.persistLocalSessionWorkflow("demo.one:flow")
 
-        verify(exactly = 0) { sessionUseCase.updateWorkflow(any(), any(), any()) }
+        coVerify(exactly = 0) { sessionUseCase.updateWorkflow(any(), any(), any()) }
     }
 
     @Test

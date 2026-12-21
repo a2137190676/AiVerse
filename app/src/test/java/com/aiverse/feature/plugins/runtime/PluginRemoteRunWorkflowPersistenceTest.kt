@@ -4,6 +4,7 @@ import com.aiverse.feature.agent.data.remote.anthropic.AnthropicApi
 import com.aiverse.feature.agent.data.remote.gemini.GeminiApi
 import com.aiverse.feature.agent.data.remote.openai.OpenAIApi
 import com.aiverse.feature.agent.domain.model.AgentContext
+import com.aiverse.feature.agent.presentation.MessageRole
 import com.aiverse.feature.agent.domain.model.AgentMessage
 import com.aiverse.feature.agent.domain.session.ChatObservationEvents
 import com.aiverse.feature.agent.domain.session.ObservationWorkspaceRef

@@ -540,9 +540,9 @@ class PluginObservationAndHookMatrixTest {
         assertNull(first)
         captures.forEach { it.cancel() }
         assertFalse(events.hasPageObservers())
-        assertEquals(0, events.pageChanges.subscriptionCount.value)
+        assertEquals(0, events.pageChanges.replayCache.size)
         events.publishPage("x", kotlinx.serialization.json.JsonObject(emptyMap()))
-        assertEquals(0, events.pageChanges.subscriptionCount.value)
+        assertEquals(0, events.pageChanges.replayCache.size)
         assertTrue(events.workspaceKeyInput(wsA).contains("/a"))
         assertTrue(events.workspaceRefOf(wsA) != events.workspaceRefOf(wsB))
         assertNull(events.workspaceRefOf(null))
