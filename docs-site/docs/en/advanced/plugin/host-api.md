@@ -75,7 +75,7 @@ All scoped to the current workspace.
 | `host.chat.pinSession` | `sessionId`, `pinned` | `{ ok, session }` |
 | `host.chat.deleteSession` | `sessionId` | `{ sessionId, accepted }` |
 | `host.chat.getRunState` | `sessionId` | `{ sessionId, run }` |
-| `host.chat.waitForRun` | `sessionId`, `timeoutMs` | `{ sessionId, timedOut, run }` |
+| `host.chat.waitForRun` | `sessionId`, `timeoutMs?` (default 120000, range 1000–600000) | `{ sessionId, timedOut, run }` |
 | `host.chat.listApprovals` | `sessionId` | `{ sessionId, tool, question, plan }`, `null` when absent |
 | `host.chat.resolveToolApproval` | `sessionId`, `requestId`, `choice` (`once` / `allow` / `always` / `reject` / `deny`) | `{ ok }`; `always` on a non-rememberable request fails with `NOT_REMEMBERABLE` |
 | `host.chat.resolveQuestion` | `sessionId`, `requestId`, `answers: [{ question, selected: [...], customText? }]` | `{ ok }` |
@@ -149,8 +149,8 @@ Upstream names are supported so plugins written against the upstream docs work u
 | `host.clipboard.read` | — | `{ text }` |
 | `host.clipboard.write` | `text` | `{ ok }` |
 | `host.share.text` | `text`, `title?` | system share, text |
-| `host.share.image` | `path`, `title?` | share a workspace image (≤ 20 MiB) |
-| `host.share.file` | `path`, `title?` | share a workspace file (≤ 20 MiB) |
+| `host.share.image` | `path`, `title?` | share an image at any currently accessible path (workspace or local file; remote SSH paths are copied to the local cache first; ≤ 20 MiB) |
+| `host.share.file` | `path`, `title?` | share a file at any currently accessible path (workspace or local file; remote SSH paths are copied to the local cache first; ≤ 20 MiB) |
 | `host.ui.openUrl` | `url` (http / https) | **Opens in the system browser only**, never inside the app; to drive the in-app (sidebar) browser use `host.tools.execute` with the `browser` tool below |
 | `host.webview.login` | `loginUrl`, `targetDomain` / `cookieName` / `timeoutMs` / `localStorageKeys` / `userAgent` (or `url` + `cookieUrls`) | opens the login page in-app and captures that domain's cookies (incl. HttpOnly); requires user confirmation and a domain allowlist; cookies live in memory only and, once the login page closes, are cleared host by host under the target domain and its subdomains; cancel throws `CANCELLED`; returns `{ url, finalUrl, cookies, localStorage? }` |
 | `host.app.info` | — | `{ packageName, versionName, versionCode, sdkInt, languageTag, isForeground }` |
@@ -178,8 +178,8 @@ System back or the close button → `CANCELLED`; exceeding `timeoutMs` → `TIME
 
 | Param | Required | Description |
 | --- | --- | --- |
-| `loginUrl` | yes (or legacy `url`) | Login page URL, must be http / https, and its host must equal `targetDomain` or be a subdomain of it |
-| `targetDomain` | no | Domain used to decide login completion; only cookies of this domain and its subdomains are returned. Defaults to the first host in `cookieUrls`, then to the host of `loginUrl`. Legacy alias `cookieUrls` (array) |
+| `loginUrl` | yes (or legacy `url`, which takes priority) | Login page URL, must be http / https, and its host must equal the target domain or be a subdomain of it |
+| `targetDomain` | no | Domain used to decide login completion; only cookies of this domain and its subdomains are returned. Priority is the first host in `cookieUrls` > `targetDomain` > the login page's own host; when both `cookieUrls` and `targetDomain` are passed, the first `cookieUrls` host still wins |
 | `cookieName` | no | Return only the cookie with this name; if it is requested but not found, the call fails so that "not logged in" is never treated as success |
 | `timeoutMs` | no | Timeout in milliseconds, default 300000 (5 min), clamped to 10000 – 600000 |
 | `localStorageKeys` | no | Array of strings, at most 10, each limited to letters, digits and `_ . : -` (≤ 64 chars). When set, tapping "Save" reads these `localStorage` keys inside the login page and returns them in the `localStorage` field. Use it for sites that keep credentials in localStorage instead of cookies (e.g. DeepSeek web's `userToken`) |
@@ -264,7 +264,7 @@ Encrypted per-plugin key/value store, isolated by plugin ID.
 
 Before writing, `host.secrets.set` / `delete` validate the existing store file; if it is corrupted or has an unsupported schema version they return `STORAGE_FAILED` and do not overwrite or clear existing data.
 
-### Overlays `host.overlay.*` (4, requires `overlay` declared and granted)
+### Overlays `host.overlay.*` (4, requires `overlay` declared and the app's system overlay permission; the first create records the plugin grant automatically)
 
 | Method | Params | Notes |
 | --- | --- | --- |

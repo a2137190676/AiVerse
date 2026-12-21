@@ -10,7 +10,7 @@ description: "AiVerse Docs — Runtime Process Protocol & Delegated Execution: H
 
 - The process runs in the **currently active Linux container** (in remote SSH mode it still runs in the on-device container), with the working directory set to the container mapping of the plugin install directory `/root/.aiverse/plugins/<id>/`, so package files, `node_modules` or `.venv` can be used directly;
 - If the container is not initialized the process cannot start and every process-backed call returns `PLUGIN_RUNTIME_UNAVAILABLE`;
-- Environment variables injected at launch: `AICODE_PLUGIN_ID`, `AICODE_PLUGIN_VERSION`, `AICODE_DATA_DIR` (container path of the plugin data directory), `AICODE_WORKSPACE` (current workspace root), `AICODE_IPC_SOCKET` (container path of the binary IPC socket) and `AICODE_IPC_TOKEN` (per-process IPC token); when `AICODE_IPC_SOCKET` is absent the transport falls back to NDJSON;
+- Environment variables injected at launch: `AICODE_PLUGIN_ID`, `AICODE_PLUGIN_VERSION`, `AICODE_DATA_DIR` (container path of the plugin data directory), `AICODE_WORKSPACE` (current workspace root), `AICODE_IPC_SOCKET` (container path of the binary IPC socket) and `AICODE_IPC_TOKEN` (per-process IPC token); `AICODE_GITHUB_MIRROR` is also injected when the plugin store's download mirror is non-empty (mirror changes take effect after the plugin process restarts); when `AICODE_IPC_SOCKET` is absent the transport falls back to NDJSON;
 - Default commands are `node <entry>` / `python3 <entry>`; override with `runtime.command`;
 - Non-resident processes are recycled after 10 idle minutes; on a call timeout a non-resident process is closed and restarted on the next call; resident processes are closed only on disable, uninstall, version replacement or app exit.
 

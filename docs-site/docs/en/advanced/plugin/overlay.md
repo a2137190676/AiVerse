@@ -12,12 +12,9 @@ Use `contributes.overlay` to declare the purpose and surface; fields, size range
 
 ## Authorization
 
-A declaration never creates a window by itself; both conditions below must hold:
+A declaration never creates a window by itself. The app only needs the system "display over other apps" permission; on the first `overlay.create`, the host automatically records the plugin-level overlay grant, so there is no need to enable the plugin detail switch in advance (the switch then shows as on).
 
-1. The user enables the overlay grant for this plugin on its detail page;
-2. The app holds the system "display over other apps" permission.
-
-When either is missing, `overlay.create` returns `OVERLAY_NOT_AUTHORIZED` or `OVERLAY_SYSTEM_PERMISSION_MISSING`. Disabling, uninstalling or revoking the grant makes the host close the windows that plugin created.
+Without the system permission, `overlay.create` returns `OVERLAY_SYSTEM_PERMISSION_MISSING`; an undeclared `overlay` returns `OVERLAY_NOT_DECLARED`, an unknown surface returns `SURFACE_NOT_FOUND`, and exceeding 3 windows per plugin or 8 globally returns `OVERLAY_LIMIT`. Disabling/uninstalling the plugin or turning off the detail switch makes the host close the plugin's windows; a later `overlay.create` automatically re-grants while the system permission remains granted.
 
 ## Create and update
 
@@ -227,7 +224,7 @@ definePlugin({
 });
 ```
 
-The host only dispatches the event at app start; whether to create, at what size and how many are all the plugin's call. When the overlay grant is off or the system permission is missing, creation fails and is logged.
+The host only dispatches the event at app start; whether to create, at what size and how many are all the plugin's call. When the app lacks the system overlay permission, creation fails and is logged; when the system permission is granted, the first creation records the plugin grant automatically.
 
 ## Reference source
 

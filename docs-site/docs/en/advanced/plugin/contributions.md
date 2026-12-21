@@ -212,7 +212,7 @@ Effect: a group for this source appears in the sidebar; legacy `sessionSources` 
 
 ## The five authorization declarations
 
-`shizuku`, `ssh`, `backup`, `modelAccess` are all `{ "purpose": "..." }` (1–200 characters); `overlay` adds a `surfaces` array. They only appear in the install preview and the authorization UI of the plugin detail; by themselves they grant nothing.
+`shizuku`, `ssh`, `backup`, `modelAccess` are all `{ "purpose": "..." }` (1–200 characters); `overlay` adds a `surfaces` array. They appear in the install preview and the authorization UI of the plugin detail, and declaring them grants nothing by itself: `shizuku`, `ssh` and `backup` require a separate user toggle; `overlay` records the plugin-level grant automatically on the first creation when the app holds the system overlay permission; `modelAccess` works as soon as declared.
 
 | Declaration | Unlocks | How it is granted |
 | --- | --- | --- |
@@ -220,7 +220,7 @@ Effect: a group for this source appears in the sidebar; legacy `sessionSources` 
 | `ssh` | Process `host.ssh.list` / `host.ssh.exec`, page `aicode.ssh.*` | User toggles it; commands run only on servers the **user has already configured** |
 | `backup` | `backup.export.before` / `backup.import.finished` events; the `backup.data` slot (mounted as an export item on the backup page) | User toggles it |
 | `modelAccess` | Process `host.model.*`, page `aicode.model.*` | **No separate grant**; declaring is enough. Calling without it returns `MODEL_ACCESS_NOT_DECLARED` |
-| `overlay` | Host-managed system overlays | User toggles it, and the app needs the "display over other apps" permission |
+| `overlay` | Host-managed system overlays | The app needs the "display over other apps" permission; the first `overlay.create` enables this plugin's overlay grant automatically, and the detail switch can later turn it off and close its windows |
 
 ```json
 {

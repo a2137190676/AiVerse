@@ -122,7 +122,7 @@ The host records each plugin's interactions with the app by default: process sta
 - When the runtime fails to start, check whether the local container has a Node.js / Python environment and whether runtime dependencies are installed.
 - When a page stays blank, check that the build finished, that manifest page paths and assets exist, and verify bridge calls on a real AiVerse device.
 - When sideload does not refresh, confirm **Developer sideload** is still on and the build output reached the sideload directory; reload manually from the project detail if needed.
-- When Shizuku, overlay or backup events fail, check the separate grant on the plugin detail; when a provider call fails, check that the compatible service is ready.
+- When Shizuku, SSH or backup events fail, check the separate grant on the plugin detail; when overlay creation fails, check that the app has the system "display over other apps" permission; when a provider call fails, check that the compatible service is ready.
 
 ## Pre-release checklist
 

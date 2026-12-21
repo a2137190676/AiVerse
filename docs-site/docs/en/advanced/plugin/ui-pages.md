@@ -177,7 +177,7 @@ Plugins can create sessions in the current workspace, read sessions and messages
 | `aicode.chat.createSession(options?)` | Returns `{session}`; `options.title` up to 100 characters, `options.mode` accepts only `build` / `plan` (`auto` is user-selectable only) |
 | `aicode.chat.listMessages(sessionId, options?)` | Returns `{sessionId, messages, hasMore}`; `options.limit` defaults to 50 with a max of 200, `options.before` / `options.after` are millisecond timestamps and mutually exclusive |
 | `aicode.chat.sendMessage(sessionId, text)` | Appends a user message and starts an AI turn; `text` up to 32000 characters |
-| `aicode.chat.setDraft(text, options?)` | Writes text into the input box; `options.sessionId` defaults to the current session and `options.append` appends. Requires a live chat page |
+| `aicode.chat.setDraft(text, options?)` | Writes text into the input box; `options.sessionId` defaults to the current session, `options.append` appends, and `options.at: "cursor"` inserts at the current cursor/selection (replaces a selection and leaves the cursor after the inserted text; only available when the current session has cursor context). Requires a live chat page |
 | `aicode.chat.stop(sessionId)` | Stops the running AI turn of that session |
 | `aicode.chat.openSession(sessionId)` | Switches the chat page to that session |
 | `aicode.chat.getSession(sessionId)` | Returns one session |

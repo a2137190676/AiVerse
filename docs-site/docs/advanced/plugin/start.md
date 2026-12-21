@@ -216,7 +216,8 @@ App 启动后静默检查所有已安装插件（逐来源，单个来源失败�
 | `PLUGIN_RUNTIME_UNAVAILABLE` | 容器未安装 / 未初始化，先用「终端」初始化 |
 | `METHOD_UNKNOWN` | 调用了不存在的 `host.*`；用 `npm run check:host-methods` 对账 |
 | `MODEL_ACCESS_NOT_DECLARED` / `SHIZUKU_NOT_DECLARED` / `SSH_NOT_DECLARED` / `OVERLAY_NOT_DECLARED` | 未声明对应授权型贡献 |
-| `SHIZUKU_NOT_READY` / `SHIZUKU_NOT_AUTHORIZED` / `SSH_NOT_AUTHORIZED` / `OVERLAY_DENIED` / `OVERLAY_SYSTEM_PERMISSION_MISSING` | 使用者未在插件详情开启授权，或系统条件不满足（Shizuku 未运行、App 无悬浮窗权限） |
+| `SHIZUKU_NOT_READY` / `SHIZUKU_NOT_AUTHORIZED` / `SSH_NOT_AUTHORIZED` / `OVERLAY_SYSTEM_PERMISSION_MISSING` | 使用者未在插件详情开启授权，或系统条件不满足（Shizuku 未运行、App 无悬浮窗权限） |
+| `OVERLAY_LIMIT` / `OVERLAY_DENIED` / `SURFACE_NOT_FOUND` | 浮层窗口超过每插件 3 个或全局 8 个、窗口不属于本插件，或 surface id 不存在 |
 | `TOO_LARGE` / `PATH_DENIED` / `PATH_INVALID` | 文件超过读写上限、试图修改根目录、路径含非法段 |
 | `TOOL_NOT_ALLOWED` | 经 `tools.execute` 调用了 `plugin__` 工具或需要会话的工具 |
 | `REPOSITORY_MISMATCH` / publisher 校验失败 | 商店条目与包内清单的 `repository` / `author` 不一致 |

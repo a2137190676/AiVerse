@@ -115,7 +115,7 @@ description: "contributes.executionBackends 的 backend.invoke 协议：文件�
 
 - 最多 500 项；每项对象必须有非空 `id`、`name`、`path`（否则 `PARAM_INVALID` / `WORKSPACE_INVALID`）。
 - `type` 可写 `internal` / `external_local` / `remote`，缺省由后端 `isRemoteEnvironment` 决定；`available` 默认 true；`group` 默认空串；`capabilities.createChild` / `delete` / `git` 必须布尔（默认 true）。
-- `setDefaultModel` 额外校验：插件已启用且 `backendId` 属于本插件（否则 `PLUGIN_INACTIVE` / `FORBIDDEN`）；`providerId` 必须是本插件的插件提供商（`plugin:<pluginId>:<localId>`，否则 `FORBIDDEN`）；`providerId` / `model` 去空白后不能为空（否则 `PARAM_INVALID`）；`workspaceId` 只接受字符串，空白按未写处理。
+- `setDefaultModel` 额外校验：插件已启用且 `backendId` 属于本插件（否则 `PLUGIN_INACTIVE` / `FORBIDDEN`）；`providerId` 必须是本插件的插件提供商（`plugin:<pluginId>:<localId>`，否则 `FORBIDDEN`）；`providerId` / `model` 去空白后不能为空（否则 `PARAM_INVALID`）；`workspaceId` 非字符串或去空白后为空时按未写处理（后端级默认）。
 - 默认模型读取先精确匹配 `workspaceId`，未命中再回退该后端的后端级默认；用于新建会话、空会话首次运行绑定模型与 Agent 解析 provider，在会话已绑定模型之后、全局默认模型之前生效；仅当提供商已配置、启用、有可用 Key 且模型在列表内时生效，否则回退全局默认。插件卸载、从启用列表移除或移除对应后端时会清理其默认模型。
 - SDK 导出 `workspaces.upsert(backendId, workspaces)` / `workspaces.set(backendId, workspaces)` / `workspaces.remove(backendId, workspaceIds)` / `workspaces.setDefaultModel(options)`。
 - `backendId` 为空报 `PARAM_INVALID`；不属于本插件报 `FORBIDDEN`；插件未启用报 `PLUGIN_INACTIVE`。页面侧没有 workspace 方法，只能由进程调用。

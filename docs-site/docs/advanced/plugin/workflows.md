@@ -19,7 +19,7 @@ description: "contributes.workflows 的 workflow.invoke 协议：startTurn、流
 - 本地会话的绑定写入宿主会话记录；外部插件会话只能绑定该会话所属插件自己声明且已注册的工作流，跨插件或未知的工作流 id 会被拒绝并保持原选择。外部会话摘要的 `workflowId` 字段同样遵守此归属校验。
 - 本地会话绑定插件工作流后，由宿主的 Agent 运行器通过注册的 `AgentWorkflow` 执行回合；绑定失效或插件停用后回退内置工作流。
 - 外部会话绑定有效插件工作流后，发送消息改由宿主执行该工作流（不走插件外部会话 `sendMessage` 或远程提供商流）：宿主把该外部会话已加载历史转为 `recentMessages`、按模式传入上下文，并把流式事件投影到外部会话覆盖层。回合产生的用户提问、助手与工具消息会按 `sourceKey` + `sessionId` 写入宿主覆盖存储（App 私有 `filesDir/plugin-workflow-messages` 下的 JSON 文件），打开外部会话时重新载入，并按消息 id 或同角色同正文与插件页面回放合并去重（只存在于覆盖存储的用户提问会按时间戳插回对应助手回复之前）；回合结束（含落库）后派发一次 `chat.messages.changed`。删除外部会话（来源 `deleteSession` 或 `host.sessions.remove`）或卸载插件时，对应覆盖消息一并清理。
-- 外部会话可在会话摘要中声明 `mode`（`BUILD` / `PLAN` / `AUTO`，去除首尾空白、大小写不敏感；未声明或非法按 `BUILD`）；在聊天页切换模式时宿主更新活跃会话摘要，因此 `chat.mode.changed` 的 `previousMode` 是切换前的真实模式，而不是始终按 `BUILD` 兜底。
+- 外部会话可在会话摘要中声明 `mode`（`BUILD` / `PLAN` / `AUTO` / `EXPERT`，去除首尾空白、大小写不敏感；未声明或非法按 `BUILD`）；在聊天页切换模式时宿主更新活跃会话摘要，因此 `chat.mode.changed` 的 `previousMode` 是切换前的真实模式，而不是始终按 `BUILD` 兜底。
 
 ### 附件准入
 
@@ -51,7 +51,7 @@ description: "contributes.workflows 的 workflow.invoke 协议：startTurn、流
 | `sessionId` | 当前会话 id（可能为空串） |
 | `turnId` | 本轮 UUID；后续事件与附件都用它关联 |
 | `userRequest` | 用户输入文本 |
-| `mode` | 当前模式小写，如 `agent` / `plan` |
+| `mode` | 当前模式小写：`build` / `plan` / `auto` / `expert` |
 | `workspacePath` | 当前工作区根路径（可能为空） |
 | `providerId?` / `model?` | 当前会话所选供应商 / 模型（非空时才出现） |
 | `reasoningEffort?` | 当前会话推理强度（非空时才出现） |
@@ -127,7 +127,7 @@ definePlugin({
 | `compaction.started` | `estimatedTokens?` | 压缩开始 |
 | `compaction.finished` | 可带 `workflowState?` | 压缩结束 |
 | `compaction.failed` | `message` 或 `reason` | 压缩失败 |
-| `modeChanged` | `mode`（`agent` / `plan` 等，大小写不敏感） | 模式切换 |
+| `modeChanged` | `mode`（`build` / `plan` / `auto` / `expert`，大小写不敏感） | 模式切换 |
 | `turn.failed` / `workflow.failed` / `failed` / `error` | `error` 或 `message`、`code?` | 终止为失败（错误码缺省沿用 `code`） |
 | `turn.completed` / `workflow.completed` / `completed` | 可带 `workflowState?` | 终止为完成（带 `workflowState` 时先持久化） |
 | `turn.cancelled` / `workflow.cancelled` | `reason?` | 终止为失败，错误码 `CANCELLED` |

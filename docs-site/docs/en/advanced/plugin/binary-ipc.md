@@ -56,6 +56,6 @@ Return value determines transport:
 
 - `createEventCoalescer({windowMs?, send, merge?})` returns a `CoalescedEventSender` with a default 16 ms window, merging consecutive events with the same key (`push(name, payload, keyOrOptions?)`, `flush(key?)`, `dispose()`); events carrying `rawPayload` are not merged.
 - `emit(name, payload, rawPayload?)`: the optional third `Uint8Array` travels as an IPC `EVENT` frame (NDJSON still uses a `plugin.event` notification). The host mainly forwards `plugin.event` to plugin pages; `workflow.event` goes to the workflow bus.
-- `githubMirror()` reads `AICODE_GITHUB_MIRROR` and returns an empty string when unset; the host injects the mirror prefix only when the plugin's settings `downloadMirror` is non-empty.
+- `githubMirror()` reads `AICODE_GITHUB_MIRROR` and returns an empty string when unset; the host injects the mirror prefix only when the plugin store's download mirror (`downloadMirror`) is non-empty.
 - `githubUrl(url, mirror?)` mirrors only `github.com`, `raw.githubusercontent.com`, `objects.githubusercontent.com`, and `codeload.github.com`; it supports a `{url}` placeholder in the mirror string, otherwise prefixes the URL. `api.github.com` and login pages are not rewritten.
 - `AICODE_PLUGIN_VERSION` is also injected. Mirror changes take effect after the plugin process restarts.

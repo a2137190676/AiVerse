@@ -28,7 +28,7 @@ Hooks 使插件可在 AI 运行的固定节点接收通知，或在工具执行�
 | `chat.session.deleted` | 会话删除成功后触发：本地会话级联删除的子会话逐个通知（含空会话回收与删除工作区时的会话清理）；外部会话源提供的会话被宿主删除时也会通知（`sessionSource=external`） | `sessionId`、`sessionSource`；外部会话另带 `pluginId`、`sourceKey`（无 agent 公共字段） |
 | `chat.session.rewound` | 使用者把会话回滚到某条消息并实际执行回滚后触发；`option` 为实际回滚范围：`code`（仅回滚代码）、`conversation`（仅回滚会话）或 `both`（两者）；外部会话仅回滚会话时为 `conversation` | `sessionId`、`messageId`、`option`、`sessionSource`；外部会话另带 `pluginId`、`sourceKey`（无 agent 公共字段） |
 | `chat.model.changed` | 会话模型变更 | `sessionId`、`providerId`、`model`、`previousProviderId`、`previousModel`（字段值可为 `null`）、`sessionSource`；外部会话另带 `pluginId`、`sourceKey`（无 agent 公共字段） |
-| `chat.mode.changed` | 会话模式（BUILD/PLAN/AUTO）变更 | `sessionId`、`mode`、`previousMode`、`source`（`user` / `agent` / `goal`）、`sessionSource`；外部会话另带 `pluginId`、`sourceKey`（无 agent 公共字段） |
+| `chat.mode.changed` | 会话模式（BUILD/PLAN/AUTO/EXPERT）变更 | `sessionId`、`mode`、`previousMode`、`source`（`user` / `agent` / `goal`）、`sessionSource`；外部会话另带 `pluginId`、`sourceKey`（无 agent 公共字段） |
 | `chat.reasoning_effort.changed` | 会话推理强度（reasoning effort）实际变化时触发：界面切换推理强度、Web 路由修改，或切换模型后自动收敛档位；相同值不派发 | `sessionId`、`previousEffort`（变更前档位，可为 `null`）、`effort`、`sessionSource`；外部会话另带 `pluginId`、`sourceKey`（无 agent 公共字段） |
 | `chat.messages.changed` | 消息落库或外部工作流回合结束后（80ms 合并）；不含编辑、删除与回滚 | `sessionId`（无 agent 公共字段） |
 | `chat.message.edited` | 使用者编辑消息正文后触发；本地会话与外部会话源提供的会话都会触发，外部会话 `content` 携带编辑后的正文 | `sessionId`、`messageId`、`sessionSource`；外部会话另带 `content`、`pluginId`、`sourceKey`（无 agent 公共字段） |
@@ -186,7 +186,7 @@ definePlugin({ handlers: {
 | `sessionId` | 会话标识；主会话与子代理会话各有一个 |
 | `scope` | `main` 或 `subagent` |
 | `agentName` | 子代理名称；主会话为 null |
-| `mode` | 事件发生时的模式：`BUILD`、`PLAN` 或 `AUTO` |
+| `mode` | 事件发生时的模式：`BUILD`、`PLAN`、`AUTO` 或 `EXPERT` |
 
 `agent.http.before` 可能由没有可信会话生成上下文的辅助请求触发；此时上述公共字段与该事件的 `requestId` 均为 `null`（见[可写事件](#可写事件)）。其余 `agent.*` 事件在会话上下文中派发，公共字段有值。
 

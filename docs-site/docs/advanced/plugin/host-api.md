@@ -75,7 +75,7 @@ description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程�
 | `host.chat.pinSession` | `sessionId`, `pinned` | `{ ok, session }` |
 | `host.chat.deleteSession` | `sessionId` | `{ sessionId, accepted }` |
 | `host.chat.getRunState` | `sessionId` | `{ sessionId, run }` |
-| `host.chat.waitForRun` | `sessionId`, `timeoutMs` | `{ sessionId, timedOut, run }` |
+| `host.chat.waitForRun` | `sessionId`, `timeoutMs?`（默认 120000，范围 1000–600000） | `{ sessionId, timedOut, run }` |
 | `host.chat.listApprovals` | `sessionId` | `{ sessionId, tool, question, plan }`，无则为 `null` |
 | `host.chat.resolveToolApproval` | `sessionId`, `requestId`, `choice`（`once` / `allow` / `always` / `reject` / `deny`） | `{ ok }`；不可记忆的请求写 `always` 报 `NOT_REMEMBERABLE` |
 | `host.chat.resolveQuestion` | `sessionId`, `requestId`, `answers: [{ question, selected: [...], customText? }]` | `{ ok }` |
@@ -149,8 +149,8 @@ description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程�
 | `host.clipboard.read` | — | `{ text }` |
 | `host.clipboard.write` | `text` | `{ ok }` |
 | `host.share.text` | `text`, `title?` | 系统分享文本 |
-| `host.share.image` | `path`, `title?` | 分享工作区图片（≤ 20 MiB） |
-| `host.share.file` | `path`, `title?` | 分享工作区文件（≤ 20 MiB） |
+| `host.share.image` | `path`, `title?` | 分享当前可访问路径下的图片（工作区 / 本地文件，远程 SSH 路径会先复制到本地缓存；≤ 20 MiB） |
+| `host.share.file` | `path`, `title?` | 分享当前可访问路径下的文件（工作区 / 本地文件，远程 SSH 路径会先复制到本地缓存；≤ 20 MiB） |
 | `host.ui.openUrl` | `url`（http / https） | **只用系统浏览器打开**，不会在应用内打开；要操作应用内（侧边栏）浏览器见下方 `host.tools.execute` + `browser` 工具 |
 | `host.webview.login` | `loginUrl`, `targetDomain` / `cookieName` / `timeoutMs` / `localStorageKeys` / `userAgent`（或 `url` + `cookieUrls`） | 应用内打开登录页并取该域 Cookie（含 HttpOnly）；需使用者确认且校验域名白名单；Cookie 只在内存传递、不落盘，登录页关闭后按目标域及其子域逐个 host 清理；取消抛 `CANCELLED`；返回 `{ url, finalUrl, cookies, localStorage? }` |
 | `host.app.info` | — | `{ packageName, versionName, versionCode, sdkInt, languageTag, isForeground }` |
@@ -183,8 +183,8 @@ description: "AiVerse 文档「进程侧 host.* 接口」：列出插件进程�
 
 | 参数 | 必填 | 说明 |
 | --- | --- | --- |
-| `loginUrl` | 是（或用兼容写法 `url`） | 登录页地址，必须是 http / https，且 host 必须等于 `targetDomain` 或是它的子域 |
-| `targetDomain` | 否 | 登录完成判定的目标域；回传时只取该域及其子域的 Cookie。缺省时取 `cookieUrls` 首个 host，再缺省取 `loginUrl` 自身 host。兼容写法 `cookieUrls`（数组） |
+| `loginUrl` | 是（或兼容写法 `url`，`url` 优先） | 登录页地址，必须是 http / https，且 host 必须等于目标域或是它的子域 |
+| `targetDomain` | 否 | 登录完成判定的目标域；回传时只取该域及其子域的 Cookie。优先级为 `cookieUrls` 首个 host > `targetDomain` > 登录页自身 host，即同时给了 `cookieUrls` 和 `targetDomain` 时也取 `cookieUrls` 首个 host |
 | `cookieName` | 否 | 只回传指定名字的 Cookie；传了但没读到时报错，防止把「没登录」当成成功 |
 | `timeoutMs` | 否 | 登录超时毫秒数，默认 300000（5 分钟），下限 10000、上限 600000，超出自动钳制 |
 | `localStorageKeys` | 否 | 字符串数组，最多 10 个，每个只允许字母、数字和 `_ . : -`（≤ 64 字符）。传了之后，点「保存」时会在登录页里读取这些键的 `localStorage` 值，随结果 `localStorage` 字段回传；用于凭证放在 localStorage 而不是 Cookie 的站点（如 DeepSeek 网页版的 `userToken`） |
@@ -270,7 +270,7 @@ await host.call('host.secrets.delete', { key: 'example_cookies' });
 
 写入（`host.secrets.set` / `delete`）前会校验已有存储文件；文件损坏或 schema 版本不支持时返回 `STORAGE_FAILED`，不会覆盖或清空原有数据。
 
-### 浮层 `host.overlay.*`（4，需声明并授权 `overlay`）
+### 浮层 `host.overlay.*`（4，需声明 `overlay`，且 App 已获系统悬浮窗权限；首次创建自动记录插件授权）
 
 | 方法 | 入参 | 说明 |
 | --- | --- | --- |

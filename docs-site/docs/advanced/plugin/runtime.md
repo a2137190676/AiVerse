@@ -10,7 +10,7 @@ description: "AiVerse 文档「运行时进程协议与委托执行」：宿主�
 
 - 进程在**当前激活的 Linux 容器**里运行（远程 SSH 模式下仍在手机端容器），工作目录是插件安装目录在容器内的映射 `/root/.aiverse/plugins/<id>/`，因此可以直接读包内文件、`node_modules` 或 `.venv`；
 - 容器未初始化时进程无法启动，所有经进程的调用返回 `PLUGIN_RUNTIME_UNAVAILABLE`；
-- 启动时注入环境变量：`AICODE_PLUGIN_ID`、`AICODE_PLUGIN_VERSION`、`AICODE_DATA_DIR`（插件数据目录的容器路径）、`AICODE_WORKSPACE`（当前工作区根）、`AICODE_IPC_SOCKET`（二进制 IPC socket 的容器路径）、`AICODE_IPC_TOKEN`（本次进程的 IPC 令牌）；`AICODE_IPC_SOCKET` 缺失时自动回退 NDJSON；
+- 启动时注入环境变量：`AICODE_PLUGIN_ID`、`AICODE_PLUGIN_VERSION`、`AICODE_DATA_DIR`（插件数据目录的容器路径）、`AICODE_WORKSPACE`（当前工作区根）、`AICODE_IPC_SOCKET`（二进制 IPC socket 的容器路径）、`AICODE_IPC_TOKEN`（本次进程的 IPC 令牌），插件商店的下载镜像非空时还注入 `AICODE_GITHUB_MIRROR`（镜像变更需重启插件进程生效）；`AICODE_IPC_SOCKET` 缺失时自动回退 NDJSON；
 - 默认命令 `node <entry>` / `python3 <entry>`，可用 `runtime.command` 覆盖；
 - 非常驻进程空闲 10 分钟后回收；调用超时时，非常驻进程会被关闭，下次调用重启；常驻进程只在停用、卸载、版本替换或 App 退出时关闭。
 

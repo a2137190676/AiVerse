@@ -212,7 +212,7 @@ description: "AiVerse 文档「贡献与授权声明」：介绍插件清单中 
 
 ## 五个授权型声明
 
-`shizuku`、`ssh`、`backup`、`modelAccess` 都是 `{ "purpose": "..." }`（1～200 字符），`overlay` 多一个 `surfaces` 数组。它们只出现在安装预览与插件详情的授权界面，本身不授予任何能力。
+`shizuku`、`ssh`、`backup`、`modelAccess` 都是 `{ "purpose": "..." }`（1～200 字符），`overlay` 多一个 `surfaces` 数组。它们会出现在安装预览与插件详情的授权界面，声明本身不授予任何能力；其中 `shizuku`、`ssh`、`backup` 需使用者单独开启，`overlay` 在 App 有系统悬浮窗权限时首次创建自动授予插件级授权，`modelAccess` 声明即生效。
 
 | 声明 | 解锁的能力 | 授权方式 |
 | --- | --- | --- |
@@ -220,7 +220,7 @@ description: "AiVerse 文档「贡献与授权声明」：介绍插件清单中 
 | `ssh` | 进程 `host.ssh.list` / `host.ssh.exec`、页面 `aicode.ssh.*` | 使用者单独开启；只能在**使用者已配置**的 SSH 服务器上执行 |
 | `backup` | `backup.export.before` / `backup.import.finished` 事件；`backup.data` 槽位（备份页已挂载导出项） | 使用者单独开启 |
 | `modelAccess` | 进程 `host.model.*`、页面 `aicode.model.*` | **无需单独授权**，声明即可；未声明调用返回 `MODEL_ACCESS_NOT_DECLARED` |
-| `overlay` | 宿主托管的系统浮层 | 使用者单独开启，且 App 须有「显示在其他应用上层」权限 |
+| `overlay` | 宿主托管的系统浮层 | App 须有「显示在其他应用上层」权限；首次 `overlay.create` 自动开启该插件的浮层授权，详情开关可随后关闭并清理窗口 |
 
 ```json
 {

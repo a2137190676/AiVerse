@@ -85,7 +85,7 @@ description: "contributes.sessions 新版外部会话源与旧版 sessionSources
 | `capabilities` | 字符串数组，原样透传给界面 |
 | `providerId` / `model` / `executionMode` | 透传 |
 | `workflowId` | 可选，绑定到该外部会话的插件工作流 id（去除首尾空白、最长 200 字符）；仅当该 id 已在宿主注册且归属于本会话所属插件时生效，否则回退为未绑定 |
-| `mode` | 可选，当前模式 `BUILD` / `PLAN` / `AUTO`（去除首尾空白、大小写不敏感；非法值忽略）。打开会话时作为初始模式，未声明时按 `BUILD` |
+| `mode` | 可选，当前模式 `BUILD` / `PLAN` / `AUTO` / `EXPERT`（去除首尾空白、大小写不敏感；非法值忽略）。打开会话时作为初始模式，未声明时按 `BUILD` |
 | `isPinned` / `pinned` | 置顶标记 |
 
 `readMessages` 响应统一用 `parsePage` 解析：
@@ -153,6 +153,7 @@ SDK 在 `index.ts` 导出了 `sessions` 辅助对象，均有类型签名：`ses
 | 场景 | 超时 / 行为 |
 |---|---|
 | `refresh` | 20 秒；失败把 `PLUGIN_SESSION_REFRESH_FAILED:<原因>` 写入来源错误 |
+| `readAttachment` | 30 秒 |
 | 其它新版 handler、旧版 handler | 60 秒 |
 | 未声明 `refresh` 的旧版来源 | 标记错误 `PLUGIN_SESSION_REFRESH_UNSUPPORTED`；新版允许省略 |
 | 来源不存在 / 插件未启用 | `PLUGIN_SESSION_SOURCE_NOT_FOUND` / `PLUGIN_INACTIVE` |

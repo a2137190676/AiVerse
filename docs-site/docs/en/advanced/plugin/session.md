@@ -83,7 +83,7 @@ Each `sessions` entry in a `refresh` response may provide:
 | `capabilities` | String array passed through to UI |
 | `providerId` / `model` / `executionMode` | Passed through |
 | `workflowId` | Optional plugin workflow id bound to the external session (trimmed, ≤ 200 chars). Takes effect only when registered on the host and owned by the session's plugin; otherwise the session falls back to unbound |
-| `mode` | Optional current mode `BUILD` / `PLAN` / `AUTO` (trimmed, case-insensitive; invalid values ignored). Used as the initial mode when opening the session; defaults to `BUILD` when absent |
+| `mode` | Optional current mode `BUILD` / `PLAN` / `AUTO` / `EXPERT` (trimmed, case-insensitive; invalid values ignored). Used as the initial mode when opening the session; defaults to `BUILD` when absent |
 | `isPinned` / `pinned` | Pinned flag |
 
 `readMessages` responses are normalized by `parsePage`:
@@ -151,6 +151,7 @@ SDK `index.ts` exports a typed `sessions` helper: `sessions.upsert(sourceId, ses
 | Case | Timeout / behavior |
 |---|---|
 | `refresh` | 20 s; failure writes `PLUGIN_SESSION_REFRESH_FAILED:<reason>` to source error |
+| `readAttachment` | 30 s |
 | Other new handlers, legacy handlers | 60 s |
 | Legacy source without `refresh` | Error `PLUGIN_SESSION_REFRESH_UNSUPPORTED`; new `sessions` may omit it |
 | Source missing / plugin disabled | `PLUGIN_SESSION_SOURCE_NOT_FOUND` / `PLUGIN_INACTIVE` |
