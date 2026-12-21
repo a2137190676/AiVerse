@@ -59,8 +59,8 @@ private const val MESSAGE_JUMPER_MAX_ATTEMPTS = 2
  * 跳到最上方、上一条、下一条、滚到最下方。
  *
  * 只在「刚滚过列表」的短窗口内出现（滚动中常亮，停下后停留一会儿再淡出），
- * 不滚动时不占位、不遮挡内容。位置固定在右侧并垂直居中；[enabled] 为 false
- * （偏好设置里关掉「消息导航按钮」）时整组按钮不再出现。
+ * 不滚动时不占位、不遮挡内容。位置固定在右侧并默认垂直居中，底部悬浮层（输入栏 / 键盘）
+ * 会遮住时上移到其上方；[enabled] 为 false（偏好设置里关掉「消息导航按钮」）时整组按钮不再出现。
  *
  * [onJumpStart] 在每次跳转前调用：调用方要借此退出「贴底跟随」，并在这段时间内
  * 挡住 `isAtBottom` 监测把跟随重新打开，否则贴底校准循环会在下一帧把视口拽回底部，
@@ -163,8 +163,11 @@ internal fun BoxScope.ChatMessageJumper(
                 .onSizeChanged { jumperHeightPx = it.height }
                 .align(Alignment.CenterEnd)
                 .offset {
-                    val maxOffset = ((constraints.maxHeight - jumperHeightPx) / 2).coerceAtLeast(0)
-                    IntOffset(0, -minOf(bottomContentPadding.roundToPx() / 2, maxOffset))
+                    // 默认屏幕垂直居中；底部悬浮层（输入栏 / 键盘）会盖住时上移最少必要量（issue #728）。
+                    // 不能直接按 bottomContentPadding 的一半上移：它常驻含输入栏高度，键盘没弹起时也会偏上。
+                    val halfSpare = ((constraints.maxHeight - jumperHeightPx) / 2).coerceAtLeast(0)
+                    val overlap = bottomContentPadding.roundToPx() - halfSpare
+                    IntOffset(0, -overlap.coerceIn(0, halfSpare))
                 },
             enter = slideInHorizontally(initialOffsetX = { it * 2 }),
             exit = slideOutHorizontally(targetOffsetX = { it * 2 })
