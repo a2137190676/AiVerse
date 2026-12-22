@@ -317,7 +317,7 @@ How a page calls the same handler is in [process calls](/en/advanced/plugin/ui-p
 
 Handlers for `contributes.dashboards` are invoked via `dashboard.invoke` with `{kind: "render" | "action", id, context}`; `kind: "action"` adds `action: {id}` and `formValues` (values of `Input.*` nodes in the same card). `context` mirrors the provider dashboard script environment variables (`model`, `sessionId`, `agentState`, `refreshReason`, token fields, plus session aggregates `callCount`, `modelDurationMillis`, `avgTtfbMillis`, `outputTokensPerSecond`, `totalCachedTokens` and context usage `contextUsedTokens` / `contextLimitTokens`).
 
-A `chat.input.toolbar` entry is still invoked via `ui.invoke` with the normal action arguments (`entryId`, `slot`, and current context). When a `submit` button is tapped, the same handler is called again with additional `kind: "action"`, `action.id`, and `formValues`; there is no `id` or `context` argument.
+A `chat.input.toolbar` entry is still invoked via `ui.invoke` with the normal action arguments (`entryId`, `slot`, `selected` when a static `picker` was chosen, plus whichever action-entry fields apply such as `sessionId` or `path`), not the `dashboard.invoke` `context` object. When a `submit` button is tapped, the same handler is called again with additional `kind: "action"`, `action.id`, and `formValues`; there is no `id` or `context` argument.
 
 `dashboard.invoke` returns an Adaptive Card object (or its JSON text); a `ui.invoke` action may return the card directly or put it in the result `card` field. The SDK exports `DashboardArgs` / `DashboardCard` types:
 

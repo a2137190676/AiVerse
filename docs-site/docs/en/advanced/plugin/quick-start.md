@@ -57,7 +57,7 @@ Sideload is for verifying a plugin during development; `plugin.json` must sit at
 
 1. In AiVerse open **Settings → Plugins**, tap the settings button in the top-right corner and enable **Developer sideload**.
 2. Put the project into `~/.aiverse/plugin-dev/my-plugin/`, including the latest build output.
-3. Go back to the plugins page, open the project under the **In development** tab and tap **Install**; once installed, enable it with the switch in the list or on the detail page.
+3. Go back to the plugins page and turn on the switch in the list or on the project detail page under **In development**; if the plugin is not installed yet, it is packaged and installed automatically before being enabled. The switch is disabled for projects with an invalid manifest; you can also tap **Install** or **Reload** on the detail page.
 
 The sideload directory always lives in the local container on the phone at `~/.aiverse/plugin-dev/` (host side: `filesDir/aiverse/plugin-dev/`); in remote SSH mode you must still sync the project into that local container directory, not the remote server's home. When the development directory and the sideload directory differ, copy the manifest, the build output and any other referenced files over.
 
