@@ -2012,7 +2012,7 @@ Plugin dashboard cards and action-sheet cards can use form elements to collect i
 | Element | Fields | Description |
 | :--- | :--- | :--- |
 | `Input.text` | `id`, `label`, `placeholder`, `defaultValue`, `multiline` | Single-line or multi-line text |
-| `Input.select` | `id`, `label`, `choices: [{title, value}]`, `defaultValue` | Dropdown single select |
+| `Input.choiceset` (aliases `InputSelect`, `Select`, `Dropdown`) | `id`, `label`, `choices: [{title, value}]`, `defaultValue` | Dropdown single select |
 | `Input.toggle` | `id`, `label`, `hint`, `defaultValue` | Switch |
 | `Input.list` | `id`, `label`, `placeholder`, `defaultValues: []` | Editable list of entries |
 | `ActionButton` (`action: "submit"`) | `title`, `id` | Sends every `Input.*` value in the same card as `formValues`; `id` is the callback key |

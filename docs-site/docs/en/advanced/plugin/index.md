@@ -32,10 +32,10 @@ plugin.zip
   → read referenced files (HTML / Markdown / JSON existence and size)
   → install preview → user confirms → written to plugins/<id>/
   → once enabled, each contribution type takes effect separately:
-      tools / hooks / sessionSources / sessions / executionBackends / workflows / action entries → process started on demand (binary IPC first, NDJSON fallback)
+      tools / hooks / sessionSources / sessions / executionBackends / workflows / dashboards / action entries → process started on demand (binary IPC first, NDJSON fallback)
       page entries → host WebView loads the HTML, calls the host through the page bridge
       skills / agents / mcp / themes / styleTokens → purely declarative, registered directly
-      providers → registered at runtime via host.providers.register, added and removed with the plugin
+      providers → static contributes.providers entries are written at enable time; runtime host.providers.register updates address, models, and keys
 ```
 
 ## Recommended Stack: TypeScript + Vue

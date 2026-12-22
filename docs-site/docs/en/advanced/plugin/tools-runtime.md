@@ -315,9 +315,11 @@ How a page calls the same handler is in [process calls](/en/advanced/plugin/ui-p
 
 ### Custom dashboard handler
 
-Handlers for `contributes.dashboards` and `chat.input.toolbar` entries share the same arguments: `args.kind` is `render` to render the card or `action` to handle a `submit` callback, which carries `action.id` and `formValues` (values of `Input.*` nodes in the same card). `args.context` mirrors the provider dashboard script environment variables (`model`, `sessionId`, `agentState`, `refreshReason`, token fields, plus session aggregates `callCount`, `modelDurationMillis`, `avgTtfbMillis`, `outputTokensPerSecond`, `totalCachedTokens` and context usage `contextUsedTokens` / `contextLimitTokens`).
+Handlers for `contributes.dashboards` are invoked via `dashboard.invoke` with `{kind: "render" | "action", id, context}`; `kind: "action"` adds `action: {id}` and `formValues` (values of `Input.*` nodes in the same card). `context` mirrors the provider dashboard script environment variables (`model`, `sessionId`, `agentState`, `refreshReason`, token fields, plus session aggregates `callCount`, `modelDurationMillis`, `avgTtfbMillis`, `outputTokensPerSecond`, `totalCachedTokens` and context usage `contextUsedTokens` / `contextLimitTokens`).
 
-Return an Adaptive Card object (or its JSON text); `ui.invoke` may also put the card in the `card` field of the result. The SDK exports `DashboardArgs` / `DashboardCard` types:
+A `chat.input.toolbar` entry is still invoked via `ui.invoke` with the normal action arguments (`entryId`, `slot`, and current context). When a `submit` button is tapped, the same handler is called again with additional `kind: "action"`, `action.id`, and `formValues`; there is no `id` or `context` argument.
+
+`dashboard.invoke` returns an Adaptive Card object (or its JSON text); a `ui.invoke` action may return the card directly or put it in the result `card` field. The SDK exports `DashboardArgs` / `DashboardCard` types:
 
 ```ts
 import { definePlugin, type DashboardArgs, type DashboardCard } from '@jieapi/plugin-sdk';

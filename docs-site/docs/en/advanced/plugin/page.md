@@ -147,7 +147,7 @@ Observation events share their payload with the process-side `observe` hooks of 
 
 ## Slots and entry rendering
 
-`uiEntries[].slot` accepts exactly these 13 values:
+`uiEntries[].slot` accepts exactly these 14 values:
 
 | `slot` | Location | Accepts | Per plugin |
 | --- | --- | --- | --- |
@@ -159,13 +159,14 @@ Observation events share their payload with the process-side `observe` hooks of 
 | `settings.help` | end of the "Help & about" group in Settings | `page` only | 2 |
 | `drawer.footer` | bottom of the sidebar, above Browser and Settings | `page` or `handler` | 2 |
 | `chat.header.menu` | bottom of the chat top bar "More" menu | `page` or `handler` | 2 |
+| `chat.input.toolbar` | left of the "+" button in the chat input toolbar | `handler` only | 2 |
 | `chat.welcome` | empty-state suggestion area of the chat | `page` or `handler` | 2 |
 | `chat.session.menu` | session long-press menu | `page` or `handler` | 2 |
 | `files.tree.menu` | file / directory long-press menu in the file tree | `handler` only | 2 |
 | `editor.selection.menu` | floating menu after selecting text in the code editor | `handler` only | 2 |
 | `backup.data` | "Choose data to export" on the backup page | data option only (`id` / `title` / `icon`) | 1 |
 
-All 12 UI slots are wired into the host UI; entries appear only while the plugin is enabled, and ordering is decided by the host. Actions in `files.tree.menu` and `editor.selection.menu` receive context: the former `path` / `isDirectory`; the latter includes `selection` / `language` / `lineStart` / `lineEnd` plus structured editor fields, and may return `edits` to write changes back — see [Editor action context and write-back](#editor-action-context-and-write-back).
+All 13 UI slots are wired into the host UI; entries appear only while the plugin is enabled, and ordering is decided by the host. A `chat.input.toolbar` action may return an Adaptive Card as the whole result or in the `card` field; the host renders it in a bottom sheet, and a `submit` button calls the same handler again with `kind: "action"`, `action.id`, and `formValues`. Actions in `files.tree.menu` and `editor.selection.menu` receive context: the former `path` / `isDirectory`; the latter includes `selection` / `language` / `lineStart` / `lineEnd` plus structured editor fields, and may return `edits` to write changes back — see [Editor action context and write-back](#editor-action-context-and-write-back).
 
 ### Editor action context and write-back
 
