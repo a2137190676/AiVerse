@@ -57,7 +57,8 @@ Host to plugin:
 | --- | --- | --- |
 | `tool.invoke` | `{handler, args}` | Runs an AI plugin tool and delegated execution |
 | `hook.invoke` | `{handler, args}` | Runs a lifecycle hook |
-| `ui.invoke` | `{handler, args}` | Slot actions, page `aicode.invoke`, legacy `sessionSources` handlers, overlay `overlay.message`, tip button callbacks; editor actions may return `edits` |
+| `ui.invoke` | `{handler, args}` | Slot actions, page `aicode.invoke`, legacy `sessionSources` handlers, overlay `overlay.message`, tip button callbacks; editor actions may return `edits`; action entries may also return an Adaptive Card |
+| `dashboard.invoke` | `{handler, args}` | Renders `contributes.dashboards` panels and handles their `submit` callbacks, see [custom dashboards](/en/advanced/dashboard-cards#plugin-dashboards) |
 | `backend.invoke` | `{handler, args}` | Runs execution-backend handlers (`executionBackends`) |
 | `workflow.invoke` | `{handler, args}` | Runs workflow handlers (`workflows`) |
 | `sessions.invoke` | `{handler, args}` | Runs modern external-session handlers (`sessions`) |
@@ -311,6 +312,36 @@ definePlugin({
 `logs` accepts up to 50 lines of 500 characters each and goes into app logs, never into the tool result shown to the AI.
 
 How a page calls the same handler is in [process calls](/en/advanced/plugin/ui-pages#process-calls). The SDK already handles `ui.invoke`; a hand-rolled protocol missing that method returns `METHOD_UNKNOWN`.
+
+### Custom dashboard handler
+
+Handlers for `contributes.dashboards` are invoked via `dashboard.invoke` with `{kind: "render" | "action", id, context}`; `kind: "action"` adds `action: {id}` and `formValues` (values of `Input.*` nodes in the same card). `context` mirrors the provider dashboard script environment variables (`model`, `sessionId`, `agentState`, `refreshReason`, token fields, plus session aggregates `callCount`, `modelDurationMillis`, `avgTtfbMillis`, `outputTokensPerSecond`, `totalCachedTokens` and context usage `contextUsedTokens` / `contextLimitTokens`).
+
+A `chat.input.toolbar` entry is still invoked via `ui.invoke` with the normal action arguments (`entryId`, `slot`, and current context). When a `submit` button is tapped, the same handler is called again with additional `kind: "action"`, `action.id`, and `formValues`; there is no `id` or `context` argument.
+
+`dashboard.invoke` returns an Adaptive Card object (or its JSON text); a `ui.invoke` action may return the card directly or put it in the result `card` field. The SDK exports `DashboardArgs` / `DashboardCard` types:
+
+```ts
+import { definePlugin, type DashboardArgs, type DashboardCard } from '@jieapi/plugin-sdk';
+
+let note = '';
+
+definePlugin({
+  handlers: {
+    'dashboard.render': (raw) => {
+      const args = raw as DashboardArgs;
+      if (args.kind === 'action' && args.action.id === 'save') note = String(args.formValues.note ?? '');
+      const card: DashboardCard = {type: 'AdaptiveCard', body: [
+        {type: 'InputText', id: 'note', label: 'Note', defaultValue: note},
+        {type: 'ActionButton', title: 'Save', action: 'submit', id: 'save'}
+      ]};
+      return card;
+    }
+  }
+});
+```
+
+Rendering times out after 15 seconds and callbacks after 30 seconds; cards over 1 MiB and form values over 256 KiB are rejected.
 
 ## Preparing dependencies
 

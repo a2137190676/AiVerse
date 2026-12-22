@@ -28,7 +28,7 @@ The host calls a plugin handler with JSON-RPC `method: "backend.invoke"`, prefer
 }
 ```
 
-> SDK `definePlugin()` accepts `backend.invoke` (`SUPPORTED_METHODS` contains all six methods). The handler's second `context` offers `payload` / `payloadStream` / `signal`. Without the SDK, handle stdin or IPC yourself.
+> SDK `definePlugin()` accepts `backend.invoke` (`SUPPORTED_METHODS` contains all seven methods). The handler's second `context` offers `payload` / `payloadStream` / `signal`. Without the SDK, handle stdin or IPC yourself.
 
 Return values are unwrapped by `unwrapMeta`:
 

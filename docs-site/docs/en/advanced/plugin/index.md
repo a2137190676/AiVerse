@@ -15,13 +15,13 @@ Code and identifiers are in English. "Host" means the AiVerse app itself; "proce
 | Item | Count | Notes |
 | --- | --- | --- |
 | Keys allowed at the top level of `plugin.json` | 15 | Includes optional `$schema`, `configPage`, `styleTokens`, `icon` |
-| Keys allowed in `contributes` | 23 | 16 arrays + 6 objects + the `configPage` string |
-| Host slots (`slot`) | 13 | 12 UI slots + 1 data slot |
+| Keys allowed in `contributes` | 24 | 17 arrays + 6 objects + the `configPage` string |
+| Host slots (`slot`) | 14 | 13 UI slots + 1 data slot |
 | Hook events | 34 | 29 observe, 4 transform, 1 review |
 | Process-side `host.*` methods | 106 | Issued by the plugin process over stdout, including the `host.sessions.*` and `host.log` upstream-compatible aliases |
 | Page bridge branches | 100 | Includes 11 page-only capabilities (3 of them `style.*` runtime appearance tokens) |
 | Style token fields | 20 | 6 radius, 5 opacity, 1 size, 1 shadow, 7 colors |
-| Bundled sample plugins | 19 | `plugins/samples/` |
+| Bundled sample plugins | 20 | `plugins/samples/` |
 
 A plugin's lifecycle:
 
@@ -32,10 +32,10 @@ plugin.zip
   → read referenced files (HTML / Markdown / JSON existence and size)
   → install preview → user confirms → written to plugins/<id>/
   → once enabled, each contribution type takes effect separately:
-      tools / hooks / sessionSources / sessions / executionBackends / workflows / action entries → process started on demand (binary IPC first, NDJSON fallback)
+      tools / hooks / sessionSources / sessions / executionBackends / workflows / dashboards / action entries → process started on demand (binary IPC first, NDJSON fallback)
       page entries → host WebView loads the HTML, calls the host through the page bridge
       skills / agents / mcp / themes / styleTokens → purely declarative, registered directly
-      providers → registered at runtime via host.providers.register, added and removed with the plugin
+      providers → static contributes.providers entries are written at enable time; runtime host.providers.register updates address, models, and keys
 ```
 
 ## Recommended Stack: TypeScript + Vue

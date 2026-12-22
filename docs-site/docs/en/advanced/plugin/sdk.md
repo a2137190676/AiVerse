@@ -38,7 +38,7 @@ definePlugin({
 
 | Export | Purpose |
 | --- | --- |
-| `definePlugin({ handlers })` | starts the NDJSON + binary IPC loop (prefers `PluginIpcServer`, falls back to NDJSON), routing the six methods `tool.invoke` / `hook.invoke` / `ui.invoke` / `backend.invoke` / `workflow.invoke` / `sessions.invoke` by `params.handler`; `workflow.invoke` handlers may return async generators; once per process |
+| `definePlugin({ handlers })` | starts the NDJSON + binary IPC loop (prefers `PluginIpcServer`, falls back to NDJSON), routing the seven methods `tool.invoke` / `hook.invoke` / `ui.invoke` / `dashboard.invoke` / `backend.invoke` / `workflow.invoke` / `sessions.invoke` by `params.handler`; `workflow.invoke` handlers may return async generators; once per process |
 | `hostCall(method, params)` | calls a host method; params and return type inferred from `HostMethodMap` |
 | `emit(name, payload?, rawPayload?)` | pushes an event to the same plugin's open pages (`plugin.event`); an optional third `Uint8Array` rides as a binary event |
 | `emitWorkflowEvent(turnId, event)` | sends one workflow event as a `workflow.event` notification |

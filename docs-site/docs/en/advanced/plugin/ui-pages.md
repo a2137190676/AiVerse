@@ -45,6 +45,8 @@ Editor selection actions may also return `edits` to modify the open file directl
 
 Coordinates are 1-based lines and columns with a half-open `end`; at most 100 edits per call, 1M characters per edit and 2M in total. The host validates against the `documentVersion` captured when the action started and rejects out-of-range or overlapping ranges; any failed check abandons the whole batch with a message instead of a partial write. `edits` only change the editor buffer and never touch disk until the user saves; they apply to `editor.selection.menu` actions only.
 
+An action entry in `chat.input.toolbar` may also return an Adaptive Card as the whole result or in a `card` field. The host shows it in a bottom sheet; buttons with `action: "submit"` call the same handler again with `kind: "action"`, `action.id` and `formValues`, and the returned card replaces the sheet content. See [custom dashboard handler](/en/advanced/plugin/tools-runtime#custom-dashboard-handler) for argument details.
+
 The plugin group at the sidebar footer starts collapsed: tap the header to expand, and content beyond the height limit scrolls inside the group; when the top bar menu has no plugin items the whole section hides.
 
 Entries appear right after install and disappear when the plugin is disabled or uninstalled. On large screens, pages opened from the sidebar, top bar, session menu or file tree render in the right-side workbench, settings entries follow the settings page's own split layout, narrow screens use a fullscreen page, and editor selection entries open in the editor's floating menu.

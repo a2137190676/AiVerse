@@ -94,6 +94,54 @@ Input tokens accumulated in the current session (total input returned by the API
 
 Output tokens accumulated in the current session
 
+`AIVERSE_TOTAL_CACHED_TOKENS`
+
+`102400`
+
+Total cache-read tokens across all model calls in the current session (from call records; calls not attributed to a session are excluded)
+
+`AIVERSE_CALL_COUNT`
+
+`45`
+
+Number of model calls in the current session
+
+`AIVERSE_MODEL_DURATION_MS`
+
+`335600`
+
+Total duration of successful calls in the current session (milliseconds)
+
+`AIVERSE_AVG_TTFB_MS`
+
+`16000`
+
+Average time to first token (milliseconds); 0 when unavailable
+
+`AIVERSE_OUTPUT_TPS`
+
+`1279`
+
+Output speed (generated tokens per second), estimated from successful calls
+
+`AIVERSE_CONTEXT_USED_TOKENS`
+
+`754342`
+
+Tokens currently used in context (measured or estimated); 0 when unavailable
+
+`AIVERSE_CONTEXT_LIMIT_TOKENS`
+
+`922000`
+
+Context token limit; 0 when unavailable
+
+`AIVERSE_USER_TURN_COUNT`
+
+`3`
+
+Number of user messages (turns) in the current session
+
 `AIVERSE_MODEL_CONTEXT_TOKENS`
 
 `200000`
@@ -1420,9 +1468,17 @@ Array
 
 Array of key-value pairs, each `{ "title": "title", "value": "content" }`
 
+`size`
+
+Number
+
+`12`
+
+Font size (sp) for titles and values, e.g. `13` or `14`
+
 #### `Image` (icon element)
 
-Renders a built-in vector icon. The following icon names are currently supported (case-insensitive): `external-link`, `copy`, `help`.
+Renders a built-in vector icon. The following icon names are currently supported (case-insensitive): `external-link`, `copy`, `help`, `clock`, `database`, `bar-chart`, `activity`.
 
 -   **Properties**:
 
@@ -1556,7 +1612,17 @@ No
 
 `"openUrl"`
 
-Behavior type: `"openUrl"` (open link) / `"copy"` (copy text) / `"refresh"` (refresh panel)
+Behavior type: `"openUrl"` (open link) / `"copy"` (copy text) / `"refresh"` (refresh panel) / `"submit"` (send form values to the plugin handler; plugin dashboards and action sheets only, see [Plugin dashboards](#plugin-dashboards))
+
+`id`
+
+String
+
+No
+
+`title`
+
+Callback key for `action=submit`; the handler receives it as `action.id`
 
 `url`
 
@@ -1926,3 +1992,32 @@ json
   ]
 }
 ```
+
+
+---
+
+## Plugin dashboards
+
+Dashboards are not limited to provider scripts; plugins can register them too:
+
+- `contributes.dashboards`: a persistent panel above the chat input, using the same cards as provider dashboards and subscribing to refresh triggers via `refreshOn`;
+- the `chat.input.toolbar` slot of `uiEntries`: adds an icon button to the left of the "+" button in the input toolbar; tapping it runs plugin code, and a returned card is shown in a bottom sheet.
+
+Both kinds of cards are returned by a handler in the plugin runtime (not by script stdout), so user actions can be called back into the same handler and keep state in the process. For manifest fields see [Plugin manifest · dashboards](/en/advanced/plugin/manifest#dashboards); for handler arguments see [Process protocol · Custom dashboard handler](/en/advanced/plugin/tools-runtime#custom-dashboard-handler).
+
+### Forms and submit inside cards
+
+Plugin dashboard cards and action-sheet cards can use form elements to collect input, then send the values back to the handler with `submit`; script dashboards have no callback path, so these elements are display-only there.
+
+| Element | Fields | Description |
+| :--- | :--- | :--- |
+| `Input.text` | `id`, `label`, `placeholder`, `defaultValue`, `multiline` | Single-line or multi-line text |
+| `Input.choiceset` (aliases `InputSelect`, `Select`, `Dropdown`) | `id`, `label`, `choices: [{title, value}]`, `defaultValue` | Dropdown single select |
+| `Input.toggle` | `id`, `label`, `hint`, `defaultValue` | Switch |
+| `Input.list` | `id`, `label`, `placeholder`, `defaultValues: []` | Editable list of entries |
+| `ActionButton` (`action: "submit"`) | `title`, `id` | Sends every `Input.*` value in the same card as `formValues`; `id` is the callback key |
+| `ActionSubmit` | `id`, `title` | Full-width primary button with the same semantics as `submit` |
+
+While a submission is in flight, a spinner appears next to the panel title and repeated taps are ignored; a new card returned by the handler replaces the current content, and filled form values are preserved within the same panel.
+
+A complete example lives in `plugins/samples/dashboard-demo/`.

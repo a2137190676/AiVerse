@@ -26,13 +26,14 @@ host → plugin: {"jsonrpc":"2.0","id":"host-1","result":{...}}
 plugin → host: {"jsonrpc":"2.0","method":"plugin.event","params":{"name":"...","payload":...}}   (notification, no id)
 ```
 
-The host sends six `method` values to the plugin, all routed by `params.handler` into the process handlers table:
+The host sends seven `method` values to the plugin, all routed by `params.handler` into the process handlers table:
 
 | method | Triggered by | `params.args` |
 | --- | --- | --- |
 | `tool.invoke` | AI calls to plugin tools; delegated execution | tool arguments / delegation operation |
 | `hook.invoke` | event dispatch | event payload |
-| `ui.invoke` | slot action entries, page `aicode.invoke`, legacy `sessionSources` handlers and `sessionSource.follow` / `unfollow`, overlay `overlay.message`, tip button callbacks | entry context / page `args` / session-source request / `{overlayId, payload}` / `{tipId, action}` |
+| `ui.invoke` | slot action entries, page `aicode.invoke`, legacy `sessionSources` handlers and `sessionSource.follow` / `unfollow`, overlay `overlay.message`, tip button callbacks; action entries may return an Adaptive Card | entry context / page `args` / session-source request / `{overlayId, payload}` / `{tipId, action}` |
+| `dashboard.invoke` | plugin custom dashboards `contributes.dashboards` rendering and card `submit` callbacks | `{kind, id, context, action?, formValues?}` |
 | `backend.invoke` | plugin execution backend `executionBackends` handlers for files, commands, terminals and workspaces | backend arguments (for example `backendId`, `path`, `command`) |
 | `workflow.invoke` | plugin workflow `workflows` handlers `startTurn` / `cancelTurn` / `compact` / `generateTitle` | turn context, session request or cancellation reason |
 | `sessions.invoke` | plugin external-session handler | session requests (refresh, read messages, create/delete/rename/pin, etc.) |
