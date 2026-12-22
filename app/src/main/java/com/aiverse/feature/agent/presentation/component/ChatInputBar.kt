@@ -214,6 +214,7 @@ internal fun ChatInputBar(
     sessionId: String = "",
     onTodoExpandedChange: (Boolean) -> Unit = {},
     forceCollapseDashboard: Boolean = false,
+    imeVisible: Boolean = false,
     /** 消息列表正在滚动时内容区淡出到 40%，停止滚动恢复；用于长列表阅读时降低底部干扰（同 git 页 tab 栏）。 */
     isScrolling: Boolean = false,
     forceOpenModelSheet: Boolean = false,
@@ -614,7 +615,7 @@ internal fun ChatInputBar(
                     queuedRequests = queuedRequests,
                     sessionId = sessionId,
                     isStopping = isStoppingPreviousRun,
-                    forceCollapse = forceCollapseDashboard,
+                    forceCollapse = forceCollapseDashboard || imeVisible,
                     onRemoveQueued = onRemoveQueued,
                     onMoveQueued = onMoveQueued,
                     onEditQueued = onEditQueued,
@@ -626,7 +627,7 @@ internal fun ChatInputBar(
                 TodoDashboardBar(
                     items = todoItems,
                     sessionId = sessionId,
-                    forceCollapse = forceCollapseDashboard,
+                    forceCollapse = forceCollapseDashboard || imeVisible,
                     onExpandedChange = onTodoExpandedChange
                 )
             }
@@ -638,7 +639,8 @@ internal fun ChatInputBar(
                     onRefreshByButton = onRefreshDashboardByButton,
                     onExpandedChange = onDashboardExpandedChange,
                     maxExpandedBodyHeight = dashboardBodyMaxHeight,
-                    forceCollapse = forceCollapseDashboard
+                    forceCollapse = forceCollapseDashboard,
+                    imeVisible = imeVisible
                 )
             }
 
@@ -650,6 +652,7 @@ internal fun ChatInputBar(
                         onRefreshByButton = { onRefreshPluginDashboardByButton(item.definition.key) },
                         maxExpandedBodyHeight = dashboardBodyMaxHeight,
                         forceCollapse = forceCollapseDashboard,
+                        imeVisible = imeVisible,
                         busy = item.busy,
                         onSubmit = { actionId, formValues ->
                             onPluginDashboardSubmit(item.definition.key, actionId, formValues)

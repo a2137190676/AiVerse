@@ -29,6 +29,17 @@ class PluginManifestParserDashboardsTest {
     }
 
     @Test
+    fun dashboard_acceptsLegacyTitle_andIgnoresIt() {
+        val manifest = success(
+            dashboardsManifest(
+                dashboardsBlock = """{"id": "quota", "title": {"default": "Quota", "zh-CN": "余额"}, "handler": "dashboard.render"}"""
+            )
+        )
+        assertEquals("quota", manifest.dashboards.single().id)
+        assertEquals("dashboard.render", manifest.dashboards.single().handler)
+    }
+
+    @Test
     fun dashboards_defaultRefreshOn_isDefault() {
         val manifest = success(
             dashboardsManifest(dashboardsBlock = """{"id": "quota", "handler": "dashboard.render"}""")
