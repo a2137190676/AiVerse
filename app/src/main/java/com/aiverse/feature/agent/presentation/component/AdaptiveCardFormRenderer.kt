@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +31,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aiverse.R
 import com.aiverse.core.theme.semanticColors
+import com.aiverse.core.ui.AppDropdownMenu
+import com.aiverse.core.ui.AppMenuItem
 import com.aiverse.core.ui.AppSwitch
 import com.aiverse.core.ui.AppTextField
 import com.aiverse.feature.settings.domain.model.ActionSubmitElement
@@ -124,27 +124,25 @@ internal fun RenderInputSelect(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            DropdownMenu(
+            AppDropdownMenu(
                 expanded = expanded,
-                onDismissRequest = { expanded = false },
-                modifier = Modifier.background(MaterialTheme.semanticColors.cardSurface)
+                onDismissRequest = { expanded = false }
             ) {
                 element.choices.forEach { choice ->
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = choice.title,
-                                color = if (choice.value == currentVal) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurface,
-                                fontWeight = if (choice.value == currentVal) FontWeight.Bold
-                                else FontWeight.Normal
-                            )
-                        },
+                    AppMenuItem(
                         onClick = {
                             formState?.set(element.id, choice.value)
                             expanded = false
                         }
-                    )
+                    ) {
+                        Text(
+                            text = choice.title,
+                            color = if (choice.value == currentVal) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurface,
+                            fontWeight = if (choice.value == currentVal) FontWeight.Bold
+                            else FontWeight.Normal
+                        )
+                    }
                 }
             }
         }
