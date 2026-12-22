@@ -13,16 +13,77 @@
   .markdown-body img { max-width: 100%; }
   /* README 里常见的居中块 */
   .markdown-body p[align="center"], .markdown-body div[align="center"], .markdown-body h1[align="center"], .markdown-body h2[align="center"] { text-align: center; }
+  /* Mermaid 图表：离线渲染为 SVG，点击打开全屏放大层 */
+  .mermaid-wrap { margin: 12px 0; padding: 12px; border-radius: 8px; overflow-x: auto; cursor: zoom-in; background: rgba(127,127,127,0.08); text-align: center; }
+  .mermaid-wrap svg { display: inline-block; max-width: 100%; height: auto; }
+  .mermaid-fallback { margin: 0; padding: 10px; border-radius: 6px; white-space: pre-wrap; word-break: break-word; }
+  #mermaid-modal { display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,0.72); overflow: auto; padding: 20px 12px; box-sizing: border-box; }
+  #mermaid-modal.open { display: block; }
+  #mermaid-close { position: fixed; top: 10px; right: 12px; z-index: 10001; width: 36px; height: 36px; border: 0; border-radius: 18px; background: rgba(0,0,0,0.55); color: #fff; font-size: 22px; line-height: 34px; cursor: pointer; }
+  #mermaid-modal-content { min-height: 100%; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+  #mermaid-modal-content svg { max-width: 92vw !important; max-height: 88vh !important; width: auto !important; height: auto !important; background: __BG__; border-radius: 8px; padding: 8px; box-sizing: content-box; }
 </style>
 </head>
 <body>
 <article class="markdown-body" id="content"></article>
+<div id="mermaid-modal" aria-hidden="true">
+  <button id="mermaid-close" type="button" aria-label="Close">×</button>
+  <div id="mermaid-modal-content"></div>
+</div>
 <script id="md-source" type="text/plain">__MD_B64__</script>
 <script src="__ASSET_BASE__marked.min.js"></script>
 <script src="__ASSET_BASE__purify.min.js"></script>
 <script src="__ASSET_BASE__highlight.min.js"></script>
 <script>
 (function () {
+  var assetBase = '__ASSET_BASE__';
+  var modal = document.getElementById('mermaid-modal');
+  var modalContent = document.getElementById('mermaid-modal-content');
+
+  function closeModal() {
+    modal.classList.remove('open');
+    modal.setAttribute('aria-hidden', 'true');
+    modalContent.innerHTML = '';
+  }
+
+  function openModal(svg) {
+    if (!svg) return;
+    modalContent.innerHTML = '';
+    var clone = svg.cloneNode(true);
+    clone.style.maxWidth = '';
+    clone.style.maxHeight = '';
+    modalContent.appendChild(clone);
+    modal.classList.add('open');
+    modal.setAttribute('aria-hidden', 'false');
+  }
+
+  modal.addEventListener('click', function (ev) {
+    if (ev.target === modal || ev.target === document.getElementById('mermaid-close') || ev.target === modalContent) {
+      closeModal();
+    }
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape') closeModal();
+  });
+
+  function fitSvg(holder) {
+    var svg = holder.querySelector('svg');
+    if (!svg) return;
+    svg.style.maxWidth = '100%';
+    svg.style.height = 'auto';
+  }
+
+  function fallback(item) {
+    item.holder.innerHTML = '';
+    var pre = document.createElement('pre');
+    pre.className = 'mermaid-fallback';
+    var code = document.createElement('code');
+    code.textContent = item.raw;
+    pre.appendChild(code);
+    item.holder.appendChild(pre);
+    try { hljs.highlightElement(code); } catch (e) {}
+  }
+
   try {
     var b64 = document.getElementById('md-source').textContent.trim();
     var bin = atob(b64);
@@ -41,6 +102,73 @@
     content.querySelectorAll('pre code').forEach(function (el) {
       try { hljs.highlightElement(el); } catch (e) {}
     });
+
+    // Markdown 文件里的 mermaid 代码块换成图表容器，等 mermaid.min.js 按需加载后再离线渲染。
+    var mermaidNodes = [];
+    content.querySelectorAll('pre > code.language-mermaid').forEach(function (el) {
+      var pre = el.parentElement;
+      var wrap = document.createElement('div');
+      wrap.className = 'mermaid-wrap';
+      wrap.setAttribute('role', 'button');
+      wrap.setAttribute('tabindex', '0');
+      var holder = document.createElement('div');
+      holder.className = 'mermaid';
+      var source = el.textContent || '';
+      holder.textContent = source;
+      wrap.appendChild(holder);
+      pre.replaceWith(wrap);
+      mermaidNodes.push({ holder: holder, raw: source });
+    });
+
+    content.addEventListener('click', function (ev) {
+      var target = ev.target;
+      var wrap = target && target.closest ? target.closest('.mermaid-wrap') : null;
+      if (!wrap) return;
+      var svg = wrap.querySelector('svg');
+      if (svg) openModal(svg);
+    });
+    content.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      var target = ev.target;
+      var wrap = target && target.closest ? target.closest('.mermaid-wrap') : null;
+      if (!wrap) return;
+      ev.preventDefault();
+      var svg = wrap.querySelector('svg');
+      if (svg) openModal(svg);
+    });
+
+    if (mermaidNodes.length > 0) {
+      var script = document.createElement('script');
+      script.src = assetBase + 'mermaid.min.js';
+      script.onload = function () {
+        if (!window.mermaid) {
+          mermaidNodes.forEach(fallback);
+          return;
+        }
+        try {
+          window.mermaid.initialize({
+            startOnLoad: false,
+            securityLevel: 'strict',
+            suppressErrorRendering: true,
+            theme: '__MERMAID_THEME__',
+            fontFamily: 'sans-serif'
+          });
+          mermaidNodes.forEach(function (item, idx) {
+            window.mermaid.render('preview-mmd-' + idx + '-' + Date.now(), item.raw)
+              .then(function (res) {
+                item.holder.innerHTML = res.svg;
+                fitSvg(item.holder);
+              })
+              .catch(function () { fallback(item); });
+          });
+        } catch (e) {
+          mermaidNodes.forEach(fallback);
+        }
+      };
+      script.onerror = function () { mermaidNodes.forEach(fallback); };
+      document.head.appendChild(script);
+    }
+
     // 加载失败的图片（网络不通 / 文件不存在）直接隐藏，不留破图
     content.querySelectorAll('img').forEach(function (img) {
       img.addEventListener('error', function () { img.style.display = 'none'; });

@@ -216,6 +216,8 @@ internal fun MarkdownContent(
     val processed = remember(text, streamingCacheKey) {
         MarkdownPreprocessor.process(text, cacheResult = streamingCacheKey == null)
     }
+    // Mermaid 只在代码围栏闭合后渲染：流式输出期间半截代码仍按普通代码块显示，避免反复报错与闪烁。
+    val closedMermaidCodes = remember(processed) { extractClosedMermaidBlocks(processed) }
     val baseTransformer = LocalMarkdownImageTransformer.current
     val mathTransformer = remember(baseTransformer, body.fontSize.value) {
         MathImageTransformer(baseTransformer, body.fontSize.value)
@@ -376,10 +378,23 @@ internal fun MarkdownContent(
                     content = model.content,
                     node = model.node,
                 ) { code, language, style ->
-                    SafeMarkdownHighlightedCode(
-                        code, language, style, highlightsBuilder, showHeader = true,
-                        wrapEnabled = codeWrapEnabled, autoFold = codeAutoFoldEnabled, showLineNumber = codeShowLineNumber
-                    )
+                    val isMermaid = language.equals("mermaid", ignoreCase = true) &&
+                        closedMermaidCodes.contains(code.trim())
+                    if (isMermaid) {
+                        MermaidDiagram(
+                            code = code,
+                            isDark = codeIsDark,
+                            modifier = Modifier.fillMaxWidth().padding(
+                                top = if (LocalIsFirstBlock.current) 0.dp else densityTokens.scale(8),
+                                bottom = if (LocalIsLastBlock.current) 0.dp else densityTokens.scale(8),
+                            ),
+                        )
+                    } else {
+                        SafeMarkdownHighlightedCode(
+                            code, language, style, highlightsBuilder, showHeader = true,
+                            wrapEnabled = codeWrapEnabled, autoFold = codeAutoFoldEnabled, showLineNumber = codeShowLineNumber
+                        )
+                    }
                 }
             }
             val codeBlockComponent: @Composable (MarkdownComponentModel) -> Unit = { model ->
@@ -387,10 +402,23 @@ internal fun MarkdownContent(
                     content = model.content,
                     node = model.node,
                 ) { code, language, style ->
-                    SafeMarkdownHighlightedCode(
-                        code, language, style, highlightsBuilder, showHeader = true,
-                        wrapEnabled = codeWrapEnabled, autoFold = codeAutoFoldEnabled, showLineNumber = codeShowLineNumber
-                    )
+                    val isMermaid = language.equals("mermaid", ignoreCase = true) &&
+                        closedMermaidCodes.contains(code.trim())
+                    if (isMermaid) {
+                        MermaidDiagram(
+                            code = code,
+                            isDark = codeIsDark,
+                            modifier = Modifier.fillMaxWidth().padding(
+                                top = if (LocalIsFirstBlock.current) 0.dp else densityTokens.scale(8),
+                                bottom = if (LocalIsLastBlock.current) 0.dp else densityTokens.scale(8),
+                            ),
+                        )
+                    } else {
+                        SafeMarkdownHighlightedCode(
+                            code, language, style, highlightsBuilder, showHeader = true,
+                            wrapEnabled = codeWrapEnabled, autoFold = codeAutoFoldEnabled, showLineNumber = codeShowLineNumber
+                        )
+                    }
                 }
             }
             // 库默认 maxLines=1 + Ellipsis，单元格长文会被截断；这里放开为完整多行显示。
@@ -688,6 +716,40 @@ private fun PlainMarkdownText(
         modifier = modifier,
         style = MaterialTheme.typography.bodyMedium.copy(color = color, lineHeight = 20.sp)
     )
+}
+
+private val CodeFenceOpenRegex = Regex("^(`{3,}|~{3,})\\s*([^\\s`]*)")
+
+/** 提取已闭合的 Mermaid 围栏代码块内容，供流式输出时判断是否允许渲染为图表。 */
+private fun extractClosedMermaidBlocks(markdown: String): Set<String> {
+    val result = HashSet<String>()
+    var fence: String? = null
+    var language: String? = null
+    val content = StringBuilder()
+    for (line in markdown.lineSequence()) {
+        val trimmed = line.trimStart()
+        val currentFence = fence
+        if (currentFence == null) {
+            val match = CodeFenceOpenRegex.find(trimmed) ?: continue
+            fence = match.groupValues[1]
+            language = match.groupValues[2].lowercase()
+            content.clear()
+        } else {
+            val closing = trimmed.trimEnd()
+            if (closing.length >= currentFence.length &&
+                closing.startsWith(currentFence) &&
+                closing.all { it == currentFence[0] }
+            ) {
+                if (language == "mermaid") result.add(content.toString().trim())
+                fence = null
+                language = null
+                content.clear()
+            } else {
+                content.append(line).append('\n')
+            }
+        }
+    }
+    return result
 }
 
 /** 技术关键词：函数/方法调用、点分路径、snake_case、全大写 API 缩写。高置信模式，避免误判。 */
