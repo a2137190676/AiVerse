@@ -173,115 +173,54 @@ object PluginHookModes {
 }
 
 /** 宿主支持的插件生命周期事件；清单 `event` 只能取这里的值。 */
+/** 兼容旧调用点的别名；事件、模式、摘要的唯一事实源是 [HookEventSpec]。 */
 object PluginHookEvents {
-    /** App 进程启动完成；用于常驻插件初始化自己的进程与服务。 */
-    const val APP_STARTED = "app.started"
-    const val APP_FOREGROUND_CHANGED = "app.foreground.changed"
-    const val WORKSPACE_CHANGED = "workspace.changed"
-    const val CHAT_SESSION_CREATED = "chat.session.created"
-    const val CHAT_SESSION_SELECTED = "chat.session.selected"
-    const val CHAT_SESSION_DELETED = "chat.session.deleted"
-    const val CHAT_SESSION_REWOUND = "chat.session.rewound"
-    const val CHAT_MODEL_CHANGED = "chat.model.changed"
-    const val CHAT_MODE_CHANGED = "chat.mode.changed"
-    const val CHAT_REASONING_EFFORT_CHANGED = "chat.reasoning_effort.changed"
-    const val CHAT_MESSAGES_CHANGED = "chat.messages.changed"
-    const val CHAT_MESSAGE_EDITED = "chat.message.edited"
-    const val CHAT_MESSAGES_DELETED = "chat.messages.deleted"
-    const val CHAT_APPROVAL_CHANGED = "chat.approval.changed"
-    const val CHAT_MESSAGE_DISPLAY = "chat.message.display"
-
-    /** 插件提供商新增模型（按用户保存的提供商配置触发，只派发给所属插件）。 */
-    const val PROVIDER_MODEL_ADDED = "provider.model.added"
-
-    /** 插件提供商移除模型。 */
-    const val PROVIDER_MODEL_REMOVED = "provider.model.removed"
-
-    const val AGENT_RUN_STARTED = "agent.run.started"
-    const val AGENT_RUN_FINISHED = "agent.run.finished"
-    const val AGENT_REQUEST_STARTED = "agent.request.started"
-    const val AGENT_REQUEST_FINISHED = "agent.request.finished"
-    const val AGENT_TOOL_STARTED = "agent.tool.started"
-    const val AGENT_TOOL_FINISHED = "agent.tool.finished"
-    const val AGENT_COMPACTION = "agent.compaction"
-
-    /** 一次工具调用执行前；可拒绝或改写参数，改写后重新走完整权限判断。 */
-    const val AGENT_TOOL_BEFORE = "agent.tool.before"
-
-    /** 一次工具调用成功结束后；可改写结果的 `data`。 */
-    const val AGENT_TOOL_AFTER = "agent.tool.after"
-
-    /** 每次实际发出 provider HTTP 请求前；可改写 URL、headers 与 JSON body。 */
-    const val AGENT_HTTP_BEFORE = "agent.http.before"
-
-    /** 宿主判定需要使用者确认后、弹窗前的代审核。 */
-    const val AGENT_PERMISSION_REVIEW = "agent.permission.review"
-
-    /** 插件安装或版本替换完成；只派发给该插件自身。 */
-    const val PLUGIN_INSTALLED = "plugin.installed"
-
-    /** 插件卸载生效前；此时安装目录与数据目录仍可访问。 */
-    const val PLUGIN_UNINSTALLED = "plugin.uninstalled"
-
-    /** 插件启用生效后。 */
-    const val PLUGIN_ENABLED = "plugin.enabled"
-
-    /** 插件停用生效前；此时插件仍可运行。 */
-    const val PLUGIN_DISABLED = "plugin.disabled"
-
-    /** 一次完整备份开始写入归档前；payload 带插件暂存目录，插件把额外数据写入其中。 */
-    const val BACKUP_EXPORT_BEFORE = "backup.export.before"
-
-    /** 一次还原成功后；payload 带备份包中该插件区段的暂存目录，插件从其中恢复数据。 */
-    const val BACKUP_IMPORT_FINISHED = "backup.import.finished"
+    val APP_STARTED = HookEventSpec.APP_STARTED.event
+    val APP_FOREGROUND_CHANGED = HookEventSpec.APP_FOREGROUND_CHANGED.event
+    val WORKSPACE_CHANGED = HookEventSpec.WORKSPACE_CHANGED.event
+    val CHAT_SESSION_CREATED = HookEventSpec.CHAT_SESSION_CREATED.event
+    val CHAT_SESSION_SELECTED = HookEventSpec.CHAT_SESSION_SELECTED.event
+    val CHAT_SESSION_DELETED = HookEventSpec.CHAT_SESSION_DELETED.event
+    val CHAT_SESSION_REWOUND = HookEventSpec.CHAT_SESSION_REWOUND.event
+    val CHAT_MODEL_CHANGED = HookEventSpec.CHAT_MODEL_CHANGED.event
+    val CHAT_REASONING_EFFORT_CHANGED = HookEventSpec.CHAT_REASONING_EFFORT_CHANGED.event
+    val CHAT_MODE_CHANGED = HookEventSpec.CHAT_MODE_CHANGED.event
+    val CHAT_MESSAGES_CHANGED = HookEventSpec.CHAT_MESSAGES_CHANGED.event
+    val CHAT_MESSAGE_EDITED = HookEventSpec.CHAT_MESSAGE_EDITED.event
+    val CHAT_MESSAGES_DELETED = HookEventSpec.CHAT_MESSAGES_DELETED.event
+    val CHAT_APPROVAL_CHANGED = HookEventSpec.CHAT_APPROVAL_CHANGED.event
+    val PLUGIN_INSTALLED = HookEventSpec.PLUGIN_INSTALLED.event
+    val PLUGIN_UNINSTALLED = HookEventSpec.PLUGIN_UNINSTALLED.event
+    val PLUGIN_ENABLED = HookEventSpec.PLUGIN_ENABLED.event
+    val PLUGIN_DISABLED = HookEventSpec.PLUGIN_DISABLED.event
+    val PROVIDER_MODEL_ADDED = HookEventSpec.PROVIDER_MODEL_ADDED.event
+    val PROVIDER_MODEL_REMOVED = HookEventSpec.PROVIDER_MODEL_REMOVED.event
+    val AGENT_RUN_STARTED = HookEventSpec.AGENT_RUN_STARTED.event
+    val AGENT_RUN_FINISHED = HookEventSpec.AGENT_RUN_FINISHED.event
+    val AGENT_REQUEST_STARTED = HookEventSpec.AGENT_REQUEST_STARTED.event
+    val AGENT_REQUEST_FINISHED = HookEventSpec.AGENT_REQUEST_FINISHED.event
+    val AGENT_TOOL_STARTED = HookEventSpec.AGENT_TOOL_STARTED.event
+    val AGENT_TOOL_FINISHED = HookEventSpec.AGENT_TOOL_FINISHED.event
+    val AGENT_COMPACTION = HookEventSpec.AGENT_COMPACTION.event
+    val AGENT_TOOL_BEFORE = HookEventSpec.AGENT_TOOL_BEFORE.event
+    val AGENT_TOOL_AFTER = HookEventSpec.AGENT_TOOL_AFTER.event
+    val AGENT_HTTP_BEFORE = HookEventSpec.AGENT_HTTP_BEFORE.event
+    val CHAT_MESSAGE_DISPLAY = HookEventSpec.CHAT_MESSAGE_DISPLAY.event
+    val AGENT_PERMISSION_REVIEW = HookEventSpec.AGENT_PERMISSION_REVIEW.event
+    val BACKUP_EXPORT_BEFORE = HookEventSpec.BACKUP_EXPORT_BEFORE.event
+    val BACKUP_IMPORT_FINISHED = HookEventSpec.BACKUP_IMPORT_FINISHED.event
 
     /** 涉及备份文件与使用者数据的事件；声明这些事件必须同时声明 contributes.backup。 */
-    val BACKUP = setOf(BACKUP_EXPORT_BEFORE, BACKUP_IMPORT_FINISHED)
+    val BACKUP = HookEventSpec.BACKUP_EVENTS
 
     /** 只允许 `mode: "transform"` 的事件。 */
-    val TRANSFORM = setOf(AGENT_TOOL_BEFORE, AGENT_TOOL_AFTER, AGENT_HTTP_BEFORE, CHAT_MESSAGE_DISPLAY)
+    val TRANSFORM = HookEventSpec.TRANSFORM_EVENTS
 
     /** 只允许 `mode: "review"` 的事件。 */
-    val REVIEW = setOf(AGENT_PERMISSION_REVIEW)
+    val REVIEW = HookEventSpec.REVIEW_EVENTS
 
-    val ALL = setOf(
-        APP_STARTED,
-        APP_FOREGROUND_CHANGED,
-        WORKSPACE_CHANGED,
-        CHAT_SESSION_CREATED,
-        CHAT_SESSION_SELECTED,
-        CHAT_SESSION_DELETED,
-        CHAT_SESSION_REWOUND,
-        CHAT_MODEL_CHANGED,
-        CHAT_MODE_CHANGED,
-        CHAT_REASONING_EFFORT_CHANGED,
-        CHAT_MESSAGES_CHANGED,
-        CHAT_MESSAGE_EDITED,
-        CHAT_MESSAGES_DELETED,
-        CHAT_APPROVAL_CHANGED,
-        CHAT_MESSAGE_DISPLAY,
-        PROVIDER_MODEL_ADDED,
-        PROVIDER_MODEL_REMOVED,
-        AGENT_RUN_STARTED,
-        AGENT_RUN_FINISHED,
-        AGENT_REQUEST_STARTED,
-        AGENT_REQUEST_FINISHED,
-        AGENT_TOOL_STARTED,
-        AGENT_TOOL_FINISHED,
-        AGENT_COMPACTION,
-        AGENT_TOOL_BEFORE,
-        AGENT_TOOL_AFTER,
-        AGENT_HTTP_BEFORE,
-        AGENT_PERMISSION_REVIEW,
-        PLUGIN_INSTALLED,
-        PLUGIN_UNINSTALLED,
-        PLUGIN_ENABLED,
-        PLUGIN_DISABLED,
-        BACKUP_EXPORT_BEFORE,
-        BACKUP_IMPORT_FINISHED
-    )
+    val ALL = HookEventSpec.ALL_EVENTS
 }
-
 /**
  * `contributes.hooks` 声明的一条生命周期 hook。[handler] 是 runtime 导出的 handlers 表里的稳定键；
  * [mode] 缺省为 [PluginHookModes.OBSERVE]，可写 hook 必须显式声明 `transform`。

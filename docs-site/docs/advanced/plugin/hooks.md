@@ -18,37 +18,39 @@ Hooks 使插件可在 AI 运行的固定节点接收通知，或在工具执行�
 
 ## 只读观察事件
 
+<!-- hook-events:start -->
 | 事件 | 时机 | 额外 payload |
 | --- | --- | --- |
-| `app.started` | App 主进程启动完成；常驻插件可据此初始化 | `launchId`、`startedAt`、`appVersion`、`process` |
-| `app.foreground.changed` | App 前后台切换 | `isForeground`（无 agent 公共字段） |
-| `workspace.changed` | 当前工作区切换 | `previousWorkspaceKey`、`workspaceKey`、`backendId`（后两者在无工作区时为 `null`；无 agent 公共字段） |
-| `chat.session.created` | 新建会话后 | `sessionId`、`source`（`user`：本地聊天 / Web 路由新建；`plugin`：插件通过宿主创建；`subagent`：子代理会话；无 agent 公共字段） |
-| `chat.session.selected` | 切换到另一个会话 | `sessionId`、`sessionSource`（`local` / `external`；外部会话另带 `pluginId`、`sourceKey`；无 agent 公共字段） |
+| `app.started` | App 主进程启动完成时；用于常驻插件初始化 | `launchId`、`startedAt`、`appVersion`、`process` |
+| `app.foreground.changed` | App 进程在前台与后台之间切换；不是页面打开、关闭或 App 退出 | `isForeground`（无 agent 公共字段） |
+| `workspace.changed` | 当前工作区身份变化；同一工作区重连、刷新或重复选择不触发 | `previousWorkspaceKey`、`workspaceKey`、`backendId`（后两者在无工作区时为 `null`；无 agent 公共字段） |
+| `chat.session.created` | 使用者显式新建会话或插件调用 `chat.createSession`，成功写入后触发；不含空会话复用、启动补建及子代理创建 | `sessionId`、`source`（`user`：本地聊天 / Web 路由新建；`plugin`：插件通过宿主创建；`subagent`：子代理会话；无 agent 公共字段） |
+| `chat.session.selected` | 切换到当前工作区的另一可读取会话；重复选中不触发 | `sessionId`、`sessionSource`（`local` / `external`；外部会话另带 `pluginId`、`sourceKey`；无 agent 公共字段） |
 | `chat.session.deleted` | 会话删除成功后触发：本地会话级联删除的子会话逐个通知（含空会话回收与删除工作区时的会话清理）；外部会话源提供的会话被宿主删除时也会通知（`sessionSource=external`） | `sessionId`、`sessionSource`；外部会话另带 `pluginId`、`sourceKey`（无 agent 公共字段） |
 | `chat.session.rewound` | 使用者把会话回滚到某条消息并实际执行回滚后触发；`option` 为实际回滚范围：`code`（仅回滚代码）、`conversation`（仅回滚会话）或 `both`（两者）；外部会话仅回滚会话时为 `conversation` | `sessionId`、`messageId`、`option`、`sessionSource`；外部会话另带 `pluginId`、`sourceKey`（无 agent 公共字段） |
-| `chat.model.changed` | 会话模型变更 | `sessionId`、`providerId`、`model`、`previousProviderId`、`previousModel`（字段值可为 `null`）、`sessionSource`；外部会话另带 `pluginId`、`sourceKey`（无 agent 公共字段） |
-| `chat.mode.changed` | 会话模式（BUILD/PLAN/AUTO/EXPERT）变更 | `sessionId`、`mode`、`previousMode`、`source`（`user` / `agent` / `goal`）、`sessionSource`；外部会话另带 `pluginId`、`sourceKey`（无 agent 公共字段） |
-| `chat.reasoning_effort.changed` | 会话推理强度（reasoning effort）实际变化时触发：界面切换推理强度、Web 路由修改，或切换模型后自动收敛档位；相同值不派发 | `sessionId`、`previousEffort`（变更前档位，可为 `null`）、`effort`、`sessionSource`；外部会话另带 `pluginId`、`sourceKey`（无 agent 公共字段） |
-| `chat.messages.changed` | 消息落库或外部工作流回合结束后（80ms 合并）；不含编辑、删除与回滚 | `sessionId`（无 agent 公共字段） |
+| `chat.model.changed` | 使用者改动同一会话绑定的供应商或模型，成功写入后触发；本地会话与外部会话源提供的会话都会触发，不含默认模型补齐、Key 切换及切换会话 | `sessionId`、`providerId`、`model`、`previousProviderId`、`previousModel`（字段值可为 `null`）、`sessionSource`；外部会话另带 `pluginId`、`sourceKey`（无 agent 公共字段） |
+| `chat.reasoning_effort.changed` | 使用者改动同一会话的思考强度，成功写入后触发；本地会话与外部会话源提供的会话都会触发 | `sessionId`、`previousEffort`（变更前档位，可为 `null`）、`effort`、`sessionSource`；外部会话另带 `pluginId`、`sourceKey`（无 agent 公共字段） |
+| `chat.mode.changed` | 会话模式实际变化；AI 申请退出 PLAN 时等待使用者批准，拒绝或取消不会触发 | `sessionId`、`mode`、`previousMode`、`source`（`user` / `agent` / `goal`）、`sessionSource`；外部会话另带 `pluginId`、`sourceKey`（无 agent 公共字段） |
+| `chat.messages.changed` | 新消息成功落库后按会话合并通知，不含流式增量、历史导入、编辑、删除与回滚 | `sessionId`（无 agent 公共字段） |
 | `chat.message.edited` | 使用者编辑消息正文后触发；本地会话与外部会话源提供的会话都会触发，外部会话 `content` 携带编辑后的正文 | `sessionId`、`messageId`、`sessionSource`；外部会话另带 `content`、`pluginId`、`sourceKey`（无 agent 公共字段） |
 | `chat.messages.deleted` | 使用者删除消息后触发；删除用户消息时，其后的整轮消息一并计入；本地会话与外部会话源提供的会话都会触发 | `sessionId`、`messageIds`、`sessionSource`；外部会话另带 `pluginId`、`sourceKey`（无 agent 公共字段） |
-| `chat.approval.changed` | 审批状态变化（工具 / 计划 / 提问） | `sessionId`、`requestId`、`kind`（`tool` / `plan` / `question`）、`status`（`pending` / `resolved` / `cancelled`；无 agent 公共字段） |
-| `provider.model.added` | 用户保存插件提供商配置后，按模型集合比较发现新增模型时逐个派发；只通知拥有该提供商的插件自身 | `providerId`、`model`、`source`（固定 `user`；无 agent 公共字段） |
-| `provider.model.removed` | 用户保存插件提供商配置后，按模型集合比较发现移除模型时逐个派发；只通知拥有该提供商的插件自身 | `providerId`、`model`、`source`（固定 `user`；无 agent 公共字段） |
-| `agent.run.started` | 一轮对话开始处理 | `status`、`toolCalls`、`errorCode` |
-| `agent.run.finished` | 一轮对话结束（成功 / 失败 / 取消） | `status`、`toolCalls`、`errorCode` |
-| `agent.request.started` | 一次模型请求即将发出 | `requestId`、`messageCount`、`toolCount`、`estimatedInputTokens` |
-| `agent.request.finished` | 一次模型响应结束 | `requestId`、`status`、`inputTokens`、`outputTokens`、`toolCalls`、`durationMs`、`stopReason`、`errorCode` |
-| `agent.tool.started` | 一次工具调用开始执行 | `callId`、`toolName` |
-| `agent.tool.finished` | 一次工具调用结束 | `callId`、`toolName`、`status`、`durationMs` |
-| `agent.compaction` | 上下文被压缩 | `compacted`、`estimatedInputTokens` |
-| `plugin.installed` | 安装或版本替换完成后；只通知该插件自身 | `pluginId`、`version`、`installedAt`、`previousVersion`（首次安装为 `null`） |
-| `plugin.enabled` | 启用生效后；只通知该插件自身 | `pluginId`、`version` |
-| `plugin.disabled` | 停用生效前；同步等待（≤ 10 秒） | `pluginId`、`version` |
-| `plugin.uninstalled` | 卸载前；安装目录与数据目录仍可访问，同步等待（≤ 10 秒） | `pluginId`、`version` |
-| `backup.export.before` | 备份写入归档前；需声明 `contributes.backup` 并授权 | `dir`（`data://` 暂存目录） |
-| `backup.import.finished` | 还原完成后；需声明 `contributes.backup` 并授权 | `dir`、`files`（数量）、`stats` |
+| `chat.approval.changed` | 聊天中的工具授权、提问或计划审批进入待处理状态、处理完毕或取消；不含插件私有授权 | `sessionId`、`requestId`、`kind`（`tool` / `plan` / `question`）、`status`（`pending` / `resolved` / `cancelled`；无 agent 公共字段） |
+| `plugin.installed` | 插件安装或版本替换完成后；只通知该插件自身 | `pluginId`、`version`、`installedAt`、`previousVersion`（首次安装为 `null`） |
+| `plugin.uninstalled` | 插件卸载生效前；安装目录与数据目录仍可访问 | `pluginId`、`version` |
+| `plugin.enabled` | 插件启用生效后；只通知该插件自身 | `pluginId`、`version` |
+| `plugin.disabled` | 插件停用生效前；此时插件仍可运行 | `pluginId`、`version` |
+| `provider.model.added` | 使用者在供应商设置里给本插件注册的供应商添加了模型；只发给提供该供应商的插件 | `providerId`、`model`、`source`（固定 `user`；无 agent 公共字段） |
+| `provider.model.removed` | 使用者在供应商设置里删除了本插件注册的供应商的模型；只发给提供该供应商的插件 | `providerId`、`model`、`source`（固定 `user`；无 agent 公共字段） |
+| `agent.run.started` | 一轮对话开始处理时 | `status`、`toolCalls`、`errorCode` |
+| `agent.run.finished` | 一轮对话结束时；内置及插件工作流均会报告成功、失败或取消 | `status`、`toolCalls`、`errorCode` |
+| `agent.request.started` | 一次模型请求即将发出时 | `requestId`、`messageCount`、`toolCount`、`estimatedInputTokens` |
+| `agent.request.finished` | 一次模型响应结束；成功、失败或取消都会发出 | `requestId`、`status`、`inputTokens`、`outputTokens`、`toolCalls`、`durationMs`、`stopReason`、`errorCode` |
+| `agent.tool.started` | 一次工具调用真正开始执行时 | `callId`、`toolName` |
+| `agent.tool.finished` | 一次工具调用结束；成功或失败 | `callId`、`toolName`、`status`、`durationMs` |
+| `agent.compaction` | 上下文被压缩时 | `compacted`、`estimatedInputTokens` |
+| `backup.export.before` | 一次备份准备写入归档前；需声明 `contributes.backup` 并由使用者授权 | `dir`（`data://` 暂存目录） |
+| `backup.import.finished` | 一次还原完成、插件区段已解到暂存目录后；需声明 `contributes.backup` 并由使用者授权 | `dir`、`files`（数量）、`stats` |
+<!-- hook-events:end -->
 
 只读事件异步派发，返回值仅用于日志，不影响主流程；单个 Hook 超时 30 秒。旧版本宿主不会接受清单中未识别的事件名。
 
