@@ -162,13 +162,8 @@ fun ProviderDashboardBar(
                             .clickable { isExpanded = !effectiveExpanded },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // 收起状态展示单行卡片摘要
-                        AnimatedVisibility(
-                            visible = !effectiveExpanded,
-                            modifier = Modifier.weight(1f),
-                            enter = fadeIn(motionTween(Motion.Base)),
-                            exit = fadeOut(tween(120))
-                        ) {
+                        // 顶行始终是收起态内容：展开时它充当标题行，正文在其下方展开。
+                        Box(modifier = Modifier.weight(1f)) {
                             AdaptiveCardView(
                                 card = card,
                                 isExpanded = false,
@@ -177,10 +172,6 @@ fun ProviderDashboardBar(
                                 formState = formState,
                                 onSubmit = { actionId, _, values -> if (!busy) onSubmit?.invoke(actionId, values) }
                             )
-                        }
-
-                        if (effectiveExpanded) {
-                            Spacer(Modifier.weight(1f))
                         }
 
                         if (busy) {
@@ -232,6 +223,7 @@ fun ProviderDashboardBar(
                         }
                     }
                 }
+                ProviderDashboardState.Hidden -> Unit
                 ProviderDashboardState.Idle -> {
                     Row(
                         modifier = Modifier

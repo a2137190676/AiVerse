@@ -8,7 +8,7 @@ This document defines the **Adaptive Cards declarative micro-template spec** tha
 
 Following this spec, AI assistants and developers can write panel scripts (Python / Node / Shell) that output structured card JSON, fully customizing the panel's layout, colors, progress bars, metric cards and detail info in both the collapsed state (Compact) and the expanded state (Expanded).
 
-Click the panel above the chat input box to expand or collapse it. Panels have no fixed title: the collapsed state shows the card's `compact` (or lets the host pick the first items of `body`), while the expanded state shows `body`, all laid out by the card itself. The expanded body takes up at most about 40% of the available height of the chat area; when content is long, scroll up and down inside the body to see all of it, while the input box remains below the panel. Short panels display at their actual content height, so there's no need to truncate detail lists in your script.
+Click the panel above the chat input box to expand or collapse it. Panels have no fixed title: the collapsed state shows the card's `compact` (or lets the host pick the first items of `body`); when expanded, that row stays as the header row and `body` expands below it, all laid out by the card itself. The expanded body takes up at most about 40% of the available height of the chat area; when content is long, scroll up and down inside the body to see all of it, while the input box remains below the panel. Short panels display at their actual content height, so there's no need to truncate detail lists in your script.
 
 \---
 
@@ -1192,6 +1192,14 @@ Int
 
 Max line count; overflow shows an ellipsis (`...`) automatically
 
+`strike`
+
+Boolean
+
+`false`
+
+Strikethrough text
+
 `horizontalAlignment`
 
 String
@@ -1425,6 +1433,22 @@ String
 `null`
 
 Name of the small icon before the badge
+
+`size`
+
+Number
+
+`11`
+
+Font size (sp) for text and icon
+
+`border`
+
+Boolean
+
+`true`
+
+`false` hides the border, leaving only the background color
 
 #### `StatusDot` (breathing status dot)
 
@@ -2056,12 +2080,12 @@ json
 
 Dashboards are not limited to provider scripts; plugins can register them too:
 
-- `contributes.dashboards`: a persistent panel above the chat input, using the same cards as provider dashboards and subscribing to refresh triggers via `refreshOn`;
+- `contributes.dashboards`: a custom panel above the chat input, using the same cards as provider dashboards and subscribing to refresh triggers via `refreshOn`. Panels don't take up space by default: one appears only after its handler first returns a card, returns `null` to yield its place for that refresh, and reappears on a later refresh that returns a card again — so the plugin decides when it is shown;
 - the `chat.input.toolbar` slot of `uiEntries`: adds an icon button to the left of the "+" button in the input toolbar; tapping it runs plugin code, and a returned card is shown in a bottom sheet.
 
 Both kinds of cards are returned by a handler in the plugin runtime (not by script stdout), so user actions can be called back into the same handler and keep state in the process. For manifest fields see [Plugin manifest · dashboards](/en/advanced/plugin/manifest#dashboards); for handler arguments see [Process protocol · Custom dashboard handler](/en/advanced/plugin/tools-runtime#custom-dashboard-handler).
 
-Both containers have no fixed title: the panel's collapsed state shows the card's `compact` and the expanded state shows `body` (tap the panel to toggle); the sheet has only a drag handle and starts directly with the card. To put an "icon + title + big number" header at the top, make it the first `body` item. The panel and sheet receive the same `context`; while the sheet is open, it silently refetches at the panel's automatic refresh points (session ready, after each model request, turn end), keeping both in sync. In the sheet, `ActionButton` actions `openUrl` / `copy` / `submit` all work; `refresh` has no refresh semantics there and does nothing.
+Both containers have no fixed title: the panel shows the card's `compact`; when expanded, `compact` stays as the top row (header row) with `body` below it, and tapping the top row toggles the panel. The sheet has only a drag handle and starts directly with the card. To put an "icon + title + badge" header at the top, write it into `compact`. The panel and sheet receive the same `context`; while the sheet is open, it silently refetches at the panel's automatic refresh points (session ready, after each model request, turn end), keeping both in sync. In the sheet, `ActionButton` actions `openUrl` / `copy` / `submit` all work; `refresh` has no refresh semantics there and does nothing.
 
 ### Forms and submit inside cards
 
@@ -2107,15 +2131,16 @@ const card: DashboardCard = Card.build([
 
 | Method | Node |
 | :--- | :--- |
-| `Card.text(text, { size, fontWeight, color, subtle, align, maxLines, lineHeight, flex })` | `TextBlock` |
+| `Card.text(text, { size, fontWeight, color, subtle, align, maxLines, lineHeight, strike, flex })` | `TextBlock` |
 | `Card.row(items, { gap, valign })` / `Card.column(items, { width, widthDp, separator, align, valign })` / `Card.columns(items, { gap, align })` | `Row` / `Column` / `ColumnSet` |
 | `Card.container(items, { style, radius, border, bleed, gap })` | `Container` |
 | `Card.icon(name, { size, color })` / `Card.svg(path, { viewBox, size, color })` | `Image` |
 | `Card.progress(value, { color, height, radius, showPercent, text })` | `ProgressBar` |
 | `Card.facts([[title, value]], { size, gap })` | `FactSet` |
-| `Card.badge(text, style, icon)` / `Card.dot(color, size)` / `Card.divider(spacing)` | `Badge` / `StatusDot` / `Divider` |
+| `Card.badge(text, style, { icon, size, border })` / `Card.dot(color, size)` / `Card.divider(spacing)` | `Badge` / `StatusDot` / `Divider` |
 | `Card.spacer(height)` / `Card.fill()` | `Spacer` (the latter fills remaining width) |
 | `Card.button(title, { action, id, url, value, icon, style })` | `ActionButton` |
+| `Card.input(id, { label, placeholder, defaultValue, multiline })` | `Input.text` (value sent back as `formValues[id]` on `submit`) |
 | `Card.metric({ label, value, unit, subText, percent, color, trend })` | `Metric` |
 
 The shared `padding` / `margin` on all elements accepts a number, `[vertical, horizontal]` or `{ top, right, bottom, left }`; `visible: false` hides an element. Python / Shell plugins still write JSON by hand as in the tables above.
