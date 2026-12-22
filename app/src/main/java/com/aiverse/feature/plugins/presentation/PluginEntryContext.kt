@@ -30,7 +30,9 @@ data class PluginEntryContext(
     val documentText: String? = null,
     val documentTruncated: Boolean = false,
     val lineCount: Int? = null,
-    val dirty: Boolean = false
+    val dirty: Boolean = false,
+    /** 聊天入口专用：当前会话用量，与面板脚本的 `context` 同构；`chat.input.toolbar` 填入，handler 以 `context` 收到。 */
+    val dashboardContext: JsonObject? = null
 )
 
 /** 插件动作返回的一处文本替换；行列 1-based，end 为半开区间。 */

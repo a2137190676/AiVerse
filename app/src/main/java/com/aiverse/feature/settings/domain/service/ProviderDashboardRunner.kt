@@ -69,6 +69,7 @@ class ProviderDashboardRunner @Inject constructor(
         private const val PREFIX_SCRIPT_PARAM = "AIVERSE_KEY_"
         private const val SCRIPT_TIMEOUT_MS = 15_000L
         private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+        private const val DEFAULT_VIEWBOX = 24f
 
         /**
          * 解析标准 Adaptive Card JSON 输出为 [ProviderDashboardResult]。
@@ -108,6 +109,7 @@ class ProviderDashboardRunner @Inject constructor(
                 return AdaptiveCardRoot(
                     version = version,
                     compact = compactElement,
+                    gapDp = parseDpOrNull(element["gap"] ?: element["itemGap"]),
                     body = bodyList
                 )
             } else if (element is JsonArray) {
@@ -125,7 +127,7 @@ class ProviderDashboardRunner @Inject constructor(
             val type = obj["type"]?.primitiveStringOrNull()?.trim()?.lowercase() ?: "textblock"
 
             // visible 字段过滤：false 时直接跳过不渲染
-            val visible = obj["visible"]?.primitiveBooleanOrNull()
+            val visible = obj["visible"]?.primitiveBooleanOrNull() ?: obj["isVisible"]?.primitiveBooleanOrNull()
             if (visible == false) return null
 
             return when (type) {
@@ -172,6 +174,7 @@ class ProviderDashboardRunner @Inject constructor(
             val minHeightDp = parseDpOrNull(obj["minHeight"] ?: obj["min_height"])
             val maxHeightDp = parseDpOrNull(obj["maxHeight"] ?: obj["max_height"])
             val horizontalAlignment = (obj["horizontalAlignment"] ?: obj["horizontal_alignment"] ?: obj["align"])?.primitiveStringOrNull()
+            val verticalContentAlignment = (obj["verticalContentAlignment"] ?: obj["verticalAlignment"] ?: obj["vertical_content_alignment"])?.primitiveStringOrNull()
 
             return ColumnSetElement(
                 columns = columns,
@@ -181,7 +184,8 @@ class ProviderDashboardRunner @Inject constructor(
                 margin = margin,
                 minHeightDp = minHeightDp,
                 maxHeightDp = maxHeightDp,
-                horizontalAlignment = horizontalAlignment
+                horizontalAlignment = horizontalAlignment,
+                verticalContentAlignment = verticalContentAlignment
             )
         }
 
@@ -233,6 +237,9 @@ class ProviderDashboardRunner @Inject constructor(
             val minWidthDp = parseDpOrNull(obj["minWidth"] ?: obj["min_width"])
             val maxWidthDp = parseDpOrNull(obj["maxWidth"] ?: obj["max_width"])
             val cornerRadiusDp = parseDpOrNull(obj["cornerRadius"] ?: obj["corner_radius"] ?: obj["radius"])
+            val borderRaw = obj["border"]
+            val border = if (borderRaw == null) true else borderRaw.primitiveBooleanOrNull() ?: (borderRaw.primitiveStringOrNull() != null)
+            val borderColorHex = borderRaw?.primitiveStringOrNull()
 
             val items = mutableListOf<AdaptiveCardElement>()
             val itemsArray = obj["items"] as? JsonArray ?: obj["body"] as? JsonArray
@@ -253,6 +260,8 @@ class ProviderDashboardRunner @Inject constructor(
                 minWidthDp = minWidthDp,
                 maxWidthDp = maxWidthDp,
                 cornerRadiusDp = cornerRadiusDp,
+                border = border,
+                borderColorHex = borderColorHex,
                 items = items
             )
         }
@@ -272,7 +281,7 @@ class ProviderDashboardRunner @Inject constructor(
             if (itemsArray != null) {
                 for (item in itemsArray) {
                     val itemObj = item as? JsonObject
-                    val weight = itemObj?.get("weight")?.primitiveDoubleOrNull()?.toFloat()
+                    val weight = itemObj?.let { o -> (o["flex"] ?: o["weight"]) }?.primitiveDoubleOrNull()?.toFloat()
                     parseElement(item)?.let {
                         itemWeights.add(weight)
                         items.add(it)
@@ -408,7 +417,8 @@ class ProviderDashboardRunner @Inject constructor(
             }
             return FactSetElement(
                 facts = facts,
-                fontSizeSp = parseSpOrNull(obj["fontSize"] ?: obj["size"])
+                fontSizeSp = parseSpOrNull(obj["fontSize"] ?: obj["size"]),
+                gapDp = parseDpOrNull(obj["gap"])
             )
         }
 
@@ -420,7 +430,7 @@ class ProviderDashboardRunner @Inject constructor(
         private fun parseSpacer(obj: JsonObject): SpacerElement {
             val heightDp = parseDpOrNull(obj["height"] ?: obj["heightDp"])
             val widthDp = parseDpOrNull(obj["width"] ?: obj["widthDp"])
-            val weight = obj["weight"]?.primitiveDoubleOrNull()?.toFloat()
+            val weight = (obj["flex"] ?: obj["weight"])?.primitiveDoubleOrNull()?.toFloat()
             return SpacerElement(heightDp = heightDp, widthDp = widthDp, weight = weight)
         }
 
@@ -480,12 +490,28 @@ class ProviderDashboardRunner @Inject constructor(
             val color = CardColor.fromString(obj["color"]?.primitiveStringOrNull())
             val padding = parsePadding(obj["padding"])
             val margin = parsePadding(obj["margin"])
+            val path = (obj["path"] ?: obj["svgPath"] ?: obj["d"])?.primitiveStringOrNull()?.takeIf { it.isNotBlank() }
+            val viewBox = obj["viewBox"]
+            var viewBoxWidth = DEFAULT_VIEWBOX
+            var viewBoxHeight = DEFAULT_VIEWBOX
+            if (viewBox != null) {
+                val numbers = viewBox.primitiveDoubleOrNull()?.let { listOf(it, it) }
+                    ?: viewBox.primitiveStringOrNull()?.trim()?.split(Regex("[ ,]+"))
+                        ?.mapNotNull { it.toDoubleOrNull() }
+                if (numbers != null && numbers.size >= 2) {
+                    viewBoxWidth = numbers[numbers.size - 2].toFloat()
+                    viewBoxHeight = numbers[numbers.size - 1].toFloat()
+                }
+            }
             return ImageElement(
                 icon = icon,
                 sizeDp = sizeDp,
                 color = color,
                 padding = padding,
-                margin = margin
+                margin = margin,
+                path = path,
+                viewBoxWidth = viewBoxWidth,
+                viewBoxHeight = viewBoxHeight
             )
         }
 

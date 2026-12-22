@@ -1,7 +1,5 @@
 package com.aiverse.feature.agent.domain.dashboard
 
-import com.aiverse.feature.plugins.domain.LocalizedText
-
 /** 面板可以声明的刷新时机。 */
 enum class DashboardRefreshReason(val wireName: String) {
     SESSION("session"),
@@ -22,7 +20,6 @@ enum class DashboardRefreshReason(val wireName: String) {
 data class DashboardDefinition(
     val pluginId: String,
     val localId: String,
-    val title: LocalizedText,
     val handler: String? = null,
     val scriptPath: String? = null,
     val refreshOn: Set<DashboardRefreshReason> = DashboardRefreshReason.DEFAULT
@@ -30,5 +27,5 @@ data class DashboardDefinition(
     val key: String get() = "$pluginId:$localId"
 
     /** 日志和缓存 key 使用的稳定名称。 */
-    val displayName: String get() = title.resolve("zh-CN").ifBlank { localId }
+    val displayName: String get() = localId
 }
