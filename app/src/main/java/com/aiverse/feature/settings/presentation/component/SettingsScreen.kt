@@ -358,6 +358,7 @@ fun SettingsScreen(
     val projectRules by viewModel.projectRules.collectAsStateWithLifecycle()
     val currentProjectName by viewModel.currentProjectName.collectAsStateWithLifecycle()
     val disableSafetyInterception by viewModel.disableSafetyInterception.collectAsStateWithLifecycle()
+    val toggleableToolNames = remember { viewModel.toggleableToolNames() }
     val globalAutoApprove by viewModel.globalAutoApprove.collectAsStateWithLifecycle()
     val keepaliveEnabled by viewModel.keepaliveEnabled.collectAsStateWithLifecycle()
     val screenOnEnabled by viewModel.screenOnEnabled.collectAsStateWithLifecycle()
@@ -2124,6 +2125,8 @@ fun SettingsScreen(
                     projectRules = projectRules,
                     globalRules = globalRules,
                     disableSafetyInterception = disableSafetyInterception,
+                    toggleableToolNames = toggleableToolNames,
+                    onDenyTool = { scope, toolName -> viewModel.denyTool(scope, toolName) },
                     onToggleSafetyInterception = { viewModel.setDisableSafetyInterception(it) },
                     globalAutoApprove = globalAutoApprove,
                     onToggleGlobalAutoApprove = { viewModel.setGlobalAutoApprove(it) },

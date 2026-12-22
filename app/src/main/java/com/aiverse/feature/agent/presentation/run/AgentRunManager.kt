@@ -44,6 +44,7 @@ import com.aiverse.feature.agent.domain.session.AgentRunStateStore
 import com.aiverse.feature.agent.domain.session.MessagePersistenceUseCase
 import com.aiverse.feature.agent.domain.session.SessionUseCase
 import com.aiverse.feature.agent.domain.tool.ToolPermissionManager
+import com.aiverse.feature.agent.domain.permission.PermissionRulesRepository
 import com.aiverse.feature.agent.domain.tool.ToolRegistry
 import com.aiverse.feature.agent.domain.tool.mode.PlanApprovalManager
 import com.aiverse.feature.agent.domain.tool.question.AskUserQuestionManager
@@ -138,6 +139,7 @@ class AgentRunManager @Inject constructor(
     internal val agentMessageDao: AgentMessageDao,
     internal val chatSessionDao: ChatSessionDao,
     internal val toolPermissionManager: ToolPermissionManager,
+    internal val permissionRulesRepository: PermissionRulesRepository,
     internal val askUserQuestionManager: AskUserQuestionManager,
     internal val containerEngine: LinuxContainerEngine,
     internal val sessionUseCase: SessionUseCase,

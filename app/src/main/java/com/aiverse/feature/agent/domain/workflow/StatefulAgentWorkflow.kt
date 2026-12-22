@@ -156,6 +156,7 @@ class StatefulAgentWorkflow @Inject constructor(
         const val USER_REJECTED_CODE = "USER_REJECTED"
         const val PLUGIN_HOOK_DENIED = "PLUGIN_HOOK_DENIED"
         const val PLUGIN_REVIEW_DENIED = "PLUGIN_REVIEW_DENIED"
+        const val TOOL_NOT_AVAILABLE = "TOOL_NOT_AVAILABLE"
         const val PLUGIN_DELEGATION_FAILED = "PLUGIN_DELEGATION_FAILED"
         const val TITLE_GENERATOR_FILE = "agent/title-generator.md"
         const val TITLE_MAX_CHARS = 50
@@ -728,7 +729,8 @@ class StatefulAgentWorkflow @Inject constructor(
                     is AgentSideEffect.RequestPermission -> {
                         val tool = toolRegistry.getTool(effect.toolCall.name)
                         var toolCall = effect.toolCall
-                        val hookDecision = if (tool != null && hookSessionId != null) {
+                        val unavailable = toolCall.name !in currentTools.map { it.name }.toSet()
+                        val hookDecision = if (tool != null && hookSessionId != null && !unavailable) {
                             pluginHookDispatcher.beforeToolCall(
                                 sessionId = hookSessionId,
                                 runId = hookRunId,
@@ -752,14 +754,18 @@ class StatefulAgentWorkflow @Inject constructor(
                             sessionUseCase.getSessionById(sid)?.parentId != null
                         } ?: false
                         // 参数可能已被插件改写：必须按最终参数重新走完整权限判断，原批准不沿用。
-                        val checkResult = if (hookDecision?.denied == true) {
-                            PermissionCheckResult(
+                        val checkResult = when {
+                            unavailable -> PermissionCheckResult(
+                                approved = false,
+                                denyReason = "工具 ${toolCall.name} 未启用，本轮不可调用",
+                                errorCode = TOOL_NOT_AVAILABLE
+                            )
+                            hookDecision?.denied == true -> PermissionCheckResult(
                                 approved = false,
                                 denyReason = hookDecision.denyReason ?: appContext.getString(R.string.plugin_tool_hook_denied),
                                 errorCode = PLUGIN_HOOK_DENIED
                             )
-                        } else {
-                            requestPermissionIfNeeded(
+                            else -> requestPermissionIfNeeded(
                                 tool = tool,
                                 callId = toolCall.id,
                                 arguments = toolCall.arguments,

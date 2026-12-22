@@ -17,6 +17,7 @@ import com.aiverse.feature.agent.data.local.dao.ChatSessionDao
 import com.aiverse.feature.agent.domain.checkpoint.CheckpointManager
 import com.aiverse.feature.agent.domain.container.LinuxContainerEngine
 import com.aiverse.feature.agent.domain.container.BackendExecutionContext
+import com.aiverse.feature.agent.domain.permission.deniedWholeTools
 import com.aiverse.feature.agent.domain.container.ExecutionBackendRegistry
 import com.aiverse.feature.agent.data.local.dao.RoleDao
 import com.aiverse.feature.agent.domain.model.Role
@@ -92,6 +93,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -296,6 +298,9 @@ import javax.inject.Singleton
             val isSub = isSubSession
             val goalActive = sessionDomain?.goalStatus == GoalStatus.ACTIVE
             goalActiveAtTurn = goalActive
+            val disabledWholeTools = withContext(Dispatchers.IO) {
+                permissionRulesRepository.loadEffectiveForCurrentProject().deniedWholeTools()
+            }
             val tools = when {
                 agentDefinition != null -> {
                     val allowed = agentDefinition.filterToolNames(allTools.map { it.name }).toSet()
@@ -306,7 +311,7 @@ import javax.inject.Singleton
             }.let { list ->
                 if (goalActive) list.filterNot { it.name == "planMode" }
                 else list.filterNot { it.name == "goalStatus" }
-            }
+            }.filterNot { it.name in disabledWholeTools }
 
             var currentAssistantMessageId: String? = null
             var currentReasoningStart: Long? = null
