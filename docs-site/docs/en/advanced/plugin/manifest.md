@@ -44,7 +44,7 @@ description: "AiVerse Docs — Manifest Fields & Contribution Types: complete pl
 | `license` | yes | ≤ 100 characters |
 | `icon` | no | Built-in icon name, or an in-package `.png` / `.webp` path |
 | `engines` | yes | Must be `{ "pluginApi": "range" }` |
-| `runtime` | conditional | Required when `tools` / `hooks` / `sessionSources` / `sessions` / `executionBackends` / `workflows` are non-empty, or any `uiEntries` item has a `handler` |
+| `runtime` | conditional | Required when `tools` / `hooks` / `sessionSources` / `sessions` / `executionBackends` / `workflows` / `dashboards` are non-empty, or any `uiEntries` item has a `handler` |
 | `contributes` | no | The contribution set; **may be omitted entirely** (e.g. a pure-appearance plugin that only uses top-level `styleTokens`) |
 | `configPage` | no | Config page HTML path; may also be written as `contributes.configPage` |
 | `styleTokens` | no | Style tokens; may also be written as `contributes.styleTokens` (when both exist, `contributes` wins) |
@@ -75,7 +75,7 @@ Lookup order: full tag (`zh-CN`) → language part (`zh`) → `default` → `en`
 ### version and engines.pluginApi
 
 - `version` must be `major.minor.patch`, optionally with `-prerelease` and `+build` (the latter is dropped when parsed); no leading zeros.
-- `pluginApi` is one or more whitespace-separated comparators; all must match: `^1.1.0`, `~1.1.0`, `>=1.1.0`, `>1.1.0`, `<=2.0.0`, `<2.0.0`, `=1.1.0`, or a bare `1.1.0` (exact). `1.x`, `*`, `||` and hyphen ranges are not supported. The host's plugin API is `1.1.0`; a range that does not include it is rejected with `API_INCOMPATIBLE`. Plugins using `contributes.executionBackends`, `contributes.workflows`, `contributes.languages`, `contributes.completions`, `contributes.languageServers`, or `uiEntries[].when` should require `^1.1.0`.
+- `pluginApi` is one or more whitespace-separated comparators; all must match: `^1.1.0`, `~1.1.0`, `>=1.1.0`, `>1.1.0`, `<=2.0.0`, `<2.0.0`, `=1.1.0`, or a bare `1.1.0` (exact). `1.x`, `*`, `||` and hyphen ranges are not supported. The host's plugin API is `1.1.0`; a range that does not include it is rejected with `API_INCOMPATIBLE`. Plugins using `contributes.executionBackends`, `contributes.workflows`, `contributes.languages`, `contributes.completions`, `contributes.languageServers`, `contributes.dashboards`, or `uiEntries[].when` should require `^1.1.0`.
 
 ### Icon
 
@@ -103,11 +103,11 @@ If `icon` ends with `.png` / `.webp` it is treated as an in-package bitmap (must
 | `dependencies` | no | `tool` is `npm` (`file` must be `.json`) or `pip` (`file` must be `.txt`) |
 | `resident` | no | When `true` the process is exempt from idle recycling; it is still closed on disable, uninstall, version replacement or app exit |
 
-Only these 5 keys are allowed inside `runtime`. `runtime` is mandatory when: `contributes.tools`, `contributes.hooks`, `contributes.sessionSources`, `contributes.sessions`, `contributes.executionBackends`, or `contributes.workflows` is non-empty, or any `uiEntries` item has a `handler`.
+Only these 5 keys are allowed inside `runtime`. `runtime` is mandatory when: `contributes.tools`, `contributes.hooks`, `contributes.sessionSources`, `contributes.sessions`, `contributes.executionBackends`, `contributes.workflows`, or `contributes.dashboards` is non-empty, or any `uiEntries` item has a `handler`.
 
 ## Contribution types
 
-`contributes` is an object whose allowed keys are **exactly these 23**; any other key is rejected with `UNSUPPORTED_CONTRIBUTION`. Writing `contributes` with all items empty is also invalid.
+`contributes` is an object whose allowed keys are **exactly these 24**; any other key is rejected with `UNSUPPORTED_CONTRIBUTION`. Writing `contributes` with all items empty is also invalid.
 
 | Key | Shape | Purpose | Needs runtime |
 | --- | --- | --- | --- |
@@ -115,7 +115,8 @@ Only these 5 keys are allowed inside `runtime`. `runtime` is mandatory when: `co
 | `skills` | array ≤ 64 | Skill Markdown | no |
 | `agents` | array ≤ 64 | Sub-agent definitions | no |
 | `workspaceTools` | array ≤ 64 | Page entries in the project tools drawer | no |
-| `uiEntries` | array ≤ 64 | Entries mounted into 13 host slots | only entries with a `handler` |
+| `uiEntries` | array ≤ 64 | Entries mounted into 14 host slots | only entries with a `handler` |
+| `dashboards` | array ≤ 2 | Custom panels above the chat input | yes |
 | `hooks` | array ≤ 64 | Lifecycle hooks | yes |
 | `mcp` | array ≤ 64 | MCP server config files | no |
 | `sessionSources` | array ≤ 64 | External session sources (legacy protocol) | yes |
@@ -136,6 +137,36 @@ Only these 5 keys are allowed inside `runtime`. `runtime` is mandatory when: `co
 | `configPage` | string | Config page inside the plugin detail | no |
 
 Every `id` inside an array is a local ID: regex `^[A-Za-z][A-Za-z0-9_-]{0,63}$`, unique within its array (`DUPLICATE_ID`).
+
+### dashboards
+
+Mounts a persistent custom panel above the chat input (after provider panels). Its content is an Adaptive Card returned by a runtime handler; the same handler also receives `submit` callbacks from buttons inside the card, so it can keep state in the process. Requires `runtime`; at most 2 dashboards per plugin and 4 visible at once.
+
+```json
+{
+  "contributes": {
+    "dashboards": [
+      {
+        "id": "quota",
+        "title": {"zh-CN": "余额面板", "en": "Quota"},
+        "handler": "dashboard.render",
+        "refreshOn": ["session", "done", "manual", "button"]
+      }
+    ]
+  }
+}
+```
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `id` | yes | Local ID, unique among the plugin's dashboards |
+| `title` | yes | Localized name, up to 80 characters; shown as the panel title |
+| `handler` | yes | Runtime handler name, invoked via `dashboard.invoke` |
+| `refreshOn` | no | Refresh triggers: `session` (session ready) / `llm` (after each model request) / `done` (after one agent turn) / `manual` (manual refresh) / `button` (refresh button inside the card); defaults to `session`, `done`, `manual`, `button` |
+
+The `chat.input.toolbar` slot only accepts handler entries. Its handler may return an Adaptive Card (as the whole result or in a `card` field); the host shows it in a bottom sheet, and buttons with `action: "submit"` call the same handler with `kind: "action"`, `action.id` and `formValues`. A `chat.input.toolbar` entry appears as an icon button of the same size as built-in buttons, to the left of the "+" attachment button; set `icon` explicitly.
+
+Handler arguments and return values are in [process protocol](/en/advanced/plugin/tools-runtime#custom-dashboard-handler); card syntax and `submit` callbacks are in [custom dashboards](/en/advanced/dashboard-cards#plugin-dashboards). A complete example lives in `plugins/samples/dashboard-demo/`.
 
 `executionBackends` items take `id`, `title` (or legacy `name`), `description?`, `capabilities?` and required `handlers`. Capabilities: `filesystem` (default true), `command` (default true), `terminal`, `fileWatch`, `portForward`, `isRemoteEnvironment` (default true), `workspaceDiscovery` (`scan` / `register` / `hybrid`), `projectConfigLocation` (`workspaceDir` / `appPrivateDir`). Enabling `filesystem`, `command` or `terminal` requires `handlers.fs`, `handlers.exec` or `handlers.terminal` respectively; `isRemoteEnvironment` must be `false` when `projectConfigLocation` is `workspaceDir`; optional handlers include `execStream`, `execHealth`, `workspaceList`, `workspaceCreate`, `workspaceDelete`, `workspaceSelect`.
 
