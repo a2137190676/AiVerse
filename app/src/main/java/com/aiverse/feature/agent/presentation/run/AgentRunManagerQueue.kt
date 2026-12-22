@@ -195,15 +195,45 @@ import javax.inject.Singleton
         val queue = _queuedRequests.value[sessionId] ?: return
         val req = queue.firstOrNull { it.id == id } ?: return
         _queuedRequests.update { it + (sessionId to queue.filterNot { it.id == id }) }
-        deliverSystemEvent(
-            sessionId,
-            PendingNotification(
-                kind = AgentNotificationKind.USER_MESSAGE,
-                sourceId = sessionId,
-                title = "",
-                outcome = NotificationOutcome.COMPLETED,
-                message = req.request
-            )
+        val notification = PendingNotification(
+            kind = AgentNotificationKind.USER_MESSAGE,
+            sourceId = sessionId,
+            title = "",
+            outcome = NotificationOutcome.COMPLETED,
+            message = req.request
+        )
+        val job = sessionJobs[sessionId]?.takeIf {
+            it.isActive && !it.isCompleted && canInterruptPureTextStreaming(sessionId)
+        }
+        if (job == null) {
+            deliverSystemEvent(sessionId, notification)
+            return
+        }
+        // 先登记通知再取消：旧 job 的 finally 会 flushPendingNotifications，直接以插话内容开新一轮。
+        agentNotificationCenter.enqueue(sessionId, notification)
+        val newlyMarked = steeringInterruptJobs.add(job)
+        job.cancel()
+        if (job.isCompleted && newlyMarked) {
+            // job 恰好在判定后自然结束，未走取消收尾，由这里补一次 flush，避免插话滞留在通知队列。
+            steeringInterruptJobs.remove(job)
+            flushPendingNotifications(sessionId)
+        }
+    }
+
+    internal fun AgentRunManager.canInterruptPureTextStreaming(sessionId: String): Boolean {
+        val streaming = streamingAssistantStore.messages.value[sessionId]
+        return LiveSteeringPolicy.canInterruptPureTextStreaming(
+            hasActiveJob = sessionJobs[sessionId]?.isActive == true,
+            isCancelling = sessionId in _cancellingSessions.value,
+            isRunningCommand = sessionId in _runningCommandSessions.value,
+            hasRunningTools = !_runningTools.value[sessionId].isNullOrEmpty(),
+            hasPreparingTool = _preparingTools.value[sessionId] != null,
+            hasPendingToolInteraction =
+                toolPermissionManager.pendingForSession(sessionId) != null ||
+                    askUserQuestionManager.pendingForSession(sessionId) != null ||
+                    planApprovalManager.pendingForSession(sessionId) != null,
+            state = _agentStates.value[sessionId] ?: AgentUIState.Idle,
+            streamingSettled = streaming?.settled
         )
     }
 
@@ -350,6 +380,7 @@ import javax.inject.Singleton
                 _reasoningDurationEvents.tryEmit(ReasoningDurationEvent(stoppedAssistant.messageId, duration))
             }
         }
+        job?.let { steeringInterruptJobs.remove(it) }
         if (job?.isActive == true) {
             // 先登记「取消中」再取消 job：job 结束回调里会清掉，顺序反了会漏掉这段真空期。
             _cancellingSessions.update { it + sessionId }

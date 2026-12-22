@@ -91,6 +91,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -193,6 +194,7 @@ import javax.inject.Singleton
         val isGoalTurn = !persistUserMessage
         var runStatus = "success"
         var runError: String? = null
+        var interruptedForSteeringRun = false
         try {
             agentRunStateStore.started(sessionId)
             var failed = false
@@ -606,12 +608,75 @@ import javax.inject.Singleton
             }
 
         } catch (e: CancellationException) {
+            val cancelledJob = coroutineContext[Job]
+            val interruptedForSteering = cancelledJob != null && steeringInterruptJobs.remove(cancelledJob)
+            interruptedForSteeringRun = interruptedForSteering
             val cancelledState = _agentStates.value[sessionId]
-            val isOwnJob = sessionJobs[sessionId] == coroutineContext[Job]
-            FileLogger.d(AgentRunManager.TAG, "stream cancelled: sid=$sessionId isOwnJob=$isOwnJob state=$cancelledState")
+            val isOwnJob = sessionJobs[sessionId] == cancelledJob
+            FileLogger.d(
+                AgentRunManager.TAG,
+                "stream cancelled: sid=$sessionId isOwnJob=$isOwnJob steering=$interruptedForSteering state=$cancelledState"
+            )
             if (isOwnJob && (cancelledState is AgentUIState.Loading || cancelledState is AgentUIState.Streaming)) {
                 setAgentState(sessionId, AgentUIState.Idle)
                 _completedSessions.value = _completedSessions.value - sessionId
+            }
+            if (interruptedForSteering) {
+                // 插话取消：保留已产出的部分回复/工具输出并标记已中止，先落库再让 finally 启动新一轮。
+                val stoppedText = context.getString(R.string.agent_interrupted_by_new_message)
+                val runningTools = _runningTools.value[sessionId]?.values?.toList() ?: emptyList()
+                val stoppedAssistant = streamingAssistantStore.settlePartial(
+                    sessionId = sessionId,
+                    stoppedText = stoppedText,
+                    stoppedAt = System.currentTimeMillis(),
+                    hasRunningTools = runningTools.isNotEmpty()
+                )
+                if (stoppedAssistant != null) {
+                    stoppedAssistant.reasoningStartMs?.let { start ->
+                        stoppedAssistant.reasoningEndMs?.minus(start)?.takeIf { it > 0 }?.let { duration ->
+                            _reasoningDurationEvents.tryEmit(
+                                ReasoningDurationEvent(stoppedAssistant.messageId, duration)
+                            )
+                        }
+                    }
+                }
+                runCatching {
+                    withContext(NonCancellable) {
+                        if (runningTools.isNotEmpty()) {
+                            runningTools.forEach { running ->
+                                val partial = running.text.trimEnd()
+                                val content = if (partial.isNotEmpty()) "$partial\n\n$stoppedText" else stoppedText
+                                messagePersistenceUseCase.persist(
+                                    sessionId = sessionId,
+                                    role = MessageRole.TOOL,
+                                    content = content,
+                                    id = running.messageId,
+                                    toolCallId = running.messageId.removePrefix("tool_"),
+                                    toolName = running.toolName.ifBlank { null },
+                                    toolArgs = running.toolArgs.ifBlank { toolArgsByMsgId[running.messageId] ?: "" },
+                                    isError = true
+                                )
+                                toolArgsByMsgId.remove(running.messageId)
+                            }
+                        } else if (stoppedAssistant != null) {
+                            messagePersistenceUseCase.persist(
+                                sessionId = sessionId,
+                                role = MessageRole.ASSISTANT,
+                                content = stoppedAssistant.content,
+                                id = stoppedAssistant.messageId,
+                                reasoning = stoppedAssistant.reasoning.ifEmpty { null }
+                            )
+                            streamingAssistantStore.markPersisted(
+                                sessionId,
+                                stoppedAssistant.messageId,
+                                stoppedAssistant.content,
+                                stoppedAssistant.reasoning
+                            )
+                        }
+                    }
+                }.onFailure {
+                    FileLogger.e(AgentRunManager.TAG, "persist steering partial failed: sid=$sessionId", it)
+                }
             }
             if (goalActiveAtTurn) {
                 scope.launch {
@@ -665,12 +730,6 @@ import javax.inject.Singleton
             val finishError = runError ?: (finishState as? AgentUIState.Error)?.message
             agentRunStateStore.finished(sessionId, finishStatus, finishError)
 
-            if (notificationSeqs.isEmpty() ||
-                agentNotificationCenter.peek(sessionId).none { it.seq in notificationSeqs }
-            ) {
-                flushPendingNotifications(sessionId)
-            }
-
             val currentState = _agentStates.value[sessionId]
             if (currentState !is AgentUIState.Error &&
                 currentState !is AgentUIState.Loading &&
@@ -678,7 +737,23 @@ import javax.inject.Singleton
             ) {
                 setAgentState(sessionId, AgentUIState.Idle)
             }
-            if (currentState !is AgentUIState.Loading && currentState !is AgentUIState.Streaming) {
+            val canContinue = currentState !is AgentUIState.Loading && currentState !is AgentUIState.Streaming
+            if (notificationSeqs.isEmpty() ||
+                agentNotificationCenter.peek(sessionId).none { it.seq in notificationSeqs }
+            ) {
+                if (runStatus == "cancelled" && !interruptedForSteeringRun) {
+                    // 用户手动停止保持异步收尾，避免抢在 stopAgentSession 将部分回复落库前启动下一轮。
+                    flushPendingNotifications(sessionId)
+                } else {
+                    // 同步启动待发送通知（包括插话），保证它先于普通队列开启新一轮，避免异步启动被队列抢先。
+                    runCatching {
+                        withContext(NonCancellable) { flushPendingNotificationsNow(sessionId) }
+                    }.onFailure {
+                        FileLogger.e(AgentRunManager.TAG, "flushPendingNotifications failed: sid=$sessionId", it)
+                    }
+                }
+            }
+            if (canContinue && !isSessionBusy(sessionId)) {
                 if (turnSucceeded) runCatching { maybeQueueGoalContinuation(sessionId, isGoalTurn, turnHadActivity) }
                 processNextInQueue(sessionId)
             }
@@ -697,6 +772,7 @@ import javax.inject.Singleton
             streamingAssistantStore.startRun(sessionId, runToken)
             job.invokeOnCompletion {
                 _cancellingSessions.update { it - sessionId }
+                steeringInterruptJobs.remove(job)
                 streamingAssistantStore.finishRun(sessionId, runToken)
             }
             job.start()

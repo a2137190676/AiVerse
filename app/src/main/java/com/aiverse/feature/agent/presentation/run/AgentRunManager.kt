@@ -169,6 +169,8 @@ class AgentRunManager @Inject constructor(
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     internal val sessionJobs = mutableMapOf<String, Job>()
+    /** 因「立即插入给 AI」而被主动取消的流式任务，用于取消收尾时保留已产出的部分回复。 */
+    internal val steeringInterruptJobs: MutableSet<Job> = ConcurrentHashMap.newKeySet<Job>()
     internal val chatRequestConsumerId = UUID.randomUUID().toString()
     internal val goalEmptyTurnCounts = ConcurrentHashMap<String, Int>()
 
