@@ -298,8 +298,6 @@ internal fun AgentMessageItem(
     onReasoningExpandedChange: ((Boolean) -> Unit)? = null,
     /** 本 item 内容的外层内边距：工具调用分组展开时由 [AIChatPanel] 传入缩进，用于区分层级。 */
     contentPadding: PaddingValues = PaddingValues(0.dp),
-    /** 本轮任务总耗时（ms）：仅轮末助手消息非空，见 [computeTaskDurations]。 */
-    taskDurationMs: Long? = null,
     /** 本轮任务的 token 合计（1 轮 n 步求和）：仅轮末助手消息非空，见 [computeTurnUsage]。 */
     turnUsage: TurnUsage? = null,
     /** 本轮任务的首字耗时与平均速度：仅轮末助手消息非空，见 [computeTurnSpeeds]。 */
@@ -592,7 +590,6 @@ internal fun AgentMessageItem(
                 val cacheHitRate = turnUsage?.let {
                     formatCacheHitRate(it.inputTokens, it.cachedInputTokens)
                 }
-                val durationText = taskDurationMs?.let { formatTaskDuration(it) }
                 val turnSpeedText = turnSpeed?.let { speed ->
                     val firstToken = speed.ttfbMs?.let { formatFirstToken(it) }
                     val perSecond = speed.tokensPerSecond?.let { formatTokensPerSecond(it) }
@@ -606,7 +603,15 @@ internal fun AgentMessageItem(
                         else -> null
                     }
                 }
-                val hasMeta = isUser || tokenStats != null || cacheHitRate != null || durationText != null || turnSpeedText != null
+                // 助手消息完成时刻：仅结论消息显示，格式 HH:mm:ss，不跨天补日期。
+                val completionTimeText = if (!isUser && showActions) {
+                    formatClockTime(message.timestamp)
+                } else {
+                    null
+                }
+                val hasAssistantMeta = tokenStats != null || cacheHitRate != null ||
+                    completionTimeText != null || turnSpeedText != null
+                val hasMeta = isUser || hasAssistantMeta
                 // 图片 / 视频消息即使不是最新一条助手回复，也要保留「更多」入口：
                 // 保存 / 分享 / 插入聊天已收进更多菜单（#304），历史图片不能因此失去操作入口。
                 val hasImageAttachments = message.attachments.any { it.isImage }
@@ -627,22 +632,6 @@ internal fun AgentMessageItem(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         val iconTint = MaterialTheme.colorScheme.onSurfaceVariant
-                        // 排过内容才补间隔，否则本行首个元素会被凭空缩进一格
-                        var emitted = false
-                        if (canSpeak) {
-                            MessageActionIconButton(
-                                icon = if (isThisSpeaking) FeatherIcons.Square else FeatherIcons.Volume2,
-                                contentDescription = stringResource(if (isThisSpeaking) R.string.tts_stop else R.string.tts_play),
-                                tint = if (isThisSpeaking) MaterialTheme.colorScheme.primary else iconTint,
-                                onClick = { ttsController!!.toggle(message.id, message.content) }
-                            )
-                            emitted = true
-                        }
-                        // 用户消息：时间戳排在复制按钮之前（对齐参考图里气泡下方的「17:55 ⧉」）
-                        if (isUser) {
-                            ChatMetaText(text = formatClockTime(message.timestamp))
-                            emitted = true
-                        }
                         val copyButton: @Composable () -> Unit = {
                             MessageActionIconButton(
                                 icon = if (copied) FeatherIcons.Check else FeatherIcons.Copy,
@@ -658,77 +647,116 @@ internal fun AgentMessageItem(
                                 }
                             )
                         }
-                        // 用户消息：复制紧跟时间戳，回退按钮在其后（保持原顺序）
-                        if (isUser && actionsVisible) {
-                            if (emitted) Spacer(Modifier.width(t.xs))
-                            if (hasContent) copyButton()
-                            if (onRewindClick != null) {
+                        if (isUser) {
+                            // 用户消息：时间戳排在复制按钮之前（对齐参考图里气泡下方的「17:55:30 ⧉」）
+                            ChatMetaText(text = formatClockTime(message.timestamp))
+                            // 用户消息：复制紧跟时间戳，回退按钮在其后（保持原顺序）
+                            if (actionsVisible) {
+                                Spacer(Modifier.width(t.xs))
+                                if (hasContent) copyButton()
+                                if (onRewindClick != null) {
+                                    MessageActionIconButton(
+                                        icon = FeatherIcons.RotateCcw,
+                                        contentDescription = stringResource(R.string.checkpoint_rewind_title),
+                                        tint = iconTint,
+                                        onClick = { onRewindClick(message.id) }
+                                    )
+                                }
+                            }
+                            // 「更多选项」排在这一行的最后，间距与按钮组一致。
+                            if (actionsVisible && onMoreClick != null) {
+                                Spacer(Modifier.width(t.xs))
                                 MessageActionIconButton(
-                                    icon = FeatherIcons.RotateCcw,
-                                    contentDescription = stringResource(R.string.checkpoint_rewind_title),
+                                    icon = FeatherIcons.MoreHorizontal,
+                                    contentDescription = stringResource(R.string.chat_more_options),
                                     tint = iconTint,
-                                    onClick = { onRewindClick(message.id) }
+                                    onClick = { onMoreClick(message) }
                                 )
                             }
-                            emitted = true
-                        }
-                        if (tokenStats != null) {
-                            if (emitted) Spacer(Modifier.width(t.sm))
-                            ChatMetaText(text = tokenStats)
-                            emitted = true
-                        }
-                        if (cacheHitRate != null) {
-                            if (emitted) Spacer(Modifier.width(t.sm))
-                            Icon(
-                                FeatherIcons.Database,
-                                contentDescription = stringResource(R.string.chat_cache_hit_rate, cacheHitRate),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Spacer(Modifier.width(t.scale(2)))
-                            ChatMetaText(text = cacheHitRate)
-                            emitted = true
-                        }
-                        if (durationText != null) {
-                            if (emitted) Spacer(Modifier.width(t.sm))
-                            Icon(
-                                FeatherIcons.Clock,
-                                contentDescription = stringResource(R.string.chat_task_duration, durationText),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Spacer(Modifier.width(t.scale(2)))
-                            ChatMetaText(text = durationText)
-                            emitted = true
-                        }
-                        if (turnSpeedText != null) {
-                            if (emitted) Spacer(Modifier.width(t.sm))
-                            Icon(
-                                FeatherIcons.Zap,
-                                contentDescription = turnSpeedText,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Spacer(Modifier.width(t.scale(2)))
-                            ChatMetaText(text = turnSpeedText)
-                            emitted = true
-                        }
-                        // 助手消息的复制按钮排在「更多选项」左边（统计信息之后）
-                        if (!isUser && messageActionsVisible && hasContent) {
-                            if (emitted) Spacer(Modifier.width(t.xs))
-                            copyButton()
-                            emitted = true
-                        }
-                        // 「更多选项」排在这一行的**最后**：助手消息里它跟在复制按钮后面（先给信息，
-                        // 再给操作入口）；用户消息没有统计项，它自然接着回退按钮，间距与按钮组一致。
-                        if (actionsVisible && onMoreClick != null) {
-                            if (emitted) Spacer(Modifier.width(t.xs))
-                            MessageActionIconButton(
-                                icon = FeatherIcons.MoreHorizontal,
-                                contentDescription = stringResource(R.string.chat_more_options),
-                                tint = iconTint,
-                                onClick = { onMoreClick(message) }
-                            )
+                        } else {
+                            var emitted = false
+                            if (canSpeak) {
+                                MessageActionIconButton(
+                                    icon = if (isThisSpeaking) FeatherIcons.Square else FeatherIcons.Volume2,
+                                    contentDescription = stringResource(if (isThisSpeaking) R.string.tts_stop else R.string.tts_play),
+                                    tint = if (isThisSpeaking) MaterialTheme.colorScheme.primary else iconTint,
+                                    onClick = { ttsController!!.toggle(message.id, message.content) }
+                                )
+                                emitted = true
+                            }
+                            // 统计信息整体放进可压缩的权重区，窄屏时优先保留左侧朗读与右侧复制/更多按钮；
+                            // 播放按钮后的间距压到 4dp，避免整行被额外撑宽。
+                            if (hasAssistantMeta) {
+                                if (emitted) Spacer(Modifier.width(t.xs))
+                                Row(
+                                    modifier = Modifier.weight(1f, fill = false),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    var metaEmitted = false
+                                    if (tokenStats != null) {
+                                        if (metaEmitted) Spacer(Modifier.width(t.sm))
+                                        ChatMetaText(text = tokenStats)
+                                        metaEmitted = true
+                                    }
+                                    if (cacheHitRate != null) {
+                                        if (metaEmitted) Spacer(Modifier.width(t.sm))
+                                        Icon(
+                                            FeatherIcons.Database,
+                                            contentDescription = stringResource(R.string.chat_cache_hit_rate, cacheHitRate),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Spacer(Modifier.width(t.scale(2)))
+                                        ChatMetaText(text = cacheHitRate)
+                                        metaEmitted = true
+                                    }
+                                    if (completionTimeText != null) {
+                                        if (metaEmitted) Spacer(Modifier.width(t.sm))
+                                        Icon(
+                                            FeatherIcons.Clock,
+                                            contentDescription = stringResource(R.string.chat_completed_at, completionTimeText),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Spacer(Modifier.width(t.scale(2)))
+                                        ChatMetaText(text = completionTimeText)
+                                        metaEmitted = true
+                                    }
+                                    if (turnSpeedText != null) {
+                                        if (metaEmitted) Spacer(Modifier.width(t.sm))
+                                        Icon(
+                                            FeatherIcons.Zap,
+                                            contentDescription = turnSpeedText,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Spacer(Modifier.width(t.scale(2)))
+                                        ChatMetaText(
+                                            text = turnSpeedText,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        )
+                                        metaEmitted = true
+                                    }
+                                }
+                                emitted = true
+                            }
+                            // 助手消息的复制按钮排在「更多选项」左边（统计信息之后）
+                            if (messageActionsVisible && hasContent) {
+                                if (emitted) Spacer(Modifier.width(t.xs))
+                                copyButton()
+                                emitted = true
+                            }
+                            // 「更多选项」排在这一行的最后：助手消息里它跟在复制按钮后面（先给信息，
+                            // 再给操作入口）。
+                            if (actionsVisible && onMoreClick != null) {
+                                if (emitted) Spacer(Modifier.width(t.xs))
+                                MessageActionIconButton(
+                                    icon = FeatherIcons.MoreHorizontal,
+                                    contentDescription = stringResource(R.string.chat_more_options),
+                                    tint = iconTint,
+                                    onClick = { onMoreClick(message) }
+                                )
+                            }
                         }
                     }
                     // 复制成功 1.5s 后恢复图标
@@ -808,7 +836,7 @@ private fun MessageActionIconButton(
 ) {
     IconButton(
         onClick = onClick,
-        modifier = Modifier.size(24.dp),
+        modifier = Modifier.size(20.dp),
         colors = IconButtonDefaults.iconButtonColors(contentColor = tint),
     ) {
         Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(14.dp))

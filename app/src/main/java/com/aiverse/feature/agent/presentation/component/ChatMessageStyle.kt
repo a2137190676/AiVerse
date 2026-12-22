@@ -305,9 +305,9 @@ internal fun ChatMetaText(
     )
 }
 
-private val CHAT_CLOCK_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+private val CHAT_CLOCK_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss")
 
-/** 气泡下方的时间戳（如 `17:55`）。 */
+/** 气泡下方的时间戳（如 `17:55:30`，只显示时刻，不跨天补日期）。 */
 internal fun formatClockTime(millis: Long): String =
     Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).format(CHAT_CLOCK_FORMATTER)
 
