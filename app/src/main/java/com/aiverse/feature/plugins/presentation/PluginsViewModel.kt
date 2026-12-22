@@ -1212,7 +1212,9 @@ class PluginsViewModel @Inject constructor(
         entry: PluginUiEntry,
         entryContext: PluginEntryContext,
         onMessage: (String?) -> Unit,
-        onEdits: ((List<PluginTextEdit>) -> Boolean)? = null
+        onEdits: ((List<PluginTextEdit>) -> Boolean)? = null,
+        extraArgs: JsonObject = JsonObject(emptyMap()),
+        onResult: ((PluginUiActionResult) -> Unit)? = null
     ) {
         val handler = entry.handler ?: return
         viewModelScope.launch {
@@ -1263,12 +1265,15 @@ class PluginsViewModel @Inject constructor(
                             entryContext.documentTruncated.takeIf { it }?.let { put("documentTruncated", true) }
                             entryContext.lineCount?.let { put("lineCount", it) }
                             entryContext.dirty.takeIf { it }?.let { put("dirty", true) }
+                            extraArgs.forEach { (key, value) -> put(key, value) }
                         },
                         method = "ui.invoke",
                         timeoutMs = ACTION_TIMEOUT_MS
                     )
                 }
                 val obj = result as? JsonObject
+                val card = obj?.adaptiveCardOrNull()
+                    ?: obj?.get("card")?.let { it as? JsonObject }?.adaptiveCardOrNull()
                 val message = (obj?.get("message") as? JsonPrimitive)?.contentOrNull
                 val edits = parsePluginUiEdits(obj)
                 if (edits == null) {
@@ -1277,10 +1282,11 @@ class PluginsViewModel @Inject constructor(
                     val applied = onEdits?.invoke(edits) ?: false
                     PluginUiActionResult(
                         message = if (applied) message else context.getString(R.string.plugin_runtime_failed),
-                        edits = edits
+                        edits = edits,
+                        card = card
                     )
                 } else {
-                    PluginUiActionResult(message = message)
+                    PluginUiActionResult(message = message, card = card)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -1294,6 +1300,7 @@ class PluginsViewModel @Inject constructor(
                 PluginUiActionResult(message = e.message ?: context.getString(R.string.plugin_runtime_failed))
             }
             onMessage(resultAction.message)
+            onResult?.invoke(resultAction)
         }
     }
 
@@ -1399,6 +1406,10 @@ internal fun parsePluginUiEdits(result: JsonObject?): List<PluginTextEdit>? {
 
 private fun JsonObject.intValue(key: String): Int? =
     (this[key] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull
+
+/** 返回值整体（或 `card` 字段）是 Adaptive Card 时取出，供宿主弹层渲染。 */
+internal fun JsonObject.adaptiveCardOrNull(): JsonObject? =
+    takeIf { (it["type"] as? JsonPrimitive)?.contentOrNull == "AdaptiveCard" }
 
 private const val MAX_PLUGIN_EDITS = 100
 private const val MAX_PLUGIN_EDIT_CHARS = 1024 * 1024

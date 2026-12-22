@@ -36,6 +36,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -59,6 +60,7 @@ import com.aiverse.feature.settings.domain.model.AdaptiveCardAction
 import com.aiverse.feature.settings.domain.model.AdaptiveCardElement
 import com.aiverse.feature.settings.domain.model.AdaptiveCardRoot
 import com.aiverse.feature.settings.domain.model.ActionButtonElement
+import com.aiverse.feature.settings.domain.model.ActionSubmitElement
 import com.aiverse.feature.settings.domain.model.BadgeElement
 import com.aiverse.feature.settings.domain.model.CardColor
 import com.aiverse.feature.settings.domain.model.CardPadding
@@ -71,6 +73,10 @@ import com.aiverse.feature.settings.domain.model.DividerElement
 import com.aiverse.feature.settings.domain.model.FactSetElement
 import com.aiverse.feature.settings.domain.model.FlowRowElement
 import com.aiverse.feature.settings.domain.model.ImageElement
+import com.aiverse.feature.settings.domain.model.InputListElement
+import com.aiverse.feature.settings.domain.model.InputSelectElement
+import com.aiverse.feature.settings.domain.model.InputTextElement
+import com.aiverse.feature.settings.domain.model.InputToggleElement
 import com.aiverse.feature.settings.domain.model.MetricElement
 import com.aiverse.feature.settings.domain.model.ProgressBarElement
 import com.aiverse.feature.settings.domain.model.RowElement
@@ -84,7 +90,11 @@ import com.aiverse.feature.settings.domain.model.TextBlockElement
 import com.aiverse.feature.settings.domain.model.TextSize
 import com.aiverse.feature.settings.domain.model.TextWeight
 import compose.icons.FeatherIcons
+import compose.icons.feathericons.Activity
+import compose.icons.feathericons.BarChart2
+import compose.icons.feathericons.Clock
 import compose.icons.feathericons.Copy
+import compose.icons.feathericons.Database
 import compose.icons.feathericons.ExternalLink
 import compose.icons.feathericons.HelpCircle
 
@@ -97,7 +107,25 @@ fun AdaptiveCardView(
     isExpanded: Boolean,
     onAction: (AdaptiveCardAction) -> Unit = {},
     onRefresh: () -> Unit = {},
+    formState: MutableMap<String, Any>? = null,
+    onSubmit: ((String, String?, Map<String, Any>) -> Unit)? = null,
     modifier: Modifier = Modifier
+) {
+    CompositionLocalProvider(
+        LocalCardFormState provides formState,
+        LocalCardOnSubmit provides onSubmit
+    ) {
+        AdaptiveCardContent(card, isExpanded, onAction, onRefresh, modifier)
+    }
+}
+
+@Composable
+private fun AdaptiveCardContent(
+    card: AdaptiveCardRoot,
+    isExpanded: Boolean,
+    onAction: (AdaptiveCardAction) -> Unit,
+    onRefresh: () -> Unit,
+    modifier: Modifier
 ) {
     if (!isExpanded) {
         // ── 收起态视图 ──
@@ -154,6 +182,11 @@ private fun RenderElement(
             }
         }
         is ActionButtonElement -> RenderActionButton(element, onAction, onRefresh, modifier)
+        is ActionSubmitElement -> RenderActionSubmit(element, modifier)
+        is InputTextElement -> RenderInputText(element, modifier)
+        is InputSelectElement -> RenderInputSelect(element, modifier)
+        is InputToggleElement -> RenderInputToggle(element, modifier)
+        is InputListElement -> RenderInputList(element, modifier)
         is TextBlockElement -> RenderTextBlock(element, isCompact, modifier)
         is ProgressBarElement -> RenderProgressBar(element, isCompact, modifier)
         is MetricElement -> RenderMetric(element, isCompact, modifier)
@@ -334,6 +367,7 @@ private fun RenderRow(
             val childModifier = when {
                 weight != null -> Modifier.weight(weight)
                 child is ColumnElement || child is ColumnSetElement -> Modifier.weight(1f)
+                child is TextBlockElement && child.horizontalAlignment?.lowercase() in setOf("right", "end", "center") -> Modifier.weight(1f)
                 else -> Modifier
             }
             Box(modifier = childModifier) {
@@ -655,6 +689,7 @@ private fun RenderFactSet(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
+        val factFontSize = element.fontSizeSp?.sp ?: 12.sp
         element.facts.forEach { fact ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -663,12 +698,12 @@ private fun RenderFactSet(
             ) {
                 Text(
                     text = fact.title,
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = factFontSize),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
                     text = fact.value,
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = factFontSize),
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.End
@@ -1023,6 +1058,10 @@ private fun RenderActionButton(
 
     val action: AdaptiveCardAction? = when (element.actionType.lowercase()) {
         "refresh" -> null
+        "submit", "callback" -> AdaptiveCardAction.Submit(
+            element.title,
+            element.id ?: element.value?.takeIf { it.isNotBlank() } ?: "submit"
+        )
         "copy", "copytoclipboard" -> element.value?.takeIf { it.isNotBlank() }
             ?.let { AdaptiveCardAction.CopyToClipboard(element.title, it) }
         else -> element.url?.takeIf { it.isNotBlank() }
@@ -1070,6 +1109,10 @@ private fun resolveIcon(name: String): androidx.compose.ui.graphics.vector.Image
         "external-link", "externallink", "link" -> FeatherIcons.ExternalLink
         "copy" -> FeatherIcons.Copy
         "help", "help-circle", "question" -> FeatherIcons.HelpCircle
+        "clock", "time", "history" -> FeatherIcons.Clock
+        "database", "storage", "db" -> FeatherIcons.Database
+        "bar-chart", "barchart", "chart", "bar-chart-2" -> FeatherIcons.BarChart2
+        "activity", "pulse" -> FeatherIcons.Activity
         else -> null
     }
 }

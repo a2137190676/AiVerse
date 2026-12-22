@@ -38,7 +38,7 @@ definePlugin({
 
 | 导出 | 作用 |
 | --- | --- |
-| `definePlugin({ handlers })` | 启动 NDJSON + 二进制 IPC 消息循环（优先 IPC `PluginIpcServer`，不可用回退 NDJSON），按 `params.handler` 路由 `tool.invoke` / `hook.invoke` / `ui.invoke` / `backend.invoke` / `workflow.invoke` / `sessions.invoke` 六种方法；`workflow.invoke` handler 可返回异步生成器；每进程只能调用一次 |
+| `definePlugin({ handlers })` | 启动 NDJSON + 二进制 IPC 消息循环（优先 IPC `PluginIpcServer`，不可用回退 NDJSON），按 `params.handler` 路由 `tool.invoke` / `hook.invoke` / `ui.invoke` / `dashboard.invoke` / `backend.invoke` / `workflow.invoke` / `sessions.invoke` 七种方法；`workflow.invoke` handler 可返回异步生成器；每进程只能调用一次 |
 | `hostCall(method, params)` | 调用宿主方法，入参与返回值按 `HostMethodMap` 自动推导 |
 | `emit(name, payload?, rawPayload?)` | 向同插件已打开页面推送事件（`plugin.event`）；第三个参数可带 `Uint8Array` 走二进制事件 |
 | `emitWorkflowEvent(turnId, event)` | 以 `workflow.event` 通知发送一个工作流事件 |

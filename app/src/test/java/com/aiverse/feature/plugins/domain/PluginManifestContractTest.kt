@@ -6,8 +6,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PluginManifestContractTest {
-    @Test fun uiSlotsContractHasThirteenUniqueSlots() {
-        assertEquals(13, PluginUiSlots.ALL.size)
+    @Test fun uiSlotsContractHasFourteenUniqueSlots() {
+        assertEquals(14, PluginUiSlots.ALL.size)
         listOf("settings.general", "settings.ai", "settings.environment", "settings.permissions", "settings.data", "settings.help")
             .forEach { assertTrue(it, PluginUiSlots.isSettingsSlot(it) && it in PluginUiSlots.ALL) }
         assertFalse(PluginUiSlots.isSettingsSlot(PluginUiSlots.DRAWER_FOOTER))
@@ -16,7 +16,7 @@ class PluginManifestContractTest {
     }
 
     @Test fun actionOnlyAndDataOnlySlotsAreDisjointSubsets() {
-        assertEquals(setOf("files.tree.menu", "editor.selection.menu"), PluginUiSlots.ACTION_ONLY)
+        assertEquals(setOf("files.tree.menu", "editor.selection.menu", "chat.input.toolbar"), PluginUiSlots.ACTION_ONLY)
         assertEquals(setOf("backup.data"), PluginUiSlots.DATA_ONLY)
         assertTrue(PluginUiSlots.ACTION_ONLY.all { it in PluginUiSlots.ALL })
         assertTrue(PluginUiSlots.DATA_ONLY.all { it in PluginUiSlots.ALL })

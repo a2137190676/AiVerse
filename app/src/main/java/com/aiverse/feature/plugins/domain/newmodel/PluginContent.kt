@@ -1,5 +1,6 @@
 package com.aiverse.feature.plugins.domain.newmodel
 
+import com.aiverse.feature.agent.domain.dashboard.DashboardRefreshReason
 import com.aiverse.feature.agent.domain.mcp.McpConfigParser
 import com.aiverse.feature.agent.domain.tool.picker.PickerOption
 import com.aiverse.feature.agent.domain.mcp.McpServerConfig
@@ -377,6 +378,7 @@ data class PluginContent(
     val agents: List<PluginAgent> = emptyList(),
     val workspaceTools: List<PluginWorkspaceTool> = emptyList(),
     val uiEntries: List<PluginUiEntry> = emptyList(),
+    val dashboards: List<PluginDashboard> = emptyList(),
     val runtime: PluginRuntime? = null,
     val tools: List<PluginTool> = emptyList(),
     val hooks: List<PluginHook> = emptyList(),
@@ -442,8 +444,23 @@ object PluginContentLoader {
             loadUiEntry(dir, manifest.id, manifest.version.toString(), it, errors)
         }
         val runtime = manifest.runtime?.let { loadRuntime(dir, manifest.id, it, errors) }
-        if ((manifest.tools.isNotEmpty() || manifest.hooks.isNotEmpty() || manifest.sessionSources.isNotEmpty() || manifest.sessions.isNotEmpty() || manifest.executionBackends.isNotEmpty() || manifest.workflows.isNotEmpty()) && runtime == null) {
+        if ((manifest.tools.isNotEmpty() || manifest.hooks.isNotEmpty() || manifest.sessionSources.isNotEmpty() || manifest.sessions.isNotEmpty() || manifest.executionBackends.isNotEmpty() || manifest.workflows.isNotEmpty() || manifest.dashboards.isNotEmpty()) && runtime == null) {
             errors += PluginError(PluginErrorCode.CONTENT_INVALID, "runtime")
+        }
+        val dashboards = if (runtime != null) {
+            manifest.dashboards.map { ref ->
+                PluginDashboard(
+                    pluginId = manifest.id,
+                    localId = ref.id,
+                    title = ref.title,
+                    handler = ref.handler,
+                    refreshOn = ref.refreshOn.ifEmpty { DashboardRefreshReason.DEFAULT },
+                    runtime = runtime,
+                    pluginVersion = manifest.version.toString()
+                )
+            }
+        } else {
+            emptyList()
         }
         val tools = manifest.tools.mapNotNull { loadTool(dir, manifest.id, it, runtime, errors) }
         val hooks = manifest.hooks.mapNotNull { loadHook(manifest.id, it, runtime) }
@@ -598,6 +615,7 @@ object PluginContentLoader {
                     agents = agents,
                     workspaceTools = workspaceTools,
                     uiEntries = uiEntries,
+                    dashboards = dashboards,
                     runtime = runtime,
                     tools = tools,
                     hooks = hooks,

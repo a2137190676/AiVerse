@@ -121,6 +121,8 @@ import com.aiverse.feature.agent.domain.tool.question.UserQuestionAnswer
 import com.aiverse.feature.agent.domain.tool.picker.PickerAnswer
 import com.aiverse.feature.agent.domain.container.ContainerProfile
 import com.aiverse.feature.agent.domain.container.RootfsSource
+import com.aiverse.feature.agent.domain.dashboard.DashboardRefreshReason
+import com.aiverse.feature.agent.presentation.dashboard.ChatPluginDashboardsViewModel
 import com.aiverse.feature.agent.presentation.AgentUIMessage
 import com.aiverse.feature.agent.presentation.AgentUIState
 import com.aiverse.feature.agent.presentation.AIAgentViewModel
@@ -145,6 +147,9 @@ import com.aiverse.feature.settings.domain.model.DashboardContext
 import com.aiverse.feature.plugins.domain.PluginUiSlots
 import com.aiverse.feature.plugins.domain.newmodel.PluginPage
 import com.aiverse.feature.plugins.domain.newmodel.PluginUiEntry
+import com.aiverse.feature.plugins.domain.toFormValuesJson
+import com.aiverse.feature.plugins.presentation.PluginActionCardSheetHost
+import com.aiverse.feature.plugins.presentation.PluginActionCardState
 import com.aiverse.feature.plugins.presentation.PluginActionConfirmDialog
 import com.aiverse.feature.plugins.presentation.PluginChatPageHost
 import com.aiverse.feature.plugins.presentation.PluginEntryContext
@@ -164,6 +169,8 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import com.aiverse.feature.agent.presentation.dismissMessageError
 import com.aiverse.feature.agent.presentation.dismissUnattachedError
 import com.aiverse.feature.agent.presentation.openMessageTimeline
@@ -546,25 +553,38 @@ fun AIChatPanel(
 
     // 聊天页插件槽位：顶栏「···」菜单与空态建议区；提示条在输入框上方单独挂载。
     val pluginsViewModel: PluginsViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+    val pluginDashboardsViewModel: ChatPluginDashboardsViewModel =
+        androidx.hilt.navigation.compose.hiltViewModel()
+    LaunchedEffect(currentSessionId) { pluginDashboardsViewModel.bindSession(currentSessionId) }
+    val sessionCallSummary by pluginDashboardsViewModel.sessionSummary.collectAsStateWithLifecycle()
+    val pluginDashboards by pluginDashboardsViewModel.items.collectAsStateWithLifecycle()
     val installedPlugins by pluginsViewModel.plugins.collectAsStateWithLifecycle()
     val pluginLanguageTag = currentLanguageTag()
     val headerPluginEntries = remember(installedPlugins) {
         chatSlotEntries(installedPlugins, PluginUiSlots.CHAT_HEADER_MENU)
+    }
+    val toolbarPluginEntries = remember(installedPlugins) {
+        chatSlotEntries(installedPlugins, PluginUiSlots.CHAT_INPUT_TOOLBAR)
     }
     val welcomePluginEntries = remember(installedPlugins) {
         chatSlotEntries(installedPlugins, PluginUiSlots.CHAT_WELCOME)
     }
     var activePluginPage by remember { mutableStateOf<PluginPage?>(null) }
     var pendingPluginAction by remember { mutableStateOf<PluginUiEntry?>(null) }
+    var actionCard by remember { mutableStateOf<PluginActionCardState?>(null) }
     val openPluginPage: (PluginPage) -> Unit = { activePluginPage = it }
     val executePluginAction: (PluginUiEntry) -> Unit = { entry ->
+        val entryContext = PluginEntryContext(sessionId = currentSessionId)
         pluginsViewModel.runUiAction(
             entry = entry,
-            entryContext = PluginEntryContext(sessionId = currentSessionId),
+            entryContext = entryContext,
             onMessage = { message ->
                 if (!message.isNullOrBlank()) {
                     Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                 }
+            },
+            onResult = { result ->
+                result.card?.let { actionCard = PluginActionCardState(entry, entryContext, it) }
             }
         )
     }
@@ -598,6 +618,34 @@ fun AIChatPanel(
             onDismiss = { pendingPluginAction = null }
         )
     }
+    PluginActionCardSheetHost(
+        state = actionCard,
+        languageTag = pluginLanguageTag,
+        onDismiss = { actionCard = null },
+        onSubmit = { actionId, formValues ->
+            val current = actionCard ?: return@PluginActionCardSheetHost
+            actionCard = current.copy(busy = true)
+            pluginsViewModel.runUiAction(
+                entry = current.entry,
+                entryContext = current.entryContext,
+                onMessage = { message ->
+                    if (!message.isNullOrBlank()) {
+                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                    }
+                },
+                extraArgs = buildJsonObject {
+                    put("kind", "action")
+                    put("action", buildJsonObject { put("id", actionId) })
+                    put("formValues", formValues.toFormValuesJson())
+                },
+                onResult = { result ->
+                    val updated = actionCard ?: return@runUiAction
+                    actionCard = result.card?.let { updated.copy(card = it, busy = false) }
+                        ?: updated.copy(busy = false)
+                }
+            )
+        }
+    )
 
     // 回滚代码时若有文件因「快照后被改过」被跳过，必须告知用户——静默跳过等于把数据丢失
     // 换成了无声的失败。展示后立即清空状态，避免重组时重复弹。
@@ -866,6 +914,15 @@ fun AIChatPanel(
             agentState = agentStateStr,
             sessionMode = currentMode.name.lowercase(),
             reasoningEffort = reasoningEffort.apiValue,
+            totalCachedTokens = (sessionCallSummary?.cachedInputTokens ?: 0L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+            callCount = sessionCallSummary?.calls ?: 0,
+            modelDurationMillis = sessionCallSummary?.totalDurationMillis ?: 0L,
+            avgTtfbMillis = sessionCallSummary?.avgTtfbMillis ?: 0.0,
+            outputTokensPerSecond = sessionCallSummary?.outputTokensPerSecond ?: 0.0,
+            contextUsedTokens = currentSessionId?.let { contextUsages[it]?.inputTokens } ?: 0,
+            contextLimitTokens = currentSessionId?.let { contextUsages[it]?.inputBudget }?.takeIf { it > 0 }
+                ?: activeModelMetadata?.let { com.aiverse.feature.settings.domain.model.ModelContextPolicy.effectiveInputBudget(it) } ?: 0,
+            userTurnCount = messages.count { it.role == MessageRole.USER },
             refreshReason = refreshReason
         )
     }
@@ -902,6 +959,54 @@ fun AIChatPanel(
                 "llm"
             )
             settingsViewModel?.refreshProviderDashboard(provider, context = context, force = true)
+        }
+    }
+
+    // 插件自定义面板：与供应商面板对齐的刷新时机（会话就绪、LLM 请求返回、一轮结束）；
+    // 是否响应由各面板的 refreshOn 决定。最新上下文回填给 ViewModel，供面板内按钮使用。
+    val pluginDashboardDefs by pluginDashboardsViewModel.definitions.collectAsStateWithLifecycle()
+    val pluginDashboardKeys = remember(pluginDashboardDefs) { pluginDashboardDefs.map { it.key } }
+    SideEffect {
+        if (pluginDashboardKeys.isNotEmpty()) {
+            pluginDashboardsViewModel.updateContext(buildDashboardContext())
+        }
+    }
+    LaunchedEffect(pluginDashboardKeys, currentSessionId, sessionReady) {
+        if (!sessionReady || pluginDashboardDefs.isEmpty()) return@LaunchedEffect
+        pluginDashboardsViewModel.refresh(
+            DashboardRefreshReason.SESSION,
+            buildDashboardContext(refreshReason = "session")
+        )
+    }
+    val latestPluginDashboardContext by rememberUpdatedState(
+        { lastInput: Int, lastOutput: Int, lastCached: Int, refreshReason: String ->
+            buildDashboardContext(lastInput, lastOutput, lastCached, refreshReason)
+        }
+    )
+    LaunchedEffect(Unit) {
+        viewModel.llmCallEvents.collect { callEvent ->
+            pluginDashboardsViewModel.refresh(
+                DashboardRefreshReason.LLM,
+                latestPluginDashboardContext(
+                    callEvent.inputTokens,
+                    callEvent.outputTokens,
+                    callEvent.cachedTokens,
+                    "llm"
+                )
+            )
+        }
+    }
+    var lastPluginAgentState by remember { mutableStateOf<AgentUIState?>(null) }
+    LaunchedEffect(agentState) {
+        val prev = lastPluginAgentState
+        lastPluginAgentState = agentState
+        val wasBusy = prev is AgentUIState.Loading || prev is AgentUIState.Streaming
+        val nowDone = agentState !is AgentUIState.Loading && agentState !is AgentUIState.Streaming
+        if (wasBusy && nowDone) {
+            pluginDashboardsViewModel.refresh(
+                DashboardRefreshReason.DONE,
+                latestPluginDashboardContext(0, 0, 0, "done")
+            )
         }
     }
 
@@ -2469,6 +2574,27 @@ fun AIChatPanel(
                         settingsViewModel?.refreshProviderDashboard(it, context = context, force = true)
                     }
                 },
+                pluginDashboardItems = pluginDashboards,
+                pluginLanguageTag = pluginLanguageTag,
+                onRefreshPluginDashboard = { key ->
+                    pluginDashboardsViewModel.refresh(
+                        DashboardRefreshReason.MANUAL,
+                        buildDashboardContext(refreshReason = "manual"),
+                        only = key
+                    )
+                },
+                onRefreshPluginDashboardByButton = { key ->
+                    pluginDashboardsViewModel.refresh(
+                        DashboardRefreshReason.BUTTON,
+                        buildDashboardContext(refreshReason = "button"),
+                        only = key
+                    )
+                },
+                onPluginDashboardSubmit = { key, actionId, formValues ->
+                    pluginDashboardsViewModel.submit(key, actionId, formValues)
+                },
+                toolbarPluginEntries = toolbarPluginEntries,
+                onPluginEntry = runPluginAction,
                 isScrolling = listState.isScrollInProgress,
                 forceOpenModelSheet = onboardingStep == OnboardingStep.SIMULATE_CHOOSE_MODEL,
                 modelSheetOpenSignal = modelSheetSignal,

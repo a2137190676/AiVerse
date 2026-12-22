@@ -26,13 +26,14 @@ description: "AiVerse 文档「运行时进程协议与委托执行」：宿主�
 插件 → 宿主：{"jsonrpc":"2.0","method":"plugin.event","params":{"name":"...","payload":...}}   （通知，无 id）
 ```
 
-宿主会向插件下发六种 `method`，都按 `params.handler` 路由到进程的 handlers 表：
+宿主会向插件下发七种 `method`，都按 `params.handler` 路由到进程的 handlers 表：
 
 | method | 触发 | `params.args` |
 | --- | --- | --- |
 | `tool.invoke` | AI 调用插件工具；委托执行 | 工具参数 / 委托操作 |
 | `hook.invoke` | 事件派发 | 事件载荷 |
-| `ui.invoke` | 槽位动作入口、页面 `aicode.invoke`、旧版 `sessionSources` handler 及 `sessionSource.follow` / `unfollow`、浮层 `overlay.message`、tip 按钮回调 | 入口上下文 / 页面 `args` / 会话源请求 / `{overlayId, payload}` / `{tipId, action}` |
+| `ui.invoke` | 槽位动作入口、页面 `aicode.invoke`、旧版 `sessionSources` handler 及 `sessionSource.follow` / `unfollow`、浮层 `overlay.message`、tip 按钮回调；动作入口可返回 Adaptive Card | 入口上下文 / 页面 `args` / 会话源请求 / `{overlayId, payload}` / `{tipId, action}` |
+| `dashboard.invoke` | 插件自定义面板 `contributes.dashboards` 渲染与卡片内 `submit` 回调 | `{kind, id, context, action?, formValues?}` |
 | `backend.invoke` | 插件执行后端 `executionBackends` 的文件、命令、终端与工作区 handler | 后端调用参数（如 `backendId`、`path`、`command` 等） |
 | `workflow.invoke` | 插件工作流 `workflows` 的 `startTurn` / `cancelTurn` / `compact` / `generateTitle` | 轮次上下文、会话请求或取消原因 |
 | `sessions.invoke` | 插件外部会话 handler | 会话请求（刷新、读消息、创建/删除/重命名/置顶等） |

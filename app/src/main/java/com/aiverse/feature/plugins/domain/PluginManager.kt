@@ -360,6 +360,14 @@ class PluginManager internal constructor(
             .flatMap { it.content?.tools ?: emptyList() }
     }
 
+    /** 当前生效的插件自定义面板：插件启用即可用。 */
+    fun activeDashboards(): List<com.aiverse.feature.plugins.domain.newmodel.PluginDashboard> {
+        ensureLoaded()
+        return _plugins.value
+            .filter { it.isActive }
+            .flatMap { it.content?.dashboards ?: emptyList() }
+    }
+
     /** 全部插件声明的 AI 工具，不论插件是否启用；供设置页与调试展示。 */
     fun allTools(): List<com.aiverse.feature.plugins.domain.newmodel.PluginTool> {
         ensureLoaded()

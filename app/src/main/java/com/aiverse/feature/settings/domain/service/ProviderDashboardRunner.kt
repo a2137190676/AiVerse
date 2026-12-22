@@ -8,6 +8,7 @@ import com.aiverse.feature.settings.domain.model.AdaptiveCardAction
 import com.aiverse.feature.settings.domain.model.AdaptiveCardElement
 import com.aiverse.feature.settings.domain.model.AdaptiveCardRoot
 import com.aiverse.feature.settings.domain.model.ActionButtonElement
+import com.aiverse.feature.settings.domain.model.ActionSubmitElement
 import com.aiverse.feature.settings.domain.model.BadgeElement
 import com.aiverse.feature.settings.domain.model.CardColor
 import com.aiverse.feature.settings.domain.model.CardPadding
@@ -22,6 +23,11 @@ import com.aiverse.feature.settings.domain.model.FactItem
 import com.aiverse.feature.settings.domain.model.FactSetElement
 import com.aiverse.feature.settings.domain.model.FlowRowElement
 import com.aiverse.feature.settings.domain.model.ImageElement
+import com.aiverse.feature.settings.domain.model.InputChoiceItem
+import com.aiverse.feature.settings.domain.model.InputListElement
+import com.aiverse.feature.settings.domain.model.InputSelectElement
+import com.aiverse.feature.settings.domain.model.InputTextElement
+import com.aiverse.feature.settings.domain.model.InputToggleElement
 import com.aiverse.feature.settings.domain.model.MetricElement
 import com.aiverse.feature.settings.domain.model.ProgressBarElement
 import com.aiverse.feature.settings.domain.model.ProviderDashboardResult
@@ -134,6 +140,7 @@ class ProviderDashboardRunner @Inject constructor(
                 "tabset", "tabs" -> parseTabSet(obj)
                 "tab" -> parseTab(obj)
                 "button", "actionbutton", "action" -> parseActionButton(obj)
+                "submit", "actionsubmit", "run" -> parseActionSubmit(obj)
                 "textblock", "text" -> parseTextBlock(obj)
                 "progressbar", "progress" -> parseProgressBar(obj)
                 "metric", "stat", "statblock" -> parseMetric(obj)
@@ -141,6 +148,10 @@ class ProviderDashboardRunner @Inject constructor(
                 "statusdot", "dot" -> parseStatusDot(obj)
                 "factset", "facts", "table" -> parseFactSet(obj)
                 "divider", "separator", "hr" -> parseDivider(obj)
+                "input.text", "inputtext", "textinput", "input" -> parseInputText(obj)
+                "input.choiceset", "inputselect", "select", "dropdown" -> parseInputSelect(obj)
+                "input.toggle", "inputswitch", "switch", "toggle" -> parseInputToggle(obj)
+                "input.list", "parameterlist", "params" -> parseInputList(obj)
                 else -> parseTextBlock(obj)
             }
         }
@@ -262,8 +273,10 @@ class ProviderDashboardRunner @Inject constructor(
                 for (item in itemsArray) {
                     val itemObj = item as? JsonObject
                     val weight = itemObj?.get("weight")?.primitiveDoubleOrNull()?.toFloat()
-                    itemWeights.add(weight)
-                    parseElement(item)?.let { items.add(it) }
+                    parseElement(item)?.let {
+                        itemWeights.add(weight)
+                        items.add(it)
+                    }
                 }
             }
             return RowElement(
@@ -393,7 +406,10 @@ class ProviderDashboardRunner @Inject constructor(
                     }
                 }
             }
-            return FactSetElement(facts = facts)
+            return FactSetElement(
+                facts = facts,
+                fontSizeSp = parseSpOrNull(obj["fontSize"] ?: obj["size"])
+            )
         }
 
         private fun parseDivider(obj: JsonObject): DividerElement {
@@ -526,16 +542,18 @@ class ProviderDashboardRunner @Inject constructor(
         private fun parseActionButton(obj: JsonObject): ActionButtonElement? {
             val title = (obj["title"] ?: obj["label"])?.primitiveStringOrNull().orEmpty()
             if (title.isBlank()) return null
+            val id = obj["id"]?.primitiveStringOrNull()?.trim()?.takeIf { it.isNotEmpty() }
             val type = obj["type"]?.primitiveStringOrNull()?.trim()?.lowercase() ?: "button"
+            val rawAction = (obj["action"] ?: obj["actionType"])?.primitiveStringOrNull()?.trim()?.lowercase()
             val actionType = when {
+                type.contains("submit") || rawAction == "submit" || rawAction == "callback" -> "submit"
                 type.contains("openurl") || type == "url" || type == "link" -> "openUrl"
                 type.contains("copy") -> "copy"
                 type.contains("refresh") -> "refresh"
                 else -> {
-                    val action = obj["action"]?.primitiveStringOrNull()?.trim()?.lowercase()
                     when {
-                        action == "copy" || action == "copyToClipboard" -> "copy"
-                        action == "refresh" || action == "reload" -> "refresh"
+                        rawAction == "copy" || rawAction == "copytoclipboard" -> "copy"
+                        rawAction == "refresh" || rawAction == "reload" -> "refresh"
                         else -> "openUrl"
                     }
                 }
@@ -553,11 +571,89 @@ class ProviderDashboardRunner @Inject constructor(
                 url = url,
                 value = value,
                 icon = icon,
+                id = id,
                 style = style,
                 color = color,
                 padding = padding,
                 margin = margin
             )
+        }
+
+        private fun parseActionSubmit(obj: JsonObject): ActionSubmitElement {
+            val id = obj["id"]?.primitiveStringOrNull() ?: "submit"
+            val title = obj["title"]?.primitiveStringOrNull() ?: obj["label"]?.primitiveStringOrNull() ?: "运行"
+            val commandTemplate = obj["commandTemplate"]?.primitiveStringOrNull() ?: obj["command"]?.primitiveStringOrNull()
+            val terminalTitle = obj["terminalTitle"]?.primitiveStringOrNull() ?: title
+            val style = ContainerStyle.fromString(obj["style"]?.primitiveStringOrNull())
+            return ActionSubmitElement(
+                id = id,
+                title = title,
+                commandTemplate = commandTemplate,
+                terminalTitle = terminalTitle,
+                style = style
+            )
+        }
+
+        private fun parseInputText(obj: JsonObject): InputTextElement {
+            val id = obj["id"]?.primitiveStringOrNull() ?: obj["key"]?.primitiveStringOrNull() ?: "text"
+            val label = (obj["label"] ?: obj["title"])?.primitiveStringOrNull() ?: ""
+            val placeholder = obj["placeholder"]?.primitiveStringOrNull() ?: ""
+            val defaultValue = obj["defaultValue"]?.primitiveStringOrNull()
+                ?: obj["default"]?.primitiveStringOrNull()?.takeIf { it != "null" } ?: ""
+            val multiline = obj["isMultiline"]?.primitiveBooleanOrNull()
+                ?: obj["multiline"]?.primitiveBooleanOrNull() ?: false
+            return InputTextElement(id, label, placeholder, defaultValue, multiline)
+        }
+
+        private fun parseInputSelect(obj: JsonObject): InputSelectElement {
+            val id = obj["id"]?.primitiveStringOrNull() ?: obj["key"]?.primitiveStringOrNull() ?: "select"
+            val label = (obj["label"] ?: obj["title"])?.primitiveStringOrNull() ?: ""
+            val defaultValue = obj["defaultValue"]?.primitiveStringOrNull()
+                ?: obj["default"]?.primitiveStringOrNull()?.takeIf { it != "null" } ?: ""
+            val choices = mutableListOf<InputChoiceItem>()
+            val choicesArray = obj["choices"] as? JsonArray ?: obj["options"] as? JsonArray
+            if (choicesArray != null) {
+                for (item in choicesArray) {
+                    val cObj = item as? JsonObject ?: continue
+                    val title = cObj["title"]?.primitiveStringOrNull()
+                        ?: cObj["label"]?.primitiveStringOrNull() ?: ""
+                    val value = cObj["value"]?.primitiveStringOrNull() ?: title
+                    choices.add(InputChoiceItem(title = title, value = value))
+                }
+            }
+            if (choices.isEmpty()) {
+                val rawChoices = obj["choices"] as? JsonArray
+                if (rawChoices != null) {
+                    for (item in rawChoices) {
+                        val text = item.primitiveStringOrNull() ?: continue
+                        choices.add(InputChoiceItem(title = text, value = text))
+                    }
+                }
+            }
+            return InputSelectElement(id, label, choices, defaultValue)
+        }
+
+        private fun parseInputToggle(obj: JsonObject): InputToggleElement {
+            val id = obj["id"]?.primitiveStringOrNull() ?: obj["key"]?.primitiveStringOrNull() ?: "toggle"
+            val label = (obj["label"] ?: obj["title"])?.primitiveStringOrNull() ?: ""
+            val hint = obj["hint"]?.primitiveStringOrNull()
+            val defaultValue = obj["defaultValue"]?.primitiveBooleanOrNull()
+                ?: obj["default"]?.primitiveBooleanOrNull() ?: false
+            return InputToggleElement(id, label, hint, defaultValue)
+        }
+
+        private fun parseInputList(obj: JsonObject): InputListElement {
+            val id = obj["id"]?.primitiveStringOrNull() ?: obj["key"]?.primitiveStringOrNull() ?: "list"
+            val label = (obj["label"] ?: obj["title"])?.primitiveStringOrNull() ?: ""
+            val placeholder = obj["placeholder"]?.primitiveStringOrNull() ?: ""
+            val defaults = mutableListOf<String>()
+            val defArray = obj["defaultValues"] as? JsonArray ?: obj["default"] as? JsonArray
+            if (defArray != null) {
+                for (elem in defArray) {
+                    elem.primitiveStringOrNull()?.let { defaults.add(it) }
+                }
+            }
+            return InputListElement(id, label, placeholder, defaults)
         }
 
         private fun parseDpOrNull(element: JsonElement?): Int? {
@@ -745,6 +841,14 @@ class ProviderDashboardRunner @Inject constructor(
             envs.add("AIVERSE_LAST_CACHED_TOKENS=${context.lastCachedTokens}")
             envs.add("AIVERSE_TOTAL_INPUT_TOKENS=${context.totalInputTokens}")
             envs.add("AIVERSE_TOTAL_OUTPUT_TOKENS=${context.totalOutputTokens}")
+            envs.add("AIVERSE_TOTAL_CACHED_TOKENS=${context.totalCachedTokens}")
+            envs.add("AIVERSE_CALL_COUNT=${context.callCount}")
+            envs.add("AIVERSE_MODEL_DURATION_MS=${context.modelDurationMillis}")
+            envs.add("AIVERSE_AVG_TTFB_MS=${context.avgTtfbMillis}")
+            envs.add("AIVERSE_OUTPUT_TPS=${context.outputTokensPerSecond}")
+            envs.add("AIVERSE_CONTEXT_USED_TOKENS=${context.contextUsedTokens}")
+            envs.add("AIVERSE_CONTEXT_LIMIT_TOKENS=${context.contextLimitTokens}")
+            envs.add("AIVERSE_USER_TURN_COUNT=${context.userTurnCount}")
             envs.add("AIVERSE_MODEL_CONTEXT_TOKENS=${context.modelContextTokens}")
             envs.add("AIVERSE_MODEL_MAX_INPUT_TOKENS=${context.modelMaxInputTokens}")
             envs.add("AIVERSE_MODEL_MAX_OUTPUT_TOKENS=${context.modelMaxOutputTokens}")

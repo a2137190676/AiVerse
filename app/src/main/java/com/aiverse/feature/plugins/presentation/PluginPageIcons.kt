@@ -3,10 +3,13 @@ package com.aiverse.feature.plugins.presentation
 import androidx.compose.ui.graphics.vector.ImageVector
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.Activity
+import compose.icons.feathericons.BarChart2
 import compose.icons.feathericons.Book
 import compose.icons.feathericons.Camera
+import compose.icons.feathericons.Clock
 import compose.icons.feathericons.Cloud
 import compose.icons.feathericons.Code
+import compose.icons.feathericons.Database
 import compose.icons.feathericons.FileText
 import compose.icons.feathericons.Globe
 import compose.icons.feathericons.Image
@@ -36,7 +39,10 @@ internal fun pluginPageIcon(icon: String): ImageVector = when (icon.lowercase())
     "image", "photo" -> FeatherIcons.Image
     "camera" -> FeatherIcons.Camera
     "tool" -> FeatherIcons.Tool
-    "activity" -> FeatherIcons.Activity
+    "activity", "pulse" -> FeatherIcons.Activity
+    "bar-chart", "barchart", "chart" -> FeatherIcons.BarChart2
+    "clock", "time", "history" -> FeatherIcons.Clock
+    "database", "storage", "db" -> FeatherIcons.Database
     "play" -> FeatherIcons.Play
     "package", "box" -> FeatherIcons.Package
     else -> FeatherIcons.Package
