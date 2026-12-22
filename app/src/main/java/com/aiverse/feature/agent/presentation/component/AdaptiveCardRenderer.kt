@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -442,6 +443,7 @@ private fun RenderTextBlock(
         fontWeight = fontWeight,
         color = textColor,
         textAlign = textAlign,
+        textDecoration = if (element.strike) TextDecoration.LineThrough else null,
         maxLines = element.maxLines ?: if (isCompact) 1 else 3,
         overflow = TextOverflow.Ellipsis
     )
@@ -659,6 +661,7 @@ private fun RenderBadge(
     modifier: Modifier = Modifier
 ) {
     val (bgColor, borderColor) = resolveContainerColors(element.style)
+    val fontSize = (element.fontSizeSp ?: 11f).sp
     val textColor = when (element.style) {
         ContainerStyle.GOOD -> MaterialTheme.semanticColors.success
         ContainerStyle.WARNING -> MaterialTheme.semanticColors.warning
@@ -671,7 +674,7 @@ private fun RenderBadge(
         modifier = modifier
             .clip(RoundedCornerShape(LocalUIDensityTokens.current.buttonCorner))
             .background(bgColor)
-            .border(1.dp, borderColor, RoundedCornerShape(LocalUIDensityTokens.current.buttonCorner))
+            .then(if (element.border) Modifier.border(1.dp, borderColor, RoundedCornerShape(LocalUIDensityTokens.current.buttonCorner)) else Modifier)
             .padding(horizontal = 6.dp, vertical = 2.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -684,13 +687,13 @@ private fun RenderBadge(
                 Icon(
                     imageVector = iconVector,
                     contentDescription = null,
-                    modifier = Modifier.size(11.dp),
+                    modifier = Modifier.size(fontSize.value.dp),
                     tint = textColor
                 )
             }
             Text(
                 text = element.text,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = fontSize),
                 fontWeight = FontWeight.SemiBold,
                 color = textColor
             )

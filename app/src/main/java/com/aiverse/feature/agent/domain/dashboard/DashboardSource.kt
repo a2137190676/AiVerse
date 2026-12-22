@@ -8,12 +8,13 @@ import kotlinx.coroutines.flow.Flow
 interface DashboardSource {
     val definitions: Flow<List<DashboardDefinition>>
 
-    suspend fun render(definition: DashboardDefinition, context: DashboardContext): ProviderDashboardResult
+    /** 渲染面板卡片；返回 null 表示本次不展示该面板（不占位，之后按刷新时机再问）；失败抛异常。 */
+    suspend fun render(definition: DashboardDefinition, context: DashboardContext): ProviderDashboardResult?
 
     suspend fun action(
         definition: DashboardDefinition,
         actionId: String,
         formValues: Map<String, Any>,
         context: DashboardContext
-    ): ProviderDashboardResult
+    ): ProviderDashboardResult?
 }

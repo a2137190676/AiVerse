@@ -311,6 +311,7 @@ class ProviderDashboardRunner @Inject constructor(
             val color = CardColor.fromString(obj["color"]?.primitiveStringOrNull())
             val isSubtle = obj["isSubtle"]?.primitiveBooleanOrNull() ?: false
             val maxLines = obj["maxLines"]?.primitiveIntOrNull()
+            val strike = obj["strike"]?.primitiveBooleanOrNull() ?: obj["strikethrough"]?.primitiveBooleanOrNull() ?: false
             val verticalAlignment = (obj["verticalAlignment"] ?: obj["vertical_alignment"])?.primitiveStringOrNull()
             val horizontalAlignment = (obj["horizontalAlignment"] ?: obj["horizontal_alignment"] ?: obj["align"])?.primitiveStringOrNull()
             val padding = parsePadding(obj["padding"])
@@ -325,6 +326,7 @@ class ProviderDashboardRunner @Inject constructor(
                 color = color,
                 isSubtle = isSubtle,
                 maxLines = maxLines,
+                strike = strike,
                 verticalAlignment = verticalAlignment,
                 horizontalAlignment = horizontalAlignment,
                 padding = padding,
@@ -393,7 +395,13 @@ class ProviderDashboardRunner @Inject constructor(
             val text = (obj["text"] ?: obj["label"] ?: obj["value"])?.primitiveStringOrNull().orEmpty()
             val style = ContainerStyle.fromString(obj["style"]?.primitiveStringOrNull())
             val icon = obj["icon"]?.primitiveStringOrNull()
-            return BadgeElement(text = text, style = style, icon = icon)
+            return BadgeElement(
+                text = text,
+                style = style,
+                icon = icon,
+                fontSizeSp = parseSpOrNull(obj["size"] ?: obj["fontSize"]),
+                border = obj["border"]?.primitiveBooleanOrNull() ?: true
+            )
         }
 
         private fun parseStatusDot(obj: JsonObject): StatusDotElement {

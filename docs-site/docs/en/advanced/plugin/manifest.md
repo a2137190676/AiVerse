@@ -140,7 +140,7 @@ Every `id` inside an array is a local ID: regex `^[A-Za-z][A-Za-z0-9_-]{0,63}$`,
 
 ### dashboards
 
-Mounts a persistent custom panel above the chat input (after provider panels). Its content is an Adaptive Card returned by a runtime handler; panels have no fixed title, with the collapsed state showing the card's `compact` and the expanded state showing `body`. The same handler also receives `submit` callbacks from buttons inside the card, so it can keep state in the process. Requires `runtime`; at most 2 dashboards per plugin and 4 visible at once.
+Mounts a custom panel above the chat input (after provider panels). Its content is an Adaptive Card returned by a runtime handler. Panels don't take up space by default: one appears only after the handler first returns a card; afterwards returning `null` hides it for that refresh (yielding its place), and a later refresh triggered by `refreshOn` that returns a card shows it again — so the plugin decides when it is shown. Panels have no fixed title, with the collapsed state showing the card's `compact` and the expanded state showing `body`. The same handler also receives `submit` callbacks from buttons inside the card, so it can keep state in the process. Requires `runtime`; at most 2 dashboards per plugin and 4 visible at once.
 
 ```json
 {
