@@ -26,13 +26,16 @@ Gitee v5 说明：
 每次跑都会重复堆一份。
 """
 
+import http.client
 import json
 import os
 import re
 import shutil
+import ssl
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
@@ -52,6 +55,8 @@ GITEE_API = f"https://gitee.com/api/v5/repos/{GITEE_OWNER}/{GITEE_REPO}"
 GH_API = f"https://api.github.com/repos/{GH_REPO}"
 
 TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)(?:-rc(\d+))?$")
+RETRY_DELAYS = (2, 5, 10, 20)
+RETRYABLE_HTTP = {408, 425, 429, 500, 502, 503, 504}
 
 
 def parse_tag(tag: str) -> tuple | None:
@@ -61,13 +66,38 @@ def parse_tag(tag: str) -> tuple | None:
     return (int(m.group(1)), int(m.group(2)), int(m.group(3)), bool(m.group(4)))
 
 
+def is_retryable_error(err: Exception) -> bool:
+    if isinstance(err, urllib.error.HTTPError):
+        return err.code in RETRYABLE_HTTP
+    return isinstance(err, (
+        urllib.error.URLError,
+        TimeoutError,
+        ConnectionError,
+        ssl.SSLError,
+        http.client.HTTPException,
+    ))
+
+
+def retry_delay(err: Exception, attempt: int) -> float:
+    if isinstance(err, urllib.error.HTTPError):
+        retry_after = (err.headers or {}).get("Retry-After", "").strip()
+        if retry_after.isdigit():
+            return min(float(retry_after), 60.0)
+    return float(RETRY_DELAYS[min(attempt, len(RETRY_DELAYS) - 1)])
+
+
 def http_json(url: str, payload: dict | None = None, method: str | None = None,
-              headers: dict | None = None, timeout: int = 120):
+              headers: dict | None = None, timeout: int = 120,
+              retries: int | None = None):
     hdrs = {"User-Agent": UA}
     if GITHUB_TOKEN and url.startswith(GH_API):
         hdrs["Authorization"] = f"Bearer {GITHUB_TOKEN}"
     if headers:
         hdrs.update(headers)
+    effective_method = (method or ("POST" if payload is not None else "GET")).upper()
+    if retries is None:
+        # GET/DELETE 幂等，可安全重试；POST 创建 Release 不自动重试，避免响应丢失时重复创建。
+        retries = len(RETRY_DELAYS) if effective_method in ("GET", "DELETE") else 0
     if payload is None:
         req = urllib.request.Request(url, headers=hdrs, method=method)
     else:
@@ -77,18 +107,31 @@ def http_json(url: str, payload: dict | None = None, method: str | None = None,
             headers={**hdrs, "Content-Type": "application/json"},
             method=method or "POST",
         )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        body = resp.read().decode()
-        if not body:
-            return None
-        return json.loads(body)
+    safe_target = urllib.parse.urlsplit(url).path
+    for attempt in range(retries + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                body = resp.read().decode()
+                if not body:
+                    return None
+                return json.loads(body)
+        except Exception as err:
+            if attempt >= retries or not is_retryable_error(err):
+                raise
+            delay = retry_delay(err, attempt)
+            print(
+                f"    请求失败（第 {attempt + 1} 次）：{err}，{delay:g} 秒后重试 "
+                f"[{effective_method}] {safe_target}",
+                flush=True,
+            )
+            time.sleep(delay)
 
 
 def gitee_get(path: str, params: dict | None = None):
     url = f"{GITEE_API}{path}"
     if params:
         url += "?" + urllib.parse.urlencode(params)
-    return http_json(url, headers={"Authorization": f"Bearer {GITEE_TOKEN}"})
+    return http_json(url, headers={"Authorization": f"Bearer {GITEE_TOKEN}"}, timeout=60)
 
 
 def gitee_post(path: str, payload: dict):
@@ -195,10 +238,12 @@ def is_junk_attachment(name: str) -> bool:
     return False
 
 
-def prune_junk(release_id: int, tag: str) -> int:
+def prune_junk(release_id: int, tag: str, attachments: list | None = None) -> int:
     """清掉重复/无用附件，保留正式 APK 与源码包。"""
+    if attachments is None:
+        attachments = list_attachments(release_id)
     removed = 0
-    for att in list_attachments(release_id):
+    for att in attachments:
         name = att.get("name") or ""
         if not is_junk_attachment(name):
             continue
@@ -279,10 +324,16 @@ def main() -> int:
             attach_names = set()
             if existing is not None:
                 release_id = existing.get("id")
+                try:
+                    existing_attachments = list_attachments(release_id)
+                except Exception as e:
+                    print(f"  [失败] {tag} 读取已有附件失败：{e}")
+                    failed += 1
+                    continue
                 # 幂等判定看全部附件名，避免同一个非 APK 文件反复上传
-                attach_names = {a.get("name") for a in list_attachments(release_id)}
+                attach_names = {a.get("name") for a in existing_attachments}
                 print(f"[跳过创建] {tag}（已存在，附件 {len(attach_names)} 个）")
-                pruned += prune_junk(release_id, tag)
+                pruned += prune_junk(release_id, tag, existing_attachments)
             else:
                 print(f"[创建] {tag} ...")
                 try:
