@@ -341,19 +341,27 @@ import javax.inject.Singleton
 
     internal fun AgentRunManager.flushPendingNotifications(sessionId: String) {
         if (isSessionBusy(sessionId)) return
+        if (agentNotificationCenter.peek(sessionId).isEmpty()) return
+        scope.launch { flushPendingNotificationsNow(sessionId) }
+    }
+
+    /**
+     * 在当前协程内直接启动下一轮通知，确保旧轮收尾时插话通知优先于普通队列启动，
+     * 避免异步 launch 与 processNextInQueue 竞争导致后一条排队消息抢先执行。
+     */
+    internal suspend fun AgentRunManager.flushPendingNotificationsNow(sessionId: String) {
+        if (isSessionBusy(sessionId)) return
         val items = agentNotificationCenter.peek(sessionId)
         if (items.isEmpty()) return
         FileLogger.d(
             AgentRunManager.TAG,
             "flushPendingNotifications: sid=$sessionId items=${items.size} state=${_agentStates.value[sessionId]}"
         )
-        scope.launch {
-            val workspacePath = sessionUseCase.getSessionById(sessionId)?.workspacePath.orEmpty()
-            executeAgentRequestStream(
-                request = AgentNotificationFormatter.buildMessage(items),
-                projectRoot = workspacePath,
-                targetSessionId = sessionId,
-                notificationSeqs = items.map { it.seq }
-            )
-        }
+        val workspacePath = sessionUseCase.getSessionById(sessionId)?.workspacePath.orEmpty()
+        executeAgentRequestStream(
+            request = AgentNotificationFormatter.buildMessage(items),
+            projectRoot = workspacePath,
+            targetSessionId = sessionId,
+            notificationSeqs = items.map { it.seq }
+        )
     }
