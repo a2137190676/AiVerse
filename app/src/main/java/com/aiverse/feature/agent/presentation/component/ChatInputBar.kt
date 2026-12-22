@@ -633,7 +633,6 @@ internal fun ChatInputBar(
 
             if (activeProvider != null && activeProvider.dashboardScriptPath.isNotBlank()) {
                 ProviderDashboardBar(
-                    title = activeProvider.name,
                     state = dashboardState,
                     onRefresh = onRefreshDashboard,
                     onRefreshByButton = onRefreshDashboardByButton,
@@ -646,7 +645,6 @@ internal fun ChatInputBar(
             pluginDashboardItems.forEach { item ->
                 androidx.compose.runtime.key(item.definition.key) {
                     ProviderDashboardBar(
-                        title = item.definition.title.resolve(pluginLanguageTag),
                         state = item.state,
                         onRefresh = { onRefreshPluginDashboard(item.definition.key) },
                         onRefreshByButton = { onRefreshPluginDashboardByButton(item.definition.key) },

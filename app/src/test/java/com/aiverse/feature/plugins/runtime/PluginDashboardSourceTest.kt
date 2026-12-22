@@ -3,7 +3,6 @@ package com.aiverse.feature.plugins.runtime
 import com.aiverse.feature.agent.domain.dashboard.DashboardDefinition
 import com.aiverse.feature.agent.domain.dashboard.DashboardRefreshReason
 import com.aiverse.feature.plugins.domain.InstalledPlugin
-import com.aiverse.feature.plugins.domain.LocalizedText
 import com.aiverse.feature.plugins.domain.PluginManager
 import com.aiverse.feature.settings.domain.model.DashboardContext
 import com.aiverse.feature.plugins.domain.newmodel.PluginContent
@@ -41,7 +40,6 @@ class PluginDashboardSourceTest {
     private val dashboard = PluginDashboard(
         pluginId = "demo.dash",
         localId = "quota",
-        title = LocalizedText.single("余额"),
         handler = "dashboard.render",
         refreshOn = setOf(DashboardRefreshReason.SESSION, DashboardRefreshReason.BUTTON),
         runtime = runtime,
@@ -169,7 +167,6 @@ class PluginDashboardSourceTest {
     private fun PluginDashboard.toDefinitionForTest() = DashboardDefinition(
         pluginId = pluginId,
         localId = localId,
-        title = title,
         refreshOn = refreshOn
     )
 }

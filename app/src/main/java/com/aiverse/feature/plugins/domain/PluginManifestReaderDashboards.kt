@@ -6,7 +6,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/** 缺省视为空列表；每项必须有局部 ID、标题与 handler；refreshOn 可选、去重。 */
+/** 缺省视为空列表；每项必须有局部 ID 与 handler；refreshOn 可选、去重。 */
 internal fun PluginManifestReader.readDashboards(
     raw: JsonElement?,
     path: String
@@ -29,22 +29,18 @@ internal fun PluginManifestReader.readDashboards(
             ok = false
         }
         val id = item["id"]?.stringOrNull()?.takeIf { LOCAL_ID.matches(it) }
-        val titleRaw = item["title"]
-        val title = if (titleRaw != null) parseLocalized(titleRaw, "$itemPath.title", MAX_NAME) else null
         val handler = item["handler"]?.stringOrNull()?.trim()?.takeIf { HANDLER_NAME.matches(it) }
         val refreshOn = readRefreshOn(item["refreshOn"], "$itemPath.refreshOn")
         if (id == null) { invalid("$itemPath.id"); ok = false }
-        if (title == null) { invalid("$itemPath.title"); ok = false }
         if (handler == null) { invalid("$itemPath.handler"); ok = false }
         if (refreshOn == null) ok = false
-        if (id != null && title != null && handler != null && refreshOn != null) {
+        if (id != null && handler != null && refreshOn != null) {
             if (result.any { it.id == id }) {
                 err(PluginErrorCode.DUPLICATE_ID, "$path.$id")
                 ok = false
             } else {
                 result += PluginDashboardRef(
                     id = id,
-                    title = title,
                     handler = handler,
                     refreshOn = refreshOn
                 )

@@ -315,9 +315,7 @@ definePlugin({
 
 ### 自定义面板 handler
 
-`contributes.dashboards` 的 handler 经 `dashboard.invoke` 调用，参数为 `{kind: "render" | "action", id, context}`；`kind` 为 `action` 时额外带 `action: {id}` 与 `formValues`（同卡片内 `Input.*` 节点的值）。`context` 与供应商面板脚本的环境变量同构（`model`、`sessionId`、`agentState`、`refreshReason`、各项 token，以及会话调用聚合 `callCount`、`modelDurationMillis`、`avgTtfbMillis`、`outputTokensPerSecond`、`totalCachedTokens` 与上下文用量 `contextUsedTokens` / `contextLimitTokens`）。
-
-`chat.input.toolbar` 入口仍经 `ui.invoke` 调用，初始参数与其它动作入口一致（`entryId`、`slot`、命中静态 `picker` 时的 `selected`，以及当前可用的 `sessionId`、`path` 等动作入口字段），不是 `dashboard.invoke` 的 `context` 对象；卡片内 `submit` 按钮再次调用同一 handler 时额外带 `kind: "action"`、`action.id` 与 `formValues`，不提供 `id` / `context`。
+`contributes.dashboards` 与 `chat.input.toolbar` 入口的 handler 用同一套参数：`args.kind` 为 `render` 时渲染卡片，为 `action` 时处理卡片内 `submit` 按钮的回调，此时带 `action.id` 与 `formValues`（同卡片内 `Input.*` 节点的值）。`args.context` 与供应商面板脚本的环境变量同构（`model`、`sessionId`、`agentState`、`refreshReason`、各项 token，以及会话调用聚合 `callCount`、`modelDurationMillis`、`avgTtfbMillis`、`outputTokensPerSecond`、`totalCachedTokens` 与上下文用量 `contextUsedTokens` / `contextLimitTokens`）；`chat.input.toolbar` 入口在点击时与之后的每次自动刷新都会带上当时的 `context`。弹层打开期间，宿主在会话就绪、每次模型请求返回、一轮任务结束时静默重新调用同一 handler（不带 `action`），用返回的卡片替换内容，已填的表单值保留。
 
 `dashboard.invoke` 返回 Adaptive Card 对象（或其 JSON 文本）；`ui.invoke` 动作可直接返回卡片对象，也可把卡片放在返回值的 `card` 字段。SDK 导出了 `DashboardArgs` / `DashboardCard` 类型：
 
@@ -342,6 +340,8 @@ definePlugin({
 ```
 
 渲染超时 15 秒、回调超时 30 秒；卡片超过 1 MiB、表单值超过 256 KiB 会被拒绝。
+
+TypeScript 插件也可以用 SDK 的 `Card` 构建器代替手写 JSON，用法见[用 SDK 的 Card 构建器拼卡片](/advanced/dashboard-cards#用-sdk-的-card-构建器拼卡片)。
 
 ## 依赖准备
 

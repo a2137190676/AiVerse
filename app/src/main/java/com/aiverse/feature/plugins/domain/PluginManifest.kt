@@ -155,7 +155,6 @@ data class PluginToolRef(
 /** `contributes.dashboards` 声明的自定义卡片面板；`refreshOn` 缺省按全部常用时机刷新。 */
 data class PluginDashboardRef(
     val id: String,
-    val title: LocalizedText,
     val handler: String,
     val refreshOn: Set<com.aiverse.feature.agent.domain.dashboard.DashboardRefreshReason> =
         com.aiverse.feature.agent.domain.dashboard.DashboardRefreshReason.DEFAULT

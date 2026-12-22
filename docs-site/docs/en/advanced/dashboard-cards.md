@@ -8,7 +8,7 @@ This document defines the **Adaptive Cards declarative micro-template spec** tha
 
 Following this spec, AI assistants and developers can write panel scripts (Python / Node / Shell) that output structured card JSON, fully customizing the panel's layout, colors, progress bars, metric cards and detail info in both the collapsed state (Compact) and the expanded state (Expanded).
 
-Click the panel title above the chat input box to expand or collapse it. The expanded body takes up at most about 40% of the available height of the chat area; when content is long, scroll up and down inside the body to see all of it, while the top title and the collapse button stay fixed and the input box remains below the panel. Short panels display at their actual content height, so there's no need to truncate detail lists in your script.
+Click the panel above the chat input box to expand or collapse it. Panels have no fixed title: the collapsed state shows the card's `compact` (or lets the host pick the first items of `body`), while the expanded state shows `body`, all laid out by the card itself. The expanded body takes up at most about 40% of the available height of the chat area; when content is long, scroll up and down inside the body to see all of it, while the input box remains below the panel. Short panels display at their actual content height, so there's no need to truncate detail lists in your script.
 
 \---
 
@@ -426,6 +426,16 @@ No
 
 **Compact-state** content (a single-line compact container). If omitted, the system automatically extracts the first 2~3 key metrics from `body` to generate it
 
+`gap`
+
+Number
+
+No
+
+`8`
+
+Vertical spacing (dp) between top-level elements of `body` in the expanded state
+
 `body`
 
 Array
@@ -442,7 +452,7 @@ Yes
 
 ### 5.1 Container & Layout Components
 
-\> **Universal `visible` property**: every component accepts `"visible": false` to hide that element; it is skipped at parse time and not rendered. Useful for dynamically controlling visibility based on environment variables.
+\> **Universal `visible` / `isVisible` property**: every component accepts `"visible": false` (or the standard `"isVisible": false`) to hide that element; it is skipped at parse time and not rendered. Useful for dynamically controlling visibility based on environment variables.
 
 #### `ColumnSet` (multi-column grid container)
 
@@ -521,6 +531,14 @@ String
 `"Left"`
 
 Horizontal alignment: `"Left"`, `"Center"`, `"Right"`
+
+`verticalContentAlignment`
+
+String
+
+`"Top"`
+
+Vertical alignment of columns: `"Top"`, `"Center"`, `"Bottom"`
 
 #### `Column` (single column)
 
@@ -694,6 +712,14 @@ Number / String
 
 Custom background and border corner radius (e.g. `8`, `"8dp"`)
 
+`border`
+
+Boolean / String
+
+`true`
+
+Border: `false` hides it; a color string (semantic color or hex) overrides the style's default border color; omitted draws the style default
+
 `minHeight` / `maxHeight`
 
 Number / String
@@ -780,7 +806,7 @@ Array
 
 List of child elements laid out horizontally
 
-\> **Row child weight**: each child in a Row can pass an extra `"weight"` numeric property to control its flex width ratio. For example `{ "type": "TextBlock", "text": "...", "weight": 2 }` makes that text block take 2 shares of width. Column / ColumnSet default to `weight=1` when unspecified; other types don't stretch by default.
+\> **Row child width**: children without `weight` / `flex` are laid out at their content width (text can wrap within the remaining width; containers don't stretch); `Column` / `ColumnSet` take one share of the remaining width by default. To share remaining width proportionally, pass numeric `"weight": 2` or `"flex": 2`. `weight` on `TextBlock` is a font-weight string, so use `flex` when you want both bold text and flex width. A TextBlock with `horizontalAlignment` set to `Right` / `Center` shares the remaining width (splitting it with weighted children); to push text to the end of a row, set `flex: 1` on the element before it (or use a `Spacer`) rather than relying only on `horizontalAlignment` `Right`.
 
 #### `Spacer` (blank placeholder)
 
@@ -820,7 +846,7 @@ Number / String
 
 Fixed width (dp); effective in Row
 
-\> When both are omitted it defaults to a `Small` height. For flexible spacing in a Row, use the `weight` property of Row children instead.
+\> When both are omitted it defaults to a `Small` height. For flexible spacing in a Row, use the `flex` property of Row children, or `{ "type": "Spacer", "flex": 1 }`.
 
 #### `FlowRow` (auto-wrapping flow layout)
 
@@ -1476,9 +1502,17 @@ Number
 
 Font size (sp) for titles and values, e.g. `13` or `14`
 
+`gap`
+
+Number
+
+`4`
+
+Spacing (dp) between rows
+
 #### `Image` (icon element)
 
-Renders a built-in vector icon. The following icon names are currently supported (case-insensitive): `external-link`, `copy`, `help`, `clock`, `database`, `bar-chart`, `activity`.
+Renders a vector icon from one of two sources:
 
 -   **Properties**:
 
@@ -1504,7 +1538,23 @@ String
 
 `null`
 
-Icon name (e.g. `"external-link"`, `"copy"`, `"help"`)
+Built-in icon name from the app's full Feather icon set (286 icons, e.g. `external-link`, `copy`, `help-circle`, `clock`, `database`, `bar-chart-2`, `activity`, `trash`, `store`, `terminal`). Case-, underscore- and hyphen-insensitive: `BarChart2`, `barChart` and `bar-chart-2` are equivalent
+
+`path`
+
+String
+
+`null`
+
+Custom icon: the SVG path `d` string, scaled by `viewBox` and filled with `color`; useful for a plugin's own logo
+
+`viewBox`
+
+Number / String
+
+`24`
+
+Viewport for `path`: a number for a square, or a string such as `"0 0 48 32"` for a non-square box
 
 `size`
 
@@ -1512,7 +1562,7 @@ Int
 
 `16`
 
-Icon size (dp)
+Icon edge size (dp); non-square `viewBox` scales by its longer edge
 
 `color`
 
@@ -1529,6 +1579,12 @@ Number / Array / Object
 `null`
 
 Inner/outer padding
+
+Custom icon example (Feather's heart):
+
+```json
+{ "type": "Image", "path": "M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z", "size": 18, "color": "Attention" }
+```
 
 #### `Divider` (divider)
 
@@ -1558,7 +1614,7 @@ String
 
 `"Medium"`
 
-Outer margin above/below the divider: `"Small"`, `"Medium"`, `"Large"`
+Outer margin above/below the divider: `"None"`, `"Small"`, `"Medium"`, `"Large"`
 
 \---
 
@@ -2005,6 +2061,8 @@ Dashboards are not limited to provider scripts; plugins can register them too:
 
 Both kinds of cards are returned by a handler in the plugin runtime (not by script stdout), so user actions can be called back into the same handler and keep state in the process. For manifest fields see [Plugin manifest · dashboards](/en/advanced/plugin/manifest#dashboards); for handler arguments see [Process protocol · Custom dashboard handler](/en/advanced/plugin/tools-runtime#custom-dashboard-handler).
 
+Both containers have no fixed title: the panel's collapsed state shows the card's `compact` and the expanded state shows `body` (tap the panel to toggle); the sheet has only a drag handle and starts directly with the card. To put an "icon + title + big number" header at the top, make it the first `body` item. The panel and sheet receive the same `context`; while the sheet is open, it silently refetches at the panel's automatic refresh points (session ready, after each model request, turn end), keeping both in sync. In the sheet, `ActionButton` actions `openUrl` / `copy` / `submit` all work; `refresh` has no refresh semantics there and does nothing.
+
 ### Forms and submit inside cards
 
 Plugin dashboard cards and action-sheet cards can use form elements to collect input, then send the values back to the handler with `submit`; script dashboards have no callback path, so these elements are display-only there.
@@ -2018,6 +2076,46 @@ Plugin dashboard cards and action-sheet cards can use form elements to collect i
 | `ActionButton` (`action: "submit"`) | `title`, `id` | Sends every `Input.*` value in the same card as `formValues`; `id` is the callback key |
 | `ActionSubmit` | `id`, `title` | Full-width primary button with the same semantics as `submit` |
 
-While a submission is in flight, a spinner appears next to the panel title and repeated taps are ignored; a new card returned by the handler replaces the current content, and filled form values are preserved within the same panel.
+While a submission is in flight, a spinner appears to the left of the panel's expand chevron (top-right in the sheet) and repeated taps are ignored; a new card returned by the handler replaces the current content, and filled form values are preserved within the same panel.
 
 A complete example lives in `plugins/samples/dashboard-demo/`.
+
+### Build cards with the SDK `Card` builder
+
+Hand-writing JSON easily misses fields; TypeScript plugins can use the SDK's `Card` builder instead: every method returns an element node and `Card.build` assembles the handler's return value. Option names map one-to-one to the properties above (`flex` emits the layout weight `flex` and does not occupy the font-weight field `weight`).
+
+```ts
+import { Card, type DashboardCard } from '@jieapi/plugin-sdk';
+
+const card: DashboardCard = Card.build([
+  Card.row([
+    Card.container([Card.icon('database', { size: 18, color: 'Accent' })], { style: 'Accent', radius: 14, padding: 5, border: false }),
+    Card.column([Card.text('Token usage', { size: 18, fontWeight: 'Bolder' }), Card.text('Session total', { size: 12, subtle: true })], { flex: 1, gap: 2 }),
+    Card.text('242,343,174', { size: 28, fontWeight: 'Bolder' })
+  ], { gap: 10 }),
+  Card.container([
+    Card.row([Card.icon('clock', { size: 14, color: 'Subtle' }), Card.text('Context usage', { flex: 1, subtle: true }), Card.text('82%', { fontWeight: 'Bolder' })], { gap: 6 }),
+    Card.divider('None'),
+    Card.progress(82, { color: 'Good' })
+  ], { style: 'Emphasis', radius: 12, padding: 12, gap: 8, border: false }),
+  Card.facts([['Calls', '45'], ['Model time', '335.6s']], { size: 13 })
+], {
+  gap: 10,
+  compact: Card.row([Card.dot(), Card.text('Context 82%', { size: 12, fontWeight: 'Bolder' })])
+});
+```
+
+| Method | Node |
+| :--- | :--- |
+| `Card.text(text, { size, fontWeight, color, subtle, align, maxLines, lineHeight, flex })` | `TextBlock` |
+| `Card.row(items, { gap, valign })` / `Card.column(items, { width, widthDp, separator, align, valign })` / `Card.columns(items, { gap, align })` | `Row` / `Column` / `ColumnSet` |
+| `Card.container(items, { style, radius, border, bleed, gap })` | `Container` |
+| `Card.icon(name, { size, color })` / `Card.svg(path, { viewBox, size, color })` | `Image` |
+| `Card.progress(value, { color, height, radius, showPercent, text })` | `ProgressBar` |
+| `Card.facts([[title, value]], { size, gap })` | `FactSet` |
+| `Card.badge(text, style, icon)` / `Card.dot(color, size)` / `Card.divider(spacing)` | `Badge` / `StatusDot` / `Divider` |
+| `Card.spacer(height)` / `Card.fill()` | `Spacer` (the latter fills remaining width) |
+| `Card.button(title, { action, id, url, value, icon, style })` | `ActionButton` |
+| `Card.metric({ label, value, unit, subText, percent, color, trend })` | `Metric` |
+
+The shared `padding` / `margin` on all elements accepts a number, `[vertical, horizontal]` or `{ top, right, bottom, left }`; `visible: false` hides an element. Python / Shell plugins still write JSON by hand as in the tables above.

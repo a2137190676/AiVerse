@@ -572,9 +572,13 @@ fun AIChatPanel(
     var activePluginPage by remember { mutableStateOf<PluginPage?>(null) }
     var pendingPluginAction by remember { mutableStateOf<PluginUiEntry?>(null) }
     var actionCard by remember { mutableStateOf<PluginActionCardState?>(null) }
+    val dashboardContextRef = remember { mutableStateOf<DashboardContext?>(null) }
     val openPluginPage: (PluginPage) -> Unit = { activePluginPage = it }
     val executePluginAction: (PluginUiEntry) -> Unit = { entry ->
-        val entryContext = PluginEntryContext(sessionId = currentSessionId)
+        val entryContext = PluginEntryContext(
+            sessionId = currentSessionId,
+            dashboardContext = dashboardContextRef.value?.toPluginArgs()
+        )
         pluginsViewModel.runUiAction(
             entry = entry,
             entryContext = entryContext,
@@ -590,6 +594,30 @@ fun AIChatPanel(
     }
     val runPluginAction: (PluginUiEntry) -> Unit = { entry ->
         if (entry.confirm) pendingPluginAction = entry else executePluginAction(entry)
+    }
+    // 工具栏卡片弹层打开期间跟随面板的自动刷新时机静默重拉，并换上最新会话上下文；手动 / 按钮触发的单面板刷新不重拉。
+    LaunchedEffect(actionCard?.entry?.key) {
+        val current = actionCard ?: return@LaunchedEffect
+        var inFlight = false
+        pluginDashboardsViewModel.refreshEvents.collect { event ->
+            if (inFlight) return@collect
+            inFlight = true
+            pluginsViewModel.runUiAction(
+                entry = current.entry,
+                entryContext = current.entryContext.copy(dashboardContext = event.context.toPluginArgs()),
+                onMessage = { message ->
+                    if (!message.isNullOrBlank()) {
+                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                    }
+                },
+                onResult = { result ->
+                    inFlight = false
+                    result.card?.let { card ->
+                        if (actionCard?.entry?.key == current.entry.key) actionCard = actionCard?.copy(card = card)
+                    }
+                }
+            )
+        }
     }
 
     activePluginPage?.let { page ->
@@ -620,14 +648,15 @@ fun AIChatPanel(
     }
     PluginActionCardSheetHost(
         state = actionCard,
-        languageTag = pluginLanguageTag,
         onDismiss = { actionCard = null },
         onSubmit = { actionId, formValues ->
             val current = actionCard ?: return@PluginActionCardSheetHost
             actionCard = current.copy(busy = true)
             pluginsViewModel.runUiAction(
                 entry = current.entry,
-                entryContext = current.entryContext,
+                entryContext = current.entryContext.copy(
+                    dashboardContext = dashboardContextRef.value?.toPluginArgs() ?: current.entryContext.dashboardContext
+                ),
                 onMessage = { message ->
                     if (!message.isNullOrBlank()) {
                         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
@@ -919,13 +948,16 @@ fun AIChatPanel(
             modelDurationMillis = sessionCallSummary?.totalDurationMillis ?: 0L,
             avgTtfbMillis = sessionCallSummary?.avgTtfbMillis ?: 0.0,
             outputTokensPerSecond = sessionCallSummary?.outputTokensPerSecond ?: 0.0,
-            contextUsedTokens = currentSessionId?.let { contextUsages[it]?.inputTokens } ?: 0,
+            // 刚切换到本进程还没发过请求的会话时运行态没有估算，用最近一次请求返回的输入 token 近似。
+            contextUsedTokens = currentSessionId?.let { contextUsages[it]?.inputTokens }?.takeIf { it > 0 } ?: effLastInput,
             contextLimitTokens = currentSessionId?.let { contextUsages[it]?.inputBudget }?.takeIf { it > 0 }
                 ?: activeModelMetadata?.let { com.aiverse.feature.settings.domain.model.ModelContextPolicy.effectiveInputBudget(it) } ?: 0,
             userTurnCount = messages.count { it.role == MessageRole.USER },
             refreshReason = refreshReason
         )
     }
+
+    SideEffect { dashboardContextRef.value = buildDashboardContext() }
 
     // 首次进入、切换提供商、切换脚本路径或切换会话时拉取一次面板。
     // 会话切换时等 currentSession / messages 都落到新会话（sessionReady）再刷新：

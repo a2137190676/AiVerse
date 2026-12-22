@@ -3,9 +3,9 @@ package com.aiverse.feature.agent.presentation.dashboard
 import com.aiverse.feature.agent.data.local.dao.CallSummary
 import com.aiverse.feature.agent.data.local.dao.LlmCallRecordDao
 import com.aiverse.feature.agent.domain.dashboard.DashboardDefinition
+import com.aiverse.feature.agent.domain.dashboard.DashboardRefreshBus
 import com.aiverse.feature.agent.domain.dashboard.DashboardRefreshReason
 import com.aiverse.feature.agent.domain.dashboard.DashboardSource
-import com.aiverse.feature.plugins.domain.LocalizedText
 import com.aiverse.feature.settings.domain.model.AdaptiveCardRoot
 import com.aiverse.feature.settings.domain.model.DashboardContext
 import com.aiverse.feature.settings.domain.model.ProviderDashboardResult
@@ -66,7 +66,6 @@ class ChatPluginDashboardsViewModelTest {
     private fun def(localId: String, vararg reasons: DashboardRefreshReason) = DashboardDefinition(
         pluginId = "p",
         localId = localId,
-        title = LocalizedText.single(localId),
         refreshOn = reasons.toSet()
     )
 
@@ -92,7 +91,7 @@ class ChatPluginDashboardsViewModelTest {
         }
 
         private fun vm(source: FakeSource, records: LlmCallRecordDao = callRecords()) =
-            ChatPluginDashboardsViewModel(source, records)
+            ChatPluginDashboardsViewModel(source, records, DashboardRefreshBus())
 
         private fun rendered(calls: List<Pair<String, DashboardContext>>) = calls.map { it.first to it.second.refreshReason }
     }

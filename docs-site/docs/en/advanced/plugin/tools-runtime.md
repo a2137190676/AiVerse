@@ -315,9 +315,7 @@ How a page calls the same handler is in [process calls](/en/advanced/plugin/ui-p
 
 ### Custom dashboard handler
 
-Handlers for `contributes.dashboards` are invoked via `dashboard.invoke` with `{kind: "render" | "action", id, context}`; `kind: "action"` adds `action: {id}` and `formValues` (values of `Input.*` nodes in the same card). `context` mirrors the provider dashboard script environment variables (`model`, `sessionId`, `agentState`, `refreshReason`, token fields, plus session aggregates `callCount`, `modelDurationMillis`, `avgTtfbMillis`, `outputTokensPerSecond`, `totalCachedTokens` and context usage `contextUsedTokens` / `contextLimitTokens`).
-
-A `chat.input.toolbar` entry is still invoked via `ui.invoke` with the normal action arguments (`entryId`, `slot`, `selected` when a static `picker` was chosen, plus whichever action-entry fields apply such as `sessionId` or `path`), not the `dashboard.invoke` `context` object. When a `submit` button is tapped, the same handler is called again with additional `kind: "action"`, `action.id`, and `formValues`; there is no `id` or `context` argument.
+Handlers for `contributes.dashboards` and `chat.input.toolbar` entries use the same arguments: `args.kind` is `render` to render the card or `action` to handle a `submit` button callback inside the card, which adds `action.id` and `formValues` (values of `Input.*` nodes in the same card). `args.context` mirrors the provider dashboard script environment variables (`model`, `sessionId`, `agentState`, `refreshReason`, token fields, plus session aggregates `callCount`, `modelDurationMillis`, `avgTtfbMillis`, `outputTokensPerSecond`, `totalCachedTokens` and context usage `contextUsedTokens` / `contextLimitTokens`); a `chat.input.toolbar` entry receives the current `context` both when tapped and on every automatic refresh afterwards. While the sheet is open, the host silently re-invokes the same handler (without `action`) at session ready, after each model response and at turn end, replacing the content with the returned card while preserving filled form values.
 
 `dashboard.invoke` returns an Adaptive Card object (or its JSON text); a `ui.invoke` action may return the card directly or put it in the result `card` field. The SDK exports `DashboardArgs` / `DashboardCard` types:
 
@@ -342,6 +340,8 @@ definePlugin({
 ```
 
 Rendering times out after 15 seconds and callbacks after 30 seconds; cards over 1 MiB and form values over 256 KiB are rejected.
+
+TypeScript plugins can also use the SDK's `Card` builder instead of hand-writing JSON; see [Build cards with the SDK `Card` builder](/en/advanced/dashboard-cards#build-cards-with-the-sdk-card-builder).
 
 ## Preparing dependencies
 

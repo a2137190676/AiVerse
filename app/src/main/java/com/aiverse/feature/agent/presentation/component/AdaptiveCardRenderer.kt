@@ -1,5 +1,11 @@
 package com.aiverse.feature.agent.presentation.component
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedContent
@@ -39,12 +45,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,7 +63,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aiverse.R
 import com.aiverse.core.theme.Radius
+import com.aiverse.core.ui.featherIcon
+import com.aiverse.core.ui.featherIconName
 import com.aiverse.core.theme.LocalUIDensityTokens
 import com.aiverse.core.theme.Spacing
 import com.aiverse.core.theme.semanticColors
@@ -136,7 +150,7 @@ private fun AdaptiveCardContent(
             Row(
                 modifier = modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+                horizontalArrangement = Arrangement.spacedBy(card.gapDp?.dp ?: Spacing.md)
             ) {
                 card.body.take(3).forEach { element ->
                     Box(modifier = Modifier.weight(1f)) {
@@ -149,7 +163,7 @@ private fun AdaptiveCardContent(
         // ── 展开态视图 ──
         Column(
             modifier = modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+            verticalArrangement = Arrangement.spacedBy(card.gapDp?.dp ?: Spacing.sm)
         ) {
             card.body.forEach { element ->
                 RenderElement(element, isCompact = false, onAction = onAction, onRefresh = onRefresh)
@@ -220,7 +234,11 @@ private fun RenderColumnSet(
             .applyPadding(element.padding)
             .applyConstraints(minHeightDp = element.minHeightDp, maxHeightDp = element.maxHeightDp),
         horizontalArrangement = horizontalArrangement,
-        verticalAlignment = if (isCompact) Alignment.CenterVertically else Alignment.Top
+        verticalAlignment = when (element.verticalContentAlignment?.trim()?.lowercase()) {
+            "center" -> Alignment.CenterVertically
+            "bottom" -> Alignment.Bottom
+            else -> if (isCompact) Alignment.CenterVertically else Alignment.Top
+        }
     ) {
         element.columns.forEachIndexed { index, column ->
             if (!isCompact && index > 0 && column.separator) {
@@ -297,7 +315,12 @@ private fun RenderContainer(
     onRefresh: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val (bgColor, borderCol) = resolveContainerColors(container.style)
+    val (bgColor, styleBorder) = resolveContainerColors(container.style)
+    val borderCol = when {
+        !container.border -> Color.Transparent
+        container.borderColorHex != null -> parseHexColor(container.borderColorHex) ?: styleBorder
+        else -> styleBorder
+    }
     val topSpacing = resolveSpacing(container.spacing)
     val cornerRadius = container.cornerRadiusDp?.dp ?: LocalUIDensityTokens.current.cardCorner
     val shape = RoundedCornerShape(cornerRadius)
@@ -364,10 +387,18 @@ private fun RenderRow(
     ) {
         row.items.forEachIndexed { index, child ->
             val weight = row.itemWeights.getOrNull(index)
+            val alignedText = child is TextBlockElement &&
+                child.horizontalAlignment?.trim()?.lowercase() in setOf("right", "end", "center")
+            // 未声明 weight 的子元素按内容宽度：容器与长文本若撑满会把同行的弹性子元素挤成 0 宽。
+            if (child is TextBlockElement && weight == null && !alignedText) {
+                RenderTextBlock(child, isCompact, Modifier, fillWidth = false)
+                return@forEachIndexed
+            }
             val childModifier = when {
                 weight != null -> Modifier.weight(weight)
                 child is ColumnElement || child is ColumnSetElement -> Modifier.weight(1f)
-                child is TextBlockElement && child.horizontalAlignment?.lowercase() in setOf("right", "end", "center") -> Modifier.weight(1f)
+                alignedText -> Modifier.weight(1f)
+                child is ContainerElement -> Modifier.wrapContentWidth(unbounded = true)
                 else -> Modifier
             }
             Box(modifier = childModifier) {
@@ -381,7 +412,8 @@ private fun RenderRow(
 private fun RenderTextBlock(
     element: TextBlockElement,
     isCompact: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    fillWidth: Boolean = true
 ) {
     val textColor = resolveColor(element.color, isSubtle = element.isSubtle)
     val fontSize = element.fontSizeSp?.sp
@@ -394,7 +426,7 @@ private fun RenderTextBlock(
         "justify" -> TextAlign.Justify
         else -> TextAlign.Start
     }
-    val textModifier = if (element.horizontalAlignment != null) {
+    val textModifier = if (fillWidth && element.horizontalAlignment != null) {
         modifier.fillMaxWidth()
     } else {
         modifier
@@ -687,7 +719,7 @@ private fun RenderFactSet(
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+        verticalArrangement = Arrangement.spacedBy(element.gapDp?.dp ?: Spacing.xs)
     ) {
         val factFontSize = element.fontSizeSp?.sp ?: 12.sp
         element.facts.forEach { fact ->
@@ -794,20 +826,53 @@ private fun RenderScrollRow(
     }
 }
 
+private const val DEFAULT_ICON_VIEWBOX = 24f
+
+private fun pathIconWidth(element: ImageElement): Dp {
+    val w = element.viewBoxWidth.takeIf { it > 0f } ?: DEFAULT_ICON_VIEWBOX
+    val h = element.viewBoxHeight.takeIf { it > 0f } ?: DEFAULT_ICON_VIEWBOX
+    return if (w >= h) element.sizeDp.dp else (element.sizeDp * w / h).dp
+}
+
+private fun pathIconHeight(element: ImageElement): Dp {
+    val w = element.viewBoxWidth.takeIf { it > 0f } ?: DEFAULT_ICON_VIEWBOX
+    val h = element.viewBoxHeight.takeIf { it > 0f } ?: DEFAULT_ICON_VIEWBOX
+    return if (w >= h) (element.sizeDp * h / w).dp else element.sizeDp.dp
+}
+
+/** 插件自定义图标：SVG path 按 viewBox 等比缩放，填充色由 tint 决定。 */
+private fun buildPathIcon(path: String, viewBoxWidth: Float, viewBoxHeight: Float): ImageVector {
+    return ImageVector.Builder(
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = viewBoxWidth.takeIf { it > 0f } ?: DEFAULT_ICON_VIEWBOX,
+        viewportHeight = viewBoxHeight.takeIf { it > 0f } ?: DEFAULT_ICON_VIEWBOX
+    )
+        .addPath(pathData = addPathNodes(path), fill = SolidColor(Color.Black))
+        .build()
+}
+
 @Composable
 private fun RenderImage(
     element: ImageElement,
     modifier: Modifier = Modifier
 ) {
-    val iconVector = element.icon?.let { resolveIcon(it) } ?: return
     val tintColor = resolveColor(element.color, isSubtle = false)
+    val iconModifier = modifier
+        .size(pathIconWidth(element), pathIconHeight(element))
+        .applyMargin(element.margin)
+        .applyPadding(element.padding)
+    val iconVector = if (element.path != null) {
+        remember(element.path, element.viewBoxWidth, element.viewBoxHeight) {
+            runCatching { buildPathIcon(element.path, element.viewBoxWidth, element.viewBoxHeight) }.getOrNull()
+        }
+    } else {
+        element.icon?.let { resolveIcon(it) }
+    } ?: return
     Icon(
         imageVector = iconVector,
         contentDescription = null,
-        modifier = modifier
-            .size(element.sizeDp.dp)
-            .applyMargin(element.margin)
-            .applyPadding(element.padding),
+        modifier = iconModifier,
         tint = tintColor
     )
 }
@@ -1104,17 +1169,25 @@ private fun RenderActionButton(
     }
 }
 
-private fun resolveIcon(name: String): androidx.compose.ui.graphics.vector.ImageVector? {
-    return when (name.trim().lowercase()) {
-        "external-link", "externallink", "link" -> FeatherIcons.ExternalLink
-        "copy" -> FeatherIcons.Copy
-        "help", "help-circle", "question" -> FeatherIcons.HelpCircle
-        "clock", "time", "history" -> FeatherIcons.Clock
-        "database", "storage", "db" -> FeatherIcons.Database
-        "bar-chart", "barchart", "chart", "bar-chart-2" -> FeatherIcons.BarChart2
-        "activity", "pulse" -> FeatherIcons.Activity
-        else -> null
-    }
+/** 卡片 icon 名的语义别名，优先于 Feather 原名；其余名称直接查全量 Feather 表。 */
+private val CARD_ICON_ALIASES = mapOf(
+    "link" to "external-link",
+    "question" to "help-circle",
+    "help" to "help-circle",
+    "timer" to "clock",
+    "time" to "clock",
+    "history" to "clock",
+    "db" to "database",
+    "storage" to "database",
+    "barchart" to "bar-chart",
+    "chart" to "bar-chart-2",
+    "stats" to "bar-chart-2",
+    "pulse" to "activity"
+)
+
+private fun resolveIcon(name: String): ImageVector? {
+    val key = featherIconName(name)
+    return CARD_ICON_ALIASES[key]?.let(::featherIcon) ?: featherIcon(key)
 }
 
 @Composable
@@ -1235,4 +1308,33 @@ private fun parseHexColor(hex: String): Color? {
     return runCatching {
         Color(android.graphics.Color.parseColor(hex))
     }.getOrNull()
+}
+
+/** 卡片里打开链接与复制到剪贴板的副作用；`Submit` 由调用方按自身的提交状态分发。 */
+@Composable
+fun rememberCardSideEffectHandler(): (AdaptiveCardAction) -> Unit {
+    val context = LocalContext.current
+    return remember(context) {
+        { action ->
+            when (action) {
+                is AdaptiveCardAction.OpenUrl -> {
+                    runCatching {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(action.url)).apply {
+                            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                        }
+                        context.startActivity(intent)
+                    }.onFailure {
+                        Toast.makeText(context, context.getString(R.string.common_open_link_failed), Toast.LENGTH_SHORT).show()
+                    }
+                }
+                is AdaptiveCardAction.CopyToClipboard -> {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    val clip = ClipData.newPlainText(action.title, action.value)
+                    clipboard?.setPrimaryClip(clip)
+                    Toast.makeText(context, context.getString(R.string.common_copied_with_title, action.title), Toast.LENGTH_SHORT).show()
+                }
+                is AdaptiveCardAction.Submit -> Unit
+            }
+        }
+    }
 }

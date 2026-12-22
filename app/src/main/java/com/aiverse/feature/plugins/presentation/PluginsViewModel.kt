@@ -1265,6 +1265,7 @@ class PluginsViewModel @Inject constructor(
                             entryContext.documentTruncated.takeIf { it }?.let { put("documentTruncated", true) }
                             entryContext.lineCount?.let { put("lineCount", it) }
                             entryContext.dirty.takeIf { it }?.let { put("dirty", true) }
+                            entryContext.dashboardContext?.let { put("context", it) }
                             extraArgs.forEach { (key, value) -> put(key, value) }
                         },
                         method = "ui.invoke",
