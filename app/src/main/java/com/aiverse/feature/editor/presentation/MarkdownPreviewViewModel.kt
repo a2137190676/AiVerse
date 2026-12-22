@@ -76,6 +76,7 @@ class MarkdownPreviewViewModel @Inject constructor(
             .replace("__MD_CSS__", if (dark) "github-markdown-dark.css" else "github-markdown-light.css")
             .replace("__HL_CSS__", if (dark) "highlight-github-dark.min.css" else "highlight-github.min.css")
             .replace("__BG__", if (dark) BG_DARK else BG_LIGHT)
+            .replace("__MERMAID_THEME__", if (dark) "dark" else "default")
             .replace("__MD_B64__", b64)
     }
 

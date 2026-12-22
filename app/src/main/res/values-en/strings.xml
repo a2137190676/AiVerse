@@ -4139,4 +4139,5 @@ Use `/goal pause`, `/goal resume`, or `/goal clear` anytime.</string>
     <string name="skills_group_plugin">From Plugins</string>
     <string name="subagents_group_plugin">From Plugins</string>
     <string name="plugins_item_readonly_hint">This item is provided by plugin "%1$s". Manage or disable it in Plugin Settings.</string>
+    <string name="mermaid_view_large">View diagram larger</string>
 </resources>
