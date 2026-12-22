@@ -1898,7 +1898,6 @@ fun AIChatPanel(
                         onToolItemToggled()
                     },
                     reasoningDurationMs = reasoningDurations[message.id],
-                    taskDurationMs = taskDurations[message.id],
                     turnUsage = turnUsages[message.id],
                     turnSpeed = if (showTurnSpeedStats) turnSpeeds[message.id] else null,
                     entryDelayMs = messageEntryDelays[message.id]
