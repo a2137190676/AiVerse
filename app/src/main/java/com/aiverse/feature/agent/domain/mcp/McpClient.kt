@@ -61,13 +61,28 @@ class McpClient(
     suspend fun refreshTools(): Int {
         FileLogger.i(TAG, "[$serverName] 拉取工具列表 tools/list")
         val t0 = System.currentTimeMillis()
-        val response = transport.request("tools/list")
-        val result = response.result ?: throw McpException(message = "[$serverName] tools/list 无 result")
-        tools = runCatching {
-            json.decodeFromJsonElement(McpToolsListResult.serializer(), result).tools
-        }.getOrElse {
-            throw McpException(message = "[$serverName] 解析工具列表失败: ${it.message}", cause = it)
-        }
+        val collected = mutableListOf<McpToolDescriptor>()
+        val seenCursors = mutableSetOf<String>()
+        var cursor: String? = null
+        do {
+            val params = cursor?.let { value -> buildJsonObject { put("cursor", value) } }
+            val response = transport.request("tools/list", params)
+            val result = response.result ?: throw McpException(message = "[$serverName] tools/list 无 result")
+            val page = runCatching {
+                json.decodeFromJsonElement(McpToolsListResult.serializer(), result)
+            }.getOrElse {
+                throw McpException(message = "[$serverName] 解析工具列表失败: ${it.message}", cause = it)
+            }
+            collected += page.tools
+            val next = page.nextCursor?.takeIf { it.isNotBlank() }
+            if (next != null && !seenCursors.add(next)) {
+                // 服务端异常返回循环 cursor 时停止翻页，避免死循环；已拿到的工具仍保留。
+                FileLogger.w(TAG, "[$serverName] tools/list 返回重复 cursor，停止分页，已获取 ${collected.size} 个工具")
+                break
+            }
+            cursor = next
+        } while (cursor != null)
+        tools = collected
         FileLogger.i(TAG, "[$serverName] tools/list 完成，${tools.size} 个工具（${System.currentTimeMillis() - t0}ms）")
         return tools.size
     }
