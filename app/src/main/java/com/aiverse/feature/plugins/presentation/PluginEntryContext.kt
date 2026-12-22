@@ -1,5 +1,7 @@
 package com.aiverse.feature.plugins.presentation
 
+import kotlinx.serialization.json.JsonObject
+
 /**
  * 槽位入口的调用上下文；不同槽位按需填字段。
  *
@@ -43,5 +45,7 @@ data class PluginTextEdit(
 /** 槽位动作的执行结果：提示文案与可选的编辑器修改。 */
 data class PluginUiActionResult(
     val message: String? = null,
-    val edits: List<PluginTextEdit> = emptyList()
+    val edits: List<PluginTextEdit> = emptyList(),
+    /** 动作返回的 Adaptive Card 对象；宿主据此弹层渲染。 */
+    val card: JsonObject? = null
 )

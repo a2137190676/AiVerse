@@ -203,6 +203,13 @@ internal fun ChatInputBar(
     onRefreshDashboard: () -> Unit = {},
     onRefreshDashboardByButton: () -> Unit = {},
     onDashboardExpandedChange: (Boolean) -> Unit = {},
+    pluginDashboardItems: List<com.aiverse.feature.agent.presentation.dashboard.PluginDashboardItem> = emptyList(),
+    pluginLanguageTag: String = "zh-CN",
+    onRefreshPluginDashboard: (String) -> Unit = {},
+    onRefreshPluginDashboardByButton: (String) -> Unit = {},
+    onPluginDashboardSubmit: (String, String, Map<String, Any>) -> Unit = { _, _, _ -> },
+    toolbarPluginEntries: List<com.aiverse.feature.plugins.domain.newmodel.PluginUiEntry> = emptyList(),
+    onPluginEntry: (com.aiverse.feature.plugins.domain.newmodel.PluginUiEntry) -> Unit = {},
     todoItems: List<TodoItem> = emptyList(),
     sessionId: String = "",
     onTodoExpandedChange: (Boolean) -> Unit = {},
@@ -626,7 +633,7 @@ internal fun ChatInputBar(
 
             if (activeProvider != null && activeProvider.dashboardScriptPath.isNotBlank()) {
                 ProviderDashboardBar(
-                    provider = activeProvider,
+                    title = activeProvider.name,
                     state = dashboardState,
                     onRefresh = onRefreshDashboard,
                     onRefreshByButton = onRefreshDashboardByButton,
@@ -634,6 +641,23 @@ internal fun ChatInputBar(
                     maxExpandedBodyHeight = dashboardBodyMaxHeight,
                     forceCollapse = forceCollapseDashboard
                 )
+            }
+
+            pluginDashboardItems.forEach { item ->
+                androidx.compose.runtime.key(item.definition.key) {
+                    ProviderDashboardBar(
+                        title = item.definition.title.resolve(pluginLanguageTag),
+                        state = item.state,
+                        onRefresh = { onRefreshPluginDashboard(item.definition.key) },
+                        onRefreshByButton = { onRefreshPluginDashboardByButton(item.definition.key) },
+                        maxExpandedBodyHeight = dashboardBodyMaxHeight,
+                        forceCollapse = forceCollapseDashboard,
+                        busy = item.busy,
+                        onSubmit = { actionId, formValues ->
+                            onPluginDashboardSubmit(item.definition.key, actionId, formValues)
+                        }
+                    )
+                }
             }
 
             currentGoal?.let { goal ->
@@ -1297,6 +1321,12 @@ internal fun ChatInputBar(
                             }
                         }
                     }
+                    PluginToolbarButtons(
+                        entries = toolbarPluginEntries,
+                        languageTag = pluginLanguageTag,
+                        enabled = !isBusy,
+                        onPluginEntry = onPluginEntry
+                    )
                     if (inputBarPrefs.showPlus) {
                         UploadIconButton(
                             enabled = true,

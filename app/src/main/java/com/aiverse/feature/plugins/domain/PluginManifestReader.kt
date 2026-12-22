@@ -49,7 +49,7 @@ internal class PluginManifestReader(internal val hostApi: SemVer) {
             }
             listOf(
                 "skills", "agents", "languages", "completions", "languageServers", "workspaceTools",
-                "uiEntries", "tools", "hooks", "mcp", "executionBackends", "workflows", "sessions",
+                "uiEntries", "dashboards", "tools", "hooks", "mcp", "executionBackends", "workflows", "sessions",
                 "sessionSources", "shizuku", "overlay", "backup", "modelAccess", "providers",
                 "styleTokens"
             ).forEach { key ->
@@ -65,7 +65,8 @@ internal class PluginManifestReader(internal val hostApi: SemVer) {
             parsedContributes.tools.isNotEmpty() || parsedContributes.hooks.isNotEmpty() ||
                 parsedContributes.sessionSources.isNotEmpty() || parsedContributes.sessions.isNotEmpty() ||
                 parsedContributes.executionBackends.isNotEmpty() || parsedContributes.workflows.isNotEmpty() ||
-                parsedContributes.uiEntries.any { it.handler != null }
+                parsedContributes.uiEntries.any { it.handler != null } ||
+                parsedContributes.dashboards.isNotEmpty()
             )
         if (needsRuntime && runtime == null) missing("runtime")
         if (errors.isNotEmpty()) return ManifestParseResult.Failure(errors.toList())
@@ -89,6 +90,7 @@ internal class PluginManifestReader(internal val hostApi: SemVer) {
                 agents = contributes.agents,
                 workspaceTools = contributes.workspaceTools,
                 uiEntries = contributes.uiEntries,
+                dashboards = contributes.dashboards,
                 runtime = runtime,
                 tools = contributes.tools,
                 hooks = contributes.hooks,
@@ -140,6 +142,7 @@ internal class PluginManifestReader(internal val hostApi: SemVer) {
         val agents: List<PluginContributionRef>,
         val workspaceTools: List<PluginWorkspaceToolRef>,
         val uiEntries: List<PluginUiEntryRef>,
+        val dashboards: List<PluginDashboardRef>,
         val tools: List<PluginToolRef>,
         val hooks: List<PluginHookRef>,
         val mcp: List<PluginMcpRef>,
@@ -169,6 +172,7 @@ internal class PluginManifestReader(internal val hostApi: SemVer) {
             agents = emptyList(),
             workspaceTools = emptyList(),
             uiEntries = emptyList(),
+            dashboards = emptyList(),
             tools = emptyList(),
             hooks = emptyList(),
             mcp = emptyList(),
@@ -192,7 +196,7 @@ internal class PluginManifestReader(internal val hostApi: SemVer) {
         val contributes = raw as? JsonObject ?: return null.also { invalid("contributes") }
         var ok = true
         contributes.keys.filter {
-            it != "skills" && it != "agents" && it != "workspaceTools" && it != "uiEntries" &&
+            it != "skills" && it != "agents" && it != "workspaceTools" && it != "uiEntries" && it != "dashboards" &&
                 it != "tools" && it != "hooks" && it != "mcp" &&
                 it != "sessionSources" && it != "sessions" && it != "themes" && it != "executionBackends" && it != "workflows" && it != "shizuku" && it != "ssh" && it != "overlay" && it != "backup" &&
                 it != "modelAccess" && it != "providers" && it != "configPage" && it != "styleTokens" && it != "languages" &&
@@ -205,6 +209,8 @@ internal class PluginManifestReader(internal val hostApi: SemVer) {
         val agents = readContributionList(contributes["agents"], "contributes.agents") ?: run { ok = false; emptyList() }
         val workspaceTools = readWorkspaceTools(contributes["workspaceTools"], "contributes.workspaceTools") ?: run { ok = false; emptyList() }
         val uiEntries = readUiEntries(contributes["uiEntries"], "contributes.uiEntries")
+            ?: run { ok = false; emptyList() }
+        val dashboards = readDashboards(contributes["dashboards"], "contributes.dashboards")
             ?: run { ok = false; emptyList() }
         val tools = readTools(contributes["tools"], "contributes.tools") ?: run { ok = false; emptyList() }
         val hooks = readHooks(contributes["hooks"], "contributes.hooks") ?: run { ok = false; emptyList() }
@@ -275,7 +281,7 @@ internal class PluginManifestReader(internal val hostApi: SemVer) {
                 if (contributes["styleTokens"] != null) ok = false
                 null
             }
-        if (ok && skills.isEmpty() && agents.isEmpty() && workspaceTools.isEmpty() && uiEntries.isEmpty() &&
+        if (ok && skills.isEmpty() && agents.isEmpty() && workspaceTools.isEmpty() && uiEntries.isEmpty() && dashboards.isEmpty() &&
             tools.isEmpty() && hooks.isEmpty() && mcp.isEmpty() && sessionSources.isEmpty() && sessions.isEmpty() && themes.isEmpty() && executionBackends.isEmpty() && workflows.isEmpty() &&
             shizuku == null && ssh == null && overlay == null && backup == null && modelAccess == null &&
             providers.isEmpty() &&
@@ -286,7 +292,7 @@ internal class PluginManifestReader(internal val hostApi: SemVer) {
             ok = false
         }
         return if (ok) Contributes(
-            skills, agents, workspaceTools, uiEntries, tools, hooks, mcp, sessionSources,
+            skills, agents, workspaceTools, uiEntries, dashboards, tools, hooks, mcp, sessionSources,
             executionBackends, workflows, sessions, themes,
             shizuku, ssh, overlay, backup, modelAccess, providers, configPage, styleTokens, languages,
             completions, languageServers

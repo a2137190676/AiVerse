@@ -13,6 +13,14 @@ data class DashboardContext(
     val lastCachedTokens: Int = 0,
     val totalInputTokens: Int = 0,
     val totalOutputTokens: Int = 0,
+    val totalCachedTokens: Int = 0,
+    val callCount: Int = 0,
+    val modelDurationMillis: Long = 0,
+    val avgTtfbMillis: Double = 0.0,
+    val outputTokensPerSecond: Double = 0.0,
+    val contextUsedTokens: Int = 0,
+    val contextLimitTokens: Int = 0,
+    val userTurnCount: Int = 0,
     val modelContextTokens: Int = 0,
     val modelMaxInputTokens: Int = 0,
     val modelMaxOutputTokens: Int = 0,
@@ -352,7 +360,8 @@ data class StatusDotElement(
  * 键值对明细列表。
  */
 data class FactSetElement(
-    val facts: List<FactItem> = emptyList()
+    val facts: List<FactItem> = emptyList(),
+    val fontSizeSp: Float? = null
 ) : AdaptiveCardElement
 
 /**
@@ -442,10 +451,64 @@ data class ActionButtonElement(
     val url: String? = null,
     val value: String? = null,
     val icon: String? = null,
+    val id: String? = null,
     val style: ContainerStyle = ContainerStyle.DEFAULT,
     val color: CardColor = CardColor.Accent,
     val padding: CardPadding? = null,
     val margin: CardPadding? = null
+) : AdaptiveCardElement
+
+/** 表单输入元素统一接口，[id] 为变量键名。 */
+sealed interface FormInputElement : AdaptiveCardElement {
+    val id: String
+}
+
+/** 单行/多行文本输入框。 */
+data class InputTextElement(
+    override val id: String,
+    val label: String = "",
+    val placeholder: String = "",
+    val defaultValue: String = "",
+    val multiline: Boolean = false
+) : FormInputElement
+
+/** 下拉选项条目。 */
+data class InputChoiceItem(
+    val title: String,
+    val value: String
+)
+
+/** 下拉选择集。 */
+data class InputSelectElement(
+    override val id: String,
+    val label: String = "",
+    val choices: List<InputChoiceItem> = emptyList(),
+    val defaultValue: String = ""
+) : FormInputElement
+
+/** 布尔开关。 */
+data class InputToggleElement(
+    override val id: String,
+    val label: String = "",
+    val hint: String? = null,
+    val defaultValue: Boolean = false
+) : FormInputElement
+
+/** 动态参数列表输入（支持增加/删除条目）。 */
+data class InputListElement(
+    override val id: String,
+    val label: String = "",
+    val placeholder: String = "",
+    val defaultValues: List<String> = emptyList()
+) : FormInputElement
+
+/** 表单提交/命令执行主操作按钮。 */
+data class ActionSubmitElement(
+    val id: String = "submit",
+    val title: String,
+    val commandTemplate: String? = null,
+    val terminalTitle: String? = null,
+    val style: ContainerStyle = ContainerStyle.ACCENT
 ) : AdaptiveCardElement
 
 /**
@@ -463,5 +526,11 @@ sealed interface AdaptiveCardAction {
     data class CopyToClipboard(
         override val title: String,
         val value: String
+    ) : AdaptiveCardAction
+
+    /** 把卡片内表单值交给面板提供方并等待新卡片；仅支持回调的面板会响应。 */
+    data class Submit(
+        override val title: String,
+        val actionId: String
     ) : AdaptiveCardAction
 }

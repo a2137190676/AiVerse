@@ -17,6 +17,7 @@ internal val HOOK_KEYS = setOf("id", "event", "handler", "mode")
 internal val UI_ENTRY_KEYS = setOf(
     "id", "slot", "title", "page", "handler", "confirm", "icon", "picker", "presentation", "sheet", "when"
 )
+internal val DASHBOARD_KEYS = setOf("id", "title", "handler", "refreshOn")
 internal val UI_ENTRY_WHEN_KEYS = setOf("extensions", "filenames")
 internal val WORKSPACE_TOOL_KEYS = setOf("id", "title", "description", "icon", "category", "pageFile")
 internal val SESSION_SOURCE_KEYS = setOf("id", "title", "handlers")
@@ -82,6 +83,7 @@ internal const val MAX_LICENSE = 100
 internal const val MAX_REPOSITORY = 300
 internal const val MAX_LOCALES = 16
 internal const val MAX_IDS_PER_TYPE = 64
+internal const val MAX_DASHBOARDS = 2
 internal const val MAX_PICKER_OPTIONS = 20
 internal const val MAX_SHIZUKU_PURPOSE = 200
 internal const val MAX_SSH_PURPOSE = 200

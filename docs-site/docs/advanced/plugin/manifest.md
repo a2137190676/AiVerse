@@ -97,6 +97,7 @@ description: "AiVerse 文档「plugin.json 清单参考」：plugin.json 是插�
 | `agents` | 数组 | 子代理定义 |
 | `workspaceTools` | 数组 | 右侧项目工具抽屉中的页面 |
 | `uiEntries` | 数组 | 挂载到宿主槽位的页面入口或动作 |
+| `dashboards` | 数组 | 聊天输入框上方的自定义面板，最多 2 项，需要 `runtime` |
 | `tools` | 数组 | AI 可调用工具 |
 | `hooks` | 数组 | 生命周期 hook |
 | `mcp` | 数组 | MCP 服务器配置 |
@@ -555,7 +556,9 @@ if (result.decision === 'allow') {
 | `sheet` | 否 | 仅 `presentation: "sheet"`：`{ "height": { "mode": "content" \| "fixed", "initial": 0.1–1, "max": 0.1–1 } }`；`initial` 默认 `0.4`、`max` 默认 `0.92`，`max` 小于 `initial` 时按 `initial` 处理 |
 | `when` | 否 | 仅 `editor.selection.menu`：按 `extensions` / `filenames` 决定是否显示入口 |
 
-除 `backup.data` 外，`page` 与 `handler` 必须且只能出现一个。`settings.*` 槽位只接受 `page`；`files.tree.menu` 与 `editor.selection.menu` 只接受 `handler`；`backup.data` 只接受数据选项（不能写 `page` / `handler` / `confirm`）。动作上下文与返回行为见[槽位入口](/advanced/plugin/ui-pages#槽位入口)。
+除 `backup.data` 外，`page` 与 `handler` 必须且只能出现一个。`settings.*` 槽位只接受 `page`；`files.tree.menu`、`editor.selection.menu` 与 `chat.input.toolbar` 只接受 `handler`；`backup.data` 只接受数据选项（不能写 `page` / `handler` / `confirm`）。动作上下文与返回行为见[槽位入口](/advanced/plugin/ui-pages#槽位入口)；`chat.input.toolbar` 的 handler 返回 Adaptive Card 时宿主用底部弹层渲染，卡片内按钮可回调同一 handler，见[自定义面板](/advanced/dashboard-cards#插件面板)。
+
+`chat.input.toolbar` 入口以内置按钮同尺寸的图标出现在输入框工具栏「+」左侧，`icon` 建议明确指定。
 
 `editor.selection.menu` 的动作可以用 `when` 限定适用文件；不写时始终显示。`when.extensions` 是不带点的小写扩展名，`when.filenames` 是精确文件名，两者至少写一个，最多各 16 个。例如 JSON 格式化动作只在 `.json` / `.jsonc` 文件中出现：
 
@@ -579,6 +582,7 @@ if (result.decision === 'allow') {
 | `settings.help` | 设置页「帮助与关于」分组末尾 |
 | `drawer.footer` | 侧栏底部，浏览器与设置之上 |
 | `chat.header.menu` | 聊天顶栏「更多」菜单底部 |
+| `chat.input.toolbar` | 聊天输入框工具栏，「+」附件按钮左侧的图标按钮 |
 | `chat.welcome` | 聊天空态建议区，最多展示 3 条 |
 | `chat.session.menu` | 会话长按菜单，删除项之前 |
 | `files.tree.menu` | 文件树文件/目录长按菜单，插件项在删除之前 |
@@ -586,6 +590,34 @@ if (result.decision === 'allow') {
 | `backup.data` | 备份页「选择导出数据」组末尾，只接受数据选项；授权后显示并参与导出 |
 
 同一插件在每个槽位最多声明 2 个入口（`backup.data` 最多 1 个）；超出会在安装时拒绝。入口顺序由宿主决定：宿主自己的项始终在前，插件项按插件显示名与声明顺序排列，插件不能指定排序或插入位置。
+
+### dashboards
+
+在聊天输入框上方（供应商面板之后）挂一张常驻的自定义面板，内容由 runtime handler 返回 Adaptive Card；同一 handler 也接收卡片内 `submit` 按钮的回调，可借此在进程内保持状态。需要声明 `runtime`，每个插件最多 2 个面板，宿主同时最多展示 4 个。
+
+```json
+{
+  "contributes": {
+    "dashboards": [
+      {
+        "id": "quota",
+        "title": {"zh-CN": "余额面板", "en": "Quota"},
+        "handler": "dashboard.render",
+        "refreshOn": ["session", "done", "manual", "button"]
+      }
+    ]
+  }
+}
+```
+
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| `id` | 是 | 局部 ID，同一插件的面板不可重名 |
+| `title` | 是 | 本地化名称，最多 80 字符；显示为面板标题 |
+| `handler` | 是 | runtime 的 handler 名，经 `dashboard.invoke` 调用 |
+| `refreshOn` | 否 | 订阅的刷新时机，可多选：`session`（会话就绪）/ `llm`（每次模型请求返回）/ `done`（一轮任务结束）/ `manual`（手动刷新）/ `button`（卡片内刷新按钮）；缺省为 `session`、`done`、`manual`、`button` |
+
+handler 参数与返回值见[进程协议](/advanced/plugin/tools-runtime#进程协议)，卡片写法与 `submit` 回调见[自定义面板](/advanced/dashboard-cards#插件面板)。完整示例见 `plugins/samples/dashboard-demo/`。
 
 ### configPage
 
@@ -808,7 +840,7 @@ if (result.decision === 'allow') {
 
 ## 贡献类型总表
 
-`contributes` 是一个对象，允许的键**恰好 23 个**，其它键以 `UNSUPPORTED_CONTRIBUTION` 拒绝。写了 `contributes` 但所有项都为空，也视为无效。
+`contributes` 是一个对象，允许的键**恰好 24 个**，其它键以 `UNSUPPORTED_CONTRIBUTION` 拒绝。写了 `contributes` 但所有项都为空，也视为无效。
 
 | 键 | 形态 | 作用 | 需要 runtime |
 | --- | --- | --- | --- |
@@ -816,7 +848,8 @@ if (result.decision === 'allow') {
 | `skills` | 数组 ≤ 64 | 技能 Markdown | 否 |
 | `agents` | 数组 ≤ 64 | 子代理定义 | 否 |
 | `workspaceTools` | 数组 ≤ 64 | 右侧项目工具抽屉里的页面入口 | 否 |
-| `uiEntries` | 数组 ≤ 64 | 挂到 13 个宿主槽位的入口 | 仅带 `handler` 的入口 |
+| `uiEntries` | 数组 ≤ 64 | 挂到 14 个宿主槽位的入口 | 仅带 `handler` 的入口 |
+| `dashboards` | 数组 ≤ 2 | 聊天输入框上方的自定义面板 | 是 |
 | `hooks` | 数组 ≤ 64 | 生命周期 hook | 是 |
 | `mcp` | 数组 ≤ 64 | MCP 服务器配置文件 | 否 |
 | `sessionSources` | 数组 ≤ 64 | 外部会话源（旧协议） | 是 |

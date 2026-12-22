@@ -1,5 +1,6 @@
 package com.aiverse.feature.plugins.domain
 
+import com.aiverse.feature.agent.domain.dashboard.DashboardRefreshReason
 import kotlinx.serialization.json.JsonObject
 
 /** `contributes` 里指向包内 Markdown 文件的一条贡献。[file] 相对于包根目录。 */
@@ -23,6 +24,9 @@ object PluginUiSlots {
     /** 聊天顶栏「更多」菜单底部。 */
     const val CHAT_HEADER_MENU = "chat.header.menu"
 
+    /** 聊天输入框底部工具栏（附件按钮左侧）：只接受动作入口，以图标按钮呈现；handler 可返回卡片由宿主弹层渲染。 */
+    const val CHAT_INPUT_TOOLBAR = "chat.input.toolbar"
+
     /** 聊天空态建议区。 */
     const val CHAT_WELCOME = "chat.welcome"
 
@@ -40,12 +44,12 @@ object PluginUiSlots {
 
     val ALL = setOf(
         SETTINGS_GENERAL, SETTINGS_AI, SETTINGS_ENVIRONMENT, SETTINGS_PERMISSIONS, SETTINGS_DATA, SETTINGS_HELP,
-        DRAWER_FOOTER, CHAT_HEADER_MENU, CHAT_WELCOME, CHAT_SESSION_MENU, FILES_TREE_MENU, EDITOR_SELECTION_MENU,
+        DRAWER_FOOTER, CHAT_HEADER_MENU, CHAT_INPUT_TOOLBAR, CHAT_WELCOME, CHAT_SESSION_MENU, FILES_TREE_MENU, EDITOR_SELECTION_MENU,
         BACKUP_DATA
     )
 
     /** 这些槽位只接受动作入口，不提供页面或提示词。 */
-    val ACTION_ONLY = setOf(FILES_TREE_MENU, EDITOR_SELECTION_MENU)
+    val ACTION_ONLY = setOf(FILES_TREE_MENU, EDITOR_SELECTION_MENU, CHAT_INPUT_TOOLBAR)
 
     /** 这些槽位只接受数据选项：没有页面、没有 handler，由宿主渲染开关。 */
     val DATA_ONLY = setOf(BACKUP_DATA)
@@ -146,6 +150,15 @@ data class PluginToolRef(
     val description: LocalizedText,
     val inputSchema: String,
     val handler: String
+)
+
+/** `contributes.dashboards` 声明的自定义卡片面板；`refreshOn` 缺省按全部常用时机刷新。 */
+data class PluginDashboardRef(
+    val id: String,
+    val title: LocalizedText,
+    val handler: String,
+    val refreshOn: Set<com.aiverse.feature.agent.domain.dashboard.DashboardRefreshReason> =
+        com.aiverse.feature.agent.domain.dashboard.DashboardRefreshReason.DEFAULT
 )
 
 /**
@@ -497,6 +510,7 @@ data class PluginManifest(
     val agents: List<PluginContributionRef>,
     val workspaceTools: List<PluginWorkspaceToolRef> = emptyList(),
     val uiEntries: List<PluginUiEntryRef> = emptyList(),
+    val dashboards: List<PluginDashboardRef> = emptyList(),
     val runtime: PluginRuntimeRef? = null,
     val tools: List<PluginToolRef> = emptyList(),
     val hooks: List<PluginHookRef> = emptyList(),
@@ -522,7 +536,7 @@ data class PluginManifest(
 ) {
     /** 清单声明的贡献总数。 */
     val contributionCount: Int
-        get() = skills.size + agents.size + workspaceTools.size + uiEntries.size +
+        get() = skills.size + agents.size + workspaceTools.size + uiEntries.size + dashboards.size +
             tools.size + hooks.size + mcp.size + sessionSources.size + executionBackends.size + workflows.size + sessions.size + themes.size + (if (shizuku != null) 1 else 0) + (if (ssh != null) 1 else 0) +
             (if (overlay != null) 1 + overlay.surfaces.size else 0) + (if (backup != null) 1 else 0) +
             (if (modelAccess != null) 1 else 0) + (if (configPage != null) 1 else 0) +
