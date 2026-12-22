@@ -25,11 +25,25 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.After
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatPluginDashboardsViewModelTest {
+
+    private val mainDispatcher = StandardTestDispatcher()
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(mainDispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
 
     private class FakeSource(definitions: List<DashboardDefinition>) : DashboardSource {
         override val definitions = MutableStateFlow(definitions)
@@ -84,9 +98,7 @@ class ChatPluginDashboardsViewModelTest {
     }
 
     @Test
-    fun refresh_filtersByRefreshOn() = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        try {
+    fun refresh_filtersByRefreshOn() = runTest(mainDispatcher) {
             val source = FakeSource(listOf(def("a", DashboardRefreshReason.SESSION), def("b", DashboardRefreshReason.LLM)))
             val vm = vm(source)
             backgroundScope.launch { vm.items.collect { } }
@@ -99,15 +111,10 @@ class ChatPluginDashboardsViewModelTest {
             val items = vm.items.value
             assertTrue(items[0].state is ProviderDashboardState.Success)
             assertTrue(items[1].state is ProviderDashboardState.Idle)
-        } finally {
-            Dispatchers.resetMain()
-        }
     }
 
     @Test
-    fun refresh_onlyTargetsRequestedKey() = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        try {
+    fun refresh_onlyTargetsRequestedKey() = runTest(mainDispatcher) {
             val source = FakeSource(
                 listOf(
                     def("a", DashboardRefreshReason.MANUAL),
@@ -122,15 +129,10 @@ class ChatPluginDashboardsViewModelTest {
             runCurrent()
 
             assertEquals(listOf("p:b" to "manual"), rendered(source.renderCalls))
-        } finally {
-            Dispatchers.resetMain()
-        }
     }
 
     @Test
-    fun refresh_skipsWhileLoading() = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        try {
+    fun refresh_skipsWhileLoading() = runTest(mainDispatcher) {
             val source = FakeSource(listOf(def("a", DashboardRefreshReason.SESSION)))
             val gate = CompletableDeferred<ProviderDashboardResult>()
             source.renderImpl = { gate.await() }
@@ -148,15 +150,10 @@ class ChatPluginDashboardsViewModelTest {
             gate.complete(result("done"))
             runCurrent()
             assertTrue(vm.items.value.single().state is ProviderDashboardState.Success)
-        } finally {
-            Dispatchers.resetMain()
-        }
     }
 
     @Test
-    fun submit_marksBusyAndReplacesCard() = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        try {
+    fun submit_marksBusyAndReplacesCard() = runTest(mainDispatcher) {
             val source = FakeSource(listOf(def("a", DashboardRefreshReason.SESSION)))
             val gate = CompletableDeferred<ProviderDashboardResult>()
             source.actionImpl = { gate.await() }
@@ -181,15 +178,10 @@ class ChatPluginDashboardsViewModelTest {
                 "saved",
                 (item.state as ProviderDashboardState.Success).result.card.body.first().let { (it as TextBlockElement).text }
             )
-        } finally {
-            Dispatchers.resetMain()
-        }
     }
 
     @Test
-    fun submit_failure_becomesError() = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        try {
+    fun submit_failure_becomesError() = runTest(mainDispatcher) {
             val source = FakeSource(listOf(def("a", DashboardRefreshReason.SESSION)))
             source.actionImpl = { throw IllegalStateException("boom") }
             val vm = vm(source)
@@ -202,15 +194,10 @@ class ChatPluginDashboardsViewModelTest {
             val state = vm.items.value.single().state
             assertTrue(state is ProviderDashboardState.Error)
             assertEquals("boom", (state as ProviderDashboardState.Error).message)
-        } finally {
-            Dispatchers.resetMain()
-        }
     }
 
     @Test
-    fun bindSession_switchesCallSummary() = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        try {
+    fun bindSession_switchesCallSummary() = runTest(mainDispatcher) {
             val summary = CallSummary(
                 calls = 3,
                 inputTokens = 10,
@@ -236,15 +223,10 @@ class ChatPluginDashboardsViewModelTest {
             vm.bindSession(null)
             runCurrent()
             assertNull(vm.sessionSummary.value)
-        } finally {
-            Dispatchers.resetMain()
-        }
     }
 
     @Test
-    fun items_capAtVisibleLimitAndDropStaleDefinitions() = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        try {
+    fun items_capAtVisibleLimitAndDropStaleDefinitions() = runTest(mainDispatcher) {
             val all = (1..5).map { def("d$it", DashboardRefreshReason.SESSION) }
             val source = FakeSource(all)
             val vm = vm(source)
@@ -255,8 +237,5 @@ class ChatPluginDashboardsViewModelTest {
             source.definitions.value = listOf(all[4])
             runCurrent()
             assertEquals(listOf("p:d5"), vm.items.value.map { it.definition.key })
-        } finally {
-            Dispatchers.resetMain()
-        }
     }
 }
