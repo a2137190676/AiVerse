@@ -133,6 +133,10 @@
           return call("shizuku.exec", params);
         }
       },
+      ssh: {
+        list: () => call("ssh.list"),
+        exec: (options) => call("ssh.exec", options)
+      },
       ui: {
         close: () => call("ui.close"),
         // 用系统浏览器打开 http/https 链接。
@@ -164,6 +168,9 @@
             if (index >= 0) backHandlers.splice(index, 1);
           });
         }
+      },
+      sheet: {
+        setHeight: (height) => call("sheet.setHeight", { height: Number(height) })
       },
       // 宿主状态事件是变更通知；页面首次显示或恢复时仍应查询当前状态。
       events: {
@@ -467,11 +474,26 @@
         read: () => call("clipboard.read"),
         write: (text) => call("clipboard.write", { text: String(text) })
       },
+      style: {
+        getTokens: () => call("style.getTokens"),
+        setTokens: (tokens) => call("style.setTokens", { tokens: tokens || {} }),
+        clearTokens: () => call("style.clearTokens")
+      },
       share: {
         text: (text, options) => {
           const params = { text: String(text) };
           if (options && options.title != null) params.title = String(options.title);
           return call("share.text", params);
+        },
+        image: (path, options) => {
+          const params = { path: String(path) };
+          if (options && options.title != null) params.title = String(options.title);
+          return call("share.image", params);
+        },
+        file: (path, options) => {
+          const params = { path: String(path) };
+          if (options && options.title != null) params.title = String(options.title);
+          return call("share.file", params);
         }
       },
       // 插件私有的加密键值存储；list 只返回键名。
@@ -481,11 +503,18 @@
         delete: (key) => call("secrets.delete", { key: String(key) }),
         list: () => call("secrets.list")
       },
+      sessionSource: {
+        setMessages: (options) => call("sessionSource.setMessages", options),
+        pushEvent: (options) => call("sessionSource.pushEvent", options)
+      },
       // 宿主工具目录与执行：只允许内置 / MCP 工具，插件工具（plugin__）不能经此调用。
       // 执行受宿主授权策略约束：需要确认时 execute 会挂起，用 pending / resolve 处理。
       permissions: {
         request: (options) => call("permissions.request", options),
         cancel: (requestId) => call("permissions.cancel", { requestId: String(requestId) })
+      },
+      askUser: {
+        pick: (options) => call("askUser.pick", options)
       },
       tools: {
         list: (options) => {

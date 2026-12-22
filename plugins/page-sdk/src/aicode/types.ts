@@ -5,8 +5,10 @@
 
 import type { JsonObject, JsonValue } from '@jieapi/plugin-sdk/types/common';
 import type {
+  HostParamsOf,
   PermissionDecision,
   PermissionRequest,
+  PickerAnswer,
   PluginObservationPayloads,
 } from '@jieapi/plugin-sdk/types/host';
 
@@ -774,6 +776,36 @@ export interface OverlayMessage {
   [key: string]: JsonValue;
 }
 
+/**
+ * 宿主组件纯装饰外观令牌，与清单 `contributes.styleTokens` 同一套字段。
+ *
+ * 圆角为 dp（0–48）；透明度为百分比（10–100）；`chatInputMinHeight` 为 dp（0–160）；
+ * `chatInputShadow` 为 dp（0–40，0 表示无阴影）；颜色取语义令牌名
+ * （`primary`、`surface`、`onSurfaceVariant` 等 16 个之一）或 `#RRGGBB` / `#AARRGGBB`。
+ */
+export interface PluginStyleTokens {
+  chatInputRadius?: number;
+  cardRadius?: number;
+  buttonRadius?: number;
+  fieldRadius?: number;
+  bubbleRadius?: number;
+  imageRadius?: number;
+  userBubbleOpacity?: number;
+  assistantBubbleOpacity?: number;
+  chatPanelOpacity?: number;
+  topBarOpacity?: number;
+  drawerOpacity?: number;
+  bubbleUserColor?: string;
+  bubbleUserTextColor?: string;
+  topBarColor?: string;
+  topBarTextColor?: string;
+  drawerColor?: string;
+  drawerTextColor?: string;
+  iconColor?: string;
+  chatInputMinHeight?: number;
+  chatInputShadow?: number;
+}
+
 /** 宿主注入的页面桥；页面脚本加载 `/__aicode/aicode.js` 后可用。 */
 export interface AicodeBridge {
   /** 读取当前页面上下文；未使用的字段不出现。 */
@@ -808,6 +840,11 @@ export interface AicodeBridge {
      * 解析为注销函数。
      */
     onBack(handler: () => boolean): Promise<() => void>;
+  };
+
+  /** 仅 `presentation: "sheet"` 抽屉：上报内容高度（相对屏幕高度 0.1–1 比例）。 */
+  sheet: {
+    setHeight(height: number): Promise<{ ok: boolean; height: number }>;
   };
 
   /** 订阅宿主与插件进程事件，返回取消订阅函数。 */
@@ -857,6 +894,12 @@ export interface AicodeBridge {
   /** 通过 Shizuku 在 Android 系统执行命令；需插件声明范围且使用者已单独授权。 */
   shizuku: {
     exec(command: string, options?: { timeout?: number }): Promise<BashResult>;
+  };
+
+  /** 通过 SSH 桥在声明且已授权的服务器上执行命令。 */
+  ssh: {
+    list(): Promise<{ servers: Array<{ id: string; name: string }> }>;
+    exec(options: { serverId: string; command: string; timeout?: number }): Promise<BashResult>;
   };
 
   terminal: {
@@ -995,8 +1038,27 @@ export interface AicodeBridge {
     write(text: string): Promise<{ ok: boolean }>;
   };
 
+  /**
+   * 运行时外观令牌：用滑块改宿主组件的圆角、透明度、颜色、输入框高度与阴影。
+   *
+   * 字段名、取值范围与清单 `contributes.styleTokens` 完全一致；写进来的值按字段压过本插件
+   * 清单里的声明，没写的字段继续用清单值，两边都没写才回落到使用者自己的外观设置。
+   */
+  style: {
+    /** 读当前生效的覆盖值；没写过时 `tokens` 为空对象。 */
+    getTokens(): Promise<{ tokens: PluginStyleTokens }>;
+    /** 写入覆盖值；传空对象等价于清除。 */
+    setTokens(tokens: PluginStyleTokens): Promise<{ ok: boolean; tokens: PluginStyleTokens }>;
+    /** 清除覆盖值，回到只用清单声明。 */
+    clearTokens(): Promise<{ ok: boolean }>;
+  };
+
   share: {
     text(text: string, options?: { title?: string }): Promise<{ ok: boolean }>;
+    /** 分享工作区里的一张图片；`path` 为工作区容器路径，可带 `~/`。 */
+    image(path: string, options?: { title?: string }): Promise<{ ok: boolean }>;
+    /** 分享工作区里的任意文件；`path` 为工作区容器路径，可带 `~/`。 */
+    file(path: string, options?: { title?: string }): Promise<{ ok: boolean }>;
   };
 
   /** 插件私有加密键值存储；值上限 64 KiB。 */
@@ -1007,10 +1069,19 @@ export interface AicodeBridge {
     list(): Promise<{ keys: string[] }>;
   };
 
+  sessionSource: {
+    setMessages(options: HostParamsOf<'host.sessionSource.setMessages'>): Promise<{ ok: boolean }>;
+    pushEvent(options: HostParamsOf<'host.sessionSource.pushEvent'>): Promise<{ ok: boolean }>;
+  };
+
   /** 仅本次用户决定；不会覆盖宿主权限策略或记忆授权。 */
   permissions: {
     request(options: PermissionRequest): Promise<PermissionDecision>;
     cancel(requestId: string): Promise<{ cancelled: boolean }>;
+  };
+
+  askUser: {
+    pick(options: HostParamsOf<'host.askUser.pick'>): Promise<PickerAnswer>;
   };
 
   /**
