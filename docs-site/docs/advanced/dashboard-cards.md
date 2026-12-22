@@ -727,7 +727,7 @@ Adaptive Cards 使用语义色彩系统，确保在亮色模式（Light Mode）�
 
 提交期间面板的展开箭头左侧（弹层为右上角）显示转圈并忽略重复点击；handler 返回的新卡片替换当前内容，已填的表单值在同一面板内保留。
 
-完整示例见 `plugins/samples/dashboard-demo/`。
+完整示例见 `plugins/samples/dashboard-demo/`：待办按会话归档并持久化在插件数据目录 `data://todos.json`（经 `host.fs.read` / `host.fs.write`），重启 App 后恢复。
 
 ### 用 SDK 的 `Card` 构建器拼卡片
 
