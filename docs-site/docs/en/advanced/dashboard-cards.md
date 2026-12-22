@@ -2085,7 +2085,7 @@ Dashboards are not limited to provider scripts; plugins can register them too:
 
 Both kinds of cards are returned by a handler in the plugin runtime (not by script stdout), so user actions can be called back into the same handler and keep state in the process. For manifest fields see [Plugin manifest · dashboards](/en/advanced/plugin/manifest#dashboards); for handler arguments see [Process protocol · Custom dashboard handler](/en/advanced/plugin/tools-runtime#custom-dashboard-handler).
 
-Both containers have no fixed title: the panel shows the card's `compact`; when expanded, `compact` stays as the top row (header row) with `body` below it, and tapping the top row toggles the panel. The sheet has only a drag handle and starts directly with the card. To put an "icon + title + badge" header at the top, write it into `compact`. The panel and sheet receive the same `context`; while the sheet is open, it silently refetches at the panel's automatic refresh points (session ready, after each model request, turn end), keeping both in sync. In the sheet, `ActionButton` actions `openUrl` / `copy` / `submit` all work; `refresh` has no refresh semantics there and does nothing.
+Both containers have no fixed title: the panel shows the card's `compact`; when expanded, `compact` stays as the top row (header row) with `body` below it, and tapping the top row toggles the panel. While the panel refreshes, it keeps showing the last successfully rendered card with a spinner in the corner, instead of replacing the expanded body with a loading row and collapsing it. The sheet has only a drag handle and starts directly with the card. To put an "icon + title + badge" header at the top, write it into `compact`. The panel and sheet receive the same `context`; while the sheet is open, it silently refetches at the panel's automatic refresh points (session ready, after each model request, turn end), keeping both in sync. In the sheet, `ActionButton` actions `openUrl` / `copy` / `submit` all work; `refresh` has no refresh semantics there and does nothing.
 
 ### Forms and submit inside cards
 
@@ -2102,7 +2102,7 @@ Plugin dashboard cards and action-sheet cards can use form elements to collect i
 
 While a submission is in flight, a spinner appears to the left of the panel's expand chevron (top-right in the sheet) and repeated taps are ignored; a new card returned by the handler replaces the current content, and filled form values are preserved within the same panel.
 
-A complete example lives in `plugins/samples/dashboard-demo/`.
+A complete example lives in `plugins/samples/dashboard-demo/`: to-dos are kept per session and persisted in the plugin data directory at `data://todos.json` (via `host.fs.read` / `host.fs.write`), surviving app restarts.
 
 ### Build cards with the SDK `Card` builder
 
