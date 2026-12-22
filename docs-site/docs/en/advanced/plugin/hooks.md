@@ -14,35 +14,35 @@ Dispatched asynchronously; the return value is only used for logging and never a
 
 | Event | When | Extra payload |
 | --- | --- | --- |
-| `app.started` | App process finished starting; resident plugins use it to initialize | `launchId`, `startedAt`, `appVersion`, `process` |
-| `agent.run.started` | a conversation turn starts | `status`, `toolCalls`, `errorCode` |
-| `agent.run.finished` | a turn ends (success / failure / cancel) | `status`, `toolCalls`, `errorCode` |
-| `agent.request.started` | a model request is about to be sent | `requestId`, `messageCount`, `toolCount`, `estimatedInputTokens` |
-| `agent.request.finished` | a model response ends | `requestId`, `status`, `inputTokens`, `outputTokens`, `toolCalls`, `durationMs`, `stopReason`, `errorCode` |
-| `agent.tool.started` | a tool call starts executing | `callId`, `toolName` |
-| `agent.tool.finished` | a tool call ends | `callId`, `toolName`, `status`, `durationMs` |
-| `agent.compaction` | context was compacted | `compacted`, `estimatedInputTokens` |
-| `plugin.installed` | install or version replacement finished | `pluginId`, `version`, `installedAt`, `previousVersion` (`null` on first install) |
-| `plugin.enabled` | after enabling takes effect | `pluginId`, `version` |
-| `plugin.disabled` | before disabling takes effect; awaited synchronously (≤ 10 s) | `pluginId`, `version` |
-| `plugin.uninstalled` | before uninstalling; install and data directories still accessible; awaited synchronously (≤ 10 s) | `pluginId`, `version` |
-| `backup.export.before` | before a full backup is written to the archive (requires `backup`, granted) | `dir` (`data://` path of the staging directory; write files to export there) |
-| `backup.import.finished` | after a successful restore (requires `backup`, granted, and a non-empty section for this plugin) | `dir` (`data://` path of the staging directory), `files` (count), `stats` |
-| `app.foreground.changed` | app foreground/background state changed | `isForeground` |
-| `workspace.changed` | active workspace changed | `previousWorkspaceKey`, `workspaceKey`, `backendId` (the keys and `backendId` are `null` when there is no workspace) |
-| `chat.session.created` | a chat session was created | `sessionId`, `source` (`user` for local chat and Web-route creation, `plugin` for plugin-created sessions, `subagent` for subagent sessions) |
-| `chat.session.selected` | the active chat session changed | `sessionId`, `sessionSource` (`local` / `external`; external sessions also carry `pluginId`, `sourceKey`) |
-| `chat.session.deleted` | after a session is deleted: each child session removed by local cascade deletion is reported individually (including empty-session cleanup and workspace deletion); external sessions deleted by the host are also reported (`sessionSource=external`) | `sessionId`, `sessionSource`; external sessions also carry `pluginId`, `sourceKey` |
-| `chat.session.rewound` | after the user rewinds a session to a message and the rewind actually runs; `option` is the effective scope: `code` (code only), `conversation` (conversation only) or `both`; external sessions only rewind the conversation, so `option=conversation` | `sessionId`, `messageId`, `option`, `sessionSource`; external sessions also carry `pluginId`, `sourceKey` |
-| `chat.model.changed` | the active model changed | `sessionId`, `providerId`, `model`, `previousProviderId`, `previousModel` (values may be `null`), `sessionSource`; external sessions also carry `pluginId`, `sourceKey` |
-| `chat.mode.changed` | the active chat mode changed | `sessionId`, `mode`, `previousMode`, `source` (`user` / `agent` / `goal`), `sessionSource`; external sessions also carry `pluginId`, `sourceKey` |
-| `chat.reasoning_effort.changed` | the session reasoning effort actually changed: UI or Web-route changes and automatic convergence after switching models; not emitted when the value is unchanged | `sessionId`, `previousEffort` (previous effort, may be `null`), `effort`, `sessionSource`; external sessions also carry `pluginId`, `sourceKey` |
-| `chat.messages.changed` | a message was persisted or an external workflow turn ended (batched for 80ms); not emitted for edit, delete or rewind | `sessionId` |
-| `chat.message.edited` | after the user edits a message body; fires for both local sessions and sessions provided by external sources, with the edited body in `content` for external sessions | `sessionId`, `messageId`, `sessionSource`; external sessions also carry `content`, `pluginId`, `sourceKey` |
-| `chat.messages.deleted` | after the user deletes messages; deleting a user message includes the whole following turn in `messageIds`; fires for both local sessions and sessions provided by external sources | `sessionId`, `messageIds`, `sessionSource`; external sessions also carry `pluginId`, `sourceKey` |
-| `chat.approval.changed` | an approval state changed (tool / plan / question) | `sessionId`, `requestId`, `kind` (`tool` / `plan` / `question`), `status` (`pending` / `resolved` / `cancelled`) |
-| `provider.model.added` | a model was added when the user saved a plugin provider configuration, compared as a model set and emitted per model; only the owning plugin is notified | `providerId`, `model`, `source` (always `user`) |
-| `provider.model.removed` | a model was removed when the user saved a plugin provider configuration, compared as a model set and emitted per model; only the owning plugin is notified | `providerId`, `model`, `source` (always `user`) |
+| `app.started` | When the App main process finishes starting; used by resident plugins for initialization | `launchId`, `startedAt`, `appVersion`, `process` |
+| `app.foreground.changed` | When the App process switches between foreground and background; not page open/close or App exit | `isForeground` (no common agent fields) |
+| `workspace.changed` | When the current workspace identity changes; reconnecting, refreshing, or re-selecting the same workspace does not trigger | `previousWorkspaceKey`, `workspaceKey`, `backendId` (`null` when there is no workspace; no common agent fields) |
+| `chat.session.created` | When the user explicitly creates a session or a plugin calls `chat.createSession`, after it is persisted; excludes empty-session reuse, startup backfill, and subagent creation | `sessionId`, `source` (`user` for local chat / Web-route creation, `plugin` for plugin-created sessions, `subagent` for subagent sessions; no common agent fields) |
+| `chat.session.selected` | When switching to another readable session in the current workspace; re-selecting does not trigger | `sessionId`, `sessionSource` (`local` / `external`; external sessions also carry `pluginId`, `sourceKey`; no common agent fields) |
+| `chat.session.deleted` | After a session is deleted: each child session removed by local cascade deletion is reported individually (including empty-session cleanup and workspace deletion); external sessions deleted by the host are also notified (`sessionSource=external`) | `sessionId`, `sessionSource`; external sessions also carry `pluginId`, `sourceKey` (no common agent fields) |
+| `chat.session.rewound` | After the user rewinds a session to a message and the rewind actually runs; `option` is the effective scope: `code` (code only), `conversation` (conversation only) or `both`; external sessions only rewind the conversation, so `option=conversation` | `sessionId`, `messageId`, `option`, `sessionSource`; external sessions also carry `pluginId`, `sourceKey` (no common agent fields) |
+| `chat.model.changed` | When the provider or model bound to the same session is changed by the user, after it is persisted; fires for local sessions and external-source sessions; excludes default-model backfill, key switching, and session switching | `sessionId`, `providerId`, `model`, `previousProviderId`, `previousModel` (values may be `null`), `sessionSource`; external sessions also carry `pluginId`, `sourceKey` (no common agent fields) |
+| `chat.reasoning_effort.changed` | When the user changes the session reasoning effort, after it is persisted; fires for local sessions and external-source sessions | `sessionId`, `previousEffort` (previous effort, may be `null`), `effort`, `sessionSource`; external sessions also carry `pluginId`, `sourceKey` (no common agent fields) |
+| `chat.mode.changed` | When the session mode actually changes; when the AI requests to exit PLAN it waits for user approval, and denial or cancellation does not trigger | `sessionId`, `mode`, `previousMode`, `source` (`user` / `agent` / `goal`), `sessionSource`; external sessions also carry `pluginId`, `sourceKey` (no common agent fields) |
+| `chat.messages.changed` | After new messages are persisted, coalesced per session; excludes streaming deltas, history import, edit, delete, and rewind | `sessionId` (no common agent fields) |
+| `chat.message.edited` | After the user edits a message body; fires for both local sessions and sessions provided by external sources, with the edited body in `content` for external sessions | `sessionId`, `messageId`, `sessionSource`; external sessions also carry `content`, `pluginId`, `sourceKey` (no common agent fields) |
+| `chat.messages.deleted` | After the user deletes messages; deleting a user message includes the whole following turn in `messageIds`; fires for both local sessions and sessions provided by external sources | `sessionId`, `messageIds`, `sessionSource`; external sessions also carry `pluginId`, `sourceKey` (no common agent fields) |
+| `chat.approval.changed` | When a chat tool authorization, question, or plan approval enters pending, is resolved, or is cancelled; excludes plugin-private authorization | `sessionId`, `requestId`, `kind` (`tool` / `plan` / `question`), `status` (`pending` / `resolved` / `cancelled`; no common agent fields) |
+| `plugin.installed` | After a plugin is installed or version-replaced; only the plugin itself is notified | `pluginId`, `version`, `installedAt`, `previousVersion` (`null` on first install) |
+| `plugin.uninstalled` | Before uninstall takes effect; install and data directories are still accessible | `pluginId`, `version` |
+| `plugin.enabled` | After enabling takes effect; only the plugin itself is notified | `pluginId`, `version` |
+| `plugin.disabled` | Before disabling takes effect; the plugin can still run at this point | `pluginId`, `version` |
+| `provider.model.added` | When the user adds a model to this plugin's provider in vendor settings; only sent to the plugin that owns the provider | `providerId`, `model`, `source` (always `user`; no common agent fields) |
+| `provider.model.removed` | When the user removes a model from this plugin's provider in vendor settings; only sent to the plugin that owns the provider | `providerId`, `model`, `source` (always `user`; no common agent fields) |
+| `agent.run.started` | When a conversation turn starts processing | `status`, `toolCalls`, `errorCode` |
+| `agent.run.finished` | When a turn ends; built-in and plugin workflows all report success, failure, or cancellation | `status`, `toolCalls`, `errorCode` |
+| `agent.request.started` | Just before a model request is sent | `requestId`, `messageCount`, `toolCount`, `estimatedInputTokens` |
+| `agent.request.finished` | When a model response ends; sent for success, failure, and cancellation | `requestId`, `status`, `inputTokens`, `outputTokens`, `toolCalls`, `durationMs`, `stopReason`, `errorCode` |
+| `agent.tool.started` | When a tool call actually starts executing | `callId`, `toolName` |
+| `agent.tool.finished` | When a tool call ends; success or failure | `callId`, `toolName`, `status`, `durationMs` |
+| `agent.compaction` | When context is compacted | `compacted`, `estimatedInputTokens` |
+| `backup.export.before` | Before a backup is written to the archive; requires `contributes.backup` and user authorization | `dir` (`data://` staging directory) |
+| `backup.import.finished` | After a restore finishes and the plugin section is unpacked to its staging directory; requires `contributes.backup` and user authorization | `dir`, `files` (count), `stats` |
 
 At most 8 hook RPCs run concurrently; a hook that fails 3 times in a row is circuit-broken for 60 seconds.
 
