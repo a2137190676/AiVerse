@@ -315,7 +315,7 @@ definePlugin({
 
 ### 自定义面板 handler
 
-`contributes.dashboards` 与 `chat.input.toolbar` 入口的 handler 用同一套参数：`args.kind` 为 `render` 时渲染卡片，为 `action` 时处理卡片内 `submit` 按钮的回调，此时带 `action.id` 与 `formValues`（同卡片内 `Input.*` 节点的值）。`args.context` 与供应商面板脚本的环境变量同构（`model`、`sessionId`、`agentState`、`refreshReason`、各项 token，以及会话调用聚合 `callCount`、`modelDurationMillis`、`avgTtfbMillis`、`outputTokensPerSecond`、`totalCachedTokens` 与上下文用量 `contextUsedTokens` / `contextLimitTokens`）；`chat.input.toolbar` 入口在点击时与之后的每次自动刷新都会带上当时的 `context`。弹层打开期间，宿主在会话就绪、每次模型请求返回、一轮任务结束时静默重新调用同一 handler（不带 `action`），用返回的卡片替换内容，已填的表单值保留。
+`contributes.dashboards` 的 handler 经 `dashboard.invoke` 调用，参数为 `{kind, id, context, action?, formValues?}`：`kind` 为 `render` 时渲染卡片，为 `action` 时处理卡片内 `submit` 按钮的回调，此时带 `action.id` 与 `formValues`（同卡片内 `Input.*` 节点的值）。`chat.input.toolbar` 入口的 handler 经 `ui.invoke` 调用，使用动作入口通用参数（`entryId`、`slot`、当前 `sessionId` 等）以及 `context`；首次点击与之后的自动刷新都不带 `kind`，卡片内 `submit` 时额外带 `kind: "action"`、`action.id` 与 `formValues`（不带 `id`）。`args.context` 与供应商面板脚本的环境变量同构（`model`、`sessionId`、`agentState`、`refreshReason`、各项 token，以及会话调用聚合 `callCount`、`modelDurationMillis`、`avgTtfbMillis`、`outputTokensPerSecond`、`totalCachedTokens` 与上下文用量 `contextUsedTokens` / `contextLimitTokens`）；`chat.input.toolbar` 入口在点击时与之后的每次自动刷新都会带上当时的 `context`。弹层打开期间，宿主在会话就绪、每次模型请求返回、一轮任务结束时静默重新调用同一 handler（不带 `action`），用返回的卡片替换内容，已填的表单值保留。
 
 `dashboard.invoke` 返回 Adaptive Card 对象（或其 JSON 文本），也可能是 `null` 表示本次不展示；`ui.invoke` 动作可直接返回卡片对象，也可把卡片放在返回值的 `card` 字段。面板 handler（`contributes.dashboards`）返回 `null` 表示本次不展示：宿主不渲染、不占位，之后按 `refreshOn` 再次询问时可以返回卡片重新出现，`demo.dashboard` 的待办面板在当前会话没有待办时就是这样隐藏的。SDK 导出了 `DashboardArgs` / `DashboardCard` 类型：
 
@@ -339,7 +339,7 @@ definePlugin({
 });
 ```
 
-渲染超时 15 秒、回调超时 30 秒；卡片超过 1 MiB、表单值超过 256 KiB 会被拒绝。
+`dashboard.invoke` 的面板渲染超时 15 秒、回调超时 30 秒；卡片超过 1 MiB、表单值超过 256 KiB 会被拒绝。`ui.invoke` 动作入口（含 `chat.input.toolbar` 首次调用、自动刷新与提交）的单次调用超时为 120 秒。
 
 TypeScript 插件也可以用 SDK 的 `Card` 构建器代替手写 JSON，用法见[用 SDK 的 Card 构建器拼卡片](/advanced/dashboard-cards#用-sdk-的-card-构建器拼卡片)。
 

@@ -8,7 +8,7 @@ description: "AiVerse 文档「自定义面板 (DIY Dashboard) 与 Adaptive Card
 
 AI 助手与开发者可以依据此规范，编写面板脚本（Python / Node / Shell）输出结构化卡片 JSON，从而完全自定义面板在收起态（Compact）与展开态（Expanded）下的排版、配色、进度条、指标卡片及明细信息。
 
-点击聊天输入框上方的面板可展开或收起。面板没有固定标题：收起态显示卡片 `compact`（缺省时宿主自动取 `body` 前几项），展开后这一行仍然保留、充当标题行，`body` 在它下方展开，全部由卡片自己排版。展开正文最多占聊天区域可用高度的约 40%；内容较长时，在正文内上下滑动即可查看全部内容，输入框仍保留在面板下方。短面板按实际内容高度显示，无需在脚本中截断明细列表。
+点击聊天输入框上方的顶行可展开或收起。面板没有固定标题：收起态显示卡片 `compact`（缺省时宿主自动取 `body` 前几项），展开后这一行仍然保留、充当标题行，`body` 在它下方展开，全部由卡片自己排版。展开正文最多占聊天区域可用高度的约 40%；内容较长时，在正文内上下滑动即可查看全部内容，输入框仍保留在面板下方。短面板按实际内容高度显示，无需在脚本中截断明细列表。
 
 ---
 
@@ -455,7 +455,7 @@ AIVERSE_KEY_ACCOUNT_ID=<当前 API Key>。
 {
   "type": "Row",
   "items": [
-    { "type": "TextBlock", "text": "余额不足？", "weight": 1 },
+    { "type": "TextBlock", "text": "余额不足？", "flex": 1 },
     {
       "type": "ActionButton",
       "title": "前往充值",
@@ -619,7 +619,7 @@ Adaptive Cards 使用语义色彩系统，确保在亮色模式（Light Mode）�
     {
       "type": "Row",
       "items": [
-        { "type": "TextBlock", "text": "", "weight": 1 },
+        { "type": "TextBlock", "text": "", "flex": 1 },
         {
           "type": "ActionButton",
           "title": "管理控制台",
@@ -658,7 +658,7 @@ Adaptive Cards 使用语义色彩系统，确保在亮色模式（Light Mode）�
     "items": [
       { "type": "StatusDot", "color": "Good" },
       { "type": "TextBlock", "text": "正常", "weight": "Bolder" },
-      { "type": "TextBlock", "text": "", "weight": 1 },
+      { "type": "TextBlock", "text": "", "flex": 1 },
       { "type": "Badge", "text": "Pro", "style": "Accent", "icon": "external-link" }
     ]
   },
@@ -710,7 +710,7 @@ Adaptive Cards 使用语义色彩系统，确保在亮色模式（Light Mode）�
 
 两者的卡片都由插件 runtime 的 handler 返回（而不是脚本输出），所以能把用户的操作回调给同一 handler，在进程内保持状态；清单字段见[插件清单 · dashboards](/advanced/plugin/manifest#dashboards)，handler 参数见[进程协议 · 自定义面板 handler](/advanced/plugin/tools-runtime#自定义面板-handler)。
 
-两种容器都不带固定标题：面板收起态显示卡片 `compact`，展开后 `compact` 仍是顶行（标题行）、`body` 在下方，点击顶行切换；弹层只有拖拽手柄，内容从第一行起就是卡片。想在顶部放「图标 + 标题 + 徽章」，写进 `compact` 即可。面板与弹层拿到的 `context` 相同；弹层打开期间会跟随面板的自动刷新时机（会话就绪、每次模型请求返回、一轮结束）静默重拉，所以两边数据保持同步。弹层里 `ActionButton` 的 `openUrl` / `copy` / `submit` 都会生效，`refresh` 没有刷新语义、不会触发。
+两种容器都不带固定标题：面板收起态显示卡片 `compact`，展开后 `compact` 仍是顶行（标题行）、`body` 在下方，点击顶行切换。面板刷新时若已有上一次渲染成功的卡片，会继续显示上一张并在顶行右侧转圈，不把展开正文替换成加载行或收起；弹层只有拖拽手柄，内容从第一行起就是卡片。想在顶部放「图标 + 标题 + 徽章」，写进 `compact` 即可。面板与弹层拿到的 `context` 相同；弹层打开期间会跟随面板的自动刷新时机（会话就绪、每次模型请求返回、一轮结束）静默重拉，所以两边数据保持同步。弹层里 `ActionButton` 的 `openUrl` / `copy` / `submit` 都会生效，`refresh` 没有刷新语义、不会触发。
 
 ### 卡片内表单与提交
 
@@ -757,15 +757,15 @@ const card: DashboardCard = Card.build([
 | 方法 | 对应节点 |
 | :--- | :--- |
 | `Card.text(text, { size, fontWeight, color, subtle, align, maxLines, lineHeight, strike, flex })` | `TextBlock` |
-| `Card.row(items, { gap, valign })` / `Card.column(items, { width, widthDp, separator, align, valign })` / `Card.columns(items, { gap, align })` | `Row` / `Column` / `ColumnSet` |
-| `Card.container(items, { style, radius, border, bleed, gap })` | `Container` |
+| `Card.row(items, { gap, valign, minHeight, maxHeight })` / `Card.column(items, { width, widthDp, separator, gap, align, valign, minHeight, maxHeight })` / `Card.columns(items, { gap, align, valign, minHeight, maxHeight })` | `Row` / `Column` / `ColumnSet` |
+| `Card.container(items, { style, radius, border, bleed, gap, minHeight, maxHeight })` | `Container` |
 | `Card.icon(name, { size, color })` / `Card.svg(path, { viewBox, size, color })` | `Image` |
-| `Card.progress(value, { color, height, radius, showPercent, text })` | `ProgressBar` |
+| `Card.progress(value, { color, trackColor, height, radius, animated, showPercent, text, textColor })` | `ProgressBar` |
 | `Card.facts([[title, value]], { size, gap })` | `FactSet` |
 | `Card.badge(text, style, { icon, size, border })` / `Card.dot(color, size)` / `Card.divider(spacing)` | `Badge` / `StatusDot` / `Divider` |
 | `Card.spacer(height)` / `Card.fill()` | `Spacer`（后者弹性占满剩余宽度） |
-| `Card.button(title, { action, id, url, value, icon, style })` | `ActionButton` |
+| `Card.button(title, { action, id, url, value, icon, style, color })` | `ActionButton` |
 | `Card.input(id, { label, placeholder, defaultValue, multiline })` | `Input.text`（值随 `submit` 以 `formValues[id]` 回到 handler） |
 | `Card.metric({ label, value, unit, subText, percent, color, trend })` | `Metric` |
 
-所有元素共用的 `padding` / `margin` 可传数字、`[纵向, 横向]` 或 `{ top, right, bottom, left }`；`visible: false` 隐藏元素。Python / Shell 插件仍按上表手写 JSON。
+所有元素共用的 `flex`、`padding` / `margin`（可传数字、`[纵向, 横向]` 或 `{ top, right, bottom, left }`）与 `visible` 可用于上述各构建方法；`visible: false` 隐藏元素。Python / Shell 插件仍按上表手写 JSON。
