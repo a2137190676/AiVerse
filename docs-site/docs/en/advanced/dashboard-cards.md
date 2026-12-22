@@ -8,7 +8,7 @@ This document defines the **Adaptive Cards declarative micro-template spec** tha
 
 Following this spec, AI assistants and developers can write panel scripts (Python / Node / Shell) that output structured card JSON, fully customizing the panel's layout, colors, progress bars, metric cards and detail info in both the collapsed state (Compact) and the expanded state (Expanded).
 
-Click the panel above the chat input box to expand or collapse it. Panels have no fixed title: the collapsed state shows the card's `compact` (or lets the host pick the first items of `body`); when expanded, that row stays as the header row and `body` expands below it, all laid out by the card itself. The expanded body takes up at most about 40% of the available height of the chat area; when content is long, scroll up and down inside the body to see all of it, while the input box remains below the panel. Short panels display at their actual content height, so there's no need to truncate detail lists in your script.
+Click the top row above the chat input box to expand or collapse the panel. Panels have no fixed title: the collapsed state shows the card's `compact` (or lets the host pick the first items of `body`); when expanded, that row stays as the header row and `body` expands below it, all laid out by the card itself. The expanded body takes up at most about 40% of the available height of the chat area; when content is long, scroll up and down inside the body to see all of it, while the input box remains below the panel. Short panels display at their actual content height, so there's no need to truncate detail lists in your script.
 
 \---
 
@@ -1772,7 +1772,7 @@ json
 {
   "type": "Row",
   "items": [
-    { "type": "TextBlock", "text": "Balance low?", "weight": 1 },
+    { "type": "TextBlock", "text": "Balance low?", "flex": 1 },
     {
       "type": "ActionButton",
       "title": "Top up",
@@ -1987,7 +1987,7 @@ json
     {
       "type": "Row",
       "items": [
-        { "type": "TextBlock", "text": "", "weight": 1 },
+        { "type": "TextBlock", "text": "", "flex": 1 },
         {
           "type": "ActionButton",
           "title": "Management console",
@@ -2033,7 +2033,7 @@ json
     "items": [
       { "type": "StatusDot", "color": "Good" },
       { "type": "TextBlock", "text": "OK", "weight": "Bolder" },
-      { "type": "TextBlock", "text": "", "weight": 1 },
+      { "type": "TextBlock", "text": "", "flex": 1 },
       { "type": "Badge", "text": "Pro", "style": "Accent", "icon": "external-link" }
     ]
   },
@@ -2132,15 +2132,15 @@ const card: DashboardCard = Card.build([
 | Method | Node |
 | :--- | :--- |
 | `Card.text(text, { size, fontWeight, color, subtle, align, maxLines, lineHeight, strike, flex })` | `TextBlock` |
-| `Card.row(items, { gap, valign })` / `Card.column(items, { width, widthDp, separator, align, valign })` / `Card.columns(items, { gap, align })` | `Row` / `Column` / `ColumnSet` |
-| `Card.container(items, { style, radius, border, bleed, gap })` | `Container` |
+| `Card.row(items, { gap, valign, minHeight, maxHeight })` / `Card.column(items, { width, widthDp, separator, gap, align, valign, minHeight, maxHeight })` / `Card.columns(items, { gap, align, valign, minHeight, maxHeight })` | `Row` / `Column` / `ColumnSet` |
+| `Card.container(items, { style, radius, border, bleed, gap, minHeight, maxHeight })` | `Container` |
 | `Card.icon(name, { size, color })` / `Card.svg(path, { viewBox, size, color })` | `Image` |
-| `Card.progress(value, { color, height, radius, showPercent, text })` | `ProgressBar` |
+| `Card.progress(value, { color, trackColor, height, radius, animated, showPercent, text, textColor })` | `ProgressBar` |
 | `Card.facts([[title, value]], { size, gap })` | `FactSet` |
 | `Card.badge(text, style, { icon, size, border })` / `Card.dot(color, size)` / `Card.divider(spacing)` | `Badge` / `StatusDot` / `Divider` |
 | `Card.spacer(height)` / `Card.fill()` | `Spacer` (the latter fills remaining width) |
-| `Card.button(title, { action, id, url, value, icon, style })` | `ActionButton` |
+| `Card.button(title, { action, id, url, value, icon, style, color })` | `ActionButton` |
 | `Card.input(id, { label, placeholder, defaultValue, multiline })` | `Input.text` (value sent back as `formValues[id]` on `submit`) |
 | `Card.metric({ label, value, unit, subText, percent, color, trend })` | `Metric` |
 
-The shared `padding` / `margin` on all elements accepts a number, `[vertical, horizontal]` or `{ top, right, bottom, left }`; `visible: false` hides an element. Python / Shell plugins still write JSON by hand as in the tables above.
+The shared `flex`, `padding` / `margin` (a number, `[vertical, horizontal]` or `{ top, right, bottom, left }`) and `visible` options are accepted by the builder methods above; `visible: false` hides an element. Python / Shell plugins still write JSON by hand as in the tables above.

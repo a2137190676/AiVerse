@@ -140,7 +140,7 @@ Every `id` inside an array is a local ID: regex `^[A-Za-z][A-Za-z0-9_-]{0,63}$`,
 
 ### dashboards
 
-Mounts a custom panel above the chat input (after provider panels). Its content is an Adaptive Card returned by a runtime handler. Panels don't take up space by default: one appears only after the handler first returns a card; afterwards returning `null` hides it for that refresh (yielding its place), and a later refresh triggered by `refreshOn` that returns a card shows it again — so the plugin decides when it is shown. Panels have no fixed title, with the collapsed state showing the card's `compact` and the expanded state showing `body`. The same handler also receives `submit` callbacks from buttons inside the card, so it can keep state in the process. Requires `runtime`; at most 2 dashboards per plugin and 4 visible at once.
+Mounts a custom panel above the chat input (after provider panels). Its content is an Adaptive Card returned by a runtime handler. Panels don't take up space by default: one appears only after the handler first returns a card; afterwards returning `null` hides it for that refresh (yielding its place), and a later refresh triggered by `refreshOn` that returns a card shows it again — so the plugin decides when it is shown. Panels have no fixed title: the collapsed state shows the card's `compact`, and when expanded `compact` stays as the top row with `body` below it, all determined by the card. The same handler also receives `submit` callbacks from buttons inside the card, so it can keep state in the process. Requires `runtime`; at most 2 dashboards per plugin and 4 visible at once.
 
 ```json
 {
@@ -160,7 +160,7 @@ Mounts a custom panel above the chat input (after provider panels). Its content 
 | --- | --- | --- |
 | `id` | yes | Local ID, unique among the plugin's dashboards |
 | `handler` | yes | Runtime handler name, invoked via `dashboard.invoke` |
-| `refreshOn` | no | Refresh triggers: `session` (session ready) / `llm` (after each model request) / `done` (after one agent turn) / `manual` (manual refresh) / `button` (refresh button inside the card); defaults to `session`, `done`, `manual`, `button` |
+| `refreshOn` | no | Refresh triggers: `session` (session ready) / `llm` (after each model request) / `done` (after one agent turn) / `manual` (manual refresh) / `button` (refresh button inside the card); defaults to `session`, `done`, `manual`, `button` when omitted or empty |
 
 The `chat.input.toolbar` slot only accepts handler entries. Its handler may return an Adaptive Card (as the whole result or in a `card` field); the host shows it in a bottom sheet, and buttons with `action: "submit"` call the same handler with `kind: "action"`, `action.id` and `formValues`. A `chat.input.toolbar` entry appears as an icon button of the same size as built-in buttons, to the left of the "+" attachment button; set `icon` explicitly.
 
