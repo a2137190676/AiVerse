@@ -639,4 +639,20 @@ class LocalFileAccessTest {
         access.writeFile("f.txt", "x", overwrite = true)
         assertEquals(File(tmp.root, "f.txt"), access.copyToLocal("f.txt"))
     }
+
+    /** 回归：文件树把工作区文件复制到「+」添加的挂载外部目录，源 ~/workspace 与目标虚拟路径都应解析正确。 */
+    @Test
+    fun copy_workspaceFileToMountedLocalFolder_copiesContent() {
+        val access = linkedAccess()
+        val source = File(tmp.root, "source.txt").apply { writeText("from-workspace") }
+        val externalDir = tmp.newFolder("external")
+        val targetVirtual = WorkspacePathMapper.toLocalFolderContainerPath(
+            File(externalDir, "copied.txt").absolutePath
+        )
+
+        access.copy("~/workspace/${source.name}", targetVirtual, overwrite = true)
+
+        assertEquals("from-workspace", File(externalDir, "copied.txt").readText())
+    }
+
 }
