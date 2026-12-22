@@ -850,30 +850,91 @@ class PluginsViewModel @Inject constructor(
 
     /** 启停入口：真实插件走 [PluginManager.setEnabled]，持久化并回推到 [plugins]。 */
     fun setEnabled(id: String, enabled: Boolean) {
-        viewModelScope.launch(Dispatchers.IO) {
-            if (!enabled) pluginHookDispatcher.dispatchPluginDisabled(id)
-            val persisted = manager.setEnabled(id, enabled)
-            if (persisted) {
-                if (enabled) {
-                    pluginHookDispatcher.dispatchPluginEnabled(id)
-                    // 清单声明的提供商：启用后补进供应商列表，插件侧无需再自己注册。
-                    runCatching { pluginProviderRegistrar.sync(id) }
-                        .onFailure { FileLogger.w(TAG, "按清单补齐插件提供商失败: $id", it) }
-                } else {
-                    removeProviders(id)
-                }
+        viewModelScope.launch(Dispatchers.IO) { applyEnabled(id, enabled) }
+    }
+
+    private suspend fun applyEnabled(id: String, enabled: Boolean) {
+        if (!enabled) pluginHookDispatcher.dispatchPluginDisabled(id)
+        val persisted = manager.setEnabled(id, enabled)
+        if (persisted) {
+            if (enabled) {
+                pluginHookDispatcher.dispatchPluginEnabled(id)
+                // 清单声明的提供商：启用后补进供应商列表，插件侧无需再自己注册。
+                runCatching { pluginProviderRegistrar.sync(id) }
+                    .onFailure { FileLogger.w(TAG, "按清单补齐插件提供商失败: $id", it) }
             } else {
-                FileLogger.w(TAG, "插件启停未持久化: $id -> $enabled")
+                removeProviders(id)
             }
-            // 无论 manager 是否报告成功，都回读一次注册表快照：确保 _plugins 与磁盘一致，
-            // 开关状态不会卡在旧值（之前反馈“开关无法关闭”多为此类未刷新/未落盘）。
-            runCatching { manager.refresh() }
-                .onFailure { FileLogger.w(TAG, "启停后刷新插件失败: $id", it) }
-            if (!enabled) {
-                pluginTerminalRunner.closePlugin(id)
-                tipManager.dismissPlugin(id)
-                overlayManager.closePlugin(id)
+        } else {
+            FileLogger.w(TAG, "插件启停未持久化: $id -> $enabled")
+        }
+        // 无论 manager 是否报告成功，都回读一次注册表快照：确保 _plugins 与磁盘一致，
+        // 开关状态不会卡在旧值（之前反馈“开关无法关闭”多为此类未刷新/未落盘）。
+        runCatching { manager.refresh() }
+            .onFailure { FileLogger.w(TAG, "启停后刷新插件失败: $id", it) }
+        if (!enabled) {
+            pluginTerminalRunner.closePlugin(id)
+            tipManager.dismissPlugin(id)
+            overlayManager.closePlugin(id)
+        }
+    }
+
+    private val devToggling: MutableSet<String> = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
+    /**
+     * 「开发中」列表的开关：已安装项目直接启停；未安装或尚未激活的项目先自动打包安装，再启用。
+     * 关闭只停用已安装插件，不动开发目录源码。
+     */
+    fun setDevProjectEnabled(project: PluginDevProject, enabled: Boolean) {
+        if (project.error != null) return
+        viewModelScope.launch(Dispatchers.IO) {
+            if (!devToggling.add(project.dirName)) return@launch
+            try {
+                val id = project.pluginId
+                if (!enabled) {
+                    if (plugins.value.any { it.id == id }) applyEnabled(id, false)
+                } else {
+                    val installed = plugins.value.firstOrNull { it.id == id }
+                    val needsInstall = installed == null ||
+                        installed.manifest == null ||
+                        installed.content == null
+                    if (needsInstall && !installDevProjectNow(project)) {
+                        FileLogger.w(TAG, "开启开发插件失败: ${project.dirName}")
+                        return@launch
+                    }
+                    applyEnabled(id, true)
+                }
+                _devProjects.value = scanDevProjects()
+            } finally {
+                devToggling.remove(project.dirName)
             }
+        }
+    }
+
+    /** 把开发项目打包、校验并直接安装（不弹预览确认）；成功返回 true。调用方负责随后启用。 */
+    private suspend fun installDevProjectNow(project: PluginDevProject): Boolean {
+        val zip = File(context.cacheDir, "plugin-dev-${project.dirName}.zip")
+        return try {
+            PluginDevPackageBuilder.zip(File(manager.devDir, project.dirName), zip)
+            val preview = zip.inputStream().use { manager.preview(it) }
+            if (preview !is PluginPreviewResult.Ready) return false
+            if (preview.preview.manifest.id != project.pluginId) return false
+            when (val result = manager.install(preview.preview.token)) {
+                is PluginInstallResult.Installed -> {
+                    pluginHookDispatcher.dispatchPluginInstalled(
+                        result.pluginId,
+                        preview.preview.installedVersion
+                    )
+                    devLastLoaded[project.dirName] = devDirModified(project.dirName)
+                    true
+                }
+                is PluginInstallResult.Failed -> false
+            }
+        } catch (e: Exception) {
+            FileLogger.w(TAG, "安装开发插件失败: ${project.dirName}", e)
+            false
+        } finally {
+            zip.delete()
         }
     }
 

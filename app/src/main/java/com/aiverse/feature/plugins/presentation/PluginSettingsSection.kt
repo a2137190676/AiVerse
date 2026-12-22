@@ -418,11 +418,7 @@ internal fun PluginSettingsSection(
                 onRefreshDevProjects = viewModel::refreshDevProjects,
                 onOpenDevDetail = { selectedDevProject = it },
                 onSetDevEnabled = { project, enabled ->
-                    val installed = plugins.firstOrNull { it.id == project.pluginId }
-                    // 开关只启停已安装插件；未安装项目由详情页按钮先安装 / 重载。
-                    if (installed != null && installed.manifest != null && installed.content != null) {
-                        viewModel.setEnabled(installed.id, enabled)
-                    }
+                    viewModel.setDevProjectEnabled(project, enabled)
                 },
                 onDeleteDevProject = { project -> viewModel.removeDevProject(project) },
                 onOpenDetail = { selectedPluginId = it.id },
