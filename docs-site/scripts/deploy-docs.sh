@@ -14,9 +14,6 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 
 [ -d "$DIST" ] || { echo "构建产物不存在: $DIST"; exit 1; }
 
-echo "备份当前站点 -> ~/aiverse-site-backup-$STAMP.tar.gz"
-sudo tar -czf "$HOME/aiverse-site-backup-$STAMP.tar.gz" -C "$(dirname "$SITE_ROOT")" "$(basename "$SITE_ROOT")"
-
 echo "同步构建产物（不带 --delete）"
 sudo rsync -a "$DIST/" "$SITE_ROOT/"
 
@@ -24,4 +21,11 @@ echo "清理 assets/ 中已不属于本次构建的旧哈希文件"
 sudo rsync -a --delete "$DIST/assets/" "$SITE_ROOT/assets/"
 
 sudo chown -R www-data:www-data "$SITE_ROOT"
+
+echo "删除旧备份"
+sudo rm -f "$HOME"/aiverse-site-backup-*.tar.gz
+
+echo "备份当前站点 -> ~/aiverse-site-backup-$STAMP.tar.gz"
+sudo tar -czf "$HOME/aiverse-site-backup-$STAMP.tar.gz" -C "$(dirname "$SITE_ROOT")" "$(basename "$SITE_ROOT")"
+
 echo "部署完成 $STAMP"
