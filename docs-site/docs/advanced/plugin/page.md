@@ -147,7 +147,7 @@ main {
 
 ## 槽位与入口渲染
 
-`uiEntries[].slot` 只接受以下 13 个值：
+`uiEntries[].slot` 只接受以下 14 个值：
 
 | `slot` | 位置 | 接受的入口 | 每插件上限 |
 | --- | --- | --- | --- |
@@ -159,13 +159,14 @@ main {
 | `settings.help` | 设置页「帮助与关于」分组末尾 | 只接受 `page` | 2 |
 | `drawer.footer` | 侧栏底部，浏览器与设置之上 | `page` 或 `handler` | 2 |
 | `chat.header.menu` | 聊天顶栏「更多」菜单底部 | `page` 或 `handler` | 2 |
+| `chat.input.toolbar` | 聊天输入框工具栏「+」左侧 | 仅 `handler` | 2 |
 | `chat.welcome` | 聊天空态建议区 | `page` 或 `handler` | 2 |
 | `chat.session.menu` | 会话长按菜单 | `page` 或 `handler` | 2 |
 | `files.tree.menu` | 文件树文件 / 目录长按菜单 | 只接受 `handler` | 2 |
 | `editor.selection.menu` | 代码编辑器选中文本后的浮动菜单 | 只接受 `handler` | 2 |
 | `backup.data` | 备份页「选择导出数据」 | 只接受数据选项（仅 `id` / `title` / `icon`） | 1 |
 
-12 个界面槽位已全部接入宿主 UI；入口只在插件启用时出现，排序由宿主决定。`files.tree.menu` 与 `editor.selection.menu` 的动作会带上下文：前者 `path` / `isDirectory`，后者除了 `selection` / `language` / `lineStart` / `lineEnd`，还带编辑器结构化字段，并可返回 `edits` 回写文档，见[编辑器动作上下文与回写](#编辑器动作上下文与回写)。
+13 个界面槽位已全部接入宿主 UI；入口只在插件启用时出现，排序由宿主决定。`chat.input.toolbar` 的动作可返回 Adaptive Card（整体返回或放在 `card` 字段），宿主用底部弹层渲染，卡片内 `submit` 按钮以同一 handler 回调并带 `kind: "action"`、`action.id`、`formValues`。`files.tree.menu` 与 `editor.selection.menu` 的动作会带上下文：前者 `path` / `isDirectory`，后者除了 `selection` / `language` / `lineStart` / `lineEnd`，还带编辑器结构化字段，并可返回 `edits` 回写文档，见[编辑器动作上下文与回写](#编辑器动作上下文与回写)。
 
 ### 编辑器动作上下文与回写（edits）
 

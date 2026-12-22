@@ -315,9 +315,11 @@ definePlugin({
 
 ### 自定义面板 handler
 
-`contributes.dashboards` 与 `chat.input.toolbar` 入口的 handler 用同一套参数：`args.kind` 为 `render` 时渲染卡片，为 `action` 时处理卡片内 `submit` 按钮的回调，此时带 `action.id` 与 `formValues`（同卡片内 `Input.*` 节点的值）。`args.context` 与供应商面板脚本的环境变量同构（`model`、`sessionId`、`agentState`、`refreshReason`、各项 token，以及会话调用聚合 `callCount`、`modelDurationMillis`、`avgTtfbMillis`、`outputTokensPerSecond`、`totalCachedTokens` 与上下文用量 `contextUsedTokens` / `contextLimitTokens`）。
+`contributes.dashboards` 的 handler 经 `dashboard.invoke` 调用，参数为 `{kind: "render" | "action", id, context}`；`kind` 为 `action` 时额外带 `action: {id}` 与 `formValues`（同卡片内 `Input.*` 节点的值）。`context` 与供应商面板脚本的环境变量同构（`model`、`sessionId`、`agentState`、`refreshReason`、各项 token，以及会话调用聚合 `callCount`、`modelDurationMillis`、`avgTtfbMillis`、`outputTokensPerSecond`、`totalCachedTokens` 与上下文用量 `contextUsedTokens` / `contextLimitTokens`）。
 
-返回值是 Adaptive Card 对象（或其 JSON 文本）；`ui.invoke` 也可把卡片放在返回值的 `card` 字段。SDK 导出了 `DashboardArgs` / `DashboardCard` 类型：
+`chat.input.toolbar` 入口仍经 `ui.invoke` 调用，初始参数与其它动作入口一致（`entryId`、`slot` 及当前上下文）；卡片内 `submit` 按钮再次调用同一 handler 时额外带 `kind: "action"`、`action.id` 与 `formValues`，不提供 `id` / `context`。
+
+`dashboard.invoke` 返回 Adaptive Card 对象（或其 JSON 文本）；`ui.invoke` 动作可直接返回卡片对象，也可把卡片放在返回值的 `card` 字段。SDK 导出了 `DashboardArgs` / `DashboardCard` 类型：
 
 ```ts
 import { definePlugin, type DashboardArgs, type DashboardCard } from '@jieapi/plugin-sdk';

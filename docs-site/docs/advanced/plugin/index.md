@@ -15,13 +15,13 @@ description: "AiVerse 文档「插件开发」：本文按 AiVerse 当前源码�
 | 项目 | 数量 | 说明 |
 | --- | --- | --- |
 | `plugin.json` 顶层允许的键 | 15 | 含可选的 `$schema`、`configPage`、`styleTokens`、`icon` |
-| `contributes` 允许的键 | 23 | 16 个数组 + 6 个对象 + `configPage` 字符串 |
-| 宿主槽位 `slot` | 13 | 12 个界面槽 + 1 个数据槽 |
+| `contributes` 允许的键 | 24 | 17 个数组 + 6 个对象 + `configPage` 字符串 |
+| 宿主槽位 `slot` | 14 | 13 个界面槽 + 1 个数据槽 |
 | hook 事件 | 34 | 29 个 observe、4 个 transform、1 个 review |
 | 进程侧 `host.*` 方法 | 106 | 插件进程通过 stdout 发起，含 `host.sessions.*` 与 `host.log` 上游兼容别名 |
 | 页面桥分支 | 100 | 含 11 个页面专属能力（其中 3 个为 `style.*` 运行时外观令牌） |
 | 样式令牌字段 | 20 | 6 圆角、5 透明度、1 尺寸、1 阴影、7 颜色 |
-| 内置示例插件 | 19 | `plugins/samples/` |
+| 内置示例插件 | 20 | `plugins/samples/` |
 
 一份插件的生命周期：
 
@@ -32,7 +32,7 @@ plugin.zip
   → 读取引用文件（HTML / Markdown / JSON 存在性与大小）
   → 安装预览 → 使用者确认 → 写入 plugins/<id>/
   → 启用后按贡献类型分别生效：
-      tools / hooks / sessionSources / sessions / executionBackends / workflows / 动作入口 → 按需启动插件进程（优先二进制 IPC，回退 NDJSON）
+      tools / hooks / sessionSources / sessions / executionBackends / workflows / dashboards / 动作入口 → 按需启动插件进程（优先二进制 IPC，回退 NDJSON）
       页面类入口 → 宿主 WebView 加载 HTML，经页面桥调用宿主
       skills / agents / mcp / themes / styleTokens → 纯声明式，直接注册
       提供商 → 清单里的 contributes.providers 由启用时写入；运行时 host.providers.register 再改地址、补模型

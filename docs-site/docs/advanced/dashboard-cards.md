@@ -702,7 +702,7 @@ Adaptive Cards 使用语义色彩系统，确保在亮色模式（Light Mode）�
 | 节点 | 字段 | 说明 |
 | :--- | :--- | :--- |
 | `Input.text` | `id`、`label`、`placeholder`、`defaultValue`、`multiline` | 单行或多行文本 |
-| `Input.select` | `id`、`label`、`choices: [{title, value}]`、`defaultValue` | 下拉单选 |
+| `Input.choiceset`（别名 `InputSelect`、`Select`、`Dropdown`） | `id`、`label`、`choices: [{title, value}]`、`defaultValue` | 下拉单选 |
 | `Input.toggle` | `id`、`label`、`hint`、`defaultValue` | 开关 |
 | `Input.list` | `id`、`label`、`placeholder`、`defaultValues: []` | 可增删的条目列表 |
 | `ActionButton`（`action: "submit"`） | `title`、`id` | 把同卡片内所有 `Input.*` 的值以 `formValues` 发给 handler，`id` 即回调键 |
