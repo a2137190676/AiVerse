@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +40,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -71,17 +73,20 @@ fun ProviderDashboardBar(
     maxExpandedBodyHeight: Dp,
     modifier: Modifier = Modifier,
     forceCollapse: Boolean = false,
+    imeVisible: Boolean = false,
     onRefreshByButton: () -> Unit = {},
     onExpandedChange: (Boolean) -> Unit = {},
     busy: Boolean = false,
     onSubmit: ((actionId: String, formValues: Map<String, Any>) -> Unit)? = null
 ) {
     var isExpanded by rememberSaveable { mutableStateOf(false) }
+    var hasBodyFocus by remember { mutableStateOf(false) }
     val formState = remember { mutableStateMapOf<String, Any>() }
 
-    // 弹窗/键盘叠加时同帧收起：用派生状态而不是 LaunchedEffect 异步改 isExpanded，
-    // 否则弹窗先出现顶开布局、面板后折叠，中间产生空档闪屏。
-    val effectiveExpanded = isExpanded && !forceCollapse
+    // 弹窗叠加时同帧收起；键盘弹出时仅在焦点不在面板输入框内才收起。
+    // 面板输入框自身获得焦点后进入键盘输入，不应因 imeVisible 把正在编辑的卡片折叠掉。
+    val collapseForIme = imeVisible && !hasBodyFocus
+    val effectiveExpanded = isExpanded && !forceCollapse && !collapseForIme
     // 上报展开状态给外层，供叠加面板联动折叠
     LaunchedEffect(effectiveExpanded) { onExpandedChange(effectiveExpanded) }
 
@@ -172,6 +177,8 @@ fun ProviderDashboardBar(
     Surface(
         modifier = modifier
             .fillMaxWidth()
+            .focusGroup()
+            .onFocusChanged { hasBodyFocus = it.hasFocus }
             .padding(bottom = Spacing.xs)
             .clip(RoundedCornerShape(Radius.lg))
             .border(1.dp, borderColor, RoundedCornerShape(Radius.lg)),

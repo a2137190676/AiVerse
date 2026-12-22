@@ -219,10 +219,13 @@ class PermissionRulesRepository @Inject constructor(
     /**
      * 评估用：当前项目规则 + 全局规则合并（项目在前）。一次性读取快照。
      */
-    suspend fun loadEffectiveForCurrentProject(): List<PermissionRule> {
+    suspend fun loadEffectiveForCurrentProject(): List<PermissionRule> =
+        loadEffectiveForWorkspace(workspaceRepository.currentPath())
+
+    /** 按指定工作区读取生效规则（项目 + 全局）；后台/插件会话可传自己的 workspacePath。 */
+    suspend fun loadEffectiveForWorkspace(workspacePath: String): List<PermissionRule> {
         ensureGlobalLoaded()
         val global = globalState.value ?: emptyList()
-        val workspacePath = workspaceRepository.currentPath()
         ensureProjectLoaded(workspacePath)
         val project = getProjectState(workspacePath).value ?: emptyList()
         return project + global

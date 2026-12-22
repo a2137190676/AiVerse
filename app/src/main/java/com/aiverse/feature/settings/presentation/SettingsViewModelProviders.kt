@@ -41,7 +41,10 @@ import com.aiverse.feature.agent.domain.mcp.McpServerStatus
 import com.aiverse.feature.agent.domain.mcp.McpToolDescriptor
 import com.aiverse.feature.agent.domain.mcp.auth.McpOAuthCancelledException
 import com.aiverse.feature.agent.domain.model.AgentMode
+import com.aiverse.feature.agent.domain.permission.PermissionDecision
 import com.aiverse.feature.agent.domain.permission.PermissionRule
+import com.aiverse.feature.agent.domain.permission.PermissionScope
+import com.aiverse.feature.agent.domain.permission.isUserToggleableTool
 import com.aiverse.feature.agent.domain.permission.PermissionRulesRepository
 import com.aiverse.feature.agent.domain.skill.GithubRepoRef
 import com.aiverse.feature.agent.domain.skill.SkillConfigRepository
@@ -630,6 +633,16 @@ import kotlinx.coroutines.CancellationException
 
     internal fun SettingsViewModel.setDisableSafetyInterception(disabled: Boolean) {
         viewModelScope.launch { toolSafetySettingsRepository.setDisableSafetyInterception(disabled) }
+    }
+
+    /** 当前已注册、可在工具开关中配置的内置工具名（按注册顺序）。 */
+    internal fun SettingsViewModel.toggleableToolNames(): List<String> =
+        toolRegistry.getAvailableTools().map { it.name }.filter(::isUserToggleableTool)
+
+    /** 添加一条整工具禁止规则：被禁止的工具不下发给模型。取消禁止即在规则列表里删除该条。 */
+    internal fun SettingsViewModel.denyTool(scope: PermissionScope, toolName: String) {
+        val rule = PermissionRule(toolName, PermissionRule.WHOLE_TOOL, PermissionDecision.DENY)
+        viewModelScope.launch { permissionRulesRepository.add(scope, rule) }
     }
 
     internal fun SettingsViewModel.setGlobalAutoApprove(enabled: Boolean) {

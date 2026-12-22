@@ -251,7 +251,7 @@ class PluginApiSurfaceContractTest {
     @Test
     fun pageBridgeSurface_containsEverySdkCall() {
         val sdk = text("app/src/main/assets/plugin-ui/aicode.js")
-        val calls = Regex("""call\(\s*'([A-Za-z][\w.]*)'""").findAll(sdk).map { it.groupValues[1] }.toSet()
+        val calls = Regex("""call\(\s*['"]([A-Za-z][\w.]*)['"]""").findAll(sdk).map { it.groupValues[1] }.toSet()
         assertEquals(98, calls.size)
         assertTrue(calls.isNotEmpty())
         assertTrue(calls.contains("app.info"))

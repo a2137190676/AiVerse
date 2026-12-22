@@ -15,12 +15,17 @@ node build.mjs                      # 构建全部示例：runtime → dist/main
 node build.mjs --plugin capability-demo
 node build.mjs --watch
 npm run typecheck:plugins
+npm run build:page-sdk              # 从 plugins/page-sdk/ 源码构建页面桥、Vue 组件库与页面类型
+npm run typecheck:page-sdk          # 检查页面 SDK 源码类型
+npm run check:page-sdk              # 重新构建并核对页面 SDK 产物与源码一致
 npm run check:host-methods          # 宿主 host.* ↔ SDK HostMethodMap
 npm run check:page-bridge           # 页面桥分支 ↔ 页面 SDK 类型
+npm run check:hook-events           # HookEventSpec ↔ schema、hooks 文档与类型一致
+npm run sync:hook-events            # 按 HookEventSpec 同步 schema 与 hooks 文档事件表
 npm run check:manifests             # 示例清单 ↔ schema
 ```
 
-`plugins/template/` 是最小 TypeScript 模板（一个 echo 工具 + 一个配置页），`plugins/schema/plugin.schema.json` 供编辑器校验 `plugin.json`。
+`plugins/template/` 是最小 TypeScript 模板（一个 echo 工具 + 一个配置页），`plugins/schema/plugin.schema.json` 供编辑器校验 `plugin.json`，`plugins/page-sdk/` 是宿主页面桥 `/__aicode/aicode.js`、`aicode-ui-vue.js` 与页面类型声明的源码，修改后运行 `npm run build:page-sdk` 重新生成到 `app/src/main/assets/plugin-ui/` 与 `plugins/sdk/types/aicode/`。
 
 ### SDK `@jieapi/plugin-sdk`
 

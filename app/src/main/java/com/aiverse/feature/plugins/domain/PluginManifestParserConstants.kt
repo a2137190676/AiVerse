@@ -17,7 +17,6 @@ internal val HOOK_KEYS = setOf("id", "event", "handler", "mode")
 internal val UI_ENTRY_KEYS = setOf(
     "id", "slot", "title", "page", "handler", "confirm", "icon", "picker", "presentation", "sheet", "when"
 )
-internal val DASHBOARD_KEYS = setOf("id", "handler", "refreshOn")
 internal val UI_ENTRY_WHEN_KEYS = setOf("extensions", "filenames")
 internal val WORKSPACE_TOOL_KEYS = setOf("id", "title", "description", "icon", "category", "pageFile")
 internal val SESSION_SOURCE_KEYS = setOf("id", "title", "handlers")

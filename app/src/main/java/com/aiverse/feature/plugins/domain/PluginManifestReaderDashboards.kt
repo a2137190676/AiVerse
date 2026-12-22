@@ -24,10 +24,6 @@ internal fun PluginManifestReader.readDashboards(
             ok = false
             return@forEachIndexed
         }
-        item.keys.filter { it !in DASHBOARD_KEYS }.forEach {
-            err(PluginErrorCode.UNSUPPORTED_FIELD, "$itemPath.$it")
-            ok = false
-        }
         val id = item["id"]?.stringOrNull()?.takeIf { LOCAL_ID.matches(it) }
         val handler = item["handler"]?.stringOrNull()?.trim()?.takeIf { HANDLER_NAME.matches(it) }
         val refreshOn = readRefreshOn(item["refreshOn"], "$itemPath.refreshOn")

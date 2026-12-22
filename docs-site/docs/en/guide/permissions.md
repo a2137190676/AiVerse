@@ -1,5 +1,5 @@
 ---
-description: "AiVerse Docs — Tool Authorization: The AI needs your authorization before it runs commands or writes files. This page manages the authorization rules that…"
+description: "AiVerse Docs — Tool Authorization: The AI needs your authorization before it runs commands or writes files. This page manages tool switches and the authorization rules that have already been saved; the entry point is Settings → Tool authorization."
 ---
 
 # Tool Authorization
@@ -31,7 +31,11 @@ When several sessions (including sub-agents) work at the same time, each session
 
 ## Page Structure
 
-Rules are split into "Current project" and "Global" groups, and each title can be tapped to collapse.
+Rules are split into "Current project" and "Global" groups, and each title can be tapped to collapse. Each group title has a **+** button on the right: tap it, pick a tool from the bottom sheet, and an **entire-tool deny** rule is added (shown as `tool name · Entire tool · Deny`). A denied tool no longer appears in the AI's tool list — the model cannot see or call it in any mode; swipe left and delete that rule to remove the denial.
+
+-   Tools already added to this group, as well as tools denied globally (in the "Current project" group), cannot be selected again. A global denial applies to every project and cannot be overridden by a project.
+-   Global rules are exported and imported together with the "Permission rules" item in backups; project rules live in `<project root>/.aiverse/permissions.json` and are backed up with workspace files.
+-   A few base tools are excluded from the add-tool list: `readFile` (reading truncated tool output), `planMode`, `goalStatus`, and `messageParent` (the channels for mode switching, goal loops, and subagent reporting).
 
 Each rule shows a decision icon (a checkmark for allow, a cross for deny), the tool name, the match scope, and the decision, such as `git pull · Allow` or `Entire tool · Allow`.
 
@@ -61,9 +65,9 @@ Outside PLAN mode, catastrophic operations such as `rm` on the root directory, c
 
 ## About "Deny" Rules
 
-There is no "Deny" option in the authorization dialog (deny only affects a single call), so normal use never produces a deny rule.
+There is no "Deny" option in the authorization dialog (deny only affects a single call), so conversations themselves never produce a deny rule.
 
-Deny rules can currently only be created by editing the configuration file by hand: project rules go in `/.aiverse/permissions.json`, and global rules go in `~/.aiverse/permissions.json`. After you save a manual edit, the app detects it and refreshes the page within a few seconds, and the rules take effect immediately.
+Entire-tool deny rules can be added from the **+** button on the "Authorization rules" group title; patterned deny rules (such as `Bash(rm -rf /)`) can still only be created by editing the configuration file by hand: project rules go in `<project root>/.aiverse/permissions.json`, and global rules go in `~/.aiverse/permissions.json`. After you save a manual edit, the app detects it and refreshes the page within a few seconds, and the rules take effect immediately.
 
 Configuration file format:
 

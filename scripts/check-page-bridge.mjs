@@ -5,7 +5,7 @@
  * 页面侧的桥方法名有四处手写、必须同步：
  *   - `presentation/PluginWebBridge.kt`        普通页面桥（方法名不带前缀）
  *   - `overlay/PluginOverlayBridge.kt`          浮层页面桥（另一套，共用同一份 aicode.js）
- *   - `assets/plugin-ui/aicode.js`              页面 SDK，`call('方法名')` 是真实转发点
+ *   - `plugins/page-sdk/src/aicode`             页面 SDK 源码，`call('方法名')` 是真实转发点
  *   - `plugins/sdk/types/aicode.d.ts`           面向作者的类型声明
  *
  * 本脚本只对账前三个的**传输层方法名**：`aicode.js` 调用了但没有宿主分支 = 运行期
@@ -16,7 +16,7 @@
  * 退出码：0 一致；1 有硬错误或解析失败。
  */
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -26,7 +26,7 @@ const HOST_BRIDGES = [
   'app/src/main/java/com/aiverse/feature/plugins/presentation/PluginWebBridge.kt',
   'app/src/main/java/com/aiverse/feature/plugins/overlay/PluginOverlayBridge.kt'
 ];
-const PAGE_SDK = 'app/src/main/assets/plugin-ui/aicode.js';
+const PAGE_SDK_SOURCE_DIR = 'plugins/page-sdk/src/aicode';
 
 /**
  * 从 Kotlin 的 `fun dispatch(` 起按花括号配平截出 `when` 块，再抓 `"方法名" ->`。
@@ -57,12 +57,17 @@ function collectKotlinMethods(file) {
   return { methods, error: null };
 }
 
-/** 页面 SDK 的真实转发点：`call('命名空间.方法')`。 */
-function collectPageSdkCalls(file) {
-  const source = readFileSync(join(root, file), 'utf8');
+/** 页面 SDK 的真实转发点：`call('命名空间.方法')`；读拆分后的 TS 源码。 */
+function collectPageSdkCalls(dir) {
   const calls = new Set();
-  for (const match of source.matchAll(/call\(\s*'([A-Za-z][\w.]*)'/g)) calls.add(match[1]);
-  return calls;
+  let files = 0;
+  for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.ts')) continue;
+    files += 1;
+    const source = readFileSync(join(root, dir, entry.name), 'utf8');
+    for (const match of source.matchAll(/call\(\s*['"]([A-Za-z][\w.]*)['"]/g)) calls.add(match[1]);
+  }
+  return { calls, files };
 }
 
 function main() {
@@ -76,8 +81,9 @@ function main() {
     for (const method of methods) hostMethods.add(method);
   }
 
-  const pageCalls = collectPageSdkCalls(PAGE_SDK);
-  if (pageCalls.size === 0) problems.push(`未从 ${PAGE_SDK} 解析到任何 call(...)，正则可能已失效`);
+  const { calls: pageCalls, files: sdkFiles } = collectPageSdkCalls(PAGE_SDK_SOURCE_DIR);
+  if (sdkFiles === 0) problems.push(`未找到页面 SDK 源码：${PAGE_SDK_SOURCE_DIR}`);
+  if (pageCalls.size === 0) problems.push(`未从 ${PAGE_SDK_SOURCE_DIR} 解析到任何 call(...)，正则可能已失效`);
 
   // 硬错误：页面 SDK 会调用，但没有任何宿主桥分支接住 → 运行期 METHOD_UNKNOWN
   const unimplemented = [...pageCalls].filter((m) => !hostMethods.has(m)).sort();

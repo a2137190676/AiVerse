@@ -15,12 +15,17 @@ node build.mjs                      # build all samples: runtime → dist/main.j
 node build.mjs --plugin capability-demo
 node build.mjs --watch
 npm run typecheck:plugins
+npm run build:page-sdk              # build the page bridge, Vue component library and page types from plugins/page-sdk/
+npm run typecheck:page-sdk          # typecheck the page SDK source
+npm run check:page-sdk              # rebuild and verify page SDK artifacts match source
 npm run check:host-methods          # host host.* ↔ SDK HostMethodMap
 npm run check:page-bridge           # page bridge branches ↔ page SDK types
+npm run check:hook-events           # HookEventSpec ↔ schema, hooks docs and types
+npm run sync:hook-events            # sync schema and hooks docs from HookEventSpec
 npm run check:manifests             # sample manifests ↔ schema
 ```
 
-`plugins/template/` is a minimal TypeScript template (one echo tool + one config page); `plugins/schema/plugin.schema.json` is for editor validation of `plugin.json`.
+`plugins/template/` is a minimal TypeScript template (one echo tool + one config page); `plugins/schema/plugin.schema.json` is for editor validation of `plugin.json`. `plugins/page-sdk/` is the source for the host page bridge `/__aicode/aicode.js`, `aicode-ui-vue.js` and page type declarations; after changing it, run `npm run build:page-sdk` to regenerate `app/src/main/assets/plugin-ui/` and `plugins/sdk/types/aicode/`.
 
 ### SDK `@jieapi/plugin-sdk`
 

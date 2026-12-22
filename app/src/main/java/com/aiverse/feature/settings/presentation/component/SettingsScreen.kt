@@ -101,6 +101,8 @@ import com.aiverse.feature.settings.presentation.LogSourceFilter
 import com.aiverse.feature.settings.presentation.SettingsViewModel
 import com.aiverse.feature.settings.presentation.ShizukuViewModel
 import com.aiverse.feature.settings.presentation.AboutViewModel
+import com.aiverse.feature.settings.presentation.denyTool
+import com.aiverse.feature.settings.presentation.toggleableToolNames
 import com.aiverse.feature.phonecontrol.presentation.AccessibilityGrantScreen
 import com.aiverse.feature.phonecontrol.presentation.AppRulesScreen
 import com.aiverse.feature.phonecontrol.presentation.PhoneControlScreen
@@ -358,6 +360,7 @@ fun SettingsScreen(
     val projectRules by viewModel.projectRules.collectAsStateWithLifecycle()
     val currentProjectName by viewModel.currentProjectName.collectAsStateWithLifecycle()
     val disableSafetyInterception by viewModel.disableSafetyInterception.collectAsStateWithLifecycle()
+    val toggleableToolNames = remember { viewModel.toggleableToolNames() }
     val globalAutoApprove by viewModel.globalAutoApprove.collectAsStateWithLifecycle()
     val keepaliveEnabled by viewModel.keepaliveEnabled.collectAsStateWithLifecycle()
     val screenOnEnabled by viewModel.screenOnEnabled.collectAsStateWithLifecycle()
@@ -2124,6 +2127,8 @@ fun SettingsScreen(
                     projectRules = projectRules,
                     globalRules = globalRules,
                     disableSafetyInterception = disableSafetyInterception,
+                    toggleableToolNames = toggleableToolNames,
+                    onDenyTool = { scope, toolName -> viewModel.denyTool(scope, toolName) },
                     onToggleSafetyInterception = { viewModel.setDisableSafetyInterception(it) },
                     globalAutoApprove = globalAutoApprove,
                     onToggleGlobalAutoApprove = { viewModel.setGlobalAutoApprove(it) },
