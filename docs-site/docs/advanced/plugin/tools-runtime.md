@@ -377,6 +377,9 @@ TypeScript 插件也可以用 SDK 的 `Card` 构建器代替手写 JSON，用法
 - **pip**：执行 `python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check -r <file>`。Python runtime 优先使用缓存虚拟环境中的解释器。
 - 插件安装目录里的 `node_modules` / `.venv` 可能是指向缓存的符号链接，**不要打包进发布 zip**（侧载/打包本身也会跳过它们）。
 - 准备命令在插件自己的终端标签里执行（终端默认隐藏这类标签），离开插件页后继续运行；准备结果会持久化保存，刷新或重启后仍可识别；准备期间若插件已替换或卸载，旧任务的结果不会覆盖新安装的状态。容器缺少 node/npm 或 python3 时仅提示前往终端执行「环境安装」，不会自动安装系统包。
+
+「开发中」的插件不走这套流程：它直接读取开发目录，依赖也使用开发目录里已有的 `node_modules` 或 `.venv`，详情页没有「准备依赖」按钮。详见[开发者侧载](/advanced/plugin/quick-start#_3-开发者侧载)。
+
 ## 常驻与自启动
 
 需要长期运行的服务（例如本地提供商、文件监听）应设置 `resident: true`，并声明 `app.started` hook：
