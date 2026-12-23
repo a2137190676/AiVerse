@@ -112,6 +112,32 @@ AiVerse 拥有强大的插件系统，允许第三方开发者为应用扩展新
 | 使用指南 | [在线文档](https://www.aivapp.cn)：快速上手、使用手册与进阶教程（与 App 内置文档同源） |
 | 开发指南 | [从零开始开发 AiVerse](docs/development-guide.md)：工具链、构建类型、签名、仓库 Secrets 与各工作流说明 |
 
+## 常见问题
+
+<details>
+<summary><b>需要电脑或复杂的环境配置吗？</b></summary>
+<br />
+
+不需要。安装 App 后在「设置 → AI 供应商」配置好模型，选择本地容器或远程 SSH 后端，即可开始使用。
+
+</details>
+
+<details>
+<summary><b>AiVerse 内置模型或绑定特定供应商吗？</b></summary>
+<br />
+
+不内置，也不绑定。你需要自行配置支持 OpenAI、Anthropic 或 Gemini 协议的模型供应商、密钥与服务端点；App 内已内置多家常用预设，也可以自定义。
+
+</details>
+
+<details>
+<summary><b>不确定该下载哪个 APK？</b></summary>
+<br />
+
+真机通常选 `armsolo` 包，模拟器选 `x86solo` 包；拿不准设备架构时，直接选 `universal` 通用包最稳妥。
+
+</details>
+
 ## Star
 
 如果 AiVerse 对你有帮助，欢迎 [Star](https://github.com/yhdmgf/AiVerse) 支持，让更多开发者看到这个项目。

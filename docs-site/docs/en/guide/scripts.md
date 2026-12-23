@@ -89,6 +89,7 @@ author.plugin-name_version.zip
 - "Incompatible" means the entry's minimum app version is higher than the current one; it cannot be installed.
 - The store index refreshes when you open the store, pull to refresh, or on the startup check; offline it shows the last cache, so freshly published plugins may take a moment.
 - Packages are hosted on GitHub and downloaded through a mirror; the index itself is fetched directly.
+- When an installed version is outdated, store entries and the detail page show a `v old → v new` version transition; a failed download keeps the current version.
 
 #### Store trending
 
@@ -99,8 +100,9 @@ The filter row is single-select: tapping a chip stays on that chip, and tapping 
 - **How it ranks**: heat comes from each plugin's recent download growth — daily downloads are smoothed with a logarithm, then blended as 0.7 × the last-7-day mean plus 0.3 × the last-28-day mean. Plugins with no download growth in the past 30 days are left out.
 - **Slots**: the top 10 places hold 6 **trend slots** (pure heat) and 4 **recommendation slots**, pinned at positions 3, 5, 7 and 9; everything after #10 follows by heat. When fewer than 10 entries qualify, no recommendation slots are used.
 - **Rotation**: the list changes every 6 hours, four times a day (02:00, 08:00, 14:00, 20:00). While you stay on the page it re-ranks automatically; no manual refresh needed.
-- **Badges**: trend slots use the primary badge colour, recommendation slots the secondary one. Tap an entry to open its detail page and install.
+- **Ranks**: the list shows a `#number` by place; trend slots use the primary colour, recommendation slots the secondary one, and the rest are neutral. Tap an entry to open its detail page and install.
 - **Source**: `stats.json` on the `data` branch of the index repository, produced by the daily stats job. The store first paints the last cached list, and if the network fails the snapshot stays valid for 72 hours, so the tab never goes blank.
+- **Period fallback**: if the snapshot lags behind the current period, the previous period's recommendation slots are used; a missing cache does not take a top-10 slot.
 
 #### Detail page
 
