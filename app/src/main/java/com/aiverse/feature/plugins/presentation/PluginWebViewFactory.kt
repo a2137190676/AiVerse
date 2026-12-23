@@ -21,6 +21,7 @@ import androidx.webkit.WebViewFeature
 import com.aiverse.R
 import com.aiverse.core.util.FileLogger
 import com.aiverse.feature.plugins.domain.newmodel.PluginPage
+import com.aiverse.feature.plugins.runtime.PluginDevPageServerState
 import com.aiverse.feature.plugins.runtime.PluginLog
 import com.aiverse.feature.workspace.domain.FileAccessProvider
 import com.aiverse.feature.workspace.domain.PathHomeResolver
@@ -54,8 +55,24 @@ object PluginWebViewFactory {
     private var providerLogged = false
 
     fun pageUrl(page: PluginPage): String {
+        // 开发模式下页面入口由正在运行的页面开发服务器提供；对应源码不存在时回落到构建产物。
+        PluginDevPageServerState.urlFor(page.pluginId, page.pageFile)?.let { return it }
         val version = page.pluginVersion.takeIf { it.isNotBlank() }?.let { "?v=$it" }.orEmpty()
         return PAGE_BASE_URL + page.pageFile + version
+    }
+
+    /** 请求来自正在运行的页面开发服务器：宿主虚拟域资源（`/__aicode/`）交回原生 WebView 加载。 */
+    internal fun shouldPassthroughDevRequest(url: Uri): Boolean {
+        val origin = devOrigin(url) ?: return false
+        val server = PluginDevPageServerState.get(origin) ?: return false
+        return server.origin == origin && url.path?.startsWith("/__aicode/") == true
+    }
+
+    private fun devOrigin(url: Uri): String? {
+        val scheme = url.scheme ?: return null
+        val host = url.host ?: return null
+        val port = url.port.takeIf { it != -1 } ?: return null
+        return "$scheme://$host:$port"
     }
 
     /**
@@ -276,7 +293,10 @@ object PluginWebViewFactory {
                 override fun shouldInterceptRequest(
                     view: WebView,
                     request: WebResourceRequest
-                ): WebResourceResponse? = assetLoader.shouldInterceptRequest(request.url)
+                ): WebResourceResponse? {
+                    if (shouldPassthroughDevRequest(request.url)) return null
+                    return assetLoader.shouldInterceptRequest(request.url)
+                }
 
                 override fun shouldOverrideUrlLoading(
                     view: WebView,

@@ -15,6 +15,12 @@ import kotlinx.serialization.json.Json
  * 一个已安装插件的宿主侧记录。启停与包摘要只存在这里，由宿主独占写入，
  * 不放进插件包目录，插件包内容无法改动它。
  */
+/** 安装来源类型：随包安装（zip / 在线索引）。 */
+const val SOURCE_PACKAGE = "package"
+
+/** 安装来源类型：开发目录登记，直接从开发目录加载，有带 `dev-` 前缀的独立 ID 与数据目录。 */
+const val SOURCE_DEVELOPMENT = "development"
+
 @Serializable
 data class PluginRecord(
     val id: String,
@@ -40,7 +46,11 @@ data class PluginRecord(
     /** 依赖缓存指纹；为空表示未命中缓存。 */
     val dependencyFingerprint: String? = null,
     /** 插件是否声明了主题包；停用/卸载/升级时据此迁移主题包选择。 */
-    val hasThemes: Boolean = false
+    val hasThemes: Boolean = false,
+    /** 来源类型：[SOURCE_PACKAGE]（默认）或 [SOURCE_DEVELOPMENT]。 */
+    val sourceKind: String = SOURCE_PACKAGE,
+    /** 开发目录登记插件对应的开发目录名；非开发来源为 null。 */
+    val devDirName: String? = null
 )
 
 @Serializable

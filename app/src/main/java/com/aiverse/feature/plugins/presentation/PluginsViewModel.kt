@@ -23,8 +23,8 @@ import com.aiverse.feature.plugins.data.PluginChatDisplayPermissionRepository
 import com.aiverse.feature.plugins.data.PluginThemeRepository
 import com.aiverse.feature.plugins.domain.PluginHookEvents
 import com.aiverse.feature.plugins.data.matches
-import com.aiverse.feature.plugins.data.PluginDevPackageBuilder
 import com.aiverse.feature.plugins.data.PluginDevSettingsRepository
+import com.aiverse.feature.plugins.data.SOURCE_DEVELOPMENT
 import com.aiverse.feature.plugins.data.PluginOverlayPermissionRepository
 import com.aiverse.feature.plugins.data.PluginShizukuPermissionRepository
 import com.aiverse.feature.plugins.data.PluginSshPermissionRepository
@@ -44,6 +44,8 @@ import com.aiverse.feature.plugins.domain.PluginErrorCode
 import com.aiverse.feature.plugins.domain.PluginInstallOrigin
 import com.aiverse.feature.plugins.domain.PluginInstallResult
 import com.aiverse.feature.plugins.domain.PluginManager
+import com.aiverse.feature.plugins.domain.DevRegistrationResult
+import com.aiverse.feature.plugins.runtime.PluginDevCommandResult
 import com.aiverse.feature.plugins.runtime.PluginDependencyCoordinator
 import com.aiverse.feature.plugins.runtime.PluginDependencyUiState
 import com.aiverse.feature.plugins.domain.PluginPreview
@@ -152,17 +154,21 @@ sealed interface PluginImportState {
     ) : PluginImportState
 }
 
-/** 开发者目录里的一个插件项目；安装/重载按目录重新打包。 */
+/** 开发者目录里的一个插件项目；登记后直接从开发目录加载，不再打包安装。 */
 data class PluginDevProject(
     val dirName: String,
     val pluginId: String,
     val version: String,
-    val installedVersion: String?,
-    val lastModified: Long,
-    val error: String? = null,
     val name: LocalizedText? = null,
     val description: LocalizedText? = null,
-    val publisher: String? = null
+    val publisher: String? = null,
+    val installed: Boolean = false,
+    val enabled: Boolean = false,
+    val buildError: String? = null,
+    val pageServerUrl: String? = null,
+    val sourceErrors: List<PluginError> = emptyList(),
+    /** 清单无法解析等无法登记的项目；界面禁用开关。 */
+    val error: String? = null
 )
 
 /**
@@ -249,7 +255,9 @@ class PluginsViewModel @Inject constructor(
     private val ttsToggleRepository: TtsToggleRepository,
     private val schedulerToggleRepository: SchedulerToggleRepository,
     private val builtinToggleHolder: BuiltinToggleHolder,
-    private val askPickerManager: AskPickerManager
+    private val askPickerManager: AskPickerManager,
+    private val devCommandRunner: com.aiverse.feature.plugins.runtime.PluginDevCommandRunner,
+    private val devPageServer: com.aiverse.feature.plugins.runtime.PluginDevPageServer
 ) : ViewModel() {
 
     /** 三个内置能力开关的当前值（见 [effectiveToggle]）。 */
@@ -286,7 +294,7 @@ class PluginsViewModel @Inject constructor(
                 builtinTogglePlugin(BuiltinCapability.MEMORY, toggles.memory, manager.manifestDir),
                 builtinTogglePlugin(BuiltinCapability.TTS, toggles.tts, manager.manifestDir),
                 builtinTogglePlugin(BuiltinCapability.SCHEDULER, toggles.scheduler, manager.manifestDir)
-            ) + installed
+            ) + installed.filter { it.record.sourceKind != SOURCE_DEVELOPMENT }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** 记忆「伪插件」的启停：只持久化到 DataStore，头部记忆条目随之刷新。 */
@@ -496,7 +504,8 @@ class PluginsViewModel @Inject constructor(
     private var runtimeStatusJob: Job? = null
 
     private var devWatcherJob: Job? = null
-    private val devLastLoaded = mutableMapOf<String, Long>()
+    private val devToggling: MutableSet<String> = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+    private val devBuilding: MutableSet<String> = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
     init {
         viewModelScope.launch(Dispatchers.IO) { manager.ensureLoaded() }
@@ -638,10 +647,7 @@ class PluginsViewModel @Inject constructor(
                         result.pluginId,
                         state.preview.installedVersion
                     )
-                    state.sourceDirName?.let { dirName ->
-                        devLastLoaded[dirName] = devDirModified(dirName)
-                        refreshDevProjects()
-                    }
+                    state.sourceDirName?.let { refreshDevProjects() }
                     _importState.value = PluginImportState.Idle
                     _pluginInstalledEvents.tryEmit(result.pluginId)
                 }
@@ -816,51 +822,33 @@ class PluginsViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             _devRefreshing.value = true
             try {
-                _devProjects.value = scanDevProjects()
+                // 下拉刷新同样走重载流程：构建产物被删等损坏状态会被自动重建。
+                scanDevChanges()
             } finally {
                 _devRefreshing.value = false
             }
         }
     }
 
-    /** 从开发目录打 zip 后走现有预览流程，安装仍需使用者在预览里确认。 */
+    /** 详情页「准备/重载」：登记开发目录、安装依赖并执行项目构建，随后对齐页面开发服务器。 */
     fun installDevProject(project: PluginDevProject) {
-        if (_importState.value !is PluginImportState.Idle && _importState.value !is PluginImportState.Failed) return
-        _importState.value = PluginImportState.Reading
-        viewModelScope.launch(Dispatchers.IO) {
-            val zip = File(context.cacheDir, "plugin-dev-${project.dirName}.zip")
-            // TODO(P2): manager.devDir 待 AiVerse PluginManager 落地开发者目录。
-            val result = try {
-                PluginDevPackageBuilder.zip(File(manager.devDir, project.dirName), zip)
-                zip.inputStream().use { manager.preview(it) }
-            } catch (e: Exception) {
-                FileLogger.w(TAG, "打包开发插件失败: ${project.dirName}", e)
-                PluginPreviewResult.Failed(listOf(PluginError(PluginErrorCode.ARCHIVE_UNREADABLE)))
-            } finally {
-                zip.delete()
-            }
-            _importState.value = when (result) {
-                is PluginPreviewResult.Ready -> PluginImportState.Preview(
-                    preview = result.preview,
-                    sourceDirName = project.dirName
-                )
-                is PluginPreviewResult.Failed -> PluginImportState.Failed(result.errors)
-            }
-        }
+        viewModelScope.launch(Dispatchers.IO) { prepareAndBuild(project) }
     }
 
     /**
-     * 删除开发项目：只删开发目录里的源码与项目目录，已安装插件的文件不受影响；
-     * 删除后清掉基线记录并重新扫描开发目录。
+     * 删除开发项目：停掉页面开发服务器、解除登记并删除开发目录源码；
+     * 正式安装的同名插件不受影响。
      */
     fun removeDevProject(project: PluginDevProject) {
         viewModelScope.launch(Dispatchers.IO) {
+            devPageServer.stop(project.pluginId)
+            runCatching { manager.uninstall(project.pluginId) }
+                .onFailure { FileLogger.w(TAG, "解除开发插件登记失败: ${project.dirName}", it) }
             val dir = File(manager.devDir, project.dirName)
             if (dir.exists()) {
                 runCatching { dir.deleteRecursively() }
                     .onFailure { FileLogger.w(TAG, "删除开发项目目录失败: ${project.dirName}", it) }
             }
-            devLastLoaded.remove(project.dirName)
             refreshDevProjects()
         }
     }
@@ -904,8 +892,8 @@ class PluginsViewModel @Inject constructor(
     }
 
     /**
-     * 「开发中」列表的开关：已安装项目直接启停；未安装或尚未激活的项目先自动打包安装，再启用。
-     * 关闭只停用已安装插件，不动开发目录源码。同一项目开启（含构建）期间锁定，失败时回到实际记录值。
+     * 「开发中」列表的开关：未登记的项目先登记并准备依赖/构建，再启用；关闭只停用开发插件，
+     * 不动开发目录源码。同一项目切换（含构建）期间锁定，失败时回到实际记录值。
      */
     fun setDevProjectEnabled(project: PluginDevProject, enabled: Boolean) {
         if (project.error != null) return
@@ -916,11 +904,8 @@ class PluginsViewModel @Inject constructor(
                 if (!enabled) {
                     if (plugins.value.any { it.id == id }) applyEnabled(id, false)
                 } else {
-                    val installed = plugins.value.firstOrNull { it.id == id }
-                    val needsInstall = installed == null ||
-                        installed.manifest == null ||
-                        installed.content == null
-                    if (needsInstall && !installDevProjectNow(project)) {
+                    val installed = manager.plugins.value.firstOrNull { it.id == id }
+                    if (installed == null && !prepareAndBuild(project)) {
                         FileLogger.w(TAG, "开启开发插件失败: ${project.dirName}")
                         return@launch
                     }
@@ -933,30 +918,55 @@ class PluginsViewModel @Inject constructor(
         }
     }
 
-    /** 把开发项目打包、校验并直接安装（不弹预览确认）；成功返回 true。调用方负责随后启用。 */
-    private suspend fun installDevProjectNow(project: PluginDevProject): Boolean {
-        val zip = File(context.cacheDir, "plugin-dev-${project.dirName}.zip")
+    /**
+     * 登记开发目录 → 安装依赖 → 按需构建 → 对齐页面开发服务器。
+     * 任一步失败都把错误记到项目的 [PluginDevProject.buildError]，重扫后界面展示。
+     */
+    private suspend fun prepareAndBuild(project: PluginDevProject): Boolean {
+        if (!devBuilding.add(project.dirName)) return false
+        val dir = File(manager.devDir, project.dirName)
         return try {
-            PluginDevPackageBuilder.zip(File(manager.devDir, project.dirName), zip)
-            val preview = zip.inputStream().use { manager.preview(it) }
-            if (preview !is PluginPreviewResult.Ready) return false
-            if (preview.preview.manifest.id != project.pluginId) return false
-            when (val result = manager.install(preview.preview.token)) {
-                is PluginInstallResult.Installed -> {
-                    pluginHookDispatcher.dispatchPluginInstalled(
-                        result.pluginId,
-                        preview.preview.installedVersion
-                    )
-                    devLastLoaded[project.dirName] = devDirModified(project.dirName)
-                    true
+            when (val registered = manager.registerDevelopment(project.dirName)) {
+                is DevRegistrationResult.Failed -> {
+                    FileLogger.w(TAG, "登记开发插件失败: ${project.dirName}: ${registered.errors}")
+                    return false
                 }
-                is PluginInstallResult.Failed -> false
+                is DevRegistrationResult.Registered -> Unit
             }
+            val deps = devCommandRunner.installDependencies(dir, project.pluginId)
+            if (deps is PluginDevCommandResult.Failed) {
+                FileLogger.w(TAG, "安装开发插件依赖失败: ${project.dirName}: ${deps.message}")
+                return false
+            }
+            if (devCommandRunner.needsBuild(dir)) {
+                val build = devCommandRunner.build(
+                    dir = dir,
+                    pluginId = project.pluginId,
+                    skipPages = devPageServer.supports(dir)
+                )
+                if (build is PluginDevCommandResult.Failed) {
+                    FileLogger.w(TAG, "构建开发插件失败: ${project.dirName}: ${build.message}")
+                    return false
+                }
+            }
+            manager.reloadDevelopment(project.dirName)
+            reconcileDevPageServer(project.pluginId, dir)
+            true
         } catch (e: Exception) {
-            FileLogger.w(TAG, "安装开发插件失败: ${project.dirName}", e)
+            FileLogger.w(TAG, "准备开发插件失败: ${project.dirName}", e)
             false
         } finally {
-            zip.delete()
+            devBuilding.remove(project.dirName)
+            _devProjects.value = scanDevProjects()
+        }
+    }
+
+    /** 本地容器且页面源码存在时为该开发插件启动页面开发服务器；其余情况停止。 */
+    private fun reconcileDevPageServer(pluginId: String, dir: File) {
+        if (devPageServer.supports(dir)) {
+            devPageServer.start(pluginId, dir)
+        } else {
+            devPageServer.stop(pluginId)
         }
     }
 
@@ -1108,11 +1118,10 @@ class PluginsViewModel @Inject constructor(
         }
     }
 
-    /** 扫描开发目录：每个含 plugin.json 的子目录视为一个项目。 */
+    /** 扫描开发目录：每个含 plugin.json 的子目录视为一个项目，与已登记记录合并展示。 */
     private fun scanDevProjects(): List<PluginDevProject> {
         manager.ensureLoaded()
-        val installed = manager.plugins.value.associate { it.id to it.record.version }
-        // TODO(P2): manager.devDir 待 AiVerse PluginManager 落地开发者目录。
+        val registered = manager.plugins.value.associate { it.record.devDirName to it }
         return manager.devDir.listFiles().orEmpty()
             .filter { it.isDirectory }
             .map { dir ->
@@ -1120,25 +1129,27 @@ class PluginsViewModel @Inject constructor(
                 val parsed = runCatching {
                     if (manifestFile.isFile) PluginManifestParser.parse(manifestFile.readText()) else null
                 }.getOrNull()
-                val lastModified = dir.walkTopDown().filter { it.isFile }
-                    .maxOfOrNull { it.lastModified() } ?: 0L
                 when (parsed) {
-                    is ManifestParseResult.Success -> PluginDevProject(
-                        dirName = dir.name,
-                        pluginId = parsed.manifest.id,
-                        version = parsed.manifest.version.toString(),
-                        installedVersion = installed[parsed.manifest.id],
-                        lastModified = lastModified,
-                        name = parsed.manifest.name,
-                        description = parsed.manifest.description,
-                        publisher = parsed.manifest.publisher
-                    )
+                    is ManifestParseResult.Success -> {
+                        val id = PluginManifestParser.developmentPluginId(parsed.manifest.id)
+                        val installed = registered[dir.name]
+                        val server = com.aiverse.feature.plugins.runtime.PluginDevPageServerState.get(id)
+                        PluginDevProject(
+                            dirName = dir.name,
+                            pluginId = id,
+                            version = parsed.manifest.version.toString(),
+                            name = parsed.manifest.name,
+                            description = parsed.manifest.description,
+                            publisher = parsed.manifest.publisher,
+                            installed = installed != null,
+                            enabled = installed?.enabled == true,
+                            pageServerUrl = server?.origin
+                        )
+                    }
                     else -> PluginDevProject(
                         dirName = dir.name,
                         pluginId = "",
                         version = "",
-                        installedVersion = null,
-                        lastModified = lastModified,
                         error = "manifest"
                     )
                 }
@@ -1146,13 +1157,12 @@ class PluginsViewModel @Inject constructor(
             .sortedBy { it.dirName }
     }
 
-    /** 开发模式开启期间监听开发目录；事件批次合并后重扫，已安装项目变化时自动重新打包替换。 */
+    /** 开发模式开启期间监听开发目录；事件批次合并后重读清单，变化的项目自动重载并对齐页面服务器。 */
     @OptIn(FlowPreview::class)
     private fun startDevWatcher() {
         if (devWatcherJob?.isActive == true) return
         devWatcherJob = viewModelScope.launch(Dispatchers.IO) {
             scanDevChanges()
-            // TODO(P2): manager.devDir 待 AiVerse PluginManager 落地开发者目录。
             fileChangeHub.watchHostDir(
                 hostDir = manager.devDir,
                 recursive = true,
@@ -1164,61 +1174,34 @@ class PluginsViewModel @Inject constructor(
         }
     }
 
-    /** 重扫开发目录；已安装项目内容或版本有变化时重新打包替换。 */
+    /** 重扫开发目录；已登记项目内容有变化时重读清单、按需重新构建并对齐页面开发服务器。 */
     private suspend fun scanDevChanges() {
         val projects = scanDevProjects()
         _devProjects.value = projects
         projects.forEach { project ->
-            if (project.error != null) return@forEach
-            val baseline = devLastLoaded[project.dirName]
-            val versionChanged = project.installedVersion != null &&
-                project.installedVersion != project.version
-            if (baseline == null && !versionChanged) {
-                if (project.installedVersion != null) devLastLoaded[project.dirName] = project.lastModified
-                return@forEach
-            }
-            if (project.installedVersion != null &&
-                (versionChanged || project.lastModified > (baseline ?: 0L))
-            ) {
-                if (reloadDevProject(project)) {
-                    devLastLoaded[project.dirName] = project.lastModified
-                    FileLogger.i(TAG, "开发插件已重载: ${project.dirName}")
-                }
-            }
+            if (project.error != null || !project.installed) return@forEach
+            reloadDevProject(project)
         }
     }
 
-    private suspend fun reloadDevProject(project: PluginDevProject): Boolean {
-        val zip = File(context.cacheDir, "plugin-dev-${project.dirName}.zip")
-        return try {
-            // TODO(P2): manager.devDir 待 AiVerse PluginManager 落地开发者目录。
-            PluginDevPackageBuilder.zip(File(manager.devDir, project.dirName), zip)
-            val preview = zip.inputStream().use { manager.preview(it) }
-            if (preview !is PluginPreviewResult.Ready) return false
-            if (preview.preview.manifest.id != project.pluginId) return false
-            if (preview.preview.installedVersion == null) return false
-            when (val result = manager.install(preview.preview.token)) {
-                is PluginInstallResult.Installed -> {
-                    pluginHookDispatcher.dispatchPluginInstalled(
-                        result.pluginId,
-                        preview.preview.installedVersion
-                    )
-                    true
-                }
-                is PluginInstallResult.Failed -> false
+    /** 重读开发目录清单；需要构建的项目重新构建，随后对齐页面开发服务器。 */
+    private suspend fun reloadDevProject(project: PluginDevProject) {
+        val dir = File(manager.devDir, project.dirName)
+        if (!manager.reloadDevelopment(project.dirName)) return
+        if (devCommandRunner.needsBuild(dir)) {
+            val build = devCommandRunner.build(
+                dir = dir,
+                pluginId = project.pluginId,
+                skipPages = devPageServer.supports(dir)
+            )
+            if (build is PluginDevCommandResult.Failed) {
+                FileLogger.w(TAG, "重载后构建开发插件失败: ${project.dirName}: ${build.message}")
+                return
             }
-        } catch (e: Exception) {
-            FileLogger.w(TAG, "自动重载开发插件失败: ${project.dirName}", e)
-            false
-        } finally {
-            zip.delete()
         }
+        reconcileDevPageServer(project.pluginId, dir)
+        _devProjects.value = scanDevProjects()
     }
-
-    private fun devDirModified(dirName: String): Long =
-        // TODO(P2): manager.devDir 待 AiVerse PluginManager 落地开发者目录。
-        File(manager.devDir, dirName).walkTopDown().filter { it.isFile }
-            .maxOfOrNull { it.lastModified() } ?: 0L
 
     /** 准备依赖：交给应用级协调器，离开页面后继续执行。 */
     fun prepareDependencies(id: String) = dependencyCoordinator.start(id)
@@ -1395,8 +1378,11 @@ class PluginsViewModel @Inject constructor(
          */
         const val ACTION_TIMEOUT_MS = 120_000L
 
-        /** 构建产物类目录不参与开发目录监听，避免一次编译触发整批重扫。 */
-        val DEV_IGNORED_NAMES = setOf(".git", "node_modules", ".venv", "__pycache__", ".idea")
+        /** 依赖、构建产物与编辑器目录不参与开发目录监听，避免一次编译触发整批重扫。 */
+        val DEV_IGNORED_NAMES = setOf(
+            ".git", ".idea", ".vscode", "node_modules", ".venv", "venv", "__pycache__",
+            "dist", "build", ".cache"
+        )
     }
 }
 

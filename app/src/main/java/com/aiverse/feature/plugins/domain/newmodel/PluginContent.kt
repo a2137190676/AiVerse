@@ -430,27 +430,28 @@ object PluginContentLoader {
         dir: File,
         manifest: PluginManifest,
         installRevision: String? = null,
+        pluginId: String = manifest.id,
         readTheme: (PluginContributionRef) -> ThemePackSpec? = { ThemePackAssetReader.read(dir, it.file) },
         themeAssetDir: (PluginContributionRef) -> File = { dir }
     ): ContentLoadResult {
         val errors = mutableListOf<PluginError>()
         val icon = manifest.icon?.let { loadIcon(dir, it, errors) }
-        val skills = manifest.skills.mapNotNull { loadSkill(dir, manifest.id, it, errors) }
-        val agents = manifest.agents.mapNotNull { loadAgent(dir, manifest.id, it, errors) }
+        val skills = manifest.skills.mapNotNull { loadSkill(dir, pluginId, it, errors) }
+        val agents = manifest.agents.mapNotNull { loadAgent(dir, pluginId, it, errors) }
         val workspaceTools = manifest.workspaceTools.map {
-            loadWorkspaceTool(dir, manifest.id, manifest.version.toString(), it, errors)
+            loadWorkspaceTool(dir, pluginId, manifest.version.toString(), it, errors)
         }
         val uiEntries = manifest.uiEntries.mapNotNull {
-            loadUiEntry(dir, manifest.id, manifest.version.toString(), it, errors)
+            loadUiEntry(dir, pluginId, manifest.version.toString(), it, errors)
         }
-        val runtime = manifest.runtime?.let { loadRuntime(dir, manifest.id, it, errors) }
+        val runtime = manifest.runtime?.let { loadRuntime(dir, pluginId, it, errors) }
         if ((manifest.tools.isNotEmpty() || manifest.hooks.isNotEmpty() || manifest.sessionSources.isNotEmpty() || manifest.sessions.isNotEmpty() || manifest.executionBackends.isNotEmpty() || manifest.workflows.isNotEmpty() || manifest.dashboards.isNotEmpty()) && runtime == null) {
             errors += PluginError(PluginErrorCode.CONTENT_INVALID, "runtime")
         }
         val dashboards = if (runtime != null) {
             manifest.dashboards.map { ref ->
                 PluginDashboard(
-                    pluginId = manifest.id,
+                    pluginId = pluginId,
                     localId = ref.id,
                     handler = ref.handler,
                     refreshOn = ref.refreshOn.ifEmpty { DashboardRefreshReason.DEFAULT },
@@ -461,9 +462,9 @@ object PluginContentLoader {
         } else {
             emptyList()
         }
-        val tools = manifest.tools.mapNotNull { loadTool(dir, manifest.id, it, runtime, errors) }
-        val hooks = manifest.hooks.mapNotNull { loadHook(manifest.id, it, runtime) }
-        val mcp = manifest.mcp.flatMap { loadMcp(dir, manifest.id, it, errors) }
+        val tools = manifest.tools.mapNotNull { loadTool(dir, pluginId, it, runtime, errors) }
+        val hooks = manifest.hooks.mapNotNull { loadHook(pluginId, it, runtime) }
+        val mcp = manifest.mcp.flatMap { loadMcp(dir, pluginId, it, errors) }
         val themes = manifest.themes.mapNotNull { ref ->
             val spec = try {
                 readTheme(ref)
@@ -474,12 +475,12 @@ object PluginContentLoader {
                 errors += PluginError(PluginErrorCode.CONTENT_INVALID, ref.file)
                 null
             } else {
-                PluginTheme(manifest.id, ref.id, spec, installRevision, themeAssetDir(ref))
+                PluginTheme(pluginId, ref.id, spec, installRevision, themeAssetDir(ref))
             }
         }
         val sessionSources = manifest.sessionSources.map { source ->
             PluginSessionSourceDefinition(
-                pluginId = manifest.id,
+                pluginId = pluginId,
                 localId = source.id,
                 title = source.title,
                 handlers = source.handlers,
@@ -489,7 +490,7 @@ object PluginContentLoader {
         val sessions = if (runtime != null) {
             manifest.sessions.map { session ->
                 PluginExternalSessionDefinition(
-                    pluginId = manifest.id,
+                    pluginId = pluginId,
                     localId = session.id,
                     title = session.title,
                     description = session.description,
@@ -504,7 +505,7 @@ object PluginContentLoader {
         val executionBackends = if (runtime != null) {
             manifest.executionBackends.map { backend ->
                 PluginExecutionBackendDefinition(
-                    pluginId = manifest.id,
+                    pluginId = pluginId,
                     localId = backend.id,
                     name = backend.name,
                     description = backend.description,
@@ -520,7 +521,7 @@ object PluginContentLoader {
         val workflows = if (runtime != null) {
             manifest.workflows.map { workflow ->
                 PluginWorkflowDefinition(
-                    pluginId = manifest.id,
+                    pluginId = pluginId,
                     localId = workflow.id,
                     title = workflow.title,
                     description = workflow.description,
@@ -534,14 +535,14 @@ object PluginContentLoader {
             emptyList()
         }
         val languages = manifest.languages.mapNotNull { language ->
-            loadLanguage(dir, manifest.id, language, errors)
+            loadLanguage(dir, pluginId, language, errors)
         }
         val completions = manifest.completions.mapNotNull { completion ->
-            loadCompletion(dir, manifest, completion, errors)
+            loadCompletion(dir, manifest, pluginId, completion, errors)
         }
         val languageServers = manifest.languageServers.map { server ->
             PluginLanguageServer(
-                pluginId = manifest.id,
+                pluginId = pluginId,
                 localId = server.id,
                 name = server.name,
                 pluginVersion = manifest.version.toString(),
@@ -555,35 +556,35 @@ object PluginContentLoader {
             )
         }
         val configPage = manifest.configPage?.let {
-            loadConfigPage(dir, manifest.id, manifest.version.toString(), it, errors)
+            loadConfigPage(dir, pluginId, manifest.version.toString(), it, errors)
         }
         val shizuku = manifest.shizuku?.let {
             PluginShizukuDefinition(
-                pluginId = manifest.id,
+                pluginId = pluginId,
                 purpose = it.purpose
             )
         }
         val ssh = manifest.ssh?.let {
             PluginSshDefinition(
-                pluginId = manifest.id,
+                pluginId = pluginId,
                 purpose = it.purpose
             )
         }
         val backup = manifest.backup?.let {
             PluginBackupDefinition(
-                pluginId = manifest.id,
+                pluginId = pluginId,
                 purpose = it.purpose
             )
         }
         val modelAccess = manifest.modelAccess?.let {
             PluginModelAccessDefinition(
-                pluginId = manifest.id,
+                pluginId = pluginId,
                 purpose = it.purpose
             )
         }
         val providers = manifest.providers.map { provider ->
             PluginProviderDefinition(
-                pluginId = manifest.id,
+                pluginId = pluginId,
                 localId = provider.id,
                 name = provider.name,
                 description = provider.description,
@@ -594,11 +595,11 @@ object PluginContentLoader {
         }
         val overlay = manifest.overlay?.let { declaration ->
             val surfaces = declaration.surfaces.mapNotNull { surface ->
-                loadOverlaySurface(dir, manifest.id, manifest.version.toString(), surface, errors)
+                loadOverlaySurface(dir, pluginId, manifest.version.toString(), surface, errors)
             }
             if (surfaces.size == declaration.surfaces.size) {
                 PluginOverlayDefinition(
-                    pluginId = manifest.id,
+                    pluginId = pluginId,
                     purpose = declaration.purpose,
                     surfaces = surfaces
                 )
@@ -648,6 +649,7 @@ object PluginContentLoader {
     private fun loadCompletion(
         dir: File,
         manifest: PluginManifest,
+        pluginId: String,
         ref: PluginCompletionRef,
         errors: MutableList<PluginError>
     ): PluginCompletion? {
@@ -662,7 +664,7 @@ object PluginContentLoader {
             return null
         }
         return PluginCompletion(
-            pluginId = manifest.id,
+            pluginId = pluginId,
             localId = ref.id,
             pluginVersion = manifest.version.toString(),
             wordsFile = file,

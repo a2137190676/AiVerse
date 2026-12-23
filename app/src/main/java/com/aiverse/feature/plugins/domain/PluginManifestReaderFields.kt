@@ -37,7 +37,9 @@ import kotlinx.serialization.json.intOrNull
     internal fun PluginManifestReader.readPluginId(obj: JsonObject): String? {
         val raw = obj["id"] ?: return null.also { missing("id") }
         val id = raw.stringOrNull()
-        if (id == null || !PLUGIN_ID.matches(id)) return null.also { invalid("id") }
+        if (id == null || !PLUGIN_ID.matches(id) || id.startsWith(PluginManifestParser.DEVELOPMENT_ID_PREFIX)) {
+            return null.also { invalid("id") }
+        }
         return id
     }
 
