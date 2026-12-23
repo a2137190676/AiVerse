@@ -7,6 +7,13 @@
     <a href="README.md">中文</a> · <a href="README.en.md">English</a>
   </p>
   <p align="center">
+    <a href="https://www.aivapp.cn/download">下载最新版</a> ·
+    <a href="https://www.aivapp.cn">使用文档</a> ·
+    <a href="#快速开始">快速开始</a> ·
+    <a href="#常见问题">常见问题</a> ·
+    <a href="https://github.com/yhdmgf/AiVerse/issues">问题反馈</a>
+  </p>
+  <p align="center">
     <a href="LICENSE"><img src="assets/badges/license.svg" alt="License GPL-3.0" height="20" /></a>&nbsp;<img src="assets/badges/platform-android.svg" alt="Android Platform" height="20" />&nbsp;<a href="https://github.com/yhdmgf/AiVerse/releases"><img src="https://img.shields.io/github/v/release/yhdmgf/AiVerse?display_name=tag&include_prereleases" alt="Latest Release" height="20" /></a>&nbsp;<img src="assets/badges/kotlin.svg" alt="Kotlin" height="20" />
   </p>
 </p>
@@ -106,11 +113,49 @@ AiVerse 拥有强大的插件系统，允许第三方开发者为应用扩展新
 |------|------|
 | 系统要求 | Android 8.0+（API 26），arm64-v8a / x86_64 |
 | 下载地址 | **[官网下载](https://www.aivapp.cn/download)**（推荐，优先）：提供最新稳定版与历史版本<br>[GitHub Releases](https://github.com/yhdmgf/AiVerse/releases/latest)：真机选 `armsolo`、模拟器选 `x86solo`、通用选 `universal` 包 |
-| 测试版 | ⚠️ **不建议普通用户使用**：每天定时构建最新 `main`，发布到 [aiverse-beta Releases](https://github.com/yhdmgf/aiverse-beta/releases)（版本号自动递增），仅供开发者/测试者尝鲜，可能不稳定甚至存在高危问题，且带水印、不参与应用内检查更新。**普通用户请用[正式版](https://www.aivapp.cn/download)或预览版（Releases 的 rc）**。确需尝鲜且该 commit 尚未构建时，可等下一个定时点（北京时间 0/6/12/18 点） |
+| 版本说明 | 正式版 / RC 预览版 / Beta 开发版的区别见[下载与版本](#下载与版本) |
 | 快速上手 | 「设置 → AI 供应商」配模型 →「容器与镜像」选本地或 SSH → 新建会话开始对话 |
 | 更新记录 | [Releases](https://github.com/yhdmgf/AiVerse/releases)（历史版本与更新说明） |
 | 使用指南 | [在线文档](https://www.aivapp.cn)：快速上手、使用手册与进阶教程（与 App 内置文档同源） |
 | 开发指南 | [从零开始开发 AiVerse](docs/development-guide.md)：工具链、构建类型、签名、仓库 Secrets 与各工作流说明 |
+
+## 下载与版本
+
+### 正式版
+
+| 适用设备 | 文件名 | 说明 |
+| :--- | :--- | :--- |
+| **ARM64 手机（推荐）** | `AiVerse-arm64-v<版本>.apk` | `armsolo` 单架构包，体积最小 |
+| **模拟器 / Chromebook** | `AiVerse-x86_64-v<版本>.apk` | `x86solo` 单架构包，适用于 x86_64 设备 |
+| **通用包（拿不准选它）** | `AiVerse-universal-v<版本>.apk` | 同时包含两种架构与两套容器镜像 |
+
+- **官网下载（推荐）**：[下载最新稳定版](https://www.aivapp.cn/download) · 提供最新版本与历史版本
+- **GitHub Releases**：[下载最新正式版](https://github.com/yhdmgf/AiVerse/releases/latest) · [查看历史版本](https://github.com/yhdmgf/AiVerse/releases)
+- **App 内更新**：在「设置 → 关于」点击版本行检查更新，自动匹配设备架构
+
+> 架构选错可能导致内置容器无法运行，不确定设备类型时请选择 `universal`。
+
+<details>
+<summary><b>RC 预览版（提前体验候选版本）</b></summary>
+<br />
+
+正式版发布前可能推出带 `-rc` 后缀的候选版本，并在 [Releases](https://github.com/yhdmgf/AiVerse/releases) 页面标记为 Pre-release。RC 已打 Tag 并经过正式构建，但仍可能继续修复问题。
+
+体验方式：在 Releases 页面手动下载，或将「设置 → 关于 → 更新通道」切换为「预览版」即可接收 RC（默认的「稳定版」通道会过滤 RC）。
+
+</details>
+
+<details>
+<summary><b>Beta 开发版（定时构建 main，仅供测试）</b></summary>
+<br />
+
+Beta 包含尚未正式发布的功能，可能存在不稳定之处，不建议作为日常主力版本。每天北京时间 0/6/12/18 点定时从最新 `main` 构建，发布到 [aiverse-beta Releases](https://github.com/yhdmgf/aiverse-beta/releases)（版本号自动递增）。遇到问题欢迎到 [Issues](https://github.com/yhdmgf/AiVerse/issues) 反馈，并附上版本号与构建哈希。
+
+- **与正式版共存**：包名为 `com.aiverse.beta`，不覆盖正式版，但应用数据互不相通（配置、记录和容器需重新准备）。
+- **三架构 APK**：提供 `AiVerse-universal-beta.apk`、`AiVerse-arm64-beta.apk`、`AiVerse-x86_64-beta.apk`。
+- **仅供测试**：带 Beta 水印，不参与应用内检查更新；普通用户请使用正式版或 RC 预览版。
+
+</details>
 
 ## 常见问题
 
