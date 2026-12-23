@@ -7,6 +7,7 @@ import com.aiverse.core.markdown.GithubFlavoredMarkdown
 import com.aiverse.feature.settings.data.repository.UpdateChannel
 import com.aiverse.feature.settings.presentation.component.compareVersions
 import com.aiverse.feature.settings.presentation.component.parseVersionTag
+import com.google.gson.JsonArray
 import com.google.gson.JsonParser
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -51,7 +52,10 @@ sealed interface UpdateCheckResult {
 }
 
 /**
- * 从 GitHub Releases 拉取版本信息并生成更新日志。
+ * 从更新源拉取版本信息并生成更新日志。
+ *
+ * 优先请求自己的更新源（Cloudflare R2 上的 `update.json`），失败后回退 GitHub Releases API；
+ * 两者返回同一套 GitHub Release 结构，解析逻辑共用。
  *
  * 稳定版通道过滤预发布（RC），最新版通道包含预发布；只统计严格高于当前版本的 release，
  * 更新日志按版本从高到低拼接（版本号 + 正文，轻量清理 markdown 标题/粗体）。
@@ -64,52 +68,78 @@ class UpdateCheckService @Inject constructor(
     suspend fun checkForUpdate(currentVersion: String, channel: UpdateChannel): UpdateCheckResult =
         withContext(Dispatchers.IO) {
             runCatching {
-                val req = okhttp3.Request.Builder()
-                    .url("$GITHUB_RELEASES_API?per_page=50")
-                    .header("Accept", "application/vnd.github+json")
-                    .build()
-                SHARED_CLIENT.newCall(req).execute().use { resp ->
-                    if (!resp.isSuccessful) {
-                        return@use UpdateCheckResult.Error("HTTP ${resp.code}")
-                    }
-                    val body = resp.body?.string().orEmpty()
-                    val array = runCatching { JsonParser.parseString(body).asJsonArray }
-                        .getOrNull()
-                        ?: return@use UpdateCheckResult.Error(context.getString(R.string.about_parse_version_failed))
+                val (array, fetchError) = fetchReleases()
+                if (array == null) {
+                    return@runCatching UpdateCheckResult.Error(
+                        fetchError ?: context.getString(R.string.about_parse_version_failed)
+                    )
+                }
 
-                    val releases = array.mapNotNull { el ->
-                        val obj = el.asJsonObject
-                        val tag = obj.get("tag_name")?.asString ?: return@mapNotNull null
-                        val version = parseVersionTag(tag) ?: return@mapNotNull null
-                        ReleaseInfo(
-                            version = version,
-                            rawTag = tag,
-                            notes = obj.get("body")?.asString.orEmpty(),
-                            prerelease = obj.get("prerelease")?.asBoolean ?: false,
-                            assets = parseAssets(obj)
+                val releases = array.mapNotNull { el ->
+                    val obj = el.asJsonObject
+                    val tag = obj.get("tag_name")?.asString ?: return@mapNotNull null
+                    val version = parseVersionTag(tag) ?: return@mapNotNull null
+                    ReleaseInfo(
+                        version = version,
+                        rawTag = tag,
+                        notes = obj.get("body")?.asString.orEmpty(),
+                        prerelease = obj.get("prerelease")?.asBoolean ?: false,
+                        assets = parseAssets(obj)
+                    )
+                }
+
+                val updates = releases
+                    .filter { if (channel == UpdateChannel.STABLE) !it.prerelease && !it.rawTag.contains("-rc", ignoreCase = true) else true }
+                    .filter { compareVersions(it.version, currentVersion) > 0 }
+                    .sortedWith { a, b -> compareVersions(b.version, a.version) }
+
+                if (updates.isEmpty()) {
+                    UpdateCheckResult.UpToDate
+                } else {
+                    val versionUpdates = updates.map { toVersionUpdate(it) }
+                    UpdateCheckResult.NewVersion(
+                        UpdateInfo(
+                            latestTag = versionUpdates.first().tag,
+                            changelog = buildInAppChangelog(versionUpdates),
+                            updates = versionUpdates
                         )
-                    }
-
-                    val updates = releases
-                        .filter { if (channel == UpdateChannel.STABLE) !it.prerelease && !it.rawTag.contains("-rc", ignoreCase = true) else true }
-                        .filter { compareVersions(it.version, currentVersion) > 0 }
-                        .sortedWith { a, b -> compareVersions(b.version, a.version) }
-
-                    if (updates.isEmpty()) {
-                        UpdateCheckResult.UpToDate
-                    } else {
-                        val versionUpdates = updates.map { toVersionUpdate(it) }
-                        UpdateCheckResult.NewVersion(
-                            UpdateInfo(
-                                latestTag = versionUpdates.first().tag,
-                                changelog = buildInAppChangelog(versionUpdates),
-                                updates = versionUpdates
-                            )
-                        )
-                    }
+                    )
                 }
             }.getOrElse { UpdateCheckResult.Error(it.message ?: context.getString(R.string.about_network_error)) }
         }
+
+    /**
+     * 依次尝试 [UPDATE_FEED_URLS]：自己的更新源（R2 上的 `update.json`）→ GitHub Releases API。
+     * 任一源返回合法 JSON 数组即成功；网络异常、非 2xx、解析失败都会换下一个源。
+     */
+    private fun fetchReleases(): Pair<JsonArray?, String?> {
+        var lastError: String? = null
+        for (feedUrl in UPDATE_FEED_URLS) {
+            val req = okhttp3.Request.Builder()
+                .url(feedUrl)
+                .header("Accept", "application/vnd.github+json")
+                .build()
+            val array = runCatching {
+                SHARED_CLIENT.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        lastError = "HTTP ${resp.code}"
+                        return@use null
+                    }
+                    val body = resp.body?.string().orEmpty()
+                    val parsed = runCatching { JsonParser.parseString(body).asJsonArray }.getOrNull()
+                    if (parsed == null) {
+                        lastError = context.getString(R.string.about_parse_version_failed)
+                    }
+                    parsed
+                }
+            }.getOrElse {
+                lastError = it.message
+                null
+            }
+            if (array != null) return array to null
+        }
+        return null to lastError
+    }
 
     private fun toVersionUpdate(release: ReleaseInfo): VersionUpdate {
         // App 更新弹窗只展示正文公告：GitHub Release 末尾的 APK 下载说明不进入 App。
@@ -154,7 +184,12 @@ class UpdateCheckService @Inject constructor(
         } ?: emptyList()
 
     private companion object {
+        /** 自己的更新源：Cloudflare R2 上的清单（Worker 代理 /update.json）。 */
+        const val UPDATE_FEED_URL = "https://dl.aivapp.cn/update.json"
         const val GITHUB_RELEASES_API = "https://api.github.com/repos/yhdmgf/AiVerse/releases"
+
+        /** 先自己的源，失败再回退 GitHub API；两者返回同一套 Release 数组结构。 */
+        val UPDATE_FEED_URLS = listOf(UPDATE_FEED_URL, "$GITHUB_RELEASES_API?per_page=50")
 
         /** 裸 `#123` / `GH-123` 自动链接需要仓库坐标。 */
         val RELEASE_REPO = GithubFlavoredMarkdown.RepoRef("yhdmgf", "AiVerse")

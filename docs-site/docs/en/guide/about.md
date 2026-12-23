@@ -10,7 +10,7 @@ description: "AiVerse Docs — About and Updates: The card at the top shows the 
 
 The card at the top shows the app icon, app name, and a one-line description; the "Version" row below it shows the current version number.
 
-**Tap the version row to check for updates manually**: it queries the GitHub release list for a newer version (filtered by the update channel you selected). When a new version is found, a dialog pops up saying "New version found" and lists **the complete changelog from your current version to the latest version**; tapping "Download and install" downloads the package matching your device's architecture inside the app (through the accelerated mirror by default), and once verified it directly launches the system installer — the first time you need to allow the app to "install unknown apps"; after granting, return to the app and tap "Install" once more. The package is already downloaded and won't be downloaded again.
+**Tap the version row to check for updates manually**: it first queries our own update feed at `https://dl.aivapp.cn/update.json` for a newer version, and falls back to the GitHub release list if that request fails (filtered by the update channel you selected). When a new version is found, a dialog pops up saying "New version found" and lists **the complete changelog from your current version to the latest version**; tapping "Download and install" downloads the package matching your device's architecture inside the app (through our own update source by default), and once verified it directly launches the system installer — the first time you need to allow the app to "install unknown apps"; after granting, return to the app and tap "Install" once more. The package is already downloaded and won't be downloaded again.
 
 Closing the dialog during the download won't interrupt it; tapping the "Version" row again returns to the progress screen. If the download fails, the dialog explains the reason, and you can tap "Retry" or switch to "Download in browser" to fetch the package yourself from the Release page.
 
@@ -39,13 +39,14 @@ Whichever channel you choose, what gets downloaded is the package for the versio
 
 ## Download Mirror Sources
 
-The in-app update package download **always tries three addresses in a fixed order**, falling back automatically (unrelated to the "Download mirror source" setting):
+The in-app update package download **always tries the following addresses in a fixed order**, falling back automatically (unrelated to the "Download mirror source" setting):
 
-1.  **gitcode mirror**: `https://gitcode.com/aiverse/aiverse` (a GitHub mirror reachable directly from mainland China).
-2.  **Direct GitHub**: downloads straight from `github.com`.
-3.  **v6.gh-proxy.org mirror**: the `https://v6.gh-proxy.org/` acceleration node.
+1.  **Our own update source**: `https://dl.aivapp.cn` (Cloudflare R2).
+2.  **gitcode mirror**: `https://gitcode.com/aiverse/aiverse` (a GitHub mirror reachable directly from mainland China).
+3.  **Direct GitHub**: downloads straight from `github.com`.
+4.  **v6.gh-proxy.org mirror**: the `https://v6.gh-proxy.org/` acceleration node.
 
-It tries gitcode first; if the download fails (network error, or a mismatched file size or sha256), it switches to the direct connection automatically, and only if that fails too does it use the v6 mirror; the download is reported as failed only when all three addresses fail. So a single source being unavailable won't deadlock the update — it just takes a bit longer.
+Each address gets at most **60 seconds**: if the download hasn't completed within 60 seconds, or fails (network error, or a mismatched file size or sha256), it automatically switches to the next address; the download is reported as failed only when all four addresses fail. So a single source being unavailable won't deadlock the update — it just takes a bit longer.
 
 The "Download mirror source" setting on the settings page is only for configuring a custom acceleration prefix (with presets for the gh-proxy CDN, preferred nodes, and direct GitHub, supporting the `{url}` placeholder syntax — fill it in and tap "Save"). It is separate from the in-app update package download: updates always follow the fixed order above and are unaffected by it, while the plugin store's "Download mirror" setting uses the CDN by default, falling back to a backup mirror then direct access, and can be changed or left blank for direct access.
 
