@@ -149,6 +149,7 @@ internal fun PluginsSection(
     onDeleteDevProject: (PluginDevProject) -> Unit = {},
     onOpenDetail: (InstalledPlugin) -> Unit,
     onToggleEnabled: (InstalledPlugin, Boolean) -> Unit,
+    pendingToggles: Map<String, Boolean>,
     onToggleBuiltin: (BuiltinCapability, Boolean) -> Unit,
     onShowStorePreview: (PluginStorePreview) -> Unit,
     onOpenStoreDetail: (PluginStoreItem) -> Unit,
@@ -265,6 +266,7 @@ internal fun PluginsSection(
                         },
                         onOpenDetail = onOpenDetail,
                         onToggleEnabled = onToggleEnabled,
+                        pendingToggles = pendingToggles,
                         onToggleBuiltin = onToggleBuiltin,
                         onUninstall = onUninstall,
                         selection = selection,
@@ -283,6 +285,7 @@ internal fun PluginsSection(
                         onRefresh = onRefreshDevProjects,
                         onOpenDetail = onOpenDevDetail,
                         onSetEnabled = onSetDevEnabled,
+                        pendingToggles = pendingToggles,
                         onDeleteProject = onDeleteDevProject
                     )
                     else -> PluginStorePage(
@@ -392,6 +395,7 @@ private fun InstalledPluginsPage(
     onRefresh: () -> Unit,
     onOpenDetail: (InstalledPlugin) -> Unit,
     onToggleEnabled: (InstalledPlugin, Boolean) -> Unit,
+    pendingToggles: Map<String, Boolean>,
     onToggleBuiltin: (BuiltinCapability, Boolean) -> Unit,
     onUninstall: (InstalledPlugin) -> Unit,
     selection: ListSelectionState,
@@ -491,6 +495,7 @@ private fun InstalledPluginsPage(
                         languageTag = languageTag,
                         update = updates[plugin.id],
                         onToggleEnabled = { onToggleEnabled(plugin, it) },
+                        pendingToggle = pendingToggles[plugin.id],
                         onToggleBuiltin = onToggleBuiltin,
                         // 记忆「伪插件」不进普通插件详情（最小侵入），点击不响应；
                         // 其启停开关就是记忆的开关，设置页的记忆管理入口随开关显隐。
@@ -659,6 +664,7 @@ private fun PluginRow(
     languageTag: String,
     update: PluginStoreItem?,
     onToggleEnabled: (Boolean) -> Unit,
+    pendingToggle: Boolean? = null,
     onToggleBuiltin: (BuiltinCapability, Boolean) -> Unit = { _, _ -> },
     onClick: () -> Unit,
     onUninstall: () -> Unit = {},
@@ -825,9 +831,9 @@ private fun PluginRow(
             // 多选模式下隐藏启停开关与详情箭头，避免与整行勾选手势冲突。
             if (!selectionMode) {
                 AppSwitch(
-                    checked = plugin.enabled && switchEnabled,
+                    checked = (pendingToggle ?: plugin.enabled) && switchEnabled,
                     onCheckedChange = onToggleEnabled,
-                    enabled = switchEnabled
+                    enabled = switchEnabled && pendingToggle == null
                 )
 
                 Spacer(modifier = Modifier.width(Spacing.xs))

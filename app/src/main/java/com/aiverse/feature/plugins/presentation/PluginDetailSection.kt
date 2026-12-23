@@ -108,6 +108,7 @@ import compose.icons.feathericons.User
 internal fun PluginDetailSection(
     plugin: InstalledPlugin,
     onToggleEnabled: (Boolean) -> Unit,
+    pendingToggle: Boolean? = null,
     bridgeFactory: ((page: PluginPage, post: (String) -> Unit, onClosePage: () -> Unit) -> PluginWebBridge)? = null,
     onClosePage: () -> Unit = {},
     dependencyState: PluginDependencyUiState? = null,
@@ -163,6 +164,7 @@ internal fun PluginDetailSection(
                     plugin = plugin,
                     languageTag = languageTag,
                     onToggleEnabled = onToggleEnabled,
+                    pendingToggle = pendingToggle,
                     dependencyState = dependencyState,
                     onPrepareDependencies = onPrepareDependencies,
                     shizukuGranted = shizukuGranted,
@@ -204,6 +206,7 @@ private fun PluginNativeConfigContent(
     plugin: InstalledPlugin,
     languageTag: String,
     onToggleEnabled: (Boolean) -> Unit,
+    pendingToggle: Boolean? = null,
     dependencyState: PluginDependencyUiState? = null,
     onPrepareDependencies: () -> Unit = {},
     shizukuGranted: Boolean = false,
@@ -251,7 +254,8 @@ private fun PluginNativeConfigContent(
         PluginHeaderCard(
             plugin = plugin,
             languageTag = languageTag,
-            onToggleEnabled = onToggleEnabled
+            onToggleEnabled = onToggleEnabled,
+            pendingToggle = pendingToggle
         )
 
         val installable = plugin.content?.languageServers.orEmpty().filter { !it.install.isNullOrEmpty() }
@@ -599,7 +603,8 @@ private fun PluginNativeConfigContent(
 private fun PluginHeaderCard(
     plugin: InstalledPlugin,
     languageTag: String,
-    onToggleEnabled: (Boolean) -> Unit
+    onToggleEnabled: (Boolean) -> Unit,
+    pendingToggle: Boolean? = null
 ) {
     val t = LocalUIDensityTokens.current
     val manifest = plugin.manifest
@@ -741,9 +746,9 @@ private fun PluginHeaderCard(
                     )
                 }
                 AppSwitch(
-                    checked = plugin.enabled && healthy,
+                    checked = (pendingToggle ?: plugin.enabled) && healthy,
                     onCheckedChange = onToggleEnabled,
-                    enabled = healthy
+                    enabled = healthy && pendingToggle == null
                 )
             }
         }
