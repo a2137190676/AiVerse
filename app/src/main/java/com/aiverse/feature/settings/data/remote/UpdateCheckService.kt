@@ -185,7 +185,7 @@ class UpdateCheckService @Inject constructor(
 
     private companion object {
         /** 自己的更新源：Cloudflare R2 上的清单（Worker 代理 /update.json）。 */
-        const val UPDATE_FEED_URL = "https://dl.qlyyz.xyz/update.json"
+        const val UPDATE_FEED_URL = "https://dl.aivapp.cn/update.json"
         const val GITHUB_RELEASES_API = "https://api.github.com/repos/yhdmgf/AiVerse/releases"
 
         /** 先自己的源，失败再回退 GitHub API；两者返回同一套 Release 数组结构。 */

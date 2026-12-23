@@ -57,7 +57,7 @@ class ApkDownloader @Inject constructor(
 
     /**
      * 下载 [url] 指向的更新包（固定候选，与设置里的镜像源无关）：
-     * ① 自有源 `dl.qlyyz.xyz`（R2）→ ② gitcode 镜像 → ③ 直连 GitHub → ④ `v6.gh-proxy.org` 镜像。
+     * ① 自有源 `dl.aivapp.cn`（R2）→ ② gitcode 镜像 → ③ 直连 GitHub → ④ `v6.gh-proxy.org` 镜像。
      * 每个地址最多等待 [CANDIDATE_TIMEOUT_MS] 毫秒，超时或失败都会切换下一个地址。
      *
      * [expectedSize] / [expectedSha256] 任一不符都视为该地址失败（继续换下一个地址），
@@ -214,7 +214,7 @@ class ApkDownloader @Inject constructor(
 
     /**
      * 从 release 资产 URL 拆出 `/releases/download/...` 后缀，生成固定回退顺序：
-     * 自有源（dl.qlyyz.xyz）→ gitcode 镜像 → GitHub 直连 → v6.gh-proxy.org。
+     * 自有源（dl.aivapp.cn）→ gitcode 镜像 → GitHub 直连 → v6.gh-proxy.org。
      * URL 不含该后缀时只保留原地址。
      */
     private fun buildCandidates(original: String): List<String> {
@@ -239,7 +239,7 @@ class ApkDownloader @Inject constructor(
         /** 单个下载地址的整包超时时间：60 秒内下不完就切换下一个源。 */
         const val CANDIDATE_TIMEOUT_MS = 60_000L
         /** 自有更新源（Cloudflare Worker + R2）。 */
-        const val DL_ORIGIN = "https://dl.qlyyz.xyz"
+        const val DL_ORIGIN = "https://dl.aivapp.cn"
         /** 固定的 gitcode 镜像仓库（与设置里的镜像源无关）。 */
         const val GITCODE_REPO_BASE = "https://gitcode.com/aiverse/aiverse"
         /** GitHub 原始仓库，用于直连与 v6 代理兜底。 */

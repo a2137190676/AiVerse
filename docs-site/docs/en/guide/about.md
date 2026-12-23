@@ -10,7 +10,7 @@ description: "AiVerse Docs — About and Updates: The card at the top shows the 
 
 The card at the top shows the app icon, app name, and a one-line description; the "Version" row below it shows the current version number.
 
-**Tap the version row to check for updates manually**: it first queries our own update feed at `https://dl.qlyyz.xyz/update.json` for a newer version, and falls back to the GitHub release list if that request fails (filtered by the update channel you selected). When a new version is found, a dialog pops up saying "New version found" and lists **the complete changelog from your current version to the latest version**; tapping "Download and install" downloads the package matching your device's architecture inside the app (through our own update source by default), and once verified it directly launches the system installer — the first time you need to allow the app to "install unknown apps"; after granting, return to the app and tap "Install" once more. The package is already downloaded and won't be downloaded again.
+**Tap the version row to check for updates manually**: it first queries our own update feed at `https://dl.aivapp.cn/update.json` for a newer version, and falls back to the GitHub release list if that request fails (filtered by the update channel you selected). When a new version is found, a dialog pops up saying "New version found" and lists **the complete changelog from your current version to the latest version**; tapping "Download and install" downloads the package matching your device's architecture inside the app (through our own update source by default), and once verified it directly launches the system installer — the first time you need to allow the app to "install unknown apps"; after granting, return to the app and tap "Install" once more. The package is already downloaded and won't be downloaded again.
 
 Closing the dialog during the download won't interrupt it; tapping the "Version" row again returns to the progress screen. If the download fails, the dialog explains the reason, and you can tap "Retry" or switch to "Download in browser" to fetch the package yourself from the Release page.
 
@@ -41,7 +41,7 @@ Whichever channel you choose, what gets downloaded is the package for the versio
 
 The in-app update package download **always tries the following addresses in a fixed order**, falling back automatically (unrelated to the "Download mirror source" setting):
 
-1.  **Our own update source**: `https://dl.qlyyz.xyz` (Cloudflare R2).
+1.  **Our own update source**: `https://dl.aivapp.cn` (Cloudflare R2).
 2.  **gitcode mirror**: `https://gitcode.com/aiverse/aiverse` (a GitHub mirror reachable directly from mainland China).
 3.  **Direct GitHub**: downloads straight from `github.com`.
 4.  **v6.gh-proxy.org mirror**: the `https://v6.gh-proxy.org/` acceleration node.
