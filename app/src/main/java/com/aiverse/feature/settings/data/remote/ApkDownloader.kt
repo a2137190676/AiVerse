@@ -62,8 +62,9 @@ class ApkDownloader @Inject constructor(
     }
 
     /**
-     * 下载 [url] 指向的更新包。固定尝试三个地址（与设置里的镜像源无关）：
-     * ① gitcode 镜像（[buildGitcodeUrl]）→ ② 直连 GitHub → ③ v6.gh-proxy.org 镜像。
+     * 下载 [url] 指向的更新包（固定候选，与设置里的镜像源无关）：
+     * ① gitcode 镜像（[buildGitcodeUrl]）→ ② 主地址 → ③ 备用地址
+     * （自有源 `dl.qlyyz.xyz` ↔ `cdn.qlyyz.top` 互换；GitHub 地址则追加 `v6.gh-proxy.org` 镜像）。
      *
      * [expectedSize] / [expectedSha256] 任一不符都视为该地址失败（继续换下一个地址），
      * 因为镜像返回 HTML 错误页或半截文件时 HTTP 状态码可能仍是 200。
@@ -86,7 +87,8 @@ class ApkDownloader @Inject constructor(
         val candidates = buildList {
             buildGitcodeUrl(url)?.let(::add)
             add(url)
-            (V6_MIRROR + url).takeIf { it != url }?.let(::add)
+            buildAlternateFeedUrl(url)?.let(::add)
+            if (url.startsWith(GITHUB_ORIGIN)) add(V6_MIRROR + url)
         }
 
         var lastError = ""
@@ -406,6 +408,16 @@ class ApkDownloader @Inject constructor(
         return "https://gitcode.com/aiverse/aiverse" + original.substring(idx)
     }
 
+    /**
+     * 自有更新源的两个接入域名互为备用：`dl.qlyyz.xyz` ↔ `cdn.qlyyz.top`。
+     * 不是自有源地址时返回 null（GitHub 地址由 [V6_MIRROR] 兜底）。
+     */
+    private fun buildAlternateFeedUrl(original: String): String? = when {
+        original.startsWith(DL_ORIGIN) -> CDN_ORIGIN + original.removePrefix(DL_ORIGIN)
+        original.startsWith(CDN_ORIGIN) -> DL_ORIGIN + original.removePrefix(CDN_ORIGIN)
+        else -> null
+    }
+
     private companion object {
         const val UPDATE_DIR = "update"
         const val CHUNKS = 64
@@ -414,6 +426,10 @@ class ApkDownloader @Inject constructor(
         const val CONNECT_TIMEOUT_SECONDS = 15L
         const val READ_TIMEOUT_SECONDS = 30L
         const val PROGRESS_INTERVAL_MS = 100L
+        /** 自有更新源主域名与备用域名（Cloudflare Worker 同一份 R2 内容）。 */
+        const val DL_ORIGIN = "https://dl.qlyyz.xyz/"
+        const val CDN_ORIGIN = "https://cdn.qlyyz.top/"
+        const val GITHUB_ORIGIN = "https://github.com/"
         /** 固定备选镜像（与设置里的镜像源无关，仅当直连也失败时使用）。 */
         const val V6_MIRROR = "https://v6.gh-proxy.org/"
     }
