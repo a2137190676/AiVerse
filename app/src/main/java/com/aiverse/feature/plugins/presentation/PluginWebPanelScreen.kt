@@ -443,4 +443,4 @@ private fun UnsupportedPageContent(modifier: Modifier, applySystemBarInsets: Boo
 }
 
 private const val BACK_DISPATCH_SCRIPT =
-    "(function(){try{return window.__aiverseBack&&window.__aiverseBack()===true}catch(e){return false}})()"
+    "(function(){try{return window.__aicodeBack&&window.__aicodeBack()===true}catch(e){return false}})()"

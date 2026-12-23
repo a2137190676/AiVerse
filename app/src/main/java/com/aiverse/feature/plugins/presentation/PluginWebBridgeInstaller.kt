@@ -22,7 +22,7 @@ import java.util.WeakHashMap
  */
 internal object PluginWebBridgeInstaller {
 
-    const val JS_OBJECT_NAME = "__aiverseBridge"
+    const val JS_OBJECT_NAME = "__aicodeBridge"
     const val VIRTUAL_SCHEME = "https"
     const val VIRTUAL_HOST = "appassets.androidplatform.net"
     const val VIRTUAL_ORIGIN = "$VIRTUAL_SCHEME://$VIRTUAL_HOST"
