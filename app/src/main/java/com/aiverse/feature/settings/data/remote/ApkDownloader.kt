@@ -13,11 +13,6 @@ import javax.inject.Singleton
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -37,18 +32,16 @@ sealed interface ApkDownloadResult {
 }
 
 /**
- * 更新包下载：**64 分片 Range 并发 + 断点续传**，全部片合并后校验 sha256。
+ * 更新包下载：**单分片单流下载**，边写边算 sha256 并与清单里的 `digest` 核对。
  *
- * 默认先走镜像源加速，失败自动回退直连 GitHub 重试一次。与 [UpdateCheckService] 一样必须挂
+ * 按固定候选顺序逐个尝试（自有源 → gitcode → GitHub → v6 镜像），每个地址最多 60 秒，
+ * 超时或失败自动切换下一个地址。与 [UpdateCheckService] 一样必须挂
  * [AppProxy.okHttpAuthenticator]——OkHttp 默认不响应代理的 407 质询，漏挂会让配了代理的用户
  * 下载必然失败（检测却正常，现象很迷惑）。
  *
  * 文件落 `filesDir/update/`（`file_paths.xml` 已声明 files-path，可直接 FileProvider 授权）。
  * 用持久目录而非 cacheDir：已下载通过自检的包要保留到安装完成，避免被系统低存储清理或
  * 「清理缓存」擦掉，下次检测同版本时直接复用本地包安装，不必重下。
- * 分片落 `filesDir/update/<fileName>.parts/part-<i>`，某片已完整则下次跳过（断点续传）；
- * 全部完成合并到 `<fileName>`，合并时边写边算 sha256 并与 GitHub API 的 `digest` 核对。
- * 服务器不支持 Range（或拿不到总大小）时回退单流下载。
  */
 @Singleton
 class ApkDownloader @Inject constructor(
@@ -79,7 +72,7 @@ class ApkDownloader @Inject constructor(
     ): ApkDownloadResult = withContext(Dispatchers.IO) {
         val dir = File(context.filesDir, UPDATE_DIR).apply { mkdirs() }
         // 旧版本落在 cacheDir/update 的包由 [localPackage] 按需迁移；这里不再每次下载都全量清空
-        // 缓存目录（冗余 IO）。filesDir 内只清历史版本的包，保留当前文件与其分片目录供断点续传。
+        // 缓存目录（冗余 IO）。filesDir 内只清历史版本的包，保留当前文件。
         dir.listFiles()?.forEach { f ->
             if (f.name != fileName && !f.name.startsWith("$fileName.parts")) f.delete()
         }
@@ -91,13 +84,13 @@ class ApkDownloader @Inject constructor(
         for (candidate in candidates) {
             val result = runCatching {
                 withTimeoutOrNull(CANDIDATE_TIMEOUT_MS) {
-                    downloadChunked(candidate, dir, dest, fileName, expectedSize, expectedSha256, onProgress)
+                    fetch(candidate, dest, expectedSize, expectedSha256, onProgress)
                 }
             }
             result.getOrNull()?.let { return@withContext ApkDownloadResult.Success(dest, it) }
             lastError = result.exceptionOrNull()?.message.orEmpty()
                 .ifBlank { context.getString(R.string.apk_download_timeout) }
-            // 换下一个地址前清掉半成品分片与目标文件，避免混用两个源的片
+            // 换下一个地址前清掉半成品文件（及旧版本遗留的 parts 目录），避免残留
             File(dir, "$fileName.parts").deleteRecursively()
             dest.delete()
         }
@@ -159,182 +152,7 @@ class ApkDownloader @Inject constructor(
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    /**
-     * 分片下载主流程：探总大小与 Range 支持 → 64 片并发下载（断点续传）→ 合并 → sha256 校验。
-     *
-     * 服务器不支持 Range 或拿不到总大小时回退单流 [fetch]（镜像多为全量代理，Range 可能失效）。
-     */
-    private suspend fun downloadChunked(
-        url: String,
-        dir: File,
-        dest: File,
-        fileName: String,
-        expectedSize: Long,
-        expectedSha256: String?,
-        onProgress: (downloaded: Long, total: Long) -> Unit
-    ): String {
-        val head = probeHead(url)
-        val total = head?.contentLength?.takeIf { it > 0 } ?: expectedSize
-        // 拿不到总大小，或服务器明确不支持 Range → 只能单流下载
-        if (total <= 0 || head?.rangeSupported != true) {
-            return fetch(url, dest, expectedSize, expectedSha256, onProgress)
-        }
-
-        val partsDir = File(dir, "$fileName.parts").apply { mkdirs() }
-        val chunkSize = (total + CHUNKS - 1) / CHUNKS
-        val semaphore = Semaphore(CONCURRENCY)
-        var downloaded = 0L
-        var lastNotify = 0L
-        val progressLock = Any()
-
-        // 累加已完成字节并节流上报进度（大文件逐片回调会把进度状态刷成重组风暴）
-        fun addProgress(bytes: Long) {
-            synchronized(progressLock) {
-                downloaded += bytes
-                val now = System.currentTimeMillis()
-                if (now - lastNotify >= PROGRESS_INTERVAL_MS) {
-                    lastNotify = now
-                    onProgress(downloaded, total)
-                }
-            }
-        }
-
-        coroutineScope {
-            (0 until CHUNKS).map { index ->
-                async(Dispatchers.IO) {
-                    val start = index.toLong() * chunkSize
-                    val end = (start + chunkSize - 1).coerceAtMost(total - 1)
-                    val need = end - start + 1
-                    val partFile = File(partsDir, "part-$index")
-                    // 断点续传：该片已完整（大小正好）则直接计入进度，跳过重下
-                    if (partFile.length() == need) {
-                        addProgress(need)
-                        return@async
-                    }
-                    semaphore.withPermit {
-                        downloadRange(url, start, end, partFile, need) {
-                            addProgress(it)
-                        }
-                    }
-                }
-            }.awaitAll()
-        }
-
-        // 全部片就位：合并前强制进度 100%（合并阶段不再走分片回调，避免进度停在低值就被判完成）
-        onProgress(total, total)
-
-        // 全部片就位后合并，边写边算 sha256
-        val digest = MessageDigest.getInstance("SHA-256")
-        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-        var merged = 0L
-        dest.outputStream().use { output ->
-            for (index in 0 until CHUNKS) {
-                val start = index.toLong() * chunkSize
-                val end = (start + chunkSize - 1).coerceAtMost(total - 1)
-                val need = end - start + 1
-                val partFile = File(partsDir, "part-$index")
-                if (partFile.length() != need) {
-                    throw IOException(context.getString(R.string.apk_chunk_incomplete, index, partFile.length(), need))
-                }
-                partFile.inputStream().use { input ->
-                    while (true) {
-                        val n = input.read(buffer)
-                        if (n < 0) break
-                        output.write(buffer, 0, n)
-                        digest.update(buffer, 0, n)
-                        merged += n
-                    }
-                }
-            }
-        }
-        if (merged != total) {
-            throw IOException(context.getString(R.string.apk_size_mismatch, merged, total))
-        }
-        if (expectedSize > 0 && merged != expectedSize) {
-            throw IOException(context.getString(R.string.apk_size_mismatch, merged, expectedSize))
-        }
-        val sha = digest.digest().joinToString("") { "%02x".format(it) }
-        if (!expectedSha256.isNullOrBlank() && !sha.equals(expectedSha256, ignoreCase = true)) {
-            throw IOException(context.getString(R.string.apk_checksum_failed))
-        }
-        partsDir.deleteRecursively()
-        return sha
-    }
-
-    /** HEAD 探测：总大小与是否支持 Range。网络异常时返回 null（调用方退回 API 的大小 / 单流）。 */
-    private fun probeHead(url: String): HeadInfo? = runCatching {
-        val request = Request.Builder().url(url).head().build()
-        client.newCall(request).execute().use { resp ->
-            if (!resp.isSuccessful) return@use null
-            val contentLength = resp.header("Content-Length")?.toLongOrNull() ?: 0L
-            val range = resp.header("Accept-Ranges")?.equals("bytes", ignoreCase = true) == true
-            HeadInfo(contentLength, range)
-        }
-    }.getOrNull()
-
-    /** 单片 Range 下载：写 [partFile]（覆盖），返回实际字节数；大小不符或非 206 抛异常。 */
-    private suspend fun downloadRange(
-        url: String,
-        start: Long,
-        end: Long,
-        partFile: File,
-        need: Long,
-        onProgress: (Long) -> Unit
-    ): Unit = suspendCancellableCoroutine { cont ->
-        val call = client.newCall(
-            Request.Builder().url(url).header("Range", "bytes=$start-$end").build()
-        )
-        cont.invokeOnCancellation { call.cancel() }
-        call.enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) {
-                if (cont.isCancelled) return
-                cont.resumeWithException(e)
-            }
-
-            override fun onResponse(call: Call, response: Response) {
-                try {
-                    if (response.code != HTTP_PARTIAL_CONTENT) {
-                        throw IOException(context.getString(R.string.apk_range_download_failed, response.code))
-                    }
-                    val body = response.body ?: throw IOException(context.getString(R.string.apk_empty_body))
-                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                    var written = 0L
-                    // 节流窗口内累计字节（不是最后一块），避免漏报导致进度虚低/速度失真
-                    var windowBytes = 0L
-                    var lastNotify = 0L
-                    body.byteStream().use { input ->
-                        partFile.outputStream().use { output ->
-                            while (true) {
-                                val n = input.read(buffer)
-                                if (n < 0) break
-                                output.write(buffer, 0, n)
-                                written += n
-                                windowBytes += n
-                                val now = System.currentTimeMillis()
-                                if (now - lastNotify >= PROGRESS_INTERVAL_MS) {
-                                    lastNotify = now
-                                    onProgress(windowBytes)
-                                    windowBytes = 0L
-                                }
-                            }
-                        }
-                    }
-                    if (windowBytes > 0) onProgress(windowBytes)
-                    if (written != need) {
-                        throw IOException(context.getString(R.string.apk_chunk_size_mismatch, written, need))
-                    }
-                    onProgress(0) // 收尾上报（不新增字节，只触发一次进度刷新）
-                    cont.resume(Unit)
-                } catch (e: Exception) {
-                    partFile.delete()
-                    if (cont.isCancelled) return
-                    cont.resumeWithException(e)
-                }
-            }
-        })
-    }
-
-    /** 单地址整包下载（Range 不可用时的回退）：返回实际文件的 sha256，任一步不符抛异常。 */
+    /** 单地址整包下载：返回实际文件的 sha256，任一步不符抛异常。 */
     private suspend fun fetch(
         url: String,
         dest: File,
@@ -394,8 +212,6 @@ class ApkDownloader @Inject constructor(
         })
     }
 
-    private data class HeadInfo(val contentLength: Long, val rangeSupported: Boolean)
-
     /**
      * 从 release 资产 URL 拆出 `/releases/download/...` 后缀，生成固定回退顺序：
      * 自有源（dl.qlyyz.xyz）→ gitcode 镜像 → GitHub 直连 → v6.gh-proxy.org。
@@ -417,9 +233,6 @@ class ApkDownloader @Inject constructor(
 
     private companion object {
         const val UPDATE_DIR = "update"
-        const val CHUNKS = 64
-        const val CONCURRENCY = 16
-        const val HTTP_PARTIAL_CONTENT = 206
         const val CONNECT_TIMEOUT_SECONDS = 15L
         const val READ_TIMEOUT_SECONDS = 30L
         const val PROGRESS_INTERVAL_MS = 100L
