@@ -190,8 +190,10 @@ android {
                 storePassword = keystoreProperties["storePassword"] as String
                 keyAlias = keystoreProperties["keyAlias"] as String
                 keyPassword = keystoreProperties["keyPassword"] as String
+                // 明确开启 V1 + V2 + V3 三套签名。
                 enableV1Signing = true
                 enableV2Signing = true
+                enableV3Signing = true
             }
         }
     }
@@ -495,7 +497,12 @@ dependencies {
     implementation("br.com.devsrsouza.compose.icons:feather:1.1.1")
 
     // Huge Icons（余额/额度图标：袋装金钱等）
-    implementation("com.github.rikkahub:hugeicons-compose:1.5")
+    // HugeIcons 的 POM 声明了 AppCompat/Material，但库本身并不依赖这些类；
+    // 排除后可去掉约 1.6 MB 的 Material/AppCompat 资源，且不影响图标使用。
+    implementation("com.github.rikkahub:hugeicons-compose:1.5") {
+        exclude(group = "androidx.appcompat")
+        exclude(group = "com.google.android.material")
+    }
 
     // 可拖拽排序列表（长按拖拽手势，提供商排序用）
     implementation("sh.calvin.reorderable:reorderable:3.1.0")
