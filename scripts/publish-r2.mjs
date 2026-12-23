@@ -12,7 +12,7 @@
  *   --dry-run         只生成清单并打印，不上传
  *
  * 行为：
- *   1. 用 GITHUB_TOKEN 拉取仓库 Releases，生成 update.json（GitHub API 兼容数组）
+ *   1. 用 GITHUB_TOKEN 拉取最近 20 个 Releases，生成 update.json（GitHub API 兼容数组）
  *   2. 把 dist/ 里与当前 Release 资产同名的 APK 上传到
  *        releases/download/<tag>/<文件名>
  *   3. 最后上传 update.json 到桶根目录
@@ -33,6 +33,7 @@ const DIST = opt('dist', 'dist');
 const BUCKET = opt('bucket', 'aiverse-dl');
 const REPO = opt('repo', 'yhdmgf/AiVerse');
 const DRY = hasFlag('dry-run');
+const MANIFEST_LIMIT = 20;
 
 const CF_TOKEN = process.env.CF_API_TOKEN;
 const CF_ACCOUNT = process.env.CF_ACCOUNT_ID;
@@ -81,7 +82,7 @@ async function putObject(key, body, contentType) {
 }
 
 function cleanManifest(releases) {
-  return releases.map((r) => ({
+  return releases.slice(0, MANIFEST_LIMIT).map((r) => ({
     tag_name: r.tag_name,
     name: r.name ?? null,
     body: r.body ?? '',
@@ -99,7 +100,7 @@ function cleanManifest(releases) {
 }
 
 const release = await gh(`/repos/${REPO}/releases/tags/${encodeURIComponent(TAG)}`);
-const manifest = cleanManifest(await gh(`/repos/${REPO}/releases?per_page=50`));
+const manifest = cleanManifest(await gh(`/repos/${REPO}/releases?per_page=${MANIFEST_LIMIT}`));
 
 console.log(`release ${TAG}: ${release.assets.length} asset(s), manifest ${manifest.length} release(s)`);
 
