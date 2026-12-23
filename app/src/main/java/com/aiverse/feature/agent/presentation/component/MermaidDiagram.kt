@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,7 +40,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -69,6 +69,18 @@ private const val TAG = "MermaidDiagram"
 internal fun isMermaidRequestBlocked(scheme: String?, host: String?): Boolean =
     isPreviewRequestBlocked(scheme, host)
 
+internal const val MERMAID_MIN_HEIGHT_DP = 72f
+internal const val MERMAID_MAX_HEIGHT_DP = 460f
+internal const val MERMAID_FALLBACK_HEIGHT_DP = 140f
+
+/** Mermaid WebView 回传的 CSS px 高度映射到 Compose dp；1 CSS px = 1 dp。 */
+internal fun mermaidDiagramHeightDp(heightPx: Int): Float =
+    if (heightPx > 0) {
+        heightPx.toFloat().coerceIn(MERMAID_MIN_HEIGHT_DP, MERMAID_MAX_HEIGHT_DP)
+    } else {
+        MERMAID_FALLBACK_HEIGHT_DP
+    }
+
 /**
  * 聊天 Markdown 中的 Mermaid 代码块：使用内置 mermaid.min.js 在 WebView 内离线渲染 SVG。
  * 流式期间调用方仅在代码围栏闭合后传入，避免半截代码反复报错闪烁；渲染失败回退显示源码。
@@ -82,12 +94,9 @@ internal fun MermaidDiagram(
     val zoomLabel = stringResource(R.string.mermaid_view_large)
     var heightPx by remember(code, isDark) { mutableIntStateOf(0) }
     var showZoom by remember(code, isDark) { mutableStateOf(false) }
-    val density = LocalDensity.current
-    val diagramHeight = if (heightPx > 0) {
-        with(density) { heightPx.toDp() }.coerceIn(72.dp, 460.dp)
-    } else {
-        140.dp
-    }
+    // WebView 在 width=device-width、initial-scale=1 下的 CSS px 就是 Android dp；
+    // 高度回传的是 CSS px，直接当 dp 用，不能再按屏幕 density 除一次。
+    val diagramHeight = mermaidDiagramHeightDp(heightPx).dp
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -130,6 +139,7 @@ internal fun MermaidDiagram(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(MaterialTheme.colorScheme.background)
+                    .systemBarsPadding()
             ) {
                 MermaidWebView(
                     code = code,

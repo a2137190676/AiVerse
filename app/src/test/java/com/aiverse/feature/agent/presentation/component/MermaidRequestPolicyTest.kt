@@ -1,5 +1,6 @@
 package com.aiverse.feature.agent.presentation.component
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -29,5 +30,17 @@ class MermaidRequestPolicyTest {
         assertTrue(isMermaidRequestBlocked("http", MERMAID_ASSET_HOST))
         assertTrue(isMermaidRequestBlocked("file", null))
         assertTrue(isMermaidRequestBlocked(null, null))
+    }
+
+    @Test
+    fun cssPixelHeightIsUsedAsDpWithoutDensityDivision() {
+        assertEquals(400f, mermaidDiagramHeightDp(400), 0f)
+    }
+
+    @Test
+    fun diagramHeightIsClampedAndFallsBack() {
+        assertEquals(MERMAID_MIN_HEIGHT_DP, mermaidDiagramHeightDp(1), 0f)
+        assertEquals(MERMAID_MAX_HEIGHT_DP, mermaidDiagramHeightDp(2000), 0f)
+        assertEquals(MERMAID_FALLBACK_HEIGHT_DP, mermaidDiagramHeightDp(0), 0f)
     }
 }
