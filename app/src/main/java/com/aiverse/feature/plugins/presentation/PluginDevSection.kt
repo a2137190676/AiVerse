@@ -243,7 +243,7 @@ private fun DevPluginRow(
             Spacer(modifier = Modifier.width(Spacing.sm))
 
             AppSwitch(
-                checked = pendingToggle ?: project.enabled,
+                checked = pendingToggle ?: (installed?.enabled ?: project.enabled),
                 onCheckedChange = onSetEnabled,
                 enabled = project.error == null && pendingToggle == null
             )
@@ -267,7 +267,7 @@ private fun DevPluginRow(
 @Composable
 private fun projectStatusText(project: PluginDevProject, installed: InstalledPlugin?): String = when {
     project.error != null -> stringResource(R.string.plugins_dev_invalid)
-    project.installed -> stringResource(R.string.plugins_dev_installed, project.version)
+    installed != null || project.installed -> stringResource(R.string.plugins_dev_installed, project.version)
     else -> stringResource(R.string.plugins_dev_not_installed)
 }
 
@@ -286,6 +286,8 @@ internal fun PluginDevDetailSection(
     val t = LocalUIDensityTokens.current
     val languageTag = currentLanguageTag()
     val installed = plugins.firstOrNull { it.id == project.pluginId }
+    val isInstalled = installed != null || project.installed
+    val isEnabled = installed?.enabled ?: project.enabled
 
     Column(
         modifier = Modifier
@@ -321,12 +323,12 @@ internal fun PluginDevDetailSection(
                 title = stringResource(R.string.plugins_dev_detail_installed),
                 trailing = {
                     DevInfoValue(
-                        if (project.installed) "v${project.version}"
+                        if (isInstalled) "v${project.version}"
                             else stringResource(R.string.plugins_dev_not_installed)
                     )
                 }
             )
-            if (project.installed) {
+            if (isInstalled) {
                 SettingsDivider()
                 SettingsRow(
                     icon = FeatherIcons.Power,
@@ -334,7 +336,7 @@ internal fun PluginDevDetailSection(
                     trailing = {
                         DevInfoValue(
                             stringResource(
-                                if (project.enabled) R.string.plugins_status_active
+                                if (isEnabled) R.string.plugins_status_active
                                 else R.string.plugins_status_disabled
                             )
                         )
@@ -361,7 +363,7 @@ internal fun PluginDevDetailSection(
         ) {
             Text(
                 stringResource(
-                    if (project.installed) R.string.plugins_dev_reload
+                    if (isInstalled) R.string.plugins_dev_reload
                     else R.string.plugins_dev_install
                 )
             )

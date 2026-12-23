@@ -139,6 +139,7 @@ internal fun mcpDescription(server: PluginMcpServer): String {
 @Composable
 internal fun PluginsSection(
     plugins: List<InstalledPlugin>,
+    devPlugins: List<InstalledPlugin> = emptyList(),
     loaded: Boolean,
     devMode: Boolean,
     devProjects: List<PluginDevProject>,
@@ -281,7 +282,7 @@ internal fun PluginsSection(
                     )
                     pageCount == 3 && page == 1 -> DevPluginsPage(
                         projects = devProjects,
-                        plugins = plugins,
+                        plugins = devPlugins,
                         devRootPath = devRootPath,
                         listState = devListState,
                         refreshing = devRefreshing,
@@ -418,11 +419,38 @@ private fun InstalledPluginsPage(
         filteredPlugins.filter { it.builtinCapability == null }
     }
 
-    PullToRefreshBox(
-        isRefreshing = refreshing,
-        onRefresh = onRefresh,
-        modifier = Modifier.fillMaxSize()
-    ) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        // 一键更新全部固定在列表上方：列表会在索引异步返回后插入更新项，若放进 LazyColumn，
+        // 首次进入时 Compose 会按旧锚点保持滚动位置，把按钮挤到视口上方。
+        if (updates.isNotEmpty()) {
+            val updating = updatingTotal > 0
+            val processed = (updatingTotal - updatingRemaining).coerceIn(0, updatingTotal)
+            Button(
+                onClick = onUpdateAll,
+                enabled = !updating,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.md)
+                    .padding(top = t.xs, bottom = Spacing.sm)
+            ) {
+                Text(
+                    text = if (updating) {
+                        stringResource(
+                            R.string.plugins_update_all_running,
+                            processed.coerceAtLeast(1),
+                            updatingTotal
+                        )
+                    } else {
+                        stringResource(R.string.plugins_update_all_count, updates.size)
+                    }
+                )
+            }
+        }
+        PullToRefreshBox(
+            isRefreshing = refreshing,
+            onRefresh = onRefresh,
+            modifier = Modifier.weight(1f)
+        ) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -436,32 +464,6 @@ private fun InstalledPluginsPage(
             // 每行是独立的四角圆角卡片，行距统一由 spacedBy 提供；组与组之间的间距由各项自己 padding 控制。
             verticalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
-            // 一键更新全部：仅当存在可升级插件时显示；更新中禁用防重复点击。
-            if (updates.isNotEmpty()) {
-                item(key = "update-all", contentType = "update-all") {
-                    val updating = updatingTotal > 0
-                    val processed = (updatingTotal - updatingRemaining).coerceIn(0, updatingTotal)
-                    Button(
-                        onClick = onUpdateAll,
-                        enabled = !updating,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = Spacing.sm)
-                    ) {
-                        Text(
-                            text = if (updating) {
-                                stringResource(
-                                    R.string.plugins_update_all_running,
-                                    processed.coerceAtLeast(1),
-                                    updatingTotal
-                                )
-                            } else {
-                                stringResource(R.string.plugins_update_all_count, updates.size)
-                            }
-                        )
-                    }
-                }
-            }
             if (plugins.size >= 3) {
                 item(key = "search", contentType = "search") {
                     ModelSearchField(
@@ -567,6 +569,7 @@ private fun InstalledPluginsPage(
             filteredPlugins.isEmpty() -> PluginListStateContainer(bottom = t.pluginTabBarReserve) {
                 PluginSearchEmptyState()
             }
+        }
         }
     }
 

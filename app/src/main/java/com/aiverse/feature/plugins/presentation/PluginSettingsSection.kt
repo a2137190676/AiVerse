@@ -106,6 +106,7 @@ internal fun PluginSettingsSection(
     // 商店详情页的分享走商店 ViewModel（下载/缓存插件包由它复用 PluginIndexClient）。
     val storeViewModel: PluginStoreViewModel = hiltViewModel()
     val plugins by viewModel.plugins.collectAsStateWithLifecycle()
+    val devPlugins by viewModel.devPlugins.collectAsStateWithLifecycle()
     val loaded by viewModel.loaded.collectAsStateWithLifecycle()
     val devMode by viewModel.devMode.collectAsStateWithLifecycle()
     val devProjects by viewModel.devProjects.collectAsStateWithLifecycle()
@@ -398,7 +399,7 @@ internal fun PluginSettingsSection(
             )
             PluginDevDetailSection(
                 project = devProject,
-                plugins = plugins,
+                plugins = devPlugins,
                 devRootPath = viewModel.devRootPath,
                 onInstall = { viewModel.installDevProject(devProject) }
             )
@@ -410,6 +411,7 @@ internal fun PluginSettingsSection(
         Column(modifier = Modifier.fillMaxSize()) {
             PluginsSection(
                 plugins = plugins,
+                devPlugins = devPlugins,
                 loaded = loaded,
                 devMode = devMode,
                 devProjects = devProjects,
