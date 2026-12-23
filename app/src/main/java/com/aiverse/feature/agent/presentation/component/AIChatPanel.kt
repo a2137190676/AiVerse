@@ -219,6 +219,7 @@ import com.aiverse.feature.agent.presentation.resolveUserQuestion
 import com.aiverse.feature.agent.presentation.selectSession
 import com.aiverse.feature.agent.presentation.setChatInputMounted
 import com.aiverse.feature.agent.presentation.setGoalPaused
+import com.aiverse.feature.agent.presentation.setMessagePinned
 import com.aiverse.feature.agent.presentation.setPendingAttachments
 import com.aiverse.feature.agent.presentation.setReasoningExpanded
 import com.aiverse.feature.agent.presentation.setSessionMode
