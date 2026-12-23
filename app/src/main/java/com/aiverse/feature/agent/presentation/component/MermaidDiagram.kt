@@ -7,6 +7,7 @@ import android.os.Looper
 import android.util.Base64
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -19,11 +20,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -33,22 +37,37 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.webkit.WebViewAssetLoader
 import com.aiverse.R
 import com.aiverse.core.theme.semanticColors
+import com.aiverse.core.util.FileLogger
+import com.aiverse.feature.editor.presentation.component.isPreviewRequestBlocked
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.X
 import java.io.ByteArrayInputStream
 
-private const val MERMAID_ASSET_HOST = "appassets.androidplatform.net"
+internal const val MERMAID_ASSET_HOST = "appassets.androidplatform.net"
 private const val MERMAID_ASSET_BASE = "https://$MERMAID_ASSET_HOST/assets/markdown/"
+private const val TAG = "MermaidDiagram"
+
+/**
+ * Mermaid WebView 的请求拦截判定：是否应回 404。
+ *
+ * 主文档由 loadDataWithBaseURL 加载，shouldInterceptRequest 收到的可能是 data: URL（host 为空），
+ * 必须像 Markdown 预览一样放行 data:/blob:/about:，只拦外网请求，否则主帧会被自己回 404。
+ */
+internal fun isMermaidRequestBlocked(scheme: String?, host: String?): Boolean =
+    isPreviewRequestBlocked(scheme, host)
 
 /**
  * 聊天 Markdown 中的 Mermaid 代码块：使用内置 mermaid.min.js 在 WebView 内离线渲染 SVG。
@@ -155,70 +174,129 @@ private fun MermaidWebView(
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
             .build()
     }
+    var loadFailed by remember(code, isDark, zoom) { mutableStateOf(false) }
 
-    AndroidView(
-        modifier = modifier,
-        factory = { ctx ->
-            WebView(ctx).apply {
-                layoutParams = ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                )
-                settings.javaScriptEnabled = true
-                settings.allowFileAccess = false
-                settings.allowContentAccess = false
-                settings.domStorageEnabled = false
-                settings.builtInZoomControls = zoom
-                settings.displayZoomControls = false
-                settings.setSupportZoom(zoom)
-                settings.useWideViewPort = true
-                settings.loadWithOverviewMode = zoom
-                setBackgroundColor(AndroidColor.TRANSPARENT)
-                addJavascriptInterface(
-                    MermaidJsBridge(handler) { height ->
-                        onHeight?.invoke(height)
-                    },
-                    "AiVerseMermaid",
-                )
-                webViewClient = object : WebViewClient() {
-                    override fun shouldInterceptRequest(
-                        view: WebView,
-                        request: WebResourceRequest,
-                    ): WebResourceResponse? {
-                        if (request.url.host != MERMAID_ASSET_HOST) {
-                            return WebResourceResponse(
-                                "text/plain",
-                                "utf-8",
-                                404,
-                                "Not Found",
-                                emptyMap(),
-                                ByteArrayInputStream(ByteArray(0)),
-                            )
+    if (loadFailed) {
+        MermaidSourceFallback(code = code, isDark = isDark, modifier = modifier)
+    } else {
+        AndroidView(
+            modifier = modifier,
+            factory = { ctx ->
+                WebView(ctx).apply {
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                    )
+                    settings.javaScriptEnabled = true
+                    settings.allowFileAccess = false
+                    settings.allowContentAccess = false
+                    settings.domStorageEnabled = false
+                    settings.builtInZoomControls = zoom
+                    settings.displayZoomControls = false
+                    settings.setSupportZoom(zoom)
+                    settings.useWideViewPort = true
+                    settings.loadWithOverviewMode = zoom
+                    setBackgroundColor(AndroidColor.TRANSPARENT)
+                    addJavascriptInterface(
+                        MermaidJsBridge(handler) { height ->
+                            onHeight?.invoke(height)
+                        },
+                        "AiVerseMermaid",
+                    )
+                    webViewClient = object : WebViewClient() {
+                        override fun shouldInterceptRequest(
+                            view: WebView,
+                            request: WebResourceRequest,
+                        ): WebResourceResponse? {
+                            val url = request.url
+                            if (isMermaidRequestBlocked(url.scheme, url.host)) {
+                                return WebResourceResponse(
+                                    "text/plain",
+                                    "utf-8",
+                                    404,
+                                    "Not Found",
+                                    emptyMap(),
+                                    ByteArrayInputStream(ByteArray(0)),
+                                )
+                            }
+                            return assetLoader.shouldInterceptRequest(url)
                         }
-                        return assetLoader.shouldInterceptRequest(request.url)
-                    }
 
-                    override fun shouldOverrideUrlLoading(
-                        view: WebView,
-                        request: WebResourceRequest,
-                    ): Boolean = true
+                        override fun onReceivedError(
+                            view: WebView,
+                            request: WebResourceRequest,
+                            error: WebResourceError,
+                        ) {
+                            FileLogger.w(
+                                TAG,
+                                "mermaid main frame error: code=${error.errorCode} desc=${error.description} url=${request.url}",
+                            )
+                            if (request.isForMainFrame) {
+                                handler.post { loadFailed = true }
+                            }
+                        }
+
+                        override fun onReceivedHttpError(
+                            view: WebView,
+                            request: WebResourceRequest,
+                            errorResponse: WebResourceResponse,
+                        ) {
+                            if (request.isForMainFrame) {
+                                FileLogger.w(
+                                    TAG,
+                                    "mermaid main frame http error: status=${errorResponse.statusCode} url=${request.url}",
+                                )
+                                handler.post { loadFailed = true }
+                            }
+                        }
+
+                        override fun shouldOverrideUrlLoading(
+                            view: WebView,
+                            request: WebResourceRequest,
+                        ): Boolean = true
+                    }
+                    tag = html
+                    loadDataWithBaseURL(MERMAID_ASSET_BASE, html, "text/html", "utf-8", null)
                 }
-                tag = html
-                loadDataWithBaseURL(MERMAID_ASSET_BASE, html, "text/html", "utf-8", null)
-            }
-        },
-        update = { webView ->
-            if (webView.tag != html) {
-                webView.tag = html
-                webView.loadDataWithBaseURL(MERMAID_ASSET_BASE, html, "text/html", "utf-8", null)
-            }
-        },
-        onRelease = { webView ->
-            webView.removeJavascriptInterface("AiVerseMermaid")
-            webView.stopLoading()
-            webView.destroy()
-        },
-    )
+            },
+            update = { webView ->
+                if (webView.tag != html) {
+                    webView.tag = html
+                    webView.loadDataWithBaseURL(MERMAID_ASSET_BASE, html, "text/html", "utf-8", null)
+                }
+            },
+            onRelease = { webView ->
+                webView.removeJavascriptInterface("AiVerseMermaid")
+                webView.stopLoading()
+                webView.destroy()
+            },
+        )
+    }
+}
+
+@Composable
+private fun MermaidSourceFallback(
+    code: String,
+    isDark: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val textColor = if (isDark) Color(0xFFE6EDF3) else Color(0xFF24292F)
+    val backgroundColor = if (isDark) Color(0x14FFFFFF) else Color(0x0D000000)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(backgroundColor, RoundedCornerShape(8.dp))
+            .verticalScroll(rememberScrollState())
+            .padding(10.dp),
+    ) {
+        Text(
+            text = code,
+            color = textColor,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 12.sp,
+            lineHeight = 17.sp,
+        )
+    }
 }
 
 private class MermaidJsBridge(
