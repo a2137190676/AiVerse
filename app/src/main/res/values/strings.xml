@@ -3784,7 +3784,7 @@ AI 将自主循环推进（工具自动放行、PLAN 停用），直到达成、
     <string name="launch_theme_section">深浅模式</string>
     <string name="launch_bubble_section">聊天气泡</string>
     <string name="launch_theme_auto">跟随系统</string>
-    <string name="launch_bubble_hint">左右滑动切换样式，上方为实时预览。</string>
+    <string name="launch_bubble_hint">左右滑动分别切换用户与 AI 的样式，上方为实时预览。</string>
     <string name="launch_page_beta_title">从正式版导入数据</string>
     <string name="launch_page_beta_subtitle">当前是测试版。检测到本机已安装正式版，可以把正式版的数据直接接过来，不必重新配置。</string>
     <string name="launch_beta_detected">已检测到正式版</string>

@@ -15,6 +15,8 @@ class ChatBubbleAndTreePrefsContractTest {
         assertEquals(ChatBubbleStyle.CLASSIC_OUTLINE, ChatBubbleStyle.fromId(null))
         assertEquals(ChatBubbleStyle.CLASSIC_OUTLINE, ChatBubbleStyle.fromId(""))
         assertEquals(ChatBubbleStyle.CLASSIC_OUTLINE, ChatBubbleStyle.fromId("NO_BUBBLE"))
+        assertEquals(ChatBubbleStyle.COMIC, ChatBubbleStyle.defaultFor(ChatBubbleRole.USER))
+        assertEquals(ChatBubbleStyle.NO_BUBBLE, ChatBubbleStyle.defaultFor(ChatBubbleRole.ASSISTANT))
     }
 
     @Test fun fileTreePrefsDefaultMatchesLegacyBehavior() {

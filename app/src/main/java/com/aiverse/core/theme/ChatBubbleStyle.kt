@@ -17,8 +17,18 @@ enum class ChatBubbleStyle(val id: String, @androidx.annotation.StringRes val la
     ORIGINAL("original", R.string.bubble_original);
 
     companion object {
-        fun fromId(id: String?): ChatBubbleStyle =
-            entries.firstOrNull { it.id == id } ?: CLASSIC_OUTLINE
+        /** 用户消息默认样式：漫画（黑描边）。 */
+        val DEFAULT_USER = COMIC
+        /** AI 回复默认样式：无气泡（正文直接铺底）。 */
+        val DEFAULT_ASSISTANT = NO_BUBBLE
+
+        fun defaultFor(role: ChatBubbleRole): ChatBubbleStyle =
+            if (role == ChatBubbleRole.USER) DEFAULT_USER else DEFAULT_ASSISTANT
+
+        fun fromId(id: String?): ChatBubbleStyle = fromId(id, CLASSIC_OUTLINE)
+
+        fun fromId(id: String?, default: ChatBubbleStyle): ChatBubbleStyle =
+            entries.firstOrNull { it.id == id } ?: default
     }
 }
 
@@ -26,10 +36,10 @@ enum class ChatBubbleStyle(val id: String, @androidx.annotation.StringRes val la
 enum class ChatBubbleRole { USER, ASSISTANT }
 
 /** 用户消息气泡样式，全局可读（由 AIEditorTheme 注入）。 */
-val LocalUserBubbleStyle = staticCompositionLocalOf { ChatBubbleStyle.CLASSIC_OUTLINE }
+val LocalUserBubbleStyle = staticCompositionLocalOf { ChatBubbleStyle.DEFAULT_USER }
 
 /** AI 回复气泡样式，全局可读（由 AIEditorTheme 注入）。 */
-val LocalAssistantBubbleStyle = staticCompositionLocalOf { ChatBubbleStyle.CLASSIC_OUTLINE }
+val LocalAssistantBubbleStyle = staticCompositionLocalOf { ChatBubbleStyle.DEFAULT_ASSISTANT }
 
 /**
  * 插件对底部聊天输入框的尺寸与阴影覆盖；无插件声明时为 null，渲染端回退现有默认。

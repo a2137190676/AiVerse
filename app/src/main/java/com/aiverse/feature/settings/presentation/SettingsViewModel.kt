@@ -760,13 +760,13 @@ class SettingsViewModel @Inject constructor(
     internal val _iconColorEnabled = MutableStateFlow(true)
     val iconColorEnabled: StateFlow<Boolean> = _iconColorEnabled.asStateFlow()
 
-    internal val _bubbleStyle = MutableStateFlow(ChatBubbleStyle.CLASSIC_OUTLINE)
+    internal val _bubbleStyle = MutableStateFlow(ChatBubbleStyle.DEFAULT_USER)
     val bubbleStyle: StateFlow<ChatBubbleStyle> = _bubbleStyle.asStateFlow()
 
-    internal val _userBubbleStyle = MutableStateFlow(ChatBubbleStyle.CLASSIC_OUTLINE)
+    internal val _userBubbleStyle = MutableStateFlow(ChatBubbleStyle.DEFAULT_USER)
     val userBubbleStyle: StateFlow<ChatBubbleStyle> = _userBubbleStyle.asStateFlow()
 
-    internal val _assistantBubbleStyle = MutableStateFlow(ChatBubbleStyle.CLASSIC_OUTLINE)
+    internal val _assistantBubbleStyle = MutableStateFlow(ChatBubbleStyle.DEFAULT_ASSISTANT)
     val assistantBubbleStyle: StateFlow<ChatBubbleStyle> = _assistantBubbleStyle.asStateFlow()
 
     /** 聊天页自定义背景图文件路径（null=未设置），供设置弹窗展示与预览。 */
