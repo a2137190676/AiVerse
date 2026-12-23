@@ -14,6 +14,8 @@ import com.aiverse.feature.plugins.data.PluginInstallTransaction
 import com.aiverse.feature.plugins.data.PluginPackageReader
 import com.aiverse.feature.plugins.data.PluginRecord
 import com.aiverse.feature.plugins.data.PluginRegistryStore
+import com.aiverse.feature.plugins.data.SOURCE_DEVELOPMENT
+import com.aiverse.feature.plugins.data.SOURCE_PACKAGE
 import com.aiverse.feature.plugins.domain.newmodel.ContentLoadResult
 import com.aiverse.feature.editor.domain.PluginCompletionCatalog
 import com.aiverse.feature.editor.domain.PluginLanguageCatalog
@@ -64,7 +66,8 @@ data class InstalledPlugin(
     val record: PluginRecord,
     val builtinCapability: BuiltinCapability? = null
 ) {
-    val id: String get() = manifest?.id ?: record.id
+    /** 对外标识以记录 ID 为准：开发插件的记录 ID 带 `dev-` 前缀，与清单裸 ID 不同。 */
+    val id: String get() = record.id
 
     /** 启用、清单可读且贡献已成功加载时，它声明的全部贡献才生效。 */
     val isActive: Boolean get() = enabled && manifest != null && content != null
@@ -142,6 +145,12 @@ sealed interface PluginPreviewResult {
 sealed interface PluginInstallResult {
     data class Installed(val pluginId: String) : PluginInstallResult
     data class Failed(val error: PluginError) : PluginInstallResult
+}
+
+/** 从开发目录登记开发插件的结果；失败时带上清单或贡献加载的具体错误。 */
+sealed interface DevRegistrationResult {
+    data class Registered(val plugin: InstalledPlugin) : DevRegistrationResult
+    data class Failed(val errors: List<PluginError>) : DevRegistrationResult
 }
 
 /**
@@ -411,6 +420,144 @@ class PluginManager internal constructor(
      * 故该目录在本地容器里可见为 `~/.aiverse/plugin-dev`，与插件安装目录同根。
      */
     val devDir: File get() = File(rootDir.parentFile, "plugin-dev")
+
+    /** 从开发目录登记开发插件：不拷贝到安装目录，也不替换同清单 ID 的正式插件。
+     *  同目录重复登记时保留启用状态；读取失败时返回具体错误，不改变现状。 */
+    suspend fun registerDevelopment(dirName: String): DevRegistrationResult = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            ensureLoaded()
+            val dir = developmentDir(dirName)
+            val manifest = readDevelopmentManifest(dir)
+                ?: return@withContext DevRegistrationResult.Failed(
+                    listOf(PluginError(PluginErrorCode.MANIFEST_MISSING, dirName))
+                )
+            if (manifest.themes.isNotEmpty()) {
+                return@withContext DevRegistrationResult.Failed(
+                    listOf(PluginError(PluginErrorCode.THEME_DEV_UNSUPPORTED))
+                )
+            }
+            val id = PluginManifestParser.developmentPluginId(manifest.id)
+            val record = PluginRecord(
+                id = id,
+                version = manifest.version.toString(),
+                enabled = _plugins.value.firstOrNull { it.id == id }?.record?.enabled == true,
+                installedAt = clock(),
+                origin = PluginInstallOrigin.KIND_LOCAL,
+                archiveSha256 = directoryFingerprint(dir),
+                manifestSha256 = PluginPackageReader.sha256Hex(
+                    File(dir, PluginPackageReader.MANIFEST_FILE).readBytes()
+                ),
+                sourceKind = SOURCE_DEVELOPMENT,
+                devDirName = dirName,
+                installRevision = UUID.randomUUID().toString()
+            )
+            val loaded = loadDevelopment(record, dir)
+            if (loaded.manifest == null || loaded.content == null) {
+                return@withContext DevRegistrationResult.Failed(
+                    listOf(PluginError(PluginErrorCode.CONTENT_INVALID, dirName))
+                )
+            }
+            store.save(_plugins.value.filter { it.id != id }.map { it.record } + loaded.record)
+            publish(_plugins.value.filter { it.id != id } + loaded)
+            DevRegistrationResult.Registered(loaded)
+        }
+    }
+
+    /** 开发目录保存后直接重读清单与贡献，不重新打包也不触碰正式安装目录。 */
+    suspend fun reloadDevelopment(dirName: String): Boolean = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            ensureLoaded()
+            val dir = developmentDir(dirName)
+            val manifest = readDevelopmentManifest(dir) ?: return@withContext false
+            if (manifest.themes.isNotEmpty()) return@withContext false
+            val current = _plugins.value.firstOrNull {
+                it.record.sourceKind == SOURCE_DEVELOPMENT && it.record.devDirName == dirName
+            } ?: return@withContext false
+            if (PluginManifestParser.developmentPluginId(manifest.id) != current.record.id) return@withContext false
+            val updated = current.record.copy(
+                version = manifest.version.toString(),
+                manifestSha256 = PluginPackageReader.sha256Hex(
+                    File(dir, PluginPackageReader.MANIFEST_FILE).readBytes()
+                ),
+                archiveSha256 = directoryFingerprint(dir)
+            )
+            val loaded = loadDevelopment(updated, dir)
+            if (loaded.manifest == null || loaded.content == null) return@withContext false
+            store.save(_plugins.value.filter { it.id != loaded.record.id }.map { it.record } + loaded.record)
+            publish(_plugins.value.filter { it.id != loaded.record.id } + loaded)
+            true
+        }
+    }
+
+    private fun developmentDir(dirName: String): File = File(devDir, dirName)
+
+    private fun readDevelopmentManifest(dir: File): PluginManifest? {
+        val manifestFile = File(dir, PluginPackageReader.MANIFEST_FILE)
+        if (!manifestFile.isFile) return null
+        return when (val parsed = PluginManifestParser.parse(manifestFile.readText(), hostApi)) {
+            is ManifestParseResult.Failure -> null
+            is ManifestParseResult.Success -> parsed.manifest
+        }
+    }
+
+    /** 加载开发目录登记的插件；开发来源直接使用目录里的依赖，不套用独立缓存指纹。 */
+    private fun loadDevelopment(record: PluginRecord, dir: File): InstalledPlugin {
+        val manifest = readDevelopmentManifest(dir)
+            ?: return InstalledPlugin(
+                manifest = null, installDir = dir, enabled = record.enabled,
+                content = null, source = PluginInstallOrigin(kind = record.origin), record = record
+            )
+        val content = when (val loaded = PluginContentLoader.load(
+            dir = dir,
+            manifest = manifest,
+            installRevision = record.installRevision,
+            pluginId = record.id
+        )) {
+            is ContentLoadResult.Failed -> null
+            is ContentLoadResult.Ok -> loaded.content
+        }
+        val effectiveRecord = record.copy(
+            dependenciesReady = developmentDependenciesReady(record, content?.runtime)
+        )
+        return InstalledPlugin(
+            manifest = manifest,
+            installDir = dir,
+            enabled = record.enabled,
+            content = content,
+            source = PluginInstallOrigin(kind = record.origin),
+            record = effectiveRecord
+        )
+    }
+
+    /** 开发插件直接使用开发目录里的 node_modules / .venv；无运行时依赖视为就绪。 */
+    private fun developmentDependenciesReady(record: PluginRecord, runtime: com.aiverse.feature.plugins.domain.newmodel.PluginRuntime?): Boolean {
+        val dependency = runtime?.dependencies ?: return true
+        val dir = runtime.installDir
+        return if (dependency.tool == "pip") File(dir, ".venv/bin/python").isFile
+        else File(dir, "node_modules").isDirectory
+    }
+
+    /** 开发目录内容指纹：相对路径 + 内容哈希，依赖与构建产物不参与目录摘要。 */
+    private fun directoryFingerprint(dir: File): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        val root = dir.canonicalFile
+        root.walkTopDown()
+            .filter { it.isFile && !it.relativeTo(root).invariantSeparatorsPath.split('/').any { part -> part in DEV_IGNORED_DIRS } }
+            .sortedBy { it.relativeTo(root).invariantSeparatorsPath }
+            .forEach { file ->
+                digest.update(file.relativeTo(root).invariantSeparatorsPath.toByteArray(Charsets.UTF_8))
+                digest.update(file.readBytes())
+            }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /** 旧版本开发插件与正式插件共用清单 ID；加载记录时改为带前缀的独立 ID。 */
+    private fun upgradeDevelopmentIds(records: List<PluginRecord>): List<PluginRecord> =
+        records.map { record ->
+            if (record.sourceKind == SOURCE_DEVELOPMENT && !PluginManifestParser.isDevelopmentPluginId(record.id)) {
+                record.copy(id = PluginManifestParser.developmentPluginId(record.id))
+            } else record
+        }.distinctBy { it.id }
 
     /**
      * 准备插件依赖：在本地容器、插件安装目录执行。返回状态供 UI 展示；
@@ -757,6 +904,10 @@ class PluginManager internal constructor(
         record: PluginRecord,
         preparedThemes: Map<String, PreparedThemePack> = emptyMap()
     ): InstalledPlugin {
+        if (record.sourceKind == SOURCE_DEVELOPMENT) {
+            val dir = record.devDirName?.let { developmentDir(it) } ?: File(devDir, record.id)
+            return loadDevelopment(record, dir)
+        }
         val dir = File(installedDir, record.id)
         val source = PluginInstallOrigin(
             kind = record.origin,
@@ -808,6 +959,7 @@ class PluginManager internal constructor(
             dir = dir,
             manifest = manifest,
             installRevision = record.installRevision,
+            pluginId = record.id,
             readTheme = { ref -> resolvedThemes[ref.id]?.spec ?: runCatching { ThemePackAssetReader.read(dir, ref.file) }.getOrNull() },
             themeAssetDir = { ref ->
                 resolvedThemes[ref.id]?.let { pack -> themePackRepository?.preparedDirectory(pack) } ?: dir
@@ -829,7 +981,7 @@ class PluginManager internal constructor(
     /** 记录尚未搬到宿主私有目录时（迁移未完成），退回到包目录里的副本读取。 */
     private fun loadRecords(): LoadedRegistry {
         if (registryFile.isFile) {
-            val records = store.load()
+            val records = upgradeDevelopmentIds(store.load())
             val failed = store.loadFailed || hasCorruptRegistryBackup() || hasLegacyCorruptBackup()
             return LoadedRegistry(records, failed)
         }
@@ -839,7 +991,7 @@ class PluginManager internal constructor(
         }
         val legacyStore = PluginRegistryStore(inside)
         return LoadedRegistry(
-            legacyStore.load(),
+            upgradeDevelopmentIds(legacyStore.load()),
             legacyStore.loadFailed || hasCorruptRegistryBackup() || hasLegacyCorruptBackup()
         )
     }
@@ -1010,5 +1162,11 @@ class PluginManager internal constructor(
         private const val REPLACED_SUFFIX = ".replaced"
         private const val PLUGINS_DIR = "plugins"
         private const val REGISTRY_FILE = "plugin-registry.json"
+
+        /** 依赖、构建产物与编辑器目录不计入开发目录指纹。 */
+        private val DEV_IGNORED_DIRS = setOf(
+            ".git", ".idea", ".vscode", "node_modules", ".venv", "venv", "__pycache__",
+            "dist", "build", ".cache"
+        )
     }
 }

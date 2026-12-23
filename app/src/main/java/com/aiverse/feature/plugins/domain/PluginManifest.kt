@@ -503,6 +503,12 @@ enum class PluginErrorCode {
     DUPLICATE_ID,
     FILE_MISSING,
     CONTENT_INVALID,
+    /** 主题包插件不能在开发模式下登记。 */
+    THEME_DEV_UNSUPPORTED,
+    /** 开发项目声明的依赖尚未在项目目录安装；detail 为安装命令。 */
+    DEV_DEPENDENCIES_MISSING,
+    /** 开发项目自动构建失败；detail 为终端输出尾部。 */
+    DEV_BUILD_FAILED,
     STORAGE_FAILED,
     PREVIEW_EXPIRED,
     /** 包内 plugin.json 的 repository 与商店索引登记的不一致；detail 带两个地址供界面展示。 */
