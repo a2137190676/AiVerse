@@ -100,8 +100,11 @@ internal fun <K : Any, T : Any> rememberLastNonNullKeyed(key: K?, value: T?): T?
 
 private class LastNonNullKeyedHolder<K : Any, T : Any>(var key: K? = null, var value: T? = null)
 
+/** 播放入场的消息类型：用户发送与助手落库的新消息，以及工具卡片。 */
+private val MESSAGE_ENTRY_ROLES = setOf(MessageRole.USER, MessageRole.ASSISTANT, MessageRole.TOOL)
+
 /**
- * 工具卡片入场动画的调度器：决定哪些消息该播入场、以及各自错开多久。
+ * 消息入场动画的调度器：决定哪些消息该播入场、以及各自错开多久。
  *
  * 判据是「本调度器存续期间新追加到尾部」，而不是「timestamp 距今 N 秒内」——
  * 后者在切页返回时会把仍在时间窗内的那批消息再判成新消息，动画重播一遍。
@@ -131,7 +134,7 @@ internal class MessageEntryScheduler {
             seen += message.id
             val appendedAtTail = message.timestamp >= maxSeenTimestamp
             maxSeenTimestamp = maxOf(maxSeenTimestamp, message.timestamp)
-            if (appendedAtTail && message.role == MessageRole.TOOL) {
+            if (appendedAtTail && message.role in MESSAGE_ENTRY_ROLES) {
                 delays[message.id] = (consecutive * MESSAGE_ENTRY_STAGGER_MS)
                     .coerceAtMost(MESSAGE_ENTRY_MAX_STAGGER_MS)
                 consecutive++
