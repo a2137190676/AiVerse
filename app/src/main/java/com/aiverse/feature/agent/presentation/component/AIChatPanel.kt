@@ -15,10 +15,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import com.aiverse.core.theme.Radius
+import com.aiverse.core.ui.Motion
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
@@ -60,6 +62,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -169,7 +172,9 @@ import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -361,51 +366,82 @@ fun AIChatPanel(
     val messagesReady = messagesState.loaded && messagesState.sessionId == currentSessionId
     // 粘住（#807）只在本地会话提供；插件 / 外部会话隐藏入口与左缘标签栏。
     val pinsEnabled = activePluginSession == null && messagesReady && currentSessionId != null
-    val runningTool by viewModel.runningTool.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val isCompacting by viewModel.isCompacting.collectAsStateWithLifecycle()
     val retryState by viewModel.retryState.collectAsStateWithLifecycle()
     val requestQueueState by viewModel.requestQueueState.collectAsStateWithLifecycle()
     val keySwitchState by viewModel.keySwitchState.collectAsStateWithLifecycle()
-    val streamingAssistant by viewModel.streamingAssistant.collectAsStateWithLifecycle()
     val preparingTool by viewModel.preparingTool.collectAsStateWithLifecycle()
+    // 面板只需要知道「有没有工具在跑」这一个布尔值；逐字输出由工具行和分组头各自订阅。
+    val hasRunningTool by viewModel.runningTool
+        .map { it.isNotEmpty() }
+        .distinctUntilChanged()
+        .collectAsStateWithLifecycle(initialValue = viewModel.runningTool.value.isNotEmpty())
 
-    var retainedAssistants by remember(currentSessionId) {
-        mutableStateOf<List<StreamingAssistantMessage>>(emptyList())
+    // 流式尾部拆成「结构」与「文字」两部分：条目的增减、可见性与收尾状态进入组合，
+    // 只在这些状态翻转时变化；逐字增长的正文 / 思考与打字进度只在协程和尾部列表项里读取。
+    // 模型每个 delta 都会发射一次，若在面板作用域里取值，整个聊天面板会跟着每秒重组几十次。
+    val renderedIds = remember(messages) { messages.mapTo(HashSet()) { it.id } }
+    var slotsState by remember(currentSessionId) {
+        mutableStateOf<List<StreamingAssistantSlot>>(emptyList())
     }
-    // 后台列表尚未提交时继续承载原响应，不能拿更新更早到达的数据库快照撤走流式内容。
-    val streamingAssistants = remember(retainedAssistants, streamingAssistant, messages, currentSessionId) {
-        reconcileStreamingAssistants(retainedAssistants, streamingAssistant, messages, currentSessionId)
-    }
-    SideEffect { retainedAssistants = streamingAssistants }
-    LaunchedEffect(streamingAssistant, messages, currentSessionId, messagesReady, streamingAssistants) {
-        val assistant = streamingAssistant
-        if (assistant != null && canAcknowledgeStreamingAssistant(
-                assistant, streamingAssistants, messages, currentSessionId, messagesReady
-            )) {
-            viewModel.acknowledgeRenderedAssistant(assistant.sessionId, assistant.messageId)
+    // 交棒判定需要上一轮各条目的全文，完整列表只在协程里维护，不进入组合。
+    val retainedAssistants = remember(currentSessionId) { mutableListOf<StreamingAssistantMessage>() }
+    val liveContent = remember(currentSessionId) { mutableStateOf("") }
+    val liveReasoning = remember(currentSessionId) { mutableStateOf("") }
+    LaunchedEffect(viewModel.streamingAssistant, currentSessionId, renderedIds, messagesReady) {
+        viewModel.streamingAssistant.collect { current ->
+            val reconciled = reconcileStreamingAssistants(
+                retainedAssistants.toList(), current, messages, currentSessionId
+            )
+            retainedAssistants.clear()
+            retainedAssistants.addAll(reconciled)
+            // 保留多条未落库回复时，尾部打字机只跟最后一条。
+            val last = reconciled.lastOrNull()
+            liveReasoning.value = last?.reasoning.orEmpty()
+            liveContent.value = last?.content.orEmpty()
+            val next = reconciled.map { it.toSlot() }
+            if (next != slotsState) slotsState = next
+            if (current != null && canAcknowledgeStreamingAssistant(
+                    current, reconciled, messages, currentSessionId, messagesReady
+                )
+            ) {
+                viewModel.acknowledgeRenderedAssistant(current.sessionId, current.messageId)
+            }
         }
     }
-    val lastStreamingAssistant = streamingAssistants.lastOrNull()
-    val displayStreamingText = lastStreamingAssistant?.content
-    val displayStreamingReasoning = lastStreamingAssistant?.reasoning
+    // 占位与落库消息共用同一个列表键，二者必须在同一帧互斥：协程里的结构更新晚于本帧组合，
+    // 落库消息已经进入列表而占位还没撤走的那一帧会撞键。这里按当前已落库的消息同步过滤。
+    val slots = remember(slotsState, renderedIds) {
+        slotsState.filter { it.messageId !in renderedIds }
+    }
+    val lastStreamingAssistant = slots.lastOrNull()
     // 流式期间跟随最后一条流式助手；思考计时取自该条助手的思考起止（运行器维护）。
     val reasoningTiming = lastStreamingAssistant?.reasoningStartMs?.let { start ->
         start to lastStreamingAssistant.reasoningEndMs
     }
-    val showStreaming = streamingAssistants.any { it.content.hasVisibleContent() }
-    val showReasoning = streamingAssistants.any { it.reasoning.hasVisibleContent() }
+    val showStreaming = slots.any { it.contentVisible }
+    val showReasoning = slots.any { it.reasoningVisible }
 
-    // 等待模型或工具执行时的状态文案：
-    // 1. 若当前有正在执行的工具（runningTool）或模型正在准备的工具（preparingTool，工具名先到参数还在流式），
-    //    直接说清在做什么（「正在读取文件」、「正在编辑文件」等，见 toolRunningLabelRes）；
-    // 2. 否则（如等待模型首字吐出、纯思考间隙）兜底显示「正在思考」。
-    val activeTool = runningTool.lastOrNull()?.takeIf { it.toolName.isNotBlank() }
-    val activeToolArgs = activeTool?.toolArgs
-    val activeToolName = activeTool?.toolName ?: preparingTool
-    val thinkingLabel = if (activeToolName != null) {
-        stringResource(toolRunningLabelRes(activeToolName, activeToolArgs))
-    } else {
-        stringResource(R.string.chat_status_thinking)
+    // 等待模型或工具执行时的状态文案：在协程里从流取值并只在字符串变化时写入 State，
+    // 面板作用域不订阅工具的每次进度；读取发生在尾部状态提示项里。
+    val thinkingLabel = produceState(
+        initialValue = context.getString(R.string.chat_status_thinking),
+        viewModel.runningTool,
+        viewModel.pluginThinkingLabel,
+        viewModel.preparingTool
+    ) {
+        combine(
+            viewModel.runningTool,
+            viewModel.pluginThinkingLabel,
+            viewModel.preparingTool
+        ) { tools, pluginLabel, preparing ->
+            val activeTool = tools.lastOrNull()?.takeIf { it.toolName.isNotBlank() }
+            pluginLabel
+                ?: activeTool?.let { context.getString(toolRunningLabelRes(it.toolName, it.toolArgs)) }
+                ?: preparing?.let { context.getString(toolRunningLabelRes(it)) }
+                ?: context.getString(R.string.chat_status_thinking)
+        }.collect { value = it }
     }
     val allPendingPermission by viewModel.pendingToolPermission.collectAsStateWithLifecycle()
     // PhoneControl 同时由悬浮确认窗和前台面板处理：resolve 幂等，谁先点都生效。
@@ -542,10 +578,7 @@ fun AIChatPanel(
     // 「显示令牌吞吐量统计」偏好：只影响气泡下方速度串的渲染，不参与计算与落库。
     val showTurnSpeedStats by
         (settingsViewModel?.showTurnSpeedStats?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(true) })
-    // 正在执行的工具 id 集合：只让集合内容参与 remember key，避免实时输出逐字刷新导致整表重建。
-    val runningToolIds by remember { derivedStateOf { runningTool.mapTo(HashSet()) { it.messageId } } }
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
     // 「粘贴图片直接上传」偏好（issue #432）：关闭时落盘后弹预览确认抽屉，开启时直接进待发送附件。
     val pasteImageDirectUpload =
         settingsViewModel?.pasteImageDirectUpload?.collectAsStateWithLifecycle()?.value ?: true
@@ -713,7 +746,7 @@ fun AIChatPanel(
     // Idle/Result（如工具执行间隙、轮次边界），此时仅靠 isBusy 会误判本轮已结束。
     // 只要仍有流式文本、运行中/准备中的工具或压缩在途，本轮就未真正收尾；
     // 以「busy 或 仍有在途工作」作为整轮进行中信号，保证本轮结束前所有朗读按钮都不出现。
-    val turnInProgress = isBusy || streamingAssistants.isNotEmpty() || runningTool.isNotEmpty() ||
+    val turnInProgress = isBusy || slotsState.isNotEmpty() || hasRunningTool ||
         preparingTool != null || isCompacting
     // 自动朗读：整轮回复真正完成（turnInProgress 下降沿）且开关开启时，朗读最后一条助手消息。
     val autoRead by viewModel.ttsController.autoReadFlow.collectAsStateWithLifecycle(initialValue = false)
@@ -1450,19 +1483,20 @@ fun AIChatPanel(
     // active 跟随流式助手未 settled：流式刚结束而落库消息尚未出现的短窗口里继续撑住底部气泡，
     // 彻底杜绝「字快打完了突然整段蒸发消失（空白闪回）」或「思考块突然消失又冒出」。
     val typewriter = rememberTypewriterStreamingText(
-        text = displayStreamingText ?: "",
-        active = lastStreamingAssistant?.settled == false,
+        text = liveContent,
+        active = lastStreamingAssistant != null && !lastStreamingAssistant.settled,
         sessionKey = lastStreamingAssistant?.messageId
     )
     val typewriterRenderText = typewriter.text
     // 思考过程同样走打字机：与回复文本共用同一速率自适应逻辑。
     // 正文开始输出即视为思考结束：思考打字机立即收尾，避免思考还没打完、正文已开始导致两者叠着慢慢打。
-    val typewriterReasoningText = rememberTypewriterStreamingText(
-        text = displayStreamingReasoning ?: "",
-        active = lastStreamingAssistant?.settled == false &&
-            lastStreamingAssistant.reasoningEndMs == null && displayStreamingText.isNullOrEmpty(),
+    val typewriterReasoning = rememberTypewriterStreamingText(
+        text = liveReasoning,
+        active = lastStreamingAssistant != null && !lastStreamingAssistant.settled &&
+            lastStreamingAssistant.reasoningEndMs == null && lastStreamingAssistant.contentEmpty,
         sessionKey = lastStreamingAssistant?.messageId
-    ).text
+    )
+    val typewriterReasoningText = typewriterReasoning.text
 
     // 自动滚动跟随
     // 两个状态都必须 saveable：窄窗打开编辑器 / 终端 / Git / 设置都是全屏路由，聊天页整棵组合
@@ -1642,7 +1676,7 @@ fun AIChatPanel(
     LaunchedEffect(listState, messagesReady) {
         if (!messagesReady) return@LaunchedEffect
         snapshotFlow {
-            Triple(displayStreamingText?.length, displayStreamingReasoning?.length, latestMessageCount.value)
+            Triple(liveContent.value.length, liveReasoning.value.length, latestMessageCount.value)
         }.collect { calibrateToAnchor() }
     }
 
@@ -1896,9 +1930,11 @@ fun AIChatPanel(
                 )
             }
             group != null -> {
+                val runningTools by viewModel.runningTool.collectAsStateWithLifecycle()
+                val runningIds = remember(runningTools) { runningTools.mapTo(HashSet()) { it.messageId } }
                 ToolCallGroupHeader(
                     count = group.size,
-                    running = group.any { it.id in runningToolIds || it.isToolRunning(null) },
+                    running = group.any { it.id in runningIds || it.isToolRunning(null) },
                     expanded = item.groupExpanded,
                     onToggle = {
                         viewModel.setToolExpanded(item.key, !item.groupExpanded)
@@ -1908,7 +1944,13 @@ fun AIChatPanel(
             }
             else -> {
                 val message = item.message
-                val live = runningTool.firstOrNull { it.messageId == message.id }?.text
+                // 只有工具行才订阅实时输出流；普通消息项不读取它，流式期间可跳过重组。
+                val live = if (message.role == MessageRole.TOOL) {
+                    val runningTools by viewModel.runningTool.collectAsStateWithLifecycle()
+                    runningTools.firstOrNull { it.messageId == message.id }?.text
+                } else {
+                    null
+                }
                 // 定位跳转后的短暂高亮：命中消息背景渐变淡出，方便确认位置。
                 val highlighted = message.id == highlightedMessageId
                 val highlightColor by animateColorAsState(
@@ -2317,8 +2359,6 @@ fun AIChatPanel(
                                 }
                             }
                         }
-                        val reasoning = displayStreamingReasoning
-                        val showReasoning = reasoning?.hasVisibleContent() == true
                         // 忙碌状态指示器：在没有正文/思考流式输出、未在压缩、未被权限弹窗或询问挂起时展示。
                         // 工具正在执行或模型正在准备工具时，文案会由 thinkingLabel 动态呈现为对应场景（如「正在读取文件」）；
                         // 既无流式又无具体工具时兜底显示「正在思考」。
@@ -2352,13 +2392,24 @@ fun AIChatPanel(
                         // 永久卡在列表底部，直到页面重建才恢复。把 tailKind 编进 key/contentType，
                         // 状态一变就重建该节点。
                         item(key = TRAILING_KEY_ACTIVE_PREFIX + tailKind, contentType = "tail:$tailKind") {
-                            Column {
+                            // 状态切换会重建本节点，这里给新状态一个短淡入；进度只在 graphicsLayer 里读取。
+                            val entry = remember { Animatable(0f) }
+                            val animate = chatAnimationsEnabled()
+                            LaunchedEffect(entry) {
+                                if (animate) entry.animateTo(1f, tween(Motion.Fast)) else entry.snapTo(1f)
+                            }
+                            Column(
+                                modifier = Modifier.graphicsLayer {
+                                    alpha = entry.value
+                                    translationY = (1f - entry.value) * 4.dp.toPx()
+                                }
+                            ) {
                                 if (showReasoning) {
                                     // 流式实时：默认收起，折叠行跟着正在写的那一行滚动；点开看全文
                                     val reasoningLive = reasoningTiming != null && reasoningTiming?.second == null &&
                                         !showStreaming && preparingTool == null
                                     ReasoningBubble(
-                                        text = typewriterReasoningText,
+                                        text = typewriterReasoningText.value,
                                         cache = markdownCache,
                                         showTimer = reasoningLive,
                                         durationMs = reasoningTiming?.let { (start, end) -> end?.minus(start) },
@@ -2383,12 +2434,12 @@ fun AIChatPanel(
                                     )
                                 }
                                 when (tailKind) {
-                                    TailKind.THINKING -> ThinkingBubble(label = thinkingLabel)
+                                    TailKind.THINKING -> ThinkingBubble(label = thinkingLabel.value)
                                     TailKind.QUEUED -> ThinkingBubble(
                                         label = stringResource(R.string.chat_status_request_queued, requestQueueState?.requestsAhead ?: 1)
                                     )
                                     TailKind.STREAMING -> StreamingBubble(
-                                        text = typewriterRenderText,
+                                        text = typewriterRenderText.value,
                                         cache = markdownCache,
                                         streamingCacheKey = lastStreamingAssistant?.messageId?.let { "$it:content" },
                                     )
@@ -2405,7 +2456,7 @@ fun AIChatPanel(
                                 }
                                 // 工具参数仍在生成时，保留的思考或正文不能遮掉进度反馈。
                                 if (showToolPreparation && (tailKind == TailKind.NONE || tailKind == TailKind.STREAMING)) {
-                                    ThinkingBubble(label = thinkingLabel)
+                                    ThinkingBubble(label = thinkingLabel.value)
                                 }
                             }
                         }

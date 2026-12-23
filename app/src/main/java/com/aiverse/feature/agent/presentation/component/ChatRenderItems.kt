@@ -619,3 +619,35 @@ internal data class PendingRoleSwitch(
     val boundWorkspaceLabel: String,
     val hasRunningSessions: Boolean
 )
+
+
+/**
+ * 尾部流式条目的结构信息：条目增减、可见性或收尾状态变化时才更新，不含逐字增长的文字。
+ * 仍在流式的最后一条条目里正文与思考为空串，其文字由打字机在列表项里提供。
+ */
+internal data class StreamingAssistantSlot(
+    val messageId: String,
+    val contentVisible: Boolean,
+    val reasoningVisible: Boolean,
+    val contentEmpty: Boolean,
+    val settled: Boolean,
+    val reasoningStartMs: Long?,
+    val reasoningEndMs: Long?,
+    val content: String,
+    val reasoning: String
+)
+
+internal fun StreamingAssistantMessage.toSlot(): StreamingAssistantSlot {
+    val live = !settled
+    return StreamingAssistantSlot(
+        messageId = messageId,
+        contentVisible = content.hasVisibleContent(),
+        reasoningVisible = reasoning.hasVisibleContent(),
+        contentEmpty = content.isEmpty(),
+        settled = settled,
+        reasoningStartMs = reasoningStartMs,
+        reasoningEndMs = reasoningEndMs,
+        content = if (live) "" else content,
+        reasoning = if (live && reasoningEndMs == null) "" else reasoning,
+    )
+}
