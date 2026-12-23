@@ -16,7 +16,7 @@
  *   2. 把 dist/ 里与当前 Release 资产同名的 APK 上传到
  *        releases/download/<tag>/<文件名>
  *   3. 最后上传 update.json 到桶根目录
- *   4. 清理不在最近 20 个版本中的旧 APK（与 update.json 范围一致，避免桶无限增长）
+ *   4. R2 最多保留最近 99 个版本的 APK，超过时删除最旧版本
  */
 
 import { readFileSync, existsSync, statSync } from 'node:fs';
@@ -35,6 +35,8 @@ const BUCKET = opt('bucket', 'aiverse-dl');
 const REPO = opt('repo', 'yhdmgf/AiVerse');
 const DRY = hasFlag('dry-run');
 const MANIFEST_LIMIT = 20;
+/** R2 中保留的版本总数上限：超过 99 个版本时删除最旧的，确保总存储不超过 10 GB 免费额度。 */
+const R2_KEEP_RELEASES = 99;
 
 const CF_TOKEN = process.env.CF_API_TOKEN;
 const CF_ACCOUNT = process.env.CF_ACCOUNT_ID;
@@ -115,7 +117,8 @@ function cleanManifest(releases) {
 }
 
 const release = await gh(`/repos/${REPO}/releases/tags/${encodeURIComponent(TAG)}`);
-const manifest = cleanManifest(await gh(`/repos/${REPO}/releases?per_page=${MANIFEST_LIMIT}`));
+const recentReleases = await gh(`/repos/${REPO}/releases?per_page=${R2_KEEP_RELEASES}`);
+const manifest = cleanManifest(recentReleases);
 
 console.log(`release ${TAG}: ${release.assets.length} asset(s), manifest ${manifest.length} release(s)`);
 
@@ -153,10 +156,10 @@ const manifestResult = await putObject(
 );
 console.log(`update.json uploaded (${manifestResult.size} bytes), latest=${manifest[0]?.tag_name}`);
 
-// 与 update.json 保持同一范围：只保留最近 MANIFEST_LIMIT 个版本的 APK，清理更早的对象。
-const keepTags = new Set(manifest.map((r) => r.tag_name));
+// R2 中最多保留最近 R2_KEEP_RELEASES 个版本的 APK，超过 99 个版本时清理最旧的。
+const keepTags = new Set(recentReleases.slice(0, R2_KEEP_RELEASES).map((r) => r.tag_name));
 if (DRY) {
-  console.log('  [dry-run] would prune old releases outside the latest manifest (max 20)');
+  console.log(`  [dry-run] would prune old releases beyond the latest ${R2_KEEP_RELEASES} releases`);
 } else {
   const objects = (await cf('GET', `/objects?prefix=releases/download/&per_page=1000`)) || [];
   let pruned = 0;
