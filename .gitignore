@@ -8,7 +8,8 @@ node_modules/
 
 # SDK、模板与示例插件的构建产物（仓库只保留 src/ 源码）
 /plugins/sdk/dist/
-/plugins/template/dist/
+/plugins/create-aicode-plugin/template/dist/
+/plugins/create-aicode-plugin/template/node_modules/
 /plugins/samples/*/dist/
 /plugins/samples/*/pages/
 
