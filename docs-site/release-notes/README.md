@@ -1,7 +1,7 @@
 # 发布公告
 
 正式版（`Android Release` workflow）发布时，会按版本号读取 `zh/<版本号>.md`（中文公告），
-内容直接出现在 GitHub Release 正文里，位置固定在「## APK 说明」标题下、包体表格上。
+内容直接出现在 GitHub Release 正文里，位置在版本标题和英文公告链接之后、APK 说明与包体表格之前。
 
 英文公告放在 `en/<版本号>.md`，与中文同版本号、逐条一一对应，供官网 / 英文渠道查阅。
 
@@ -21,7 +21,9 @@ docs-site/release-notes/
 ## 拼出来的样子
 
 ```markdown
-## APK 说明
+## 1.0.4
+
+[English Release Notes](https://github.com/yhdmgf/AiVerse/blob/main/docs-site/release-notes/en/1.0.4.md)
 
 - 修复 …
 - 改进 …
@@ -29,7 +31,7 @@ docs-site/release-notes/
 > [!NOTE]
 > 升级说明
 
-[English Release Notes](https://github.com/yhdmgf/AiVerse/blob/main/docs-site/release-notes/en/1.0.4.md)
+## APK 说明
 
 | 包名 | ABI | 适用设备 |
 |---|---|---|
@@ -37,7 +39,7 @@ docs-site/release-notes/
 …
 ```
 
-公告正文下方会自动追加一行 `[English Release Notes](…)` 链接，指向同版本号的 `en/<版本号>.md`（该文件存在时才追加）；APP 的更新弹窗渲染 Markdown 后点击即可跳转到这份英文公告。
+版本标题固定在最前面，其下自动插入一行 `[English Release Notes](…)` 链接，指向同版本号的 `en/<版本号>.md`（该文件存在时才插入）；接着是中文公告，最后是 APK 说明与包体表格。APP 的更新弹窗渲染 Markdown 后点击即可跳转到这份英文公告。
 
 所以公告文件本身**从列表项开始写，不要再写 `##` 大标题**，否则会出现两个同级标题。
 
@@ -66,7 +68,7 @@ docs-site/release-notes/
    - `.release-notes/from-input.md` 存在 → 用本次输入的公告（显式输入优先）
    - 否则 `docs-site/release-notes/zh/<版本号>.md` 存在 → 用这份预写文件
    - 都没有 → 跳过，正文只有 APK 说明表
-   - 若 `docs-site/release-notes/en/<版本号>.md` 存在 → 在公告与 APK 表格之间追加 `[English Release Notes](…)` 链接
+   - 若 `docs-site/release-notes/en/<版本号>.md` 存在 → 在版本标题与中文公告之间插入 `[English Release Notes](…)` 链接
 
 所以「填了输入」会覆盖同版本号的预写文件；想用预写文件就别填 `notes`。
 
