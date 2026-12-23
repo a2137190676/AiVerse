@@ -124,6 +124,7 @@ internal fun PluginSettingsSection(
     val downloadMirror by viewModel.downloadMirror.collectAsStateWithLifecycle()
     val updateNotifyEnabled by viewModel.updateNotifyEnabled.collectAsStateWithLifecycle()
     val languageServerInstall by viewModel.languageServerInstall.collectAsStateWithLifecycle()
+    val pendingToggles by viewModel.pendingToggles.collectAsStateWithLifecycle()
 
     languageServerInstall?.let { install ->
         AlertDialog(
@@ -339,6 +340,7 @@ internal fun PluginSettingsSection(
             PluginDetailSection(
                 plugin = selectedPlugin,
                 onToggleEnabled = { viewModel.setEnabled(selectedPlugin.id, it) },
+                pendingToggle = pendingToggles[selectedPlugin.id],
                 bridgeFactory = { page, post, onClose ->
                     viewModel.createWebBridge(
                         page = page,
@@ -423,6 +425,7 @@ internal fun PluginSettingsSection(
                 onDeleteDevProject = { project -> viewModel.removeDevProject(project) },
                 onOpenDetail = { selectedPluginId = it.id },
                 onToggleEnabled = { plugin, enabled -> viewModel.setEnabled(plugin.id, enabled) },
+                pendingToggles = pendingToggles,
                 onToggleBuiltin = { capability, enabled ->
                     when (capability) {
                         BuiltinCapability.MEMORY -> viewModel.setMemoryEnabled(enabled)
