@@ -11,21 +11,29 @@ description: "AiVerse 文档「快速开始」：本篇使用独立模板创建�
 在安装了 Node.js 18+ 和 npm 的开发环境中执行：
 
 ```bash
-npx degit yhdmgf/AiVerse/plugins/template my-plugin
+npm create aicode-plugin@latest my-plugin
 cd my-plugin
 npm install
 ```
 
-也可以手动复制仓库的 `plugins/template/` 目录。模板使用已发布的 `@jieapi/plugin-sdk`，可独立开发。
+按提示填写插件 ID（两段、以点分隔，例如 `community.demo-kit`）、显示名称和中文名称；不想生成页面示例时在询问时回答 `n`，或直接加参数：
 
-修改项目标识：
+```bash
+npm create aicode-plugin@latest my-plugin -- --id community.demo-kit --name "Demo Kit" --no-pages
+```
+
+在 AiVerse 自带的终端里，先进入开发目录（`cd ~/.aiverse/plugin-dev`）再执行上面的命令，生成的项目会直接出现在「开发中」列表。
+
+脚手架会把 npm 包 `create-aicode-plugin` 内置的官方模板复制到目标目录并替换示例标识；模板只在该包里维护一份。生成的项目使用已发布的 `@jieapi/plugin-sdk`，可独立开发。
+
+项目标识在以下文件里，需要时自己核对：
 
 | 文件 | 要修改的内容 |
 | --- | --- |
 | `plugin.json` | `id`、`publisher`、`repository`、`name`、`description`、`version` |
 | `package.json` | `name`、`version` |
 
-`publisher` 要与 `id` 的第一段一致，`repository` 填写自己的 HTTPS 仓库地址。完整字段规则见 [清单参考](/advanced/plugin/manifest)。
+`publisher` 要与 `id` 的第一段一致，`repository` 填写自己的 HTTPS 仓库地址；用脚手架生成时 `id`、`publisher`、`name`、`package.json` 的 `name` 已按输入填好，`repository` 与 `description` 仍需自己核对。完整字段规则见 [清单参考](/advanced/plugin/manifest)。
 
 ## 2. 构建
 
@@ -45,11 +53,11 @@ my-plugin/
 └── dist/
     ├── main.js
     └── pages/
-        ├── config.html
+        ├── index.html
         └── assets/
 ```
 
-清单已将 `runtime.entry` 指向 `dist/main.js`，将 `contributes.configPage` 指向 `dist/pages/config.html`。修改输出位置时，清单路径也要一起调整。
+清单已将 `runtime.entry` 指向 `dist/main.js`，将 `contributes.configPage` 与 `contributes.uiEntries[].page` 指向 `dist/pages/index.html`。修改输出位置时，清单路径也要一起调整。
 
 ## 3. 开发者侧载
 
@@ -74,7 +82,7 @@ my-plugin/
 | 内容 | 位置 |
 | --- | --- |
 | 运行时入口与 handler | `src/index.ts`、`src/handlers/*.ts` |
-| Vue 页面 | `src/pages/*.vue`、同目录的 `.ts` 和 `.html` |
+| Vue 页面 | `src/pages/index.vue`、`src/pages/views/*.vue`，以及同目录的 `.ts` 和 `.html` |
 | 工具参数 | `schemas/*.json` |
 | 能力与入口声明 | `plugin.json` |
 

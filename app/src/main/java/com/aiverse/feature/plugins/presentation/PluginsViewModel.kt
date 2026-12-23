@@ -88,6 +88,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import javax.inject.Inject
@@ -415,6 +416,22 @@ class PluginsViewModel @Inject constructor(
 
     private val _importState = MutableStateFlow<PluginImportState>(PluginImportState.Idle)
     val importState: StateFlow<PluginImportState> = _importState.asStateFlow()
+
+    /** 正在切换启停的插件及其目标状态；同一插件切换完成前再次点击会被忽略。 */
+    private val pendingEnabled = ConcurrentHashMap<String, Boolean>()
+    private val _pendingToggles = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+    val pendingToggles: StateFlow<Map<String, Boolean>> = _pendingToggles.asStateFlow()
+
+    private fun beginToggle(id: String, enabled: Boolean): Boolean {
+        if (pendingEnabled.putIfAbsent(id, enabled) != null) return false
+        _pendingToggles.value = pendingEnabled.toMap()
+        return true
+    }
+
+    private fun endToggle(id: String) {
+        pendingEnabled.remove(id)
+        _pendingToggles.value = pendingEnabled.toMap()
+    }
 
     /** 一次安装成功事件（pluginId），供协议导入页在成功后跳转插件列表。 */
     private val _pluginInstalledEvents = MutableSharedFlow<String>(extraBufferCapacity = 4)
@@ -838,7 +855,14 @@ class PluginsViewModel @Inject constructor(
 
     /** 启停入口：真实插件走 [PluginManager.setEnabled]，持久化并回推到 [plugins]。 */
     fun setEnabled(id: String, enabled: Boolean) {
-        viewModelScope.launch(Dispatchers.IO) { applyEnabled(id, enabled) }
+        if (!beginToggle(id, enabled)) return
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                applyEnabled(id, enabled)
+            } finally {
+                endToggle(id)
+            }
+        }
     }
 
     private suspend fun applyEnabled(id: String, enabled: Boolean) {
@@ -868,15 +892,15 @@ class PluginsViewModel @Inject constructor(
     }
 
     /**
-     * 「开发中」列表的开关：未登记的项目先登记并准备依赖/构建；关闭只停用开发插件，
-     * 不动开发目录源码。
+     * 「开发中」列表的开关：未登记的项目先登记并准备依赖/构建，再启用；关闭只停用开发插件，
+     * 不动开发目录源码。同一项目切换（含构建）期间锁定，失败时回到实际记录值。
      */
     fun setDevProjectEnabled(project: PluginDevProject, enabled: Boolean) {
         if (project.error != null) return
+        val id = project.pluginId
+        if (!beginToggle(id, enabled)) return
         viewModelScope.launch(Dispatchers.IO) {
-            if (!devToggling.add(project.dirName)) return@launch
             try {
-                val id = project.pluginId
                 if (!enabled) {
                     if (plugins.value.any { it.id == id }) applyEnabled(id, false)
                 } else {
@@ -889,7 +913,7 @@ class PluginsViewModel @Inject constructor(
                 }
                 _devProjects.value = scanDevProjects()
             } finally {
-                devToggling.remove(project.dirName)
+                endToggle(id)
             }
         }
     }

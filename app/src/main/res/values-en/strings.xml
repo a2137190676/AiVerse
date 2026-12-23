@@ -714,8 +714,6 @@
     <string name="plugins_store_changelog_empty">No changelog yet</string>
     <string name="plugins_store_changelog_cached">Offline: showing cached content</string>
     <string name="plugins_store_changelog_prerelease">Pre-release</string>
-    <string name="plugins_store_badge_trend">Trend</string>
-    <string name="plugins_store_badge_recommendation">Recommended</string>
     <string name="plugins_store_trending_empty_title">No trending data yet</string>
     <string name="plugins_store_trending_empty_hint">Pull to refresh, or switch back to All to browse plugins.</string>
 
@@ -3109,6 +3107,18 @@
     <string name="chat_action_favorite">Favorite</string>
     <string name="chat_action_fork">Fork From Here</string>
     <string name="chat_action_delete">Delete Message</string>
+    <string name="chat_action_pin">Pin</string>
+    <string name="chat_action_unpin">Unpin</string>
+    <string name="chat_pin_limit_reached">Up to 8 pinned messages per conversation</string>
+    <string name="chat_pin_unpinned">Unpinned</string>
+    <string name="chat_pinned_image_label">Image</string>
+    <string name="chat_pinned_attachment_label">File</string>
+    <string name="chat_pinned_fallback_label">Msg</string>
+    <string name="chat_pinned_long_press_hint">Long press to unpin</string>
+    <string name="chat_pinned_tag_description">Pinned message: %1$s, %2$s</string>
+    <string name="chat_pinned_missing_limit">This message is beyond the 1,500-message load limit and cannot be located</string>
+    <string name="chat_pinned_missing_folded">This message is folded into the process items and cannot be located</string>
+    <string name="chat_pinned_missing_deleted">This message no longer exists</string>
     <string name="chat_fork_title">Fork of %1$s</string>
     <string name="chat_edit_dialog_title">Edit Message</string>
     <string name="chat_edit_dialog_hint">Enter message content</string>

@@ -112,6 +112,32 @@ Plugins come from third-party developers, so please verify the source is trustwo
 | User guide | [Online docs](https://www.aivapp.cn): quick start, user manual and advanced guides (same content as the in-app docs) |
 | Developer guide | [Developing AiVerse from zero](docs/development-guide.en.md): toolchain, build types, signing, repository Secrets and every workflow explained |
 
+## FAQ
+
+<details>
+<summary><b>Do I need a computer or a complex setup?</b></summary>
+<br />
+
+No. Install the app, configure a model under Settings → AI Vendors, pick a local container or remote SSH backend, and you are ready to go.
+
+</details>
+
+<details>
+<summary><b>Does AiVerse bundle models or lock me into a specific provider?</b></summary>
+<br />
+
+No. You configure your own provider, key and endpoint for any model that speaks the OpenAI, Anthropic or Gemini protocol. Presets for several popular providers are built in, and custom providers are supported.
+
+</details>
+
+<details>
+<summary><b>Not sure which APK to download?</b></summary>
+<br />
+
+Real devices usually use the `armsolo` build, emulators the `x86solo` build; if you are unsure of your device architecture, the `universal` build is the safe choice.
+
+</details>
+
 ## Star
 
 If AiVerse is helpful to you, give it a [Star](https://github.com/yhdmgf/AiVerse) — it helps more developers discover the project.

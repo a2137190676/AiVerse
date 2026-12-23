@@ -1,0 +1,1 @@
+ALTER TABLE agent_messages ADD COLUMN isPinned INTEGER NOT NULL DEFAULT 0;

@@ -78,6 +78,7 @@ internal fun DevPluginsPage(
     onRefresh: () -> Unit,
     onOpenDetail: (PluginDevProject) -> Unit,
     onSetEnabled: (PluginDevProject, Boolean) -> Unit,
+    pendingToggles: Map<String, Boolean>,
     onDeleteProject: (PluginDevProject) -> Unit
 ) {
     val t = LocalUIDensityTokens.current
@@ -126,6 +127,7 @@ internal fun DevPluginsPage(
                             languageTag = languageTag,
                             onClick = { onOpenDetail(project) },
                             onSetEnabled = { onSetEnabled(project, it) },
+                            pendingToggle = pendingToggles[project.pluginId],
                             onDelete = { pendingDelete = project }
                         )
                     }
@@ -173,6 +175,7 @@ private fun DevPluginRow(
     languageTag: String,
     onClick: () -> Unit,
     onSetEnabled: (Boolean) -> Unit,
+    pendingToggle: Boolean? = null,
     onDelete: () -> Unit
 ) {
     val t = LocalUIDensityTokens.current
@@ -240,9 +243,9 @@ private fun DevPluginRow(
             Spacer(modifier = Modifier.width(Spacing.sm))
 
             AppSwitch(
-                checked = project.enabled,
+                checked = pendingToggle ?: project.enabled,
                 onCheckedChange = onSetEnabled,
-                enabled = project.error == null
+                enabled = project.error == null && pendingToggle == null
             )
 
             Spacer(modifier = Modifier.width(Spacing.xs))

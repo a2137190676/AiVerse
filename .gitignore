@@ -8,7 +8,8 @@ node_modules/
 
 # SDK、模板与示例插件的构建产物（仓库只保留 src/ 源码）
 /plugins/sdk/dist/
-/plugins/template/dist/
+/plugins/create-aicode-plugin/template/dist/
+/plugins/create-aicode-plugin/template/node_modules/
 /plugins/samples/*/dist/
 /plugins/samples/*/pages/
 
@@ -65,6 +66,7 @@ __pycache__/
 *.cjs
 !plugins/sdk/test/**/*.cjs
 !plugins/samples/**/test/**/*.cjs
+!scripts/test-plugin-create.cjs
 
 # 发版流程临时目录（CI 里生成，不提交）
 .release-notes/

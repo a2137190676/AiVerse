@@ -713,8 +713,6 @@
     <string name="plugins_store_changelog_empty">暂无更新日志</string>
     <string name="plugins_store_changelog_cached">网络不可用，展示缓存内容</string>
     <string name="plugins_store_changelog_prerelease">预发布</string>
-    <string name="plugins_store_badge_trend">趋势</string>
-    <string name="plugins_store_badge_recommendation">推荐</string>
     <string name="plugins_store_trending_empty_title">暂无热榜数据</string>
     <string name="plugins_store_trending_empty_hint">下拉刷新，或切回「全部」浏览插件。</string>
 
@@ -3107,6 +3105,18 @@
     <string name="chat_action_favorite">收藏</string>
     <string name="chat_action_fork">从此处新建分支</string>
     <string name="chat_action_delete">删除消息</string>
+    <string name="chat_action_pin">粘住</string>
+    <string name="chat_action_unpin">取消粘住</string>
+    <string name="chat_pin_limit_reached">每个会话最多粘住 8 条消息</string>
+    <string name="chat_pin_unpinned">已取消粘住</string>
+    <string name="chat_pinned_image_label">图片</string>
+    <string name="chat_pinned_attachment_label">附件</string>
+    <string name="chat_pinned_fallback_label">消息</string>
+    <string name="chat_pinned_long_press_hint">长按取消粘住</string>
+    <string name="chat_pinned_tag_description">粘住消息：%1$s，%2$s</string>
+    <string name="chat_pinned_missing_limit">该消息已超出加载上限（1500 条），无法定位</string>
+    <string name="chat_pinned_missing_folded">该消息已折叠进过程项，无法定位</string>
+    <string name="chat_pinned_missing_deleted">消息已不存在</string>
     <string name="chat_fork_title">Fork of %1$s</string>
     <string name="chat_edit_dialog_title">编辑消息</string>
     <string name="chat_edit_dialog_hint">请输入消息内容</string>
