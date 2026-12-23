@@ -172,30 +172,19 @@ internal fun stripApkSummarySection(notes: String): String {
     if (notes.isBlank()) return notes
     val lines = notes.replace("\r\n", "\n").lines()
     val cut = lines.indexOfFirst { line ->
-        Regex("""^#{1,6}\s*APK\s*说明\s*$""").matches(line.trim())
+        Regex("""^(?:#{1,6}\s*)?APK\s*说明(?:\s*#+)?\s*$""").matches(line.trim())
     }
     return (if (cut >= 0) lines.take(cut) else lines).joinToString("\n").trim()
 }
 
 /**
- * 拼接 App 内更新日志。新版 Release 正文自带版本标题（如 `## 1.0.7-rc3`），
- * 此时不再额外加 `v1.0.7-rc3` 前缀，避免弹窗里重复显示两行版本号；
- * 旧版 Release 没有标题时仍补上 tag 作为版本标识。
+ * 拼接 App 内更新日志。
+ *
+ * 更新弹窗只展示 Notes 正文自带的内容（版本标题也在正文中），App 不再自行生成或补上
+ * `v1.0.7-rc3` 这样的版本号标签，避免与正文标题重复显示成两行。
  */
 internal fun buildInAppChangelog(updates: List<VersionUpdate>): String =
-    updates.joinToString("\n\n") { update ->
-        val body = update.changelog.trim()
-        if (startsWithVersionHeading(body, update.tag)) body else "${update.tag}\n$body"
-    }
-
-private fun startsWithVersionHeading(body: String, tag: String): Boolean {
-    val firstLine = body.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
-    val heading = Regex("""^#{1,6}\s+(.+)$""").find(firstLine)?.groupValues?.get(1)?.trim().orEmpty()
-    if (heading.isEmpty()) return false
-    val expected = tag.trim().removePrefix("v").removePrefix("V")
-    val actual = heading.removePrefix("v").removePrefix("V")
-    return actual.equals(expected, ignoreCase = true)
-}
+    updates.joinToString("\n\n") { it.changelog.trim() }.trim()
 
 /**
  * 设备主 ABI 对应的资产名架构段：按 [supportedAbis] 的优先顺序取第一个支持的架构
