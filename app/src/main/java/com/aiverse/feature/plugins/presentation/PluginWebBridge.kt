@@ -64,8 +64,8 @@ import kotlinx.serialization.json.put
 /**
  * 插件 HTML 页面与宿主之间的桥。
  *
- * 页面通过 `__aiverseBridge.postMessage(json)` 发请求，宿主在 IO 线程处理，
- * 再用 `window.__aiverseResolve(id, payloadJson)` 回传。路径解析与限制由
+ * 页面通过 `__aicodeBridge.postMessage(json)` 发请求，宿主在 IO 线程处理，
+ * 再用 `window.__aicodeResolve(id, payloadJson)` 回传。路径解析与限制由
  * [PluginHostPaths] 统一提供，与插件进程的 host API 共用同一套规则。
  *
  * 桥只由宿主注入到已启用插件的页面；消息可能来自 WebMessageListener 回调或兼容回退的
@@ -328,7 +328,7 @@ class PluginWebBridge(
         val contextual = (event["name"] as? JsonPrimitive)?.contentOrNull in setOf("fs.changed", "ui.lifecycle")
         val key = if (contextual) (payload?.get("contextKey") as? JsonPrimitive)?.contentOrNull else null
         val queued = QueuedEvent(
-            "try{window.__aiverseEvent(${jsString(event.toString())})}catch(e){}",
+            "try{window.__aicodeEvent(${jsString(event.toString())})}catch(e){}",
             key,
             canDeliver
         )
@@ -877,7 +877,7 @@ class PluginWebBridge(
     }
 
     private fun deliver(id: String, payload: JsonObject) {
-        val script = "window.__aiverseResolve(${jsString(id)}, ${jsString(payload.toString())})"
+        val script = "window.__aicodeResolve(${jsString(id)}, ${jsString(payload.toString())})"
         // 预热时 WebView 还没 attach，View.post 会一直排队；直接走主线程 Handler，不依赖窗口。
         mainHandler.post { if (isAuthorized()) post(script) }
     }

@@ -32,7 +32,7 @@ import org.json.JSONObject
  * 只提供 overlay.* 与 context；不暴露 Shizuku、Shell、终端等能力。
  * 页面脚本由插件提供，桥的能力边界必须比设置页更窄。
  *
- * 包名、`PluginPage` 来源与消息约定 `__aiverseResolve` 均按当前宿主实现。
+ * 包名、`PluginPage` 来源与消息约定 `__aicodeResolve` 均按当前宿主实现。
  */
 internal class PluginOverlayBridge(
     private val pluginId: String,
@@ -194,7 +194,7 @@ internal class PluginOverlayBridge(
 
     private fun deliver(id: String, payload: JsonObject) {
         if (closed) return
-        val script = "window.__aiverseResolve(${JSONObject.quote(id)}, ${JSONObject.quote(payload.toString())})"
+        val script = "window.__aicodeResolve(${JSONObject.quote(id)}, ${JSONObject.quote(payload.toString())})"
         window.evaluate(script)
     }
 }

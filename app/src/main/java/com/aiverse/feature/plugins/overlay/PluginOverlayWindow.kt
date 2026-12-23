@@ -35,7 +35,7 @@ class PluginOverlayException(val code: String, message: String) : Exception(mess
  * WebView 负责渲染插件页面；手柄覆盖页面声明的拖拽区域，宿主在这里完成窗口移动、
  * 点击/长按识别，再把事件送回页面。手柄之外的区域仍由页面正常接收触摸。
  *
- * 包名、`PluginOverlaySnap` 与页面消息约定 `__aiverseOverlayMessage` 均按当前宿主实现。
+ * 包名、`PluginOverlaySnap` 与页面消息约定 `__aicodeOverlayMessage` 均按当前宿主实现。
  */
 internal class PluginOverlayWindow(
     context: Context,
@@ -318,7 +318,7 @@ internal class PluginOverlayWindow(
     }
 
     fun postMessage(payload: JsonElement) {
-        evaluate("window.__aiverseOverlayMessage(${JSONObject.quote(payload.toString())})")
+        evaluate("window.__aicodeOverlayMessage(${JSONObject.quote(payload.toString())})")
     }
 
     fun evaluate(script: String) {
