@@ -4144,4 +4144,7 @@ AI 将自主循环推进（工具自动放行、PLAN 停用），直到达成、
     <string name="card_form_param_placeholder">参数值</string>
     <string name="card_form_add_param">添加参数</string>
     <string name="mermaid_view_large">放大查看图表</string>
+    <string name="plugin_theme_dev_unsupported">主题包不支持开发者侧载，请将其打包为 ZIP 后导入。</string>
+    <string name="plugins_error_dev_dependencies_missing">项目依赖尚未安装，请先在终端进入项目目录执行：%1$s</string>
+    <string name="plugins_error_dev_build_failed">自动构建失败，完整输出见「构建开发插件」终端标签：%1$s</string>
 </resources>
