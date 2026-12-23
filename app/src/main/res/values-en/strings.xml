@@ -3621,6 +3621,7 @@ Use `/goal pause`, `/goal resume`, or `/goal clear` anytime.</string>
     <string name="plugin_webview_login_save_no_cookie">No sign-in cookie found. Please try again.</string>
     <string name="plugin_webview_login_save_missing_session">Required sign-in credential not found. Please try again.</string>
     <string name="apk_download_failed">Download failed</string>
+    <string name="apk_download_timeout">Download timed out after 60s, switching to the next source</string>
     <string name="apk_chunk_incomplete">Chunk %1$d is incomplete (%2$d/%3$d)</string>
     <string name="apk_size_mismatch">Installer size mismatch (%1$d/%2$d)</string>
     <string name="apk_checksum_failed">Installer checksum verification failed</string>

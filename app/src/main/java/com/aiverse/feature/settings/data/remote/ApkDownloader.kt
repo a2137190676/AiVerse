@@ -20,6 +20,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.OkHttpClient
@@ -63,8 +64,8 @@ class ApkDownloader @Inject constructor(
 
     /**
      * 下载 [url] 指向的更新包（固定候选，与设置里的镜像源无关）：
-     * ① gitcode 镜像（[buildGitcodeUrl]）→ ② 主地址 → ③ 备用地址
-     * （自有源 `dl.qlyyz.xyz` ↔ `cdn.qlyyz.top` 互换；GitHub 地址则追加 `v6.gh-proxy.org` 镜像）。
+     * ① 自有源 `dl.qlyyz.xyz`（R2）→ ② gitcode 镜像 → ③ 直连 GitHub → ④ `v6.gh-proxy.org` 镜像。
+     * 每个地址最多等待 [CANDIDATE_TIMEOUT_MS] 毫秒，超时或失败都会切换下一个地址。
      *
      * [expectedSize] / [expectedSha256] 任一不符都视为该地址失败（继续换下一个地址），
      * 因为镜像返回 HTML 错误页或半截文件时 HTTP 状态码可能仍是 200。
@@ -84,20 +85,18 @@ class ApkDownloader @Inject constructor(
         }
         val dest = File(dir, fileName)
 
-        val candidates = buildList {
-            buildGitcodeUrl(url)?.let(::add)
-            add(url)
-            buildAlternateFeedUrl(url)?.let(::add)
-            if (url.startsWith(GITHUB_ORIGIN)) add(V6_MIRROR + url)
-        }
+        val candidates = buildCandidates(url)
 
         var lastError = ""
         for (candidate in candidates) {
             val result = runCatching {
-                downloadChunked(candidate, dir, dest, fileName, expectedSize, expectedSha256, onProgress)
+                withTimeoutOrNull(CANDIDATE_TIMEOUT_MS) {
+                    downloadChunked(candidate, dir, dest, fileName, expectedSize, expectedSha256, onProgress)
+                }
             }
             result.getOrNull()?.let { return@withContext ApkDownloadResult.Success(dest, it) }
-            lastError = result.exceptionOrNull()?.message.orEmpty().ifBlank { context.getString(R.string.apk_download_failed) }
+            lastError = result.exceptionOrNull()?.message.orEmpty()
+                .ifBlank { context.getString(R.string.apk_download_timeout) }
             // 换下一个地址前清掉半成品分片与目标文件，避免混用两个源的片
             File(dir, "$fileName.parts").deleteRecursively()
             dest.delete()
@@ -398,24 +397,22 @@ class ApkDownloader @Inject constructor(
     private data class HeadInfo(val contentLength: Long, val rangeSupported: Boolean)
 
     /**
-     * 把 GitHub 原始 release 下载地址转成 gitcode 镜像（固定仓库 `aiverse/aiverse`，与设置镜像源无关）。
-     * 仅当 URL 含 `/releases/download/` 时生效，否则返回 null（跳过该镜像）。
+     * 从 release 资产 URL 拆出 `/releases/download/...` 后缀，生成固定回退顺序：
+     * 自有源（dl.qlyyz.xyz）→ gitcode 镜像 → GitHub 直连 → v6.gh-proxy.org。
+     * URL 不含该后缀时只保留原地址。
      */
-    private fun buildGitcodeUrl(original: String): String? {
+    private fun buildCandidates(original: String): List<String> {
         val marker = "/releases/download/"
         val idx = original.indexOf(marker)
-        if (idx < 0) return null
-        return "https://gitcode.com/aiverse/aiverse" + original.substring(idx)
-    }
-
-    /**
-     * 自有更新源的两个接入域名互为备用：`dl.qlyyz.xyz` ↔ `cdn.qlyyz.top`。
-     * 不是自有源地址时返回 null（GitHub 地址由 [V6_MIRROR] 兜底）。
-     */
-    private fun buildAlternateFeedUrl(original: String): String? = when {
-        original.startsWith(DL_ORIGIN) -> CDN_ORIGIN + original.removePrefix(DL_ORIGIN)
-        original.startsWith(CDN_ORIGIN) -> DL_ORIGIN + original.removePrefix(CDN_ORIGIN)
-        else -> null
+        if (idx < 0) return listOf(original)
+        val path = original.substring(idx)
+        val githubUrl = GITHUB_REPO_BASE + path
+        return listOf(
+            DL_ORIGIN + path,
+            GITCODE_REPO_BASE + path,
+            githubUrl,
+            V6_MIRROR + githubUrl
+        ).distinct()
     }
 
     private companion object {
@@ -426,10 +423,14 @@ class ApkDownloader @Inject constructor(
         const val CONNECT_TIMEOUT_SECONDS = 15L
         const val READ_TIMEOUT_SECONDS = 30L
         const val PROGRESS_INTERVAL_MS = 100L
-        /** 自有更新源主域名与备用域名（Cloudflare Worker 同一份 R2 内容）。 */
-        const val DL_ORIGIN = "https://dl.qlyyz.xyz/"
-        const val CDN_ORIGIN = "https://cdn.qlyyz.top/"
-        const val GITHUB_ORIGIN = "https://github.com/"
+        /** 单个下载地址的整包超时时间：60 秒内下不完就切换下一个源。 */
+        const val CANDIDATE_TIMEOUT_MS = 60_000L
+        /** 自有更新源（Cloudflare Worker + R2）。 */
+        const val DL_ORIGIN = "https://dl.qlyyz.xyz"
+        /** 固定的 gitcode 镜像仓库（与设置里的镜像源无关）。 */
+        const val GITCODE_REPO_BASE = "https://gitcode.com/aiverse/aiverse"
+        /** GitHub 原始仓库，用于直连与 v6 代理兜底。 */
+        const val GITHUB_REPO_BASE = "https://github.com/yhdmgf/AiVerse"
         /** 固定备选镜像（与设置里的镜像源无关，仅当直连也失败时使用）。 */
         const val V6_MIRROR = "https://v6.gh-proxy.org/"
     }
