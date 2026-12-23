@@ -102,7 +102,7 @@ class UpdateCheckService @Inject constructor(
                         UpdateCheckResult.NewVersion(
                             UpdateInfo(
                                 latestTag = versionUpdates.first().tag,
-                                changelog = versionUpdates.joinToString("\n\n") { "${it.tag}\n${it.changelog}" },
+                                changelog = buildInAppChangelog(versionUpdates),
                                 updates = versionUpdates
                             )
                         )
@@ -112,7 +112,8 @@ class UpdateCheckService @Inject constructor(
         }
 
     private fun toVersionUpdate(release: ReleaseInfo): VersionUpdate {
-        val notes = release.notes.trim()
+        // App 更新弹窗只展示正文公告：GitHub Release 末尾的 APK 下载说明不进入 App。
+        val notes = stripApkSummarySection(release.notes).trim()
         return VersionUpdate(
             tag = release.rawTag,
             // GitHub Release 的 body 本身就是 Markdown，这里不再洗成纯文本：
@@ -164,6 +165,36 @@ class UpdateCheckService @Inject constructor(
                 .build()
         }
     }
+}
+
+/** 去掉 GitHub Release 正文末尾的「APK 说明」章节（标题及后续包体表格），只保留公告。 */
+internal fun stripApkSummarySection(notes: String): String {
+    if (notes.isBlank()) return notes
+    val lines = notes.replace("\r\n", "\n").lines()
+    val cut = lines.indexOfFirst { line ->
+        Regex("""^#{1,6}\s*APK\s*说明\s*$""").matches(line.trim())
+    }
+    return (if (cut >= 0) lines.take(cut) else lines).joinToString("\n").trim()
+}
+
+/**
+ * 拼接 App 内更新日志。新版 Release 正文自带版本标题（如 `## 1.0.7-rc3`），
+ * 此时不再额外加 `v1.0.7-rc3` 前缀，避免弹窗里重复显示两行版本号；
+ * 旧版 Release 没有标题时仍补上 tag 作为版本标识。
+ */
+internal fun buildInAppChangelog(updates: List<VersionUpdate>): String =
+    updates.joinToString("\n\n") { update ->
+        val body = update.changelog.trim()
+        if (startsWithVersionHeading(body, update.tag)) body else "${update.tag}\n$body"
+    }
+
+private fun startsWithVersionHeading(body: String, tag: String): Boolean {
+    val firstLine = body.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+    val heading = Regex("""^#{1,6}\s+(.+)$""").find(firstLine)?.groupValues?.get(1)?.trim().orEmpty()
+    if (heading.isEmpty()) return false
+    val expected = tag.trim().removePrefix("v").removePrefix("V")
+    val actual = heading.removePrefix("v").removePrefix("V")
+    return actual.equals(expected, ignoreCase = true)
 }
 
 /**
