@@ -3786,7 +3786,7 @@ Use `/goal pause`, `/goal resume`, or `/goal clear` anytime.</string>
     <string name="launch_theme_section">Light / dark</string>
     <string name="launch_bubble_section">Chat bubbles</string>
     <string name="launch_theme_auto">System</string>
-    <string name="launch_bubble_hint">Swipe to browse styles; the preview above updates live.</string>
+    <string name="launch_bubble_hint">Swipe to choose user and AI styles separately; the preview updates live.</string>
     <string name="launch_page_beta_title">Import from the stable build</string>
     <string name="launch_page_beta_subtitle">This is the beta build. The stable build is installed on this device, so its data can be carried over directly.</string>
     <string name="launch_beta_detected">Stable build detected</string>

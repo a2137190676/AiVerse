@@ -2504,6 +2504,7 @@ fun AIChatPanel(
                         PinnedMessageRail(
                             pins = pinnedMessages,
                             visibleMessageIds = visiblePinnedMessageIds,
+                            bottomContentPadding = with(LocalDensity.current) { inputBarReservePx.toDp() },
                             onPinClick = { pin ->
                                 val sid = currentSessionId
                                 if (sid != null) {
