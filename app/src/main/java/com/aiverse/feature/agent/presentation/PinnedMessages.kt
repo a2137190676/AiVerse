@@ -78,6 +78,7 @@ internal fun pinnableMessageIds(
     messages.forEach { message ->
         if (message.role == MessageRole.USER &&
             !message.isBackgroundNotification &&
+            !message.content.startsWith(BACKGROUND_NOTIFICATION_PREFIX) &&
             !message.isCompactionMarker &&
             !message.isContextSummary &&
             message.resultCard == null &&
