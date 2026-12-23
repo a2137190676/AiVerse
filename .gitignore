@@ -66,6 +66,7 @@ __pycache__/
 *.cjs
 !plugins/sdk/test/**/*.cjs
 !plugins/samples/**/test/**/*.cjs
+!scripts/test-plugin-create.cjs
 
 # 发版流程临时目录（CI 里生成，不提交）
 .release-notes/

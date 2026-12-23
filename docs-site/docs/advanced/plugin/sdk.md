@@ -1,5 +1,5 @@
 ---
-description: "AiVerse 文档「工具链、SDK 与示例插件」：plugins/template/ 是最小 TypeScript 模板（一个 echo 工具 + 一个配置页），plugins/schema/plugin.schema.json 供编辑…"
+description: "AiVerse 文档「工具链、SDK 与示例插件」：create-aicode-plugin 脚手架提供最小 TypeScript + Vue 项目模板，plugins/schema/plugin.schema.json 供编辑…"
 ---
 
 # 工具链、SDK 与示例插件
@@ -25,7 +25,7 @@ npm run sync:hook-events            # 按 HookEventSpec 同步 schema 与 hooks 
 npm run check:manifests             # 示例清单 ↔ schema
 ```
 
-`plugins/template/` 是最小 TypeScript 模板（一个 echo 工具 + 一个配置页），`plugins/schema/plugin.schema.json` 供编辑器校验 `plugin.json`，`plugins/page-sdk/` 是宿主页面桥 `/__aicode/aicode.js`、`aicode-ui-vue.js` 与页面类型声明的源码，修改后运行 `npm run build:page-sdk` 重新生成到 `app/src/main/assets/plugin-ui/` 与 `plugins/sdk/types/aicode/`。
+`plugins/create-aicode-plugin/` 是官方脚手架与内置模板（最小 TypeScript + Vue 项目），`plugins/schema/plugin.schema.json` 供编辑器校验 `plugin.json`，`plugins/page-sdk/` 是宿主页面桥 `/__aicode/aicode.js`、组件库（`@jieapi/plugin-sdk/ui`）与页面类型声明的源码，修改后运行 `npm run build:page-sdk` 重新生成到 `app/src/main/assets/plugin-ui/`、`plugins/sdk/dist/ui/` 与 `plugins/sdk/types/`。
 
 ### SDK `@jieapi/plugin-sdk`
 
@@ -62,7 +62,7 @@ definePlugin({
 
 SDK 只做进程侧；页面侧类型通过 `@jieapi/plugin-sdk/page` 与 `@jieapi/plugin-sdk/page/vue` 引入。
 
-> 源码新增了上述能力，但 `@jieapi/plugin-sdk` 的 `package.json` 版本号目前仍是 **0.2.0**；`pluginApi` 对应 `^1.1.0`，权限/授权声明按源码能力写即可。
+> 源码新增了上述能力，`@jieapi/plugin-sdk` 的 `package.json` 版本号目前是 **0.3.0**；`pluginApi` 对应 `^1.1.0`，权限/授权声明按源码能力写即可。
 
 ## 示例插件
 
@@ -113,6 +113,6 @@ unzip -o pkg.zip && rm pkg.zip
 # 3. 改 plugin.json 里的 id / name / version（id 必须与原插件不同），再按需改 main.js 与页面
 ```
 
-保存后到「设置 → 插件 → 开发中」点「重载」即可看到效果（见[开发者侧载](./start#开发者侧载)）。注意：压缩包里的运行时是构建产物（`main.js` 由 TypeScript / Vue 编译而来），直接改它可行；要从源码改请用 `plugins/template/` 模板配合 `node build.mjs` 重新构建。
+保存后到「设置 → 插件 → 开发中」点「重载」即可看到效果（见[开发者侧载](./start#开发者侧载)）。注意：压缩包里的运行时是构建产物（`main.js` 由 TypeScript / Vue 编译而来），直接改它可行；要从源码改请用 `npm create aicode-plugin@latest` 脚手架生成项目，再配合 `node build.mjs` 重新构建。
 
 想批量参考，可查看官方插件仓库 `yhdmgf/aiverse-plugins` 与各插件条目 `repository` 指向的源码仓库；索引仓库本身只有 `index.json`、`schema/` 与 `scripts/`。

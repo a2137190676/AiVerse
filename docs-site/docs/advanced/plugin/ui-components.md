@@ -8,11 +8,14 @@ description: "AiVerse 文档「页面样式、组件与事件」：插件页面�
 
 ## 主题
 
-在页面 HTML 壳中引用主题和组件样式；Vue 与桥脚本的统一引入方式见[页面构建](/advanced/plugin/source-build#html-壳)：
+主题变量由宿主的 `/__aicode/theme.css` 提供，组件库样式随 `@jieapi/plugin-sdk/ui.css` 在页面入口引入：
 
 ```html
 <link rel="stylesheet" href="/__aicode/theme.css">
-<link rel="stylesheet" href="/__aicode/ui.css">
+```
+
+```ts
+import '@jieapi/plugin-sdk/ui.css';
 ```
 
 可用 CSS 变量：
@@ -48,7 +51,26 @@ description: "AiVerse 文档「页面样式、组件与事件」：插件页面�
 
 ## Vue 组件库
 
-按 [Vue 入口](/advanced/plugin/source-build#vue-入口)注册 `AicodeUI` 后，在单文件组件中使用 `aicode-*`：
+组件库随 npm 包发布，在页面入口导入并注册后，即可在单文件组件中使用 `aicode-*`：
+
+```ts
+import { createApp } from 'vue';
+import { AicodeUI } from '@jieapi/plugin-sdk/ui';
+import '@jieapi/plugin-sdk/ui.css';
+import App from './config.vue';
+
+createApp(App).use(AicodeUI).mount('#app');
+```
+
+组件代码与样式会随页面一起构建进产物，不依赖宿主内置的组件库。单个组件也可以在脚本中直接使用：
+
+```ts
+import { AicodeButton, renderMarkdown } from '@jieapi/plugin-sdk/ui';
+
+const html = renderMarkdown('**加粗**');
+```
+
+`AicodeUI` 另提供 `icons`（内置 SVG 图标表）。
 
 ```vue
 <template>
@@ -68,7 +90,7 @@ const description = ref('');
 
 ### 内置组件清单
 
-宿主自带的 `aicode-ui-vue.js` 已随 App 一起移植全套组件，面板、配置页、overlay 页面通用。引入 `/__aicode/ui.css` 后即可直接使用，不需要安装任何第三方组件库：
+`@jieapi/plugin-sdk/ui` 已移植全套组件，面板、配置页、overlay 页面通用。从 `@jieapi/plugin-sdk/ui` 引入 `AicodeUI` 并引入 `@jieapi/plugin-sdk/ui.css` 后即可直接使用，不需要安装任何第三方组件库（宿主内置的 `aicode-ui-vue.js` 与 `/__aicode/ui.css` 仅为存量页面保留）：
 
 | 组件 | 用途 |
 | --- | --- |
