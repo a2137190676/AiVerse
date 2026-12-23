@@ -52,8 +52,6 @@ import com.aiverse.R
 import com.aiverse.core.theme.Spacing
 import com.aiverse.core.theme.semanticColors
 import com.aiverse.core.ui.AdaptiveModalBottomSheet
-import com.aiverse.core.ui.AppTextField
-import com.aiverse.core.ui.appTextFieldColors
 import com.aiverse.feature.agent.presentation.AgentUIMessage
 import com.aiverse.feature.agent.presentation.AIAgentViewModel
 import com.aiverse.feature.agent.presentation.MessageRole
@@ -63,7 +61,6 @@ import compose.icons.FeatherIcons
 import compose.icons.feathericons.Code
 import compose.icons.feathericons.Download
 import compose.icons.feathericons.MessageCircle
-import compose.icons.feathericons.Search
 import compose.icons.feathericons.X
 import compose.icons.feathericons.User
 
@@ -203,36 +200,15 @@ internal fun MessageTimelineSheet(
                     .padding(horizontal = Spacing.lg)
                     .padding(bottom = Spacing.sm)
             )
-            // 关键词搜索框：纯前端过滤当前会话消息，不触发任何数据请求。
-            AppTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = stringResource(R.string.chat_message_nav_search_hint),
-                singleLine = true,
-                colors = appTextFieldColors(),
-                leadingIcon = {
-                    Icon(
-                        imageVector = FeatherIcons.Search,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
-                },
-                trailingIcon = {
-                    if (searchQuery.isNotEmpty()) {
-                        Icon(
-                            imageVector = FeatherIcons.X,
-                            contentDescription = stringResource(R.string.chat_message_nav_search_clear),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .clickable { searchQuery = "" }
-                                .size(18.dp)
-                        )
-                    }
-                },
+            // 关键词搜索框：纯前端过滤当前会话消息，不触发任何数据请求。复用全局胶囊搜索框，与聊天搜索等其它入口样式一致。
+            ChatSearchField(
+                query = searchQuery,
+                onQueryChange = { searchQuery = it },
+                onClear = { searchQuery = "" },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = Spacing.lg)
+                    .padding(horizontal = Spacing.lg),
+                placeholder = stringResource(R.string.chat_message_nav_search_hint)
             )
             Spacer(modifier = Modifier.height(Spacing.sm))
             // 「仅用户消息」过滤开关（FilterChip，风格同设置页筛选 chip）。

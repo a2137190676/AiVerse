@@ -1147,12 +1147,13 @@ internal fun ChatSearchField(
     query: String,
     onQueryChange: (String) -> Unit,
     onClear: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    placeholder: String = stringResource(R.string.chat_search_hint)
 ) {
     ModelSearchField(
         query = query,
         onQueryChange = onQueryChange,
-        placeholder = stringResource(R.string.chat_search_hint),
+        placeholder = placeholder,
         modifier = modifier.fillMaxWidth(),
         iconKey = "drawer.search",
         trailing = if (query.isEmpty()) null else {
