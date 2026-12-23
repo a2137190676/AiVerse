@@ -6,6 +6,7 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -41,7 +42,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalConfiguration
@@ -459,19 +462,6 @@ private fun InstalledPluginsPage(
                     }
                 }
             }
-            // 空状态：只有真的没有任何已安装插件时才显示（之前条件写反，装了插件也误报空）。
-            if (plugins.isEmpty()) {
-                item(key = "empty", contentType = "empty") {
-                    SettingsEmptyState(
-                        icon = FeatherIcons.Package,
-                        title = stringResource(R.string.plugins_empty_title),
-                        hint = stringResource(R.string.plugins_empty_hint),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = Spacing.xl, vertical = t.scale(48))
-                    )
-                }
-            }
             if (plugins.size >= 3) {
                 item(key = "search", contentType = "search") {
                     ModelSearchField(
@@ -483,11 +473,7 @@ private fun InstalledPluginsPage(
                 }
             }
 
-            if (filteredPlugins.isEmpty() && plugins.isNotEmpty()) {
-                item(key = "search-empty", contentType = "empty") {
-                    PluginSearchEmptyState()
-                }
-            } else if (plugins.isNotEmpty()) {
+            if (plugins.isNotEmpty() && filteredPlugins.isNotEmpty()) {
                 // 单个插件行渲染，内置/自定义两组共用。
                 val pluginRow: @Composable (InstalledPlugin) -> Unit = { plugin ->
                     PluginRow(
@@ -565,6 +551,23 @@ private fun InstalledPluginsPage(
                 }
             }
         }
+        // 没有可显示的行时，状态内容叠在列表之上、在底部悬浮栏上方的空白区域居中，
+        // 不作为列表项排在最顶部。
+        when {
+            plugins.isEmpty() -> PluginListStateContainer(bottom = t.pluginTabBarReserve) {
+                SettingsEmptyState(
+                    icon = FeatherIcons.Package,
+                    title = stringResource(R.string.plugins_empty_title),
+                    hint = stringResource(R.string.plugins_empty_hint),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Spacing.xl)
+                )
+            }
+            filteredPlugins.isEmpty() -> PluginListStateContainer(bottom = t.pluginTabBarReserve) {
+                PluginSearchEmptyState()
+            }
+        }
     }
 
     // 单个卸载（左滑）二次确认：卸载会删除插件文件，不可恢复。
@@ -597,6 +600,28 @@ private fun PluginStorePage(
  * 卸载确认弹窗（单个左滑与批量多选共用）：卸载会删除插件文件且不可恢复。
  * 确认按钮文案用「卸载」而非通用「删除」，与插件语义一致。
  */
+/** 列表底部为悬浮的「已安装 / 插件商店」切换栏预留的高度。 */
+internal val PLUGIN_LIST_BOTTOM_RESERVE = 112.dp
+
+/**
+ * 没有可显示的行时承载状态内容的容器：占满列表区域，扣掉顶部表头与底部悬浮栏，
+ * 让内容落在空白区域正中，而不是贴着表头。
+ */
+@Composable
+internal fun PluginListStateContainer(
+    top: Dp = 0.dp,
+    bottom: Dp = PLUGIN_LIST_BOTTOM_RESERVE,
+    content: @Composable BoxScope.() -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(top = top, bottom = bottom),
+        contentAlignment = Alignment.Center,
+        content = content
+    )
+}
+
 @Composable
 private fun PluginUninstallConfirmDialog(
     message: String,
@@ -623,33 +648,14 @@ private fun PluginUninstallConfirmDialog(
     )
 }
 
-/** 列表搜索无结果时的共用占位。 */
+/** 列表搜索无结果时的共用占位，与其它空状态同一风格。 */
 @Composable
 internal fun PluginSearchEmptyState() {
-    val t = LocalUIDensityTokens.current
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = t.scale(48)),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm)
-        ) {
-            Icon(
-                FeatherIcons.Search,
-                contentDescription = null,
-                modifier = Modifier.size(t.scale(28)),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-            )
-            Text(
-                text = stringResource(R.string.plugins_search_empty),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
+    SettingsEmptyState(
+        icon = FeatherIcons.Search,
+        title = stringResource(R.string.plugins_search_empty),
+        modifier = Modifier.fillMaxWidth()
+    )
 }
 
 /**
