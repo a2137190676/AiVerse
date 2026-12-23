@@ -60,7 +60,10 @@ data class AgentMessageEntity(
     /** 本消息对应模型调用的首内容块耗时；null 表示没有可靠采样（历史数据或纯工具轮）。 */
     val ttfbMillis: Int? = null,
     /** 首内容块到调用结束的生成时长；与 [outputTokens] 一起算均速，null 表示无采样。 */
-    val generationMillis: Int? = null
+    val generationMillis: Int? = null,
+    /** 是否粘住到会话左缘标签栏（#807）。同样追加在末尾，避免影响备份按位置映射。 */
+    @ColumnInfo(defaultValue = "0")
+    val isPinned: Boolean = false
 ) {
     fun toUIMessage(): AgentUIMessage = toUiRow().toUIMessage()
 
@@ -80,7 +83,8 @@ data class AgentMessageEntity(
         outputTokens = outputTokens,
         cachedInputTokens = cachedInputTokens,
         ttfbMillis = ttfbMillis,
-        generationMillis = generationMillis
+        generationMillis = generationMillis,
+        isPinned = isPinned
     )
 }
 
@@ -104,7 +108,8 @@ data class AgentMessageUiRow(
     val outputTokens: Int = 0,
     val cachedInputTokens: Int = 0,
     val ttfbMillis: Int? = null,
-    val generationMillis: Int? = null
+    val generationMillis: Int? = null,
+    val isPinned: Boolean = false
 ) {
     fun toUIMessage(): AgentUIMessage {
         val roleEnum = MessageRole.valueOf(role)
@@ -132,7 +137,8 @@ data class AgentMessageUiRow(
             outputTokens = outputTokens,
             cachedInputTokens = cachedInputTokens,
             ttfbMillis = ttfbMillis,
-            generationMillis = generationMillis
+            generationMillis = generationMillis,
+            isPinned = isPinned
         )
     }
 }

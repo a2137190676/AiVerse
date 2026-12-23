@@ -70,6 +70,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -77,6 +78,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
@@ -194,6 +196,8 @@ import com.aiverse.feature.agent.presentation.dismissRewindMenu
 import com.aiverse.feature.agent.presentation.enqueueAgentRequest
 import com.aiverse.feature.agent.presentation.executeRewindOption
 import com.aiverse.feature.agent.presentation.forkFromMessage
+import com.aiverse.feature.agent.presentation.pinnableMessageIds
+import com.aiverse.feature.agent.presentation.pinnedTagLabel
 import com.aiverse.feature.agent.presentation.hasRunningSessionsInCurrentWorkspace
 import com.aiverse.feature.agent.presentation.interjectQueuedRequest
 import com.aiverse.feature.agent.presentation.loadMoreMessages
@@ -300,6 +304,8 @@ fun AIChatPanel(
     val unattachedErrors by viewModel.unattachedErrors.collectAsStateWithLifecycle()
     val messagesState by viewModel.messagesState.collectAsStateWithLifecycle()
     val messages = messagesState.messages
+    val activePluginSession by viewModel.activePluginSession.collectAsStateWithLifecycle()
+    val pinnedMessages by viewModel.pinnedMessages.collectAsStateWithLifecycle()
     // Issue #122：当前会话中「⚡ 插入排队消息」的用户消息 id 集合。忙碌时跳过它们锚定当前轮，
     // 避免插入消息落库成为新轮首后把 activeTurnKey 从 AI 正在跑的轮迁移走（视觉假象）。
     val interjectedMessageIds by viewModel.interjectedMessageIds.collectAsStateWithLifecycle()
@@ -352,6 +358,8 @@ fun AIChatPanel(
     val sessionLastInputTokens = currentSession?.lastInputTokens ?: 0
     val contextUsages by viewModel.contextUsages.collectAsStateWithLifecycle()
     val messagesReady = messagesState.loaded && messagesState.sessionId == currentSessionId
+    // 粘住（#807）只在本地会话提供；插件 / 外部会话隐藏入口与左缘标签栏。
+    val pinsEnabled = activePluginSession == null && messagesReady && currentSessionId != null
     val runningTool by viewModel.runningTool.collectAsStateWithLifecycle()
     val isCompacting by viewModel.isCompacting.collectAsStateWithLifecycle()
     val retryState by viewModel.retryState.collectAsStateWithLifecycle()
@@ -460,9 +468,15 @@ fun AIChatPanel(
     val pendingAttachments by viewModel.pendingAttachments.collectAsStateWithLifecycle()
     var uploadingCount by remember { mutableStateOf(0) }
     var messageForMenu by remember { mutableStateOf<AgentUIMessage?>(null) }
+    var pinFly by remember { mutableStateOf<PinnedFlyState?>(null) }
+    var visiblePinnedMessageIds by remember(currentSessionId) { mutableStateOf<Set<String>>(emptySet()) }
+    // 粘住飞行起点：记录可见消息项在根坐标里的位置；只在点击粘住时读取，不参与重组。
+    val messageBubbleBounds = remember(currentSessionId) { mutableMapOf<String, Rect>() }
+    val contentRootBounds = remember { arrayOfNulls<Rect>(1) }
     var editingMessage by remember { mutableStateOf<AgentUIMessage?>(null) }
     var queuedEditing by remember { mutableStateOf<QueuedRequest?>(null) }
     val listState = rememberLazyListState()
+    LaunchedEffect(currentSessionId) { pinFly = null }
     //「消息导航按钮」偏好：关闭后列表侧边不再出现上下跳转按钮。
     val showMessageJumper by
         (settingsViewModel?.showMessageJumper?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(true) })
@@ -766,6 +780,25 @@ fun AIChatPanel(
     }
     val readyAsyncItems = asyncItems?.takeIf { useAsyncItems && it.sessionId == currentSessionId }
     val chatItems = readyAsyncItems?.items ?: remember(chatItemsKey) { buildItems() }
+    // 视口里可见的粘住消息 id（#807）：对应左缘标签放大加描边高亮。
+    LaunchedEffect(listState, chatItems, pinnedMessages, currentSessionId) {
+        val pinnedIds = pinnedMessages.mapTo(HashSet()) { it.id }
+        if (pinnedIds.isEmpty()) {
+            visiblePinnedMessageIds = emptySet()
+            return@LaunchedEffect
+        }
+        snapshotFlow {
+            val visible = mutableSetOf<String>()
+            val layout = listState.layoutInfo
+            for (item in layout.visibleItemsInfo) {
+                if (item.index in chatItems.indices) {
+                    val id = chatItems[item.index].message.id
+                    if (id in pinnedIds) visible += id
+                }
+            }
+            visible
+        }.distinctUntilChanged().collect { visiblePinnedMessageIds = it }
+    }
     // 每轮任务的总耗时（用户发送 → 本轮 AI 收工）与 token 合计，都只挂在轮末助手气泡下方
     val taskDurations = remember(messages, isBusy) {
         computeTaskDurations(messages, lastTurnFinished = !isBusy)
@@ -815,6 +848,9 @@ fun AIChatPanel(
             }
         }
         ids
+    }
+    val pinnableIds = remember(messages, resultMessageIds, pinsEnabled) {
+        if (pinsEnabled) pinnableMessageIds(messages, resultMessageIds) else emptySet()
     }
     val speakableMessageIds: Set<String> = if (ttsEnabled) resultMessageIds else emptySet()
     val activeModel = activeProvider?.effectiveModel.orEmpty()
@@ -1688,9 +1724,28 @@ fun AIChatPanel(
                 listState.scrollToItem(index)
                 positionedSession = currentSessionId
                 viewModel.consumePendingScroll()
-            } else if (!messagesState.hasMore) {
-                // 全部消息已加载仍找不到（消息可能已被删除）：放弃，避免卡在待定位态。
-                viewModel.consumePendingScroll()
+            } else {
+                // 已加载的消息里存在却找不到可渲染项：说明它事后被折叠进了过程项，立即提示；
+                // 不在已加载列表里则等分页补齐，直到没有更多历史仍找不到时再区分
+                // 「超出 1500 条加载上限」和已删除，不静默吞掉粘住标签的点击（#807）。
+                val targetId = pending.second
+                val inLoadedMessages = messages.any { it.id == targetId }
+                if (inLoadedMessages) {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.chat_pinned_missing_folded),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    viewModel.consumePendingScroll()
+                } else if (!messagesState.hasMore) {
+                    val hintRes = if (pinnedMessages.any { it.id == targetId }) {
+                        R.string.chat_pinned_missing_limit
+                    } else {
+                        R.string.chat_pinned_missing_deleted
+                    }
+                    Toast.makeText(context, context.getString(hintRes), Toast.LENGTH_SHORT).show()
+                    viewModel.consumePendingScroll()
+                }
             }
             return@LaunchedEffect
         }
@@ -2016,6 +2071,7 @@ fun AIChatPanel(
             Box(
                 modifier = Modifier
                     .weight(1f)
+                    .onGloballyPositioned { contentRootBounds[0] = it.boundsInRoot() }
                     // 点消息区空白处收起光标与输入法（#510）：Compose 不像原生 View 体系那样
                     // 因点击非可聚焦区域自动清焦点，需要手动补。子元素的 clickable 先消费 down，
                     // 消息内按钮、复制与长按选词不受影响。
@@ -2093,7 +2149,14 @@ fun AIChatPanel(
                         )
                     ) {
                         itemsIndexed(chatItems, key = { _, item -> item.key }, contentType = { _, item -> item.contentType }) { _, item ->
-                            RenderChatItem(item)
+                            val messageId = item.message.id
+                            Box(
+                                modifier = Modifier.onGloballyPositioned { coordinates ->
+                                    messageBubbleBounds[messageId] = coordinates.boundsInRoot()
+                                }
+                            ) {
+                                RenderChatItem(item)
+                            }
                         }
                         // 无法关联到具体回复的失败（失败发生在任何助手内容产出前，如鉴权/连接失败）：
                         // 渲染在当前会话消息流末尾，同样可折叠/复制/关闭（Issue #55）。
@@ -2383,6 +2446,37 @@ fun AIChatPanel(
                         },
                         onJumpEnd = { messageJumperJumping = false },
                         onJumpToBottom = { followBottom = true }
+                    )
+                    // 左缘粘住标签栏（#807）：悬浮在列表之上，不占正文布局宽度。
+                    if (pinsEnabled && pinnedMessages.isNotEmpty()) {
+                        PinnedMessageRail(
+                            pins = pinnedMessages,
+                            visibleMessageIds = visiblePinnedMessageIds,
+                            onPinClick = { pin ->
+                                val sid = currentSessionId
+                                if (sid != null) {
+                                    followBottom = false
+                                    viewModel.locateMessage(sid, pin.id)
+                                }
+                            },
+                            onPinLongPress = { pin ->
+                                viewModel.setMessagePinned(pin.id, false) { success ->
+                                    if (success) {
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.chat_pin_unpinned),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }
+                            }
+                        )
+                    }
+                    // 粘住瞬间的小标签飞行动效（#807）：从气泡操作行飞到左缘标签位，约 200ms。
+                    PinnedFlyOverlay(
+                        state = pinFly,
+                        onFinished = { pinFly = null },
+                        modifier = Modifier.align(Alignment.TopStart)
                     )
                 }
             }
@@ -2731,6 +2825,7 @@ fun AIChatPanel(
 
             messageForMenu?.let { message ->
                 val clipboard = LocalClipboard.current
+                val pinDensity = LocalDensity.current
                 val copyScope = rememberCoroutineScope()
                 val favoriteViewModel: com.aiverse.feature.agent.presentation.FavoriteViewModel =
                     androidx.hilt.navigation.compose.hiltViewModel()
@@ -2749,6 +2844,71 @@ fun AIChatPanel(
                     },
                     onForkClick = { viewModel.forkFromMessage(message.id) },
                     onDeleteClick = { viewModel.deleteMessage(message.id) },
+                    canPin = pinsEnabled && (message.id in pinnableIds || message.isPinned),
+                    isPinned = message.isPinned,
+                    onPinClick = {
+                        if (message.isPinned) {
+                            viewModel.setMessagePinned(message.id, false) { success ->
+                                if (success) {
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.chat_pin_unpinned),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                        } else {
+                            val density = pinDensity
+                            val bounds = contentRootBounds[0]
+                            val rect = messageBubbleBounds[message.id]
+                            val from = if (bounds != null && rect != null) {
+                                Offset(
+                                    x = (rect.right - bounds.left - with(density) { 26.dp.toPx() })
+                                        .coerceAtLeast(with(density) { 12.dp.toPx() }),
+                                    y = (rect.bottom - bounds.top - with(density) { 16.dp.toPx() })
+                                        .coerceAtLeast(0f)
+                                )
+                            } else {
+                                Offset(
+                                    x = (bounds?.width ?: 0f) * 0.75f,
+                                    y = (bounds?.height ?: 0f) * 0.5f
+                                )
+                            }
+                            val to = Offset(
+                                x = with(density) { 4.dp.toPx() },
+                                y = ((bounds?.height ?: 0f) * 0.5f - with(density) { 16.dp.toPx() })
+                                    .coerceAtLeast(0f)
+                            )
+                            val label = pinnedTagLabel(
+                                content = message.content,
+                                attachments = message.attachments,
+                                imageLabel = context.getString(R.string.chat_pinned_image_label),
+                                attachmentLabel = context.getString(R.string.chat_pinned_attachment_label),
+                                fallbackLabel = context.getString(R.string.chat_pinned_fallback_label)
+                            )
+                            val color = pinnedTagColor(
+                                pinnedMessages.count { it.timestamp <= message.timestamp }
+                            )
+                            val flyKey = System.nanoTime()
+                            viewModel.setMessagePinned(message.id, true) { success ->
+                                if (success) {
+                                    pinFly = PinnedFlyState(
+                                        key = flyKey,
+                                        label = label,
+                                        color = color,
+                                        from = from,
+                                        to = to
+                                    )
+                                } else {
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.chat_pin_limit_reached),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                        }
+                    },
                     // 图片操作从图片卡下方搬到「更多」菜单（#304）：与复制 / 重试 / 更多同级。
                     onSaveImage = { attachment ->
                         scope.launch { saveImageAttachment(context, attachment, viewModel.fileAccess) }

@@ -420,7 +420,9 @@ data class AgentMessageDto(
     /** 模型调用首个内容块耗时；null 表示旧备份没有该采样。 */
     val ttfbMillis: Int? = null,
     /** 首内容块到调用结束的生成时长；用于恢复后展示历史均速。 */
-    val generationMillis: Int? = null
+    val generationMillis: Int? = null,
+    /** 是否粘住到会话左缘标签栏（#807）；旧备份无此字段默认 false。 */
+    val isPinned: Boolean = false
 )
 
 @Serializable

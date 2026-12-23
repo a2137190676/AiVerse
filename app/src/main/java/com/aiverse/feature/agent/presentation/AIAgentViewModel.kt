@@ -852,6 +852,26 @@ class AIAgentViewModel @Inject constructor(
             }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, ChatMessagesState(null, emptyList(), loaded = false))
 
+    /**
+     * 当前会话粘住消息（#807）：直接查全表的 isPinned 行，不受 [messagesState] 最近 N 条分页限制，
+     * 这样刷新/重启后更早的粘住标签仍在，点击时再由 locateMessage 抬高分页上限定位。
+     * 插件 / 外部会话不提供粘住，始终为空。
+     */
+    val pinnedMessages: StateFlow<List<AgentUIMessage>> = combine(
+        _activePluginSession,
+        _currentSessionId
+    ) { pluginSession, id -> pluginSession to id }
+        .flatMapLatest { (pluginSession, id) ->
+            if (pluginSession != null || id == null) {
+                flowOf(emptyList())
+            } else {
+                agentMessageDao.getPinnedMessagesBySession(id).map { list ->
+                    list.sortedBy { it.timestamp }.map { it.toUIMessage() }
+                }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     val runningTool: StateFlow<List<RunningToolOutput>> = combine(
         _currentSessionId, agentRunManager.runningTools, pluginRemoteRunManager.states
     ) { id, tools, remote ->
