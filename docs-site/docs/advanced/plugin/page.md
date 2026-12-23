@@ -23,7 +23,7 @@ description: "AiVerse 文档「页面桥与槽位入口」：插件页面（槽�
 <link rel="stylesheet" href="/__aicode/ui.css">
 ```
 
-宿主统一暴露 `window.aicode`，并提供同对象别名 `window.aiverse`（两条名字指向同一个对象，写哪个都能用）。桥调用返回 Promise（`events.on`、`ui.onBack`、`fs.watch` 等返回注销函数或订阅函数的 API，以及同步的 `applyTheme` 除外）；底层入口是 `window.aicode.call(method, params)`，没有专属封装的分支（如 `webview.login`）也通过它调用。失败时 reject 的 Error 带 `code`（与进程侧错误码一致）。
+宿主统一暴露 `window.aicode`。桥调用返回 Promise（`events.on`、`ui.onBack`、`fs.watch` 等返回注销函数或订阅函数的 API，以及同步的 `applyTheme` 除外）；底层入口是 `window.aicode.call(method, params)`，没有专属封装的分支（如 `webview.login`）也通过它调用。失败时 reject 的 Error 带 `code`（与进程侧错误码一致）。
 
 ```js
 const ctx = await window.aicode.context();

@@ -23,7 +23,7 @@ Page CSP: scripts only from the package or inline; styles, images and fonts may 
 <link rel="stylesheet" href="/__aicode/ui.css">
 ```
 
-The host exposes `window.aicode`, and `window.aiverse` as an alias pointing at the same object — either name works. Bridge calls return a Promise (except subscription APIs that return an unsubscribe/subscription function such as `events.on`, `ui.onBack`, and `fs.watch`, and the synchronous `applyTheme`); the low-level entry is `window.aicode.call(method, params)`, which also reaches branches without a dedicated wrapper such as `webview.login`. Rejections carry an Error with a `code` identical to the process-side codes.
+The host exposes `window.aicode`. Bridge calls return a Promise (except subscription APIs that return an unsubscribe/subscription function such as `events.on`, `ui.onBack`, and `fs.watch`, and the synchronous `applyTheme`); the low-level entry is `window.aicode.call(method, params)`, which also reaches branches without a dedicated wrapper such as `webview.login`. Rejections carry an Error with a `code` identical to the process-side codes.
 
 ```js
 const ctx = await window.aicode.context();
