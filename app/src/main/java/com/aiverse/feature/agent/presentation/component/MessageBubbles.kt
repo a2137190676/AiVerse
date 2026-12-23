@@ -377,7 +377,7 @@ internal fun AgentMessageItem(
     val isThisSpeaking = speakingId == message.id && ttsPlaying
     val readProgressState by (ttsController?.readProgress ?: MutableStateFlow<ReadProgress?>(null)).collectAsState()
 
-    // 工具卡片入场：只对本次浏览期间新追加进来的消息播（entryDelayMs 非空），
+    // 消息入场：只对本次浏览期间新追加进来的消息播（entryDelayMs 非空），
     // 历史、切页返回、item 回收重挂载都直接显示（谁该入场由 MessageEntryScheduler 定）。
     // 入场只改 alpha 与 translationY（draw 阶段生效），卡片高度从插入那一帧就到位：
     // 用 AnimatedVisibility 的话未入场的卡片完全不占位，每张卡片入场都让列表高度跳一次，
@@ -401,6 +401,11 @@ internal fun AgentMessageItem(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            // 入场只改绘制层：透明度与上浮在 graphicsLayer 里读取，不触发布局，也不影响分块间距。
+            .graphicsLayer {
+                alpha = entryProgress
+                translationY = (1f - entryProgress) * MESSAGE_ENTRY_RISE.toPx()
+            }
             // 分组成员的层级缩进（见 contentPadding 注释）：加在最外层，卡片自带的分隔细线与
             // 「指令 / 结果」面板都跟着内缩，不会出现分组头与成员行起始位置齐平的观感。
             .padding(contentPadding)
@@ -432,23 +437,14 @@ internal fun AgentMessageItem(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (message.role == MessageRole.TOOL) {
-                            // 工具行自带 1px 细线与状态图标；这里只负责入场动画（只改 draw 层，不动布局）
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .graphicsLayer {
-                                        alpha = entryProgress
-                                        translationY = (1f - entryProgress) * MESSAGE_ENTRY_RISE.toPx()
-                                    }
-                            ) {
-                                ToolMessageBody(
-                                    message = message,
-                                    liveOutput = liveOutput,
-                                    expandedOverride = toolExpandedOverride,
-                                    onExpandedChange = onToolExpandedChange,
-                                    onToggle = onToolToggle
-                                )
-                            }
+                            // 工具行自带 1px 细线与状态图标；入场由外层 Column 统一处理。
+                            ToolMessageBody(
+                                message = message,
+                                liveOutput = liveOutput,
+                                expandedOverride = toolExpandedOverride,
+                                onExpandedChange = onToolExpandedChange,
+                                onToggle = onToolToggle
+                            )
                         } else if (isUser) {
                             val bubbleStyle = LocalUserBubbleStyle.current
                             val chatFontSizeSp = LocalChatFontSizeSp.current
