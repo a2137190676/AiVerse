@@ -226,7 +226,9 @@ data class AgentUIMessage(
     /** 首内容块到调用结束的生成时长；与 [outputTokens] 一起算均速，null 表示无采样。 */
     val generationMillis: Int? = null,
     /** 插件 chat.message.display 转换后的展示正文；仅覆盖气泡展示，不写回消息原文。 */
-    val displayContent: String? = null
+    val displayContent: String? = null,
+    /** 是否粘住到会话左缘标签栏（#807）。 */
+    val isPinned: Boolean = false
 )
 
 @Immutable

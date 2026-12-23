@@ -38,6 +38,7 @@ import compose.icons.feathericons.Edit2
 import compose.icons.feathericons.GitBranch
 import compose.icons.feathericons.MessageSquare
 import compose.icons.feathericons.Share2
+import compose.icons.feathericons.Tag
 import compose.icons.feathericons.Trash2
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -50,6 +51,10 @@ internal fun MessageActionsBottomSheet(
     onFavoriteClick: () -> Unit,
     onForkClick: () -> Unit,
     onDeleteClick: () -> Unit,
+    /** 粘住 / 取消粘住到左缘标签栏（#807）；仅用户消息与每轮最终回复、非插件会话可粘。 */
+    canPin: Boolean = false,
+    isPinned: Boolean = false,
+    onPinClick: (() -> Unit)? = null,
     /** 图片 / 视频的保存、分享、插入聊天（issue #304）：从消息「更多」进入，不再在图片下方常驻操作行。 */
     onSaveImage: ((AgentAttachment) -> Unit)? = null,
     onShareImage: ((AgentAttachment) -> Unit)? = null,
@@ -164,6 +169,20 @@ internal fun MessageActionsBottomSheet(
                         onFavoriteClick()
                     }
                 )
+
+                // 粘住 / 取消粘住到左缘悬浮标签栏（#807）
+                if (canPin && onPinClick != null) {
+                    MessageActionItem(
+                        icon = FeatherIcons.Tag,
+                        title = stringResource(
+                            if (isPinned) R.string.chat_action_unpin else R.string.chat_action_pin
+                        ),
+                        onClick = {
+                            onDismiss()
+                            onPinClick()
+                        }
+                    )
+                }
 
                 // 从此消息分叉新会话：保留到此为止的完整历史，原会话不动
                 MessageActionItem(

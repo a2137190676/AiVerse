@@ -32,7 +32,7 @@ interface AgentMessageDao {
         """
         SELECT id, role, content, timestamp, toolName, toolArgs, isError, reasoning, attachmentsJson,
                isCompactionMarker, isContextSummary, inputTokens, outputTokens, cachedInputTokens,
-               ttfbMillis, generationMillis
+               ttfbMillis, generationMillis, isPinned
         FROM (
             SELECT * FROM agent_messages WHERE sessionId = :sessionId ORDER BY timestamp DESC LIMIT :limit
         ) ORDER BY timestamp ASC
@@ -114,6 +114,23 @@ interface AgentMessageDao {
 
     @Query("UPDATE agent_messages SET content = :content WHERE id = :id")
     suspend fun updateMessageContent(id: String, content: String)
+
+    /** 当前会话全部粘住消息（#807），按会话内时间顺序返回；不受聊天分页上限影响。 */
+    @Query("SELECT * FROM agent_messages WHERE sessionId = :sessionId AND isPinned = 1 ORDER BY timestamp ASC")
+    fun getPinnedMessagesBySession(sessionId: String): Flow<List<AgentMessageEntity>>
+
+    @Query("SELECT COUNT(*) FROM agent_messages WHERE sessionId = :sessionId AND isPinned = 1")
+    suspend fun countPinnedMessages(sessionId: String): Int
+
+    @Query("UPDATE agent_messages SET isPinned = :pinned WHERE id = :messageId AND sessionId = :sessionId")
+    suspend fun updateMessagePinned(messageId: String, sessionId: String, pinned: Boolean): Int
+
+    /** 粘住并原子校验每会话上限；已满或消息不存在/不属于该会话时返回 false。 */
+    @Transaction
+    suspend fun pinMessageIfUnderLimit(sessionId: String, messageId: String, maxPinned: Int): Boolean {
+        if (countPinnedMessages(sessionId) >= maxPinned) return false
+        return updateMessagePinned(messageId, sessionId, true) > 0
+    }
 
     /** 模型调用结束后补写速度采样；消息已落库再更新，避免为一次调用改插入时序。 */
     @Query("UPDATE agent_messages SET ttfbMillis = :ttfbMillis, generationMillis = :generationMillis WHERE id = :id")

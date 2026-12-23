@@ -1088,6 +1088,45 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
         }
     }
 
+    /**
+     * 粘住 / 取消粘住一条消息（#807）。上限与幂等由 DAO 事务兜底；插件会话不提供粘住。
+     * [onResult] 回传是否成功（达到 8 条上限或消息已不存在时为 false）。
+     */
+    internal fun AIAgentViewModel.setMessagePinned(
+        messageId: String,
+        pinned: Boolean,
+        onResult: (Boolean) -> Unit = {}
+    ) = viewModelScope.launch {
+        if (_activePluginSession.value != null) {
+            onResult(false)
+            return@launch
+        }
+        try {
+            val message = agentMessageDao.getMessageById(messageId)
+            if (message == null) {
+                onResult(false)
+                return@launch
+            }
+            val ok = if (pinned) {
+                val role = runCatching { MessageRole.valueOf(message.role) }.getOrNull()
+                val eligible = (role == MessageRole.USER || role == MessageRole.ASSISTANT) &&
+                    !message.isCompactionMarker && !message.isContextSummary &&
+                    !(role == MessageRole.USER && message.content.startsWith(BACKGROUND_NOTIFICATION_PREFIX))
+                eligible && agentMessageDao.pinMessageIfUnderLimit(
+                    sessionId = message.sessionId,
+                    messageId = messageId,
+                    maxPinned = MAX_PINNED_MESSAGES
+                )
+            } else {
+                agentMessageDao.updateMessagePinned(messageId, message.sessionId, false) > 0
+            }
+            onResult(ok)
+        } catch (e: Exception) {
+            FileLogger.e(AIAgentViewModel.TAG, "更新消息粘住状态失败", e)
+            onResult(false)
+        }
+    }
+
     internal fun AIAgentViewModel.deleteMessage(messageId: String) = viewModelScope.launch {
         val pluginSession = _activePluginSession.value
         if (pluginSession != null) {
@@ -1167,7 +1206,9 @@ import com.aiverse.feature.agent.presentation.run.updateQueuedRequest
             )
             chatSessionDao.upsert(fork)
             agentMessageDao.insertAll(
-                copied.map { it.copy(id = UUID.randomUUID().toString(), sessionId = fork.id) }
+                copied.map {
+                    it.copy(id = UUID.randomUUID().toString(), sessionId = fork.id, isPinned = false)
+                }
             )
             selectSession(fork.id)
         } catch (e: Exception) {
