@@ -35,9 +35,9 @@ jobs:
       - name: 检查哈希并推送代码与 Tag
         env:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
-          GITEE_OWNER: aiverse-app
+          GITEE_OWNER: yhdmgf
           GITEE_REPO: aiverse
-          GITEE_USER: aiverse-app   # HTTPS 推送用户名 = Gitee 账号名（非 owner path）
+          GITEE_USER: yhdmgf   # HTTPS 推送用户名 = Gitee 账号名（非 owner path）
         run: |
           GITHUB_SHA=$(git rev-parse HEAD)
           echo "GitHub main HEAD: $GITHUB_SHA"
@@ -63,7 +63,7 @@ jobs:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: yhdmgf/AiVerse
-          GITEE_OWNER: aiverse-app
+          GITEE_OWNER: yhdmgf
           GITEE_REPO: aiverse
         run: |
           python3 scripts/sync-gitee-releases.py --all

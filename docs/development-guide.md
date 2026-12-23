@@ -165,7 +165,7 @@ base64 -w0 app/AiVerse.jks      # 这段输出填进 ANDROID_KEYSTORE_BASE64
 | `ANDROID_KEY_ALIAS` | 同上 | 密钥别名 | 同上 |
 | `ANDROID_KEY_PASSWORD` | 同上 | 密钥密码 | 同上 |
 | `BETA_RELEASE_TOKEN` | `nightly-build` | 向测试版仓库 `yhdmgf/aiverse-beta` 读写 Release 的 PAT | GitHub 个人令牌，需对 `aiverse-beta` 有 Contents 读写权限 |
-| `GITEE_TOKEN` | `sync-mirror` | 推送代码与 Release 到 Gitee 镜像 | Gitee 个人令牌，需对 `aiverse-app/aiverse` 有仓库权限 |
+| `GITEE_TOKEN` | `sync-mirror` | 推送代码与 Release 到 Gitee 镜像 | Gitee 个人令牌，需对 `yhdmgf/aiverse` 有仓库权限 |
 | `GITCODE_TOKEN` | `sync-mirror` | 推送代码与 Release 到 GitCode 镜像 | GitCode 个人令牌，需对 `aiverse/aiverse` 有仓库权限 |
 
 另外有一个不用配置的 `secrets.GITHUB_TOKEN`，GitHub 自动注入，用于读 Release 列表、删旧 Release、触发其他工作流。

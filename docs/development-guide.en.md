@@ -165,7 +165,7 @@ Location: repository **Settings → Secrets and variables → Actions**.
 | `ANDROID_KEY_ALIAS` | same | Key alias | Same |
 | `ANDROID_KEY_PASSWORD` | same | Key password | Same |
 | `BETA_RELEASE_TOKEN` | `nightly-build` | PAT used to read and write releases on the beta repository `yhdmgf/aiverse-beta` | GitHub personal access token with Contents read/write on `aiverse-beta` |
-| `GITEE_TOKEN` | `sync-mirror` | Push code and releases to the Gitee mirror | Gitee personal access token with repository access to `aiverse-app/aiverse` |
+| `GITEE_TOKEN` | `sync-mirror` | Push code and releases to the Gitee mirror | Gitee personal access token with repository access to `yhdmgf/aiverse` |
 | `GITCODE_TOKEN` | `sync-mirror` | Push code and releases to the GitCode mirror | GitCode personal access token with repository access to `aiverse/aiverse` |
 
 There is also `secrets.GITHUB_TOKEN`, which needs no setup: GitHub injects it automatically. It is used to list releases, delete an old release and trigger other workflows.
