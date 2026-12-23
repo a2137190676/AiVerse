@@ -624,7 +624,7 @@
     </plurals>
     <string name="plugins_no_contents">Nothing to show</string>
     <string name="plugins_empty_title">No plugins installed</string>
-    <string name="plugins_empty_hint">Tap + to import a plugin package (.zip). Plugins can give the AI extra skills and sub-agents.</string>
+    <string name="plugins_empty_hint">Tap + to import a plugin package (.zip).</string>
     <string name="plugins_search_placeholder">Search plugins or authors…</string>
     <string name="plugins_search_empty">No matching plugins found</string>
     <string name="plugins_update_available">Update</string>
@@ -734,6 +734,8 @@
     <string name="plugins_store_refresh_done">Index refreshed</string>
     <string name="plugins_store_refresh_done_failed">Index refreshed, %1$d failed</string>
     <string name="plugins_store_error_network">Cannot reach the index repository. Check the network or URL.</string>
+    <string name="plugins_store_error_network_title">Cannot reach the index repository</string>
+    <string name="plugins_store_error_network_hint">Check the network or URL.</string>
     <string name="plugins_store_error_invalid">The index is invalid and was rejected.</string>
     <string name="plugins_store_error_no_release">No installable release found.</string>
     <string name="plugins_store_error_download">Failed to download the plugin package. Try again later.</string>
@@ -2595,7 +2597,7 @@
     <!-- Subagent Settings -->
     <string name="settings_subagents">Subagents</string>
     <string name="subagents_empty">No custom subagents yet</string>
-    <string name="subagents_empty_hint">Tap + to create one, or drop an agent\'s .md definition into ~/.aiverse/agents/</string>
+    <string name="subagents_empty_hint">Tap + to create one</string>
     <string name="subagents_no_project">No subagents in this project</string>
     <string name="subagents_no_global">No global subagents</string>
     <string name="subagents_delete_confirm_title">Delete subagent</string>
