@@ -290,12 +290,27 @@ class PluginsViewModel @Inject constructor(
      */
     val plugins: StateFlow<List<InstalledPlugin>> =
         combine(manager.plugins, builtinToggles) { installed, toggles ->
+            val devPlugins = installed.filter { it.record.sourceKind == SOURCE_DEVELOPMENT }
+            // 开发版登记后接管同名正式插件在「已安装」列表中的展示，开关状态与「开发中」共用同一份记录，
+            // 避免两个列表同名条目一开一关看起来不同步；正式插件本身仍保留在注册表中不受影响。
+            val devBaseIds = devPlugins
+                .map { it.id.removePrefix(PluginManifestParser.DEVELOPMENT_ID_PREFIX) }
+                .toSet()
+            val visibleInstalled = devPlugins + installed.filter { plugin ->
+                plugin.record.sourceKind != SOURCE_DEVELOPMENT && plugin.id !in devBaseIds
+            }
             listOf(
                 builtinTogglePlugin(BuiltinCapability.MEMORY, toggles.memory, manager.manifestDir),
                 builtinTogglePlugin(BuiltinCapability.TTS, toggles.tts, manager.manifestDir),
                 builtinTogglePlugin(BuiltinCapability.SCHEDULER, toggles.scheduler, manager.manifestDir)
-            ) + installed.filter { it.record.sourceKind != SOURCE_DEVELOPMENT }
+            ) + visibleInstalled
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** 开发中列表的插件实例：与「已安装」列表分离，但直接跟随 [PluginManager.plugins] 的启停状态。 */
+    val devPlugins: StateFlow<List<InstalledPlugin>> =
+        manager.plugins
+            .map { installed -> installed.filter { it.record.sourceKind == SOURCE_DEVELOPMENT } }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** 记忆「伪插件」的启停：只持久化到 DataStore，头部记忆条目随之刷新。 */
     /** 插件详情页里的语言服务安装进度；有值即弹窗展示。 */
@@ -902,7 +917,8 @@ class PluginsViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 if (!enabled) {
-                    if (plugins.value.any { it.id == id }) applyEnabled(id, false)
+                    // plugins 流过滤了开发插件，这里必须从完整快照查找，否则关闭开关不会落盘。
+                    if (manager.plugins.value.any { it.id == id }) applyEnabled(id, false)
                 } else {
                     val installed = manager.plugins.value.firstOrNull { it.id == id }
                     if (installed == null && !prepareAndBuild(project)) {
@@ -1026,6 +1042,7 @@ class PluginsViewModel @Inject constructor(
 
     /** 单个插件卸载与善后（停运行进程、撤销高危授权、移除提供商）。 */
     private suspend fun uninstallInternal(id: String) {
+        val devPlugin = PluginManifestParser.isDevelopmentPluginId(id)
         pluginHookDispatcher.dispatchPluginUninstalled(id)
         manager.uninstall(id)
         if (manager.plugins.value.none { it.id == id }) {
@@ -1040,6 +1057,11 @@ class PluginsViewModel @Inject constructor(
         overlayManager.closePlugin(id)
         // 卸载后清掉该插件的登录页标识记忆，避免同 id 重装时继承上一个选择。
         PluginLoginPreferences.clear(context, id)
+        if (devPlugin) {
+            // 已安装列表直接卸载开发版时，开发中列表的项目状态也要立即回到未登记。
+            devPageServer.stop(id)
+            _devProjects.value = scanDevProjects()
+        }
     }
 
     /** 插件级 Shizuku 授权；关闭后该插件无法再通过 Shizuku 执行命令。 */
