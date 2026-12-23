@@ -7,6 +7,13 @@
     <a href="README.md">中文</a> · <a href="README.en.md">English</a>
   </p>
   <p align="center">
+    <a href="https://www.aivapp.cn/download">Download latest</a> ·
+    <a href="https://www.aivapp.cn">Docs</a> ·
+    <a href="#getting-started">Quick Start</a> ·
+    <a href="#faq">FAQ</a> ·
+    <a href="https://github.com/yhdmgf/AiVerse/issues">Feedback</a>
+  </p>
+  <p align="center">
     <a href="LICENSE"><img src="assets/badges/license.svg" alt="License GPL-3.0" height="20" /></a>&nbsp;<img src="assets/badges/platform-android.svg" alt="Android Platform" height="20" />&nbsp;<a href="https://github.com/yhdmgf/AiVerse/releases"><img src="https://img.shields.io/github/v/release/yhdmgf/AiVerse?display_name=tag&include_prereleases" alt="Latest Release" height="20" /></a>&nbsp;<img src="assets/badges/kotlin.svg" alt="Kotlin" height="20" />
   </p>
 </p>
@@ -106,11 +113,49 @@ Plugins come from third-party developers, so please verify the source is trustwo
 |------|-------------|
 | System requirements | Android 8.0+ (API 26), arm64-v8a / x86_64 |
 | Download | **[Official site](https://www.aivapp.cn/download)** (recommended, primary): latest stable & archived releases<br>[GitHub Releases](https://github.com/yhdmgf/AiVerse/releases/latest): pick `armsolo` for real devices, `x86solo` for emulators, `universal` for both |
-| Beta builds | ⚠️ **Not recommended for regular users**: built automatically from the latest `main` on a schedule and published to [aiverse-beta Releases](https://github.com/yhdmgf/aiverse-beta/releases) (auto-incrementing versions), intended for developers/testers only — may be unstable or contain high-risk issues, carries a watermark, and is excluded from in-app update checks. **Regular users should stick to the [stable release](https://www.aivapp.cn/download) or the preview (rc) builds on Releases**. If you still want the latest and a commit hasn't been built yet, wait for the next scheduled run (00:00 / 06:00 / 12:00 / 18:00 Beijing time) |
+| Versions | See [Downloads and Versions](#downloads-and-versions) for the differences between stable, RC preview and Beta builds |
 | Quick start | Settings → AI Vendors to add a model → Container & Images to pick local or SSH → new session and chat |
 | Changelog | [Releases](https://github.com/yhdmgf/AiVerse/releases) (all versions & notes) |
 | User guide | [Online docs](https://www.aivapp.cn): quick start, user manual and advanced guides (same content as the in-app docs) |
 | Developer guide | [Developing AiVerse from zero](docs/development-guide.en.md): toolchain, build types, signing, repository Secrets and every workflow explained |
+
+## Downloads and Versions
+
+### Stable releases
+
+| Device | File | Notes |
+| :--- | :--- | :--- |
+| **ARM64 phones (recommended)** | `AiVerse-arm64-v<version>.apk` | `armsolo` single-architecture build, smallest |
+| **Emulator / Chromebook** | `AiVerse-x86_64-v<version>.apk` | `x86solo` single-architecture build for x86_64 devices |
+| **Universal (if unsure)** | `AiVerse-universal-v<version>.apk` | Includes both architectures and both container images |
+
+- **Official site (recommended)**: [Download the latest stable release](https://www.aivapp.cn/download) · includes latest and archived versions
+- **GitHub Releases**: [Latest stable](https://github.com/yhdmgf/AiVerse/releases/latest) · [Release history](https://github.com/yhdmgf/AiVerse/releases)
+- **In-app update**: open Settings → About and tap the version row; it selects the right architecture automatically
+
+> Choosing the wrong architecture can prevent the built-in container from running. Pick `universal` if unsure.
+
+<details>
+<summary><b>RC previews (early candidates)</b></summary>
+<br />
+
+Before a stable release, a candidate build with an `-rc` suffix may be published on [Releases](https://github.com/yhdmgf/AiVerse/releases) as a Pre-release. RC builds are tagged and fully built, but fixes may still follow.
+
+To try one, download it from the Releases page, or switch Settings → About → Update channel to "Preview" to receive RC builds in-app (the default "Stable" channel filters them out).
+
+</details>
+
+<details>
+<summary><b>Beta builds (scheduled main builds, testing only)</b></summary>
+<br />
+
+Beta builds include unreleased features and may be unstable; do not use them as your daily driver. They are built from the latest `main` four times a day (00:00 / 06:00 / 12:00 / 18:00 Beijing time) and published to [aiverse-beta Releases](https://github.com/yhdmgf/aiverse-beta/releases) with auto-incrementing versions. Report issues on [Issues](https://github.com/yhdmgf/AiVerse/issues) with the version and build hash.
+
+- **Coexists with stable**: package name `com.aiverse.beta`; it does not overwrite the stable app, but app data is separate (configuration, history and containers must be set up again).
+- **Three architectures**: `AiVerse-universal-beta.apk`, `AiVerse-arm64-beta.apk`, and `AiVerse-x86_64-beta.apk`.
+- **Testing only**: shows a Beta watermark and is excluded from in-app update checks; regular users should use the stable or RC builds.
+
+</details>
 
 ## FAQ
 
