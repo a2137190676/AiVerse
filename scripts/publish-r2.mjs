@@ -16,6 +16,7 @@
  *   2. 把 dist/ 里与当前 Release 资产同名的 APK 上传到
  *        releases/download/<tag>/<文件名>
  *   3. 最后上传 update.json 到桶根目录
+ *   4. 清理不在最近 20 个版本中的旧 APK（与 update.json 范围一致，避免桶无限增长）
  */
 
 import { readFileSync, existsSync, statSync } from 'node:fs';
@@ -81,6 +82,20 @@ async function putObject(key, body, contentType) {
   return json.result;
 }
 
+const R2_BUCKET_API = `https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/r2/buckets/${BUCKET}`;
+
+async function cf(method, path) {
+  const res = await fetch(`${R2_BUCKET_API}${path}`, {
+    method,
+    headers: { authorization: `Bearer ${CF_TOKEN}` },
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || json.success === false) {
+    throw new Error(`R2 ${method} ${path} -> HTTP ${res.status}: ${JSON.stringify(json.errors ?? json).slice(0, 200)}`);
+  }
+  return json.result;
+}
+
 function cleanManifest(releases) {
   return releases.slice(0, MANIFEST_LIMIT).map((r) => ({
     tag_name: r.tag_name,
@@ -137,4 +152,23 @@ const manifestResult = await putObject(
   'application/json; charset=utf-8'
 );
 console.log(`update.json uploaded (${manifestResult.size} bytes), latest=${manifest[0]?.tag_name}`);
+
+// 与 update.json 保持同一范围：只保留最近 MANIFEST_LIMIT 个版本的 APK，清理更早的对象。
+const keepTags = new Set(manifest.map((r) => r.tag_name));
+if (DRY) {
+  console.log('  [dry-run] would prune old releases outside the latest manifest (max 20)');
+} else {
+  const objects = (await cf('GET', `/objects?prefix=releases/download/&per_page=1000`)) || [];
+  let pruned = 0;
+  for (const obj of objects) {
+    const m = /^releases\/download\/([^/]+)\//.exec(obj.key || '');
+    if (!m) continue;
+    const tag = decodeURIComponent(m[1]);
+    if (keepTags.has(tag)) continue;
+    await cf('DELETE', `/objects/${obj.key}`);
+    pruned++;
+    console.log(`  pruned old object: ${obj.key}`);
+  }
+  console.log(`prune done: removed ${pruned} old object(s), kept ${objects.length - pruned}`);
+}
 console.log('done');
