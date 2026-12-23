@@ -240,7 +240,7 @@ private fun DevPluginRow(
             Spacer(modifier = Modifier.width(Spacing.sm))
 
             AppSwitch(
-                checked = installed?.record?.enabled == true,
+                checked = project.enabled,
                 onCheckedChange = onSetEnabled,
                 enabled = project.error == null
             )
@@ -264,7 +264,7 @@ private fun DevPluginRow(
 @Composable
 private fun projectStatusText(project: PluginDevProject, installed: InstalledPlugin?): String = when {
     project.error != null -> stringResource(R.string.plugins_dev_invalid)
-    installed != null -> stringResource(R.string.plugins_dev_installed, installed.record.version)
+    project.installed -> stringResource(R.string.plugins_dev_installed, project.version)
     else -> stringResource(R.string.plugins_dev_not_installed)
 }
 
@@ -318,12 +318,12 @@ internal fun PluginDevDetailSection(
                 title = stringResource(R.string.plugins_dev_detail_installed),
                 trailing = {
                     DevInfoValue(
-                        installed?.record?.version?.let { "v$it" }
-                            ?: stringResource(R.string.plugins_dev_not_installed)
+                        if (project.installed) "v${project.version}"
+                            else stringResource(R.string.plugins_dev_not_installed)
                     )
                 }
             )
-            if (installed != null) {
+            if (project.installed) {
                 SettingsDivider()
                 SettingsRow(
                     icon = FeatherIcons.Power,
@@ -331,7 +331,7 @@ internal fun PluginDevDetailSection(
                     trailing = {
                         DevInfoValue(
                             stringResource(
-                                if (installed.record.enabled) R.string.plugins_status_active
+                                if (project.enabled) R.string.plugins_status_active
                                 else R.string.plugins_status_disabled
                             )
                         )
@@ -358,7 +358,7 @@ internal fun PluginDevDetailSection(
         ) {
             Text(
                 stringResource(
-                    if (installed != null) R.string.plugins_dev_reload
+                    if (project.installed) R.string.plugins_dev_reload
                     else R.string.plugins_dev_install
                 )
             )

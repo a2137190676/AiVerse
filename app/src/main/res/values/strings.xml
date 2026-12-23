@@ -4074,6 +4074,9 @@ AI 将自主循环推进（工具自动放行、PLAN 停用），直到达成、
     <string name="plugin_deps_missing_manifest">缺少 npm 依赖清单</string>
     <string name="plugin_deps_create_dir_failed">无法创建 npm 依赖暂存目录</string>
     <string name="plugin_deps_tab_title">准备依赖 %1$s</string>
+    <string name="plugin_dev_deps_tab_title">开发依赖 %1$s</string>
+    <string name="plugin_dev_build_tab_title">构建开发插件 %1$s</string>
+    <string name="plugin_dev_page_server_tab_title">页面开发服务器 %1$s</string>
     <string name="plugin_deps_npm_no_node_modules">npm 安装完成但未生成 node_modules</string>
     <string name="plugin_deps_install_failed">依赖安装失败: %1$s</string>
     <string name="plugin_deps_timeout">依赖安装超时</string>

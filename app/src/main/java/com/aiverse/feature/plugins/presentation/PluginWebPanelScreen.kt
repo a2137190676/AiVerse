@@ -59,6 +59,7 @@ import com.aiverse.core.theme.semanticColors
 import com.aiverse.core.util.FileLogger
 import com.aiverse.feature.agent.presentation.component.copyUriToWorkspace
 import com.aiverse.feature.plugins.domain.newmodel.PluginPage
+import com.aiverse.feature.plugins.runtime.PluginDevPageServerState
 import com.aiverse.feature.plugins.runtime.PluginLog
 import com.aiverse.feature.workspace.domain.FileAccessProvider
 import kotlinx.coroutines.launch
@@ -218,7 +219,8 @@ fun PluginWebPanelScreen(
         }
         // 注入对象只在页面下次加载时出现；这里先注册，LaunchedEffect 随后 loadUrl。
         // 缓存复用时桥可能已经注册过，installer 按 WebView + 桥实例去重。
-        PluginWebBridgeInstaller.install(webView, bridge) { message -> bridge.postMessage(message) }
+        val devOrigin = PluginDevPageServerState.get(page.pluginId)?.origin
+        PluginWebBridgeInstaller.install(webView, bridge, devOrigin) { message -> bridge.postMessage(message) }
         bridge
     }
 
