@@ -122,4 +122,75 @@
     }
   })();
 
+  /* ---------------- 版本列表：/releases.php 统一解析与最新版本选取 ---------------- */
+  window.AivReleases = (function () {
+    var promise = null;
+    function parse(tag) {
+      var m = String(tag || '').trim().match(/^v?(\d+)\.(\d+)\.(\d+)(?:-rc\.?(\d+))?$/i);
+      if (!m) return null;
+      return {
+        major: parseInt(m[1], 10),
+        minor: parseInt(m[2], 10),
+        patch: parseInt(m[3], 10),
+        rc: m[4] != null ? parseInt(m[4], 10) : null
+      };
+    }
+    function isPreview(r) {
+      var v = parse(r && r.tag_name);
+      if (v) return v.rc !== null;
+      return !!(r && (r.prerelease || /-/.test(String(r.tag_name || ''))));
+    }
+    function cmpBase(a, b) {
+      return (b.major - a.major) || (b.minor - a.minor) || (b.patch - a.patch);
+    }
+    function compare(a, b) {
+      var va = parse(a && a.tag_name), vb = parse(b && b.tag_name);
+      if (va && vb) {
+        var base = cmpBase(va, vb);
+        if (base) return base;
+        if (va.rc !== null && vb.rc !== null && va.rc !== vb.rc) return vb.rc - va.rc;
+        if (va.rc === null && vb.rc !== null) return -1;
+        if (va.rc !== null && vb.rc === null) return 1;
+        return 0;
+      }
+      if (va) return -1;
+      if (vb) return 1;
+      return String((b && b.published_at) || '').localeCompare(String((a && a.published_at) || ''));
+    }
+    function latest(list) {
+      var arr = Array.isArray(list) ? list.filter(function (r) { return r && r.tag_name; }) : [];
+      var stable = arr.filter(function (r) { return !isPreview(r); }).sort(compare);
+      var preview = arr.filter(isPreview).sort(compare);
+      return {
+        stable: stable[0] || null,
+        preview: preview[0] || null,
+        sorted: arr.slice().sort(compare)
+      };
+    }
+    function apkUrl(tag, name) {
+      return 'https://gitcode.com/aiverse/aiverse/releases/download/' +
+        encodeURIComponent(tag) + '/' + encodeURIComponent(name);
+    }
+    function fetchReleases() {
+      if (!promise) {
+        promise = fetch('/releases.php', { cache: 'no-store' })
+          .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+          .then(function (list) {
+            if (!Array.isArray(list)) throw new Error('bad releases payload');
+            return list;
+          })
+          .catch(function (e) { promise = null; throw e; });
+      }
+      return promise;
+    }
+    return {
+      parse: parse,
+      isPreview: isPreview,
+      compare: compare,
+      latest: latest,
+      apkUrl: apkUrl,
+      fetch: fetchReleases
+    };
+  })();
+
 })();
