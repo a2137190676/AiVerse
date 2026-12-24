@@ -10,6 +10,7 @@ import com.aiverse.feature.settings.presentation.component.parseVersionTag
 import com.google.gson.JsonArray
 import com.google.gson.JsonParser
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +20,10 @@ import kotlinx.coroutines.withContext
 data class UpdateAsset(
     val name: String,
     val url: String,
+    /** JSON 的 `mirror_download_url`；存在时优先尝试。 */
+    val mirrorUrl: String? = null,
+    /** 应用内置的 GitCode 镜像地址（按 GitHub 资产地址推导）；JSON 镜像不可用时使用。 */
+    val builtInMirrorUrl: String? = null,
     val size: Long,
     /**
      * GitHub API 的 `digest` 字段（形如 `sha256:...`）。较早的 release 可能没有该字段，
@@ -54,8 +59,10 @@ sealed interface UpdateCheckResult {
 /**
  * 从更新源拉取版本信息并生成更新日志。
  *
- * 优先请求自己的更新源（Cloudflare R2 上的 `update.json`），失败后回退 GitHub Releases API；
- * 两者返回同一套 GitHub Release 结构，解析逻辑共用。
+ * 优先请求自己的更新源 `update.json`，失败后回退 GitHub Releases API；
+ * 两者返回同一套 GitHub Release 结构，解析逻辑共用。资产下载依次尝试：JSON 的
+ * `mirror_download_url`（若有）→ 按 GitHub 资产地址推导的内置 GitCode 镜像 →
+ * `browser_download_url` 官方直链，前一个失败或超时才尝试下一个。
  *
  * 稳定版通道过滤预发布（RC），最新版通道包含预发布；只统计严格高于当前版本的 release，
  * 更新日志按版本从高到低拼接（版本号 + 正文，轻量清理 markdown 标题/粗体）。
@@ -109,18 +116,19 @@ class UpdateCheckService @Inject constructor(
         }
 
     /**
-     * 依次尝试 [UPDATE_FEED_URLS]：自己的更新源（R2 上的 `update.json`）→ GitHub Releases API。
-     * 任一源返回合法 JSON 数组即成功；网络异常、非 2xx、解析失败都会换下一个源。
+     * 依次尝试 [UPDATE_FEED_URLS]：自己的更新源 `update.json`（单次总超时 5 秒）→
+     * GitHub Releases API（单次总超时 10 秒）。任一源返回合法 JSON 数组即成功；
+     * 网络异常、超时、非 2xx、解析失败都会换下一个源。
      */
     private fun fetchReleases(): Pair<JsonArray?, String?> {
         var lastError: String? = null
-        for (feedUrl in UPDATE_FEED_URLS) {
+        for ((index, feedUrl) in UPDATE_FEED_URLS.withIndex()) {
             val req = okhttp3.Request.Builder()
                 .url(feedUrl)
                 .header("Accept", "application/vnd.github+json")
                 .build()
             val array = runCatching {
-                SHARED_CLIENT.newCall(req).execute().use { resp ->
+                FEED_CLIENTS[index].newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful) {
                         lastError = "HTTP ${resp.code}"
                         return@use null
@@ -166,15 +174,24 @@ class UpdateCheckService @Inject constructor(
         val assets: List<UpdateAsset>
     )
 
-    /** 解析 Release 的资产列表；`digest` 只认 sha256，其它算法（或缺失）一律置 null。 */
+    /**
+     * 解析 Release 的资产列表；`digest` 只认 sha256，其它算法（或缺失）一律置 null。
+     * 下载地址优先保留 JSON 的 `mirror_download_url`，同时按 GitHub Release 下载前缀
+     * 推导应用内置的 GitCode 镜像作为第二候选，最后回退官方直链。
+     */
     private fun parseAssets(obj: com.google.gson.JsonObject): List<UpdateAsset> =
         obj.getAsJsonArray("assets")?.mapNotNull { el ->
             val asset = runCatching { el.asJsonObject }.getOrNull() ?: return@mapNotNull null
             val name = asset.get("name")?.asString ?: return@mapNotNull null
             val url = asset.get("browser_download_url")?.asString ?: return@mapNotNull null
+            val mirrorUrl = asset.get("mirror_download_url")?.asString?.takeIf { it.isNotBlank() }
+            val builtInMirrorUrl = url.takeIf { it.startsWith(GITHUB_DOWNLOAD_PREFIX) }
+                ?.replaceFirst(GITHUB_DOWNLOAD_PREFIX, GITCODE_DOWNLOAD_PREFIX)
             UpdateAsset(
                 name = name,
                 url = url,
+                mirrorUrl = mirrorUrl,
+                builtInMirrorUrl = builtInMirrorUrl,
                 size = asset.get("size")?.asLong ?: 0L,
                 sha256 = asset.get("digest")?.asString
                     ?.takeIf { it.startsWith(SHA256_PREFIX, ignoreCase = true) }
@@ -184,12 +201,25 @@ class UpdateCheckService @Inject constructor(
         } ?: emptyList()
 
     private companion object {
-        /** 自己的更新源：Cloudflare R2 上的清单（Worker 代理 /update.json）。 */
+        /** 自己的更新源：`dl.aivapp.cn/update.json` 清单；下载依次用 JSON 镜像、内置 GitCode、GitHub。 */
         const val UPDATE_FEED_URL = "https://dl.aivapp.cn/update.json"
         const val GITHUB_RELEASES_API = "https://api.github.com/repos/yhdmgf/AiVerse/releases"
+        const val GITHUB_DOWNLOAD_PREFIX = "https://github.com/yhdmgf/AiVerse/releases/download/"
+        const val GITCODE_DOWNLOAD_PREFIX = "https://gitcode.com/aiverse/aiverse/releases/download/"
 
         /** 先自己的源，失败再回退 GitHub API；两者返回同一套 Release 数组结构。 */
         val UPDATE_FEED_URLS = listOf(UPDATE_FEED_URL, "$GITHUB_RELEASES_API?per_page=50")
+        /** 各更新清单地址的单次总超时：自有源 5 秒，GitHub API 10 秒。 */
+        val UPDATE_FEED_TIMEOUT_SECONDS = listOf(5L, 10L)
+        val FEED_CLIENTS by lazy {
+            UPDATE_FEED_TIMEOUT_SECONDS.map { seconds ->
+                SHARED_CLIENT.newBuilder()
+                    .callTimeout(seconds, TimeUnit.SECONDS)
+                    .connectTimeout(seconds, TimeUnit.SECONDS)
+                    .readTimeout(seconds, TimeUnit.SECONDS)
+                    .build()
+            }
+        }
 
         /** 裸 `#123` / `GH-123` 自动链接需要仓库坐标。 */
         val RELEASE_REPO = GithubFlavoredMarkdown.RepoRef("yhdmgf", "AiVerse")

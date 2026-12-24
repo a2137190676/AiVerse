@@ -336,25 +336,6 @@ jobs:
           name: "v${{ needs.prepare.outputs.full }}"
           tag_name: "v${{ needs.prepare.outputs.full }}"
 
-      # 发布成功后把本次 APK 与 update.json 直传 Cloudflare R2（桶 aiverse-dl）：
-      # App 检查更新优先读 dl.qlyyz.xyz/update.json，R2 即自有更新后台。
-      # GitHub API 刚发完 Release 可能短暂不一致，失败重试 3 次。
-      - name: 同步到 Cloudflare R2（update.json + APK）
-        env:
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          for i in 1 2 3; do
-            if node scripts/publish-r2.mjs --tag "v${{ needs.prepare.outputs.full }}" --dist dist; then
-              exit 0
-            fi
-            echo "第 $i 次同步 R2 失败，5 秒后重试"
-            sleep 5
-          done
-          echo "同步到 R2 失败，请检查仓库 Secrets 中的 CF_API_TOKEN / CF_ACCOUNT_ID" >&2
-          exit 1
-
       # Release 发布成功后直接拉起镜像同步：不再依赖 workflow_run 事件链，
       # 之前那条只在 GitHub 侧匹配 tag 的守卫经常匹配不到而静默跳过。
       - name: 触发镜像同步（Gitee / GitCode）
