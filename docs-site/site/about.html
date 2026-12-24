@@ -55,7 +55,7 @@
       </div>
     </div>
     <div class="about-tags">
-      <span class="chip chip-tonal"><span class="dot"></span><span id="aboutStable">最新正式版 v1.0.6</span></span>
+      <span class="chip chip-tonal"><span class="dot"></span><span id="aboutStable">正在获取版本…</span></span>
       <span class="chip chip-out">GPL-3.0 开源</span>
       <span class="chip chip-out">Android 8.0+</span>
     </div>
@@ -127,7 +127,11 @@
       var data = window.AivReleases.latest(list);
       var el = document.getElementById('aboutStable');
       if (el && data.stable) el.textContent = (EN ? 'Latest stable ' : '最新正式版 ') + data.stable.tag_name;
-    }).catch(function () {});
+      else if (el) el.textContent = '暂无正式版';
+    }).catch(function () {
+      var el = document.getElementById('aboutStable');
+      if (el) el.textContent = '版本获取失败';
+    });
   });
 })();
 </script>
