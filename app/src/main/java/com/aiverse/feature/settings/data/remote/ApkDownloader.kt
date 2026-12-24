@@ -39,8 +39,8 @@ sealed interface ApkDownloadResult {
 /**
  * 更新包下载：**64 分片 Range 并发 + 断点续传**，全部片合并后校验 sha256。
  *
- * 优先使用更新 JSON 里的 `mirror_download_url` 镜像地址，失败后回退 `browser_download_url`
- * 官方直链；没有镜像字段时直接下载官方直链。每个地址最多 60 秒。与 [UpdateCheckService] 一样必须挂
+ * 优先使用应用内置的 GitCode 镜像地址，失败后回退 `browser_download_url` 官方直链；
+ * 每个地址最多 60 秒。与 [UpdateCheckService] 一样必须挂
  * [AppProxy.okHttpAuthenticator]——OkHttp 默认不响应代理的 407 质询，漏挂会让配了代理的用户
  * 下载必然失败（检测却正常，现象很迷惑）。
  *
@@ -64,7 +64,7 @@ class ApkDownloader @Inject constructor(
     }
 
     /**
-     * 下载更新包：[mirrorUrl]（JSON 的 `mirror_download_url`）存在时优先尝试镜像，
+     * 下载更新包：[mirrorUrl]（应用内置的 GitCode 镜像地址）存在时优先尝试镜像，
      * 失败或超时后回退到官方直链 [url]（`browser_download_url`）；没有镜像时直接下载 [url]。
      * 每个地址最多等待 [DOWNLOAD_TIMEOUT_MS] 毫秒。
      *
