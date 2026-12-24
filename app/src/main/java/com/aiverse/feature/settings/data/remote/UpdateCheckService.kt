@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
 data class UpdateAsset(
     val name: String,
     val url: String,
-    /** 镜像下载地址（JSON 的 `mirror_download_url`，当前为 GitCode）；缺省时直接使用 [url]。 */
+    /** 镜像下载地址（JSON 的 `mirror_download_url`，当前为 GitCode）；缺省时使用官方直链 [url]。 */
     val mirrorUrl: String? = null,
     val size: Long,
     /**
@@ -59,7 +59,8 @@ sealed interface UpdateCheckResult {
  * 优先请求自己的更新源 `update.json`，失败后回退 GitHub Releases API；
  * 两者返回同一套 GitHub Release 结构，解析逻辑共用。资产下载优先使用 JSON 里的
  * `mirror_download_url` 镜像地址，失败后回退 `browser_download_url` 官方直链；
- * 没有镜像字段时直接使用官方直链。
+ * 没有镜像字段时直接使用官方直链。回退到 GitHub API 时没有 `mirror_download_url`，
+ * 会按 GitHub 资产地址推导同路径的 GitCode 镜像，避免只能直连 GitHub 下载。
  *
  * 稳定版通道过滤预发布（RC），最新版通道包含预发布；只统计严格高于当前版本的 release，
  * 更新日志按版本从高到低拼接（版本号 + 正文，轻量清理 markdown 标题/粗体）。
@@ -72,7 +73,7 @@ class UpdateCheckService @Inject constructor(
     suspend fun checkForUpdate(currentVersion: String, channel: UpdateChannel): UpdateCheckResult =
         withContext(Dispatchers.IO) {
             runCatching {
-                val (array, fetchError) = fetchReleases()
+                val (array, usedGitHubFallback, fetchError) = fetchReleases()
                 if (array == null) {
                     return@runCatching UpdateCheckResult.Error(
                         fetchError ?: context.getString(R.string.about_parse_version_failed)
@@ -88,7 +89,7 @@ class UpdateCheckService @Inject constructor(
                         rawTag = tag,
                         notes = obj.get("body")?.asString.orEmpty(),
                         prerelease = obj.get("prerelease")?.asBoolean ?: false,
-                        assets = parseAssets(obj)
+                        assets = parseAssets(obj, usedGitHubFallback)
                     )
                 }
 
@@ -115,10 +116,11 @@ class UpdateCheckService @Inject constructor(
     /**
      * 依次尝试 [UPDATE_FEED_URLS]：自己的更新源 `update.json` → GitHub Releases API。
      * 任一源返回合法 JSON 数组即成功；网络异常、非 2xx、解析失败都会换下一个源。
+     * 第二个返回值标记是否使用了 GitHub API 回退（此时资产缺少 `mirror_download_url`）。
      */
-    private fun fetchReleases(): Pair<JsonArray?, String?> {
+    private fun fetchReleases(): Triple<JsonArray?, Boolean, String?> {
         var lastError: String? = null
-        for (feedUrl in UPDATE_FEED_URLS) {
+        for ((index, feedUrl) in UPDATE_FEED_URLS.withIndex()) {
             val req = okhttp3.Request.Builder()
                 .url(feedUrl)
                 .header("Accept", "application/vnd.github+json")
@@ -140,9 +142,9 @@ class UpdateCheckService @Inject constructor(
                 lastError = it.message
                 null
             }
-            if (array != null) return array to null
+            if (array != null) return Triple(array, index > 0, null)
         }
-        return null to lastError
+        return Triple(null, false, lastError)
     }
 
     private fun toVersionUpdate(release: ReleaseInfo): VersionUpdate {
@@ -170,16 +172,23 @@ class UpdateCheckService @Inject constructor(
         val assets: List<UpdateAsset>
     )
 
-    /** 解析 Release 的资产列表；`digest` 只认 sha256，其它算法（或缺失）一律置 null。 */
-    private fun parseAssets(obj: com.google.gson.JsonObject): List<UpdateAsset> =
+    /**
+     * 解析 Release 的资产列表；`digest` 只认 sha256，其它算法（或缺失）一律置 null。
+     * 回退 GitHub API 时资产没有 `mirror_download_url`，按 GitHub Release 下载前缀替换成
+     * GitCode 镜像地址，保证更新检查降级后仍然优先走镜像下载。
+     */
+    private fun parseAssets(obj: com.google.gson.JsonObject, usedGitHubFallback: Boolean = false): List<UpdateAsset> =
         obj.getAsJsonArray("assets")?.mapNotNull { el ->
             val asset = runCatching { el.asJsonObject }.getOrNull() ?: return@mapNotNull null
             val name = asset.get("name")?.asString ?: return@mapNotNull null
             val url = asset.get("browser_download_url")?.asString ?: return@mapNotNull null
+            val mirrorUrl = asset.get("mirror_download_url")?.asString?.takeIf { it.isNotBlank() }
+                ?: url.takeIf { usedGitHubFallback && it.startsWith(GITHUB_DOWNLOAD_PREFIX) }
+                    ?.replaceFirst(GITHUB_DOWNLOAD_PREFIX, GITCODE_DOWNLOAD_PREFIX)
             UpdateAsset(
                 name = name,
                 url = url,
-                mirrorUrl = asset.get("mirror_download_url")?.asString?.takeIf { it.isNotBlank() },
+                mirrorUrl = mirrorUrl,
                 size = asset.get("size")?.asLong ?: 0L,
                 sha256 = asset.get("digest")?.asString
                     ?.takeIf { it.startsWith(SHA256_PREFIX, ignoreCase = true) }
@@ -192,6 +201,8 @@ class UpdateCheckService @Inject constructor(
         /** 自己的更新源：`dl.aivapp.cn/update.json` 清单（官方 GitHub 直链 + GitCode 镜像字段）。 */
         const val UPDATE_FEED_URL = "https://dl.aivapp.cn/update.json"
         const val GITHUB_RELEASES_API = "https://api.github.com/repos/yhdmgf/AiVerse/releases"
+        const val GITHUB_DOWNLOAD_PREFIX = "https://github.com/yhdmgf/AiVerse/releases/download/"
+        const val GITCODE_DOWNLOAD_PREFIX = "https://gitcode.com/aiverse/aiverse/releases/download/"
 
         /** 先自己的源，失败再回退 GitHub API；两者返回同一套 Release 数组结构。 */
         val UPDATE_FEED_URLS = listOf(UPDATE_FEED_URL, "$GITHUB_RELEASES_API?per_page=50")

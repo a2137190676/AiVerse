@@ -44,7 +44,7 @@ description: "AiVerse 文档「关于与更新」：「设置 → 关于」显�
 1. **镜像地址 `mirror_download_url`**：当前指向 GitCode 镜像 `https://gitcode.com/aiverse/aiverse`。
 2. **官方直链 `browser_download_url`**：GitHub Releases `https://github.com/yhdmgf/AiVerse/releases`。
 
-如果 JSON 里没有 `mirror_download_url`，会直接下载 `browser_download_url` 官方直链。每个地址最多等待 **60 秒**：60 秒内没有下载完成，或出现网络错误、文件大小、sha256 校验不符，就自动切换到下一个地址；全部失败才提示下载失败，可点「重试」或改用「浏览器下载」。
+如果更新源不可用、回退到 GitHub API，应用会把 GitHub 资产地址自动替换为同路径的 GitCode 镜像地址，仍然优先走镜像下载；如果 JSON 里没有 `mirror_download_url`，会直接下载 `browser_download_url` 官方直链。每个地址最多等待 **60 秒**：60 秒内没有下载完成，或出现网络错误、文件大小、sha256 校验不符，就自动切换到下一个地址；全部失败才提示下载失败，可点「重试」或改用「浏览器下载」。
 
 设置页的「下载镜像源」仅用于配置自定义加速前缀（预置 gh-proxy CDN、优选节点、直连 GitHub，支持 `{url}` 占位符写法，填完点「保存」）。它与应用内更新包下载是两回事：更新包下载始终使用 JSON 里的地址，不受它影响；而插件商店的「镜像加速地址」设置默认走 CDN、失败依次回退备用节点与直连，可修改或留空直连。
 
