@@ -19,6 +19,8 @@ import kotlinx.coroutines.withContext
 data class UpdateAsset(
     val name: String,
     val url: String,
+    /** 镜像下载地址（JSON 的 `mirror_download_url`，当前为 GitCode）；缺省时直接使用 [url]。 */
+    val mirrorUrl: String? = null,
     val size: Long,
     /**
      * GitHub API 的 `digest` 字段（形如 `sha256:...`）。较早的 release 可能没有该字段，
@@ -55,8 +57,9 @@ sealed interface UpdateCheckResult {
  * 从更新源拉取版本信息并生成更新日志。
  *
  * 优先请求自己的更新源 `update.json`，失败后回退 GitHub Releases API；
- * 两者返回同一套 GitHub Release 结构，解析逻辑共用。资产下载地址原样使用 JSON 里的
- * `browser_download_url`，不做固定镜像替换。
+ * 两者返回同一套 GitHub Release 结构，解析逻辑共用。资产下载优先使用 JSON 里的
+ * `mirror_download_url` 镜像地址，失败后回退 `browser_download_url` 官方直链；
+ * 没有镜像字段时直接使用官方直链。
  *
  * 稳定版通道过滤预发布（RC），最新版通道包含预发布；只统计严格高于当前版本的 release，
  * 更新日志按版本从高到低拼接（版本号 + 正文，轻量清理 markdown 标题/粗体）。
@@ -176,6 +179,7 @@ class UpdateCheckService @Inject constructor(
             UpdateAsset(
                 name = name,
                 url = url,
+                mirrorUrl = asset.get("mirror_download_url")?.asString?.takeIf { it.isNotBlank() },
                 size = asset.get("size")?.asLong ?: 0L,
                 sha256 = asset.get("digest")?.asString
                     ?.takeIf { it.startsWith(SHA256_PREFIX, ignoreCase = true) }
@@ -185,7 +189,7 @@ class UpdateCheckService @Inject constructor(
         } ?: emptyList()
 
     private companion object {
-        /** 自己的更新源：`dl.aivapp.cn/update.json` 清单（下载地址指向 GitHub Releases）。 */
+        /** 自己的更新源：`dl.aivapp.cn/update.json` 清单（官方 GitHub 直链 + GitCode 镜像字段）。 */
         const val UPDATE_FEED_URL = "https://dl.aivapp.cn/update.json"
         const val GITHUB_RELEASES_API = "https://api.github.com/repos/yhdmgf/AiVerse/releases"
 

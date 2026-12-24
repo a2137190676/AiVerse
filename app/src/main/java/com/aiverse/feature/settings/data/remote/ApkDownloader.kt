@@ -34,8 +34,8 @@ sealed interface ApkDownloadResult {
 /**
  * 更新包下载：**单分片单流下载**，边写边算 sha256 并与清单里的 `digest` 核对。
  *
- * 直接使用更新 JSON 里给出的下载地址，不再改写或切换固定镜像；单个地址最多 60 秒，
- * 超时或失败即返回失败。与 [UpdateCheckService] 一样必须挂
+ * 优先使用更新 JSON 里的 `mirror_download_url` 镜像地址，失败后回退 `browser_download_url`
+ * 官方直链；没有镜像字段时直接下载官方直链。每个地址最多 60 秒。与 [UpdateCheckService] 一样必须挂
  * [AppProxy.okHttpAuthenticator]——OkHttp 默认不响应代理的 407 质询，漏挂会让配了代理的用户
  * 下载必然失败（检测却正常，现象很迷惑）。
  *
@@ -56,10 +56,11 @@ class ApkDownloader @Inject constructor(
     }
 
     /**
-     * 下载 [url] 指向的更新包：地址完全来自更新 JSON 的 `browser_download_url`，
-     * 不做任何固定镜像替换。最多等待 [DOWNLOAD_TIMEOUT_MS] 毫秒，超时或失败即返回失败。
+     * 下载更新包：[mirrorUrl]（JSON 的 `mirror_download_url`）存在时优先尝试镜像，
+     * 失败或超时后回退到官方直链 [url]（`browser_download_url`）；没有镜像时直接下载 [url]。
+     * 每个地址最多等待 [DOWNLOAD_TIMEOUT_MS] 毫秒。
      *
-     * [expectedSize] / [expectedSha256] 任一不符都视为失败，因为镜像返回 HTML 错误页或
+     * [expectedSize] / [expectedSha256] 任一不符都视为该地址失败，因为镜像返回 HTML 错误页或
      * 半截文件时 HTTP 状态码可能仍是 200。
      */
     suspend fun download(
@@ -67,6 +68,7 @@ class ApkDownloader @Inject constructor(
         fileName: String,
         expectedSize: Long,
         expectedSha256: String?,
+        mirrorUrl: String? = null,
         onProgress: (downloaded: Long, total: Long) -> Unit
     ): ApkDownloadResult = withContext(Dispatchers.IO) {
         val dir = File(context.filesDir, UPDATE_DIR).apply { mkdirs() }
@@ -76,18 +78,22 @@ class ApkDownloader @Inject constructor(
             if (f.name != fileName && !f.name.startsWith("$fileName.parts")) f.delete()
         }
         val dest = File(dir, fileName)
+        val candidates = listOfNotNull(mirrorUrl?.takeIf { it.isNotBlank() }, url).distinct()
 
-        val result = runCatching {
-            withTimeoutOrNull(DOWNLOAD_TIMEOUT_MS) {
-                fetch(url, dest, expectedSize, expectedSha256, onProgress)
+        var lastError = ""
+        for (candidate in candidates) {
+            val result = runCatching {
+                withTimeoutOrNull(DOWNLOAD_TIMEOUT_MS) {
+                    fetch(candidate, dest, expectedSize, expectedSha256, onProgress)
+                }
             }
+            result.getOrNull()?.let { return@withContext ApkDownloadResult.Success(dest, it) }
+            lastError = result.exceptionOrNull()?.message.orEmpty()
+                .ifBlank { context.getString(R.string.apk_download_timeout) }
+            // 切换地址前清掉半成品文件（及旧版本遗留的 parts 目录），避免残留
+            File(dir, "$fileName.parts").deleteRecursively()
+            dest.delete()
         }
-        result.getOrNull()?.let { return@withContext ApkDownloadResult.Success(dest, it) }
-        val lastError = result.exceptionOrNull()?.message.orEmpty()
-            .ifBlank { context.getString(R.string.apk_download_timeout) }
-        // 清掉半成品文件（及旧版本遗留的 parts 目录），避免残留
-        File(dir, "$fileName.parts").deleteRecursively()
-        dest.delete()
         ApkDownloadResult.Failure(lastError)
     }
 
@@ -211,7 +217,7 @@ class ApkDownloader @Inject constructor(
         const val CONNECT_TIMEOUT_SECONDS = 15L
         const val READ_TIMEOUT_SECONDS = 30L
         const val PROGRESS_INTERVAL_MS = 100L
-        /** 整包下载超时时间：60 秒内下不完即判定失败。 */
+        /** 单个地址的整包超时时间：60 秒内下不完就切换下一个地址（或失败）。 */
         const val DOWNLOAD_TIMEOUT_MS = 60_000L
     }
 }
