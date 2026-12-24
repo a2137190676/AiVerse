@@ -6,11 +6,11 @@
 
 ## 联系方式
 
-- **项目邮箱**：[qqyx@qq.com](mailto:qqyx@qq.com)
+- **项目邮箱**：[qlqqyx@qq.com](mailto:qlqqyx@qq.com)
 - **GitHub Issues**：<https://github.com/yhdmgf/AiVerse/issues>
 - **GitHub Pull Requests**：<https://github.com/yhdmgf/AiVerse/pulls>
 - **QQ 交流群**：<https://qm.qq.com/q/468hF5S7Ek>（群号：1139652342）
-- **安全问题**：请勿公开提交，按 [安全政策](SECURITY.md) 私密报告，或发送邮件至 [qqyx@qq.com](mailto:qqyx@qq.com)
+- **安全问题**：请勿公开提交，按 [安全政策](SECURITY.md) 私密报告，或发送邮件至 [qlqqyx@qq.com](mailto:qlqqyx@qq.com)
 
 一般使用问题、功能讨论可以先在 Issue 或 QQ 群中沟通；涉及账号、密钥、漏洞细节或行为准则举报的内容，请使用私密渠道。
 
@@ -52,7 +52,7 @@ AiVerse 优先通过插件扩展能力。请在确认功能无法或大部分无
 
 ### 安全问题
 
-**不要通过公开 Issue、PR、Discussion 或 QQ 群披露漏洞细节或 PoC。** 请按照 [安全政策](SECURITY.md) 通过 GitHub Security Advisories 私密报告，或发送邮件至 [qqyx@qq.com](mailto:qqyx@qq.com)。
+**不要通过公开 Issue、PR、Discussion 或 QQ 群披露漏洞细节或 PoC。** 请按照 [安全政策](SECURITY.md) 通过 GitHub Security Advisories 私密报告，或发送邮件至 [qlqqyx@qq.com](mailto:qlqqyx@qq.com)。
 
 ## 开发环境与第一次运行
 
@@ -189,7 +189,7 @@ PR 合并到 `main` 后，你的贡献可以在应用内看到：
 - 提交邮箱已经绑定到你的 GitHub 账号，这样维护者才能通过提交邮箱识别到你的 GitHub ID 和头像；
 - 只有合并进 `main` 的提交才会被计入，草稿或未合并的 PR 不会出现在贡献者墙中。
 
-如果合并后发现姓名、GitHub ID 或头像没有正确显示，可以在 PR 中说明，或发送邮件至 [qqyx@qq.com](mailto:qqyx@qq.com)，提供提交记录和 GitHub 账号。设计、翻译、测试、问题反馈等没有代码提交的贡献，也可以由维护者通过 `Sync Contributors` 的额外贡献者参数补录。
+如果合并后发现姓名、GitHub ID 或头像没有正确显示，可以在 PR 中说明，或发送邮件至 [qlqqyx@qq.com](mailto:qlqqyx@qq.com)，提供提交记录和 GitHub 账号。设计、翻译、测试、问题反馈等没有代码提交的贡献，也可以由维护者通过 `Sync Contributors` 的额外贡献者参数补录。
 
 ## 许可协议
 

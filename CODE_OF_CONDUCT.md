@@ -40,7 +40,7 @@ AiVerse 社区致力于为所有人提供一个友好、尊重、开放且无骚
 
 如果你遇到或目击了违反本准则的行为，请及时联系维护者：
 
-- 邮箱：[qqyx@qq.com](mailto:qqyx@qq.com)（标题可注明「AiVerse 行为准则」）；
+- 邮箱：[qlqqyx@qq.com](mailto:qlqqyx@qq.com)（标题可注明「AiVerse 行为准则」）；
 - GitHub：[@yhdmgf](https://github.com/yhdmgf)（请通过 GitHub 提供的私信或联系入口说明来意，标题可注明「AiVerse 行为准则」）；
 - 如情况涉及敏感个人信息，请勿在公开 Issue 中发布，先通过邮箱或私密渠道联系维护者。
 

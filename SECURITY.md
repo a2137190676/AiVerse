@@ -12,7 +12,7 @@ AiVerse 的安全修复会优先进入最新正式版和最新 RC 预览版。�
 
 - [报告漏洞（GitHub Security Advisories）](https://github.com/yhdmgf/AiVerse/security/advisories/new)
 
-如果该入口暂时不可用，请通过邮箱 [qqyx@qq.com](mailto:qqyx@qq.com) 或 GitHub 联系维护者 [@yhdmgf](https://github.com/yhdmgf)，只说明需要私密沟通，不要在公开渠道中附带漏洞细节。
+如果该入口暂时不可用，请通过邮箱 [qlqqyx@qq.com](mailto:qlqqyx@qq.com) 或 GitHub 联系维护者 [@yhdmgf](https://github.com/yhdmgf)，只说明需要私密沟通，不要在公开渠道中附带漏洞细节。
 
 报告中尽量包含以下信息：
 
@@ -73,6 +73,6 @@ AiVerse 的安全修复会优先进入最新正式版和最新 RC 预览版。�
 ## 联系方式
 
 - 首选：[GitHub Security Advisories](https://github.com/yhdmgf/AiVerse/security/advisories/new)
-- 备用邮箱：[qqyx@qq.com](mailto:qqyx@qq.com)（标题请注明「AiVerse 安全报告」）
+- 备用邮箱：[qlqqyx@qq.com](mailto:qlqqyx@qq.com)（标题请注明「AiVerse 安全报告」）
 - 备用 GitHub：[@yhdmgf](https://github.com/yhdmgf)
 - 日常使用问题请到 [Issues](https://github.com/yhdmgf/AiVerse/issues) 或 [QQ 交流群](https://qm.qq.com/q/468hF5S7Ek) 讨论。
