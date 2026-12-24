@@ -66,6 +66,8 @@ jobs:
           GITEE_OWNER: yhdmgf
           GITEE_REPO: aiverse
         run: |
+          # Gitee 附件总容量 1GiB：脚本自动保留最新一批能完整放下的版本，
+          # 更早版本整版清理 APK（公告和源码包保留）；上传失败会回滚，避免半截版本。
           python3 scripts/sync-gitee-releases.py --all
 
   # ── GitCode 镜像：与 Gitee job 并行。代码/Tag 推送 + Release 公告与附件（幂等，已存在跳过）。 ──
