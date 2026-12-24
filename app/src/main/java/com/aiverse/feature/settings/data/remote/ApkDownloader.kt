@@ -40,7 +40,7 @@ sealed interface ApkDownloadResult {
  * 更新包下载：**64 分片 Range 并发 + 断点续传**，全部片合并后校验 sha256。
  *
  * 优先使用应用内置的 GitCode 镜像地址，失败后回退 `browser_download_url` 官方直链；
- * 每个地址最多 60 秒。与 [UpdateCheckService] 一样必须挂
+ * 每个地址最多 120 秒。与 [UpdateCheckService] 一样必须挂
  * [AppProxy.okHttpAuthenticator]——OkHttp 默认不响应代理的 407 质询，漏挂会让配了代理的用户
  * 下载必然失败（检测却正常，现象很迷惑）。
  *
@@ -405,7 +405,7 @@ class ApkDownloader @Inject constructor(
         const val CONNECT_TIMEOUT_SECONDS = 15L
         const val READ_TIMEOUT_SECONDS = 30L
         const val PROGRESS_INTERVAL_MS = 100L
-        /** 单个地址的整包超时时间：60 秒内下不完就切换下一个地址（或失败）。 */
-        const val DOWNLOAD_TIMEOUT_MS = 60_000L
+        /** 单个地址的整包超时时间：120 秒内下不完就切换下一个地址（或失败）。 */
+        const val DOWNLOAD_TIMEOUT_MS = 120_000L
     }
 }

@@ -10,6 +10,7 @@ import com.aiverse.feature.settings.presentation.component.parseVersionTag
 import com.google.gson.JsonArray
 import com.google.gson.JsonParser
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -113,18 +114,19 @@ class UpdateCheckService @Inject constructor(
         }
 
     /**
-     * 依次尝试 [UPDATE_FEED_URLS]：自己的更新源 `update.json` → GitHub Releases API。
-     * 任一源返回合法 JSON 数组即成功；网络异常、非 2xx、解析失败都会换下一个源。
+     * 依次尝试 [UPDATE_FEED_URLS]：自己的更新源 `update.json`（单次总超时 5 秒）→
+     * GitHub Releases API（单次总超时 10 秒）。任一源返回合法 JSON 数组即成功；
+     * 网络异常、超时、非 2xx、解析失败都会换下一个源。
      */
     private fun fetchReleases(): Pair<JsonArray?, String?> {
         var lastError: String? = null
-        for (feedUrl in UPDATE_FEED_URLS) {
+        for ((index, feedUrl) in UPDATE_FEED_URLS.withIndex()) {
             val req = okhttp3.Request.Builder()
                 .url(feedUrl)
                 .header("Accept", "application/vnd.github+json")
                 .build()
             val array = runCatching {
-                SHARED_CLIENT.newCall(req).execute().use { resp ->
+                FEED_CLIENTS[index].newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful) {
                         lastError = "HTTP ${resp.code}"
                         return@use null
@@ -203,6 +205,17 @@ class UpdateCheckService @Inject constructor(
 
         /** 先自己的源，失败再回退 GitHub API；两者返回同一套 Release 数组结构。 */
         val UPDATE_FEED_URLS = listOf(UPDATE_FEED_URL, "$GITHUB_RELEASES_API?per_page=50")
+        /** 各更新清单地址的单次总超时：自有源 5 秒，GitHub API 10 秒。 */
+        val UPDATE_FEED_TIMEOUT_SECONDS = listOf(5L, 10L)
+        val FEED_CLIENTS by lazy {
+            UPDATE_FEED_TIMEOUT_SECONDS.map { seconds ->
+                SHARED_CLIENT.newBuilder()
+                    .callTimeout(seconds, TimeUnit.SECONDS)
+                    .connectTimeout(seconds, TimeUnit.SECONDS)
+                    .readTimeout(seconds, TimeUnit.SECONDS)
+                    .build()
+            }
+        }
 
         /** 裸 `#123` / `GH-123` 自动链接需要仓库坐标。 */
         val RELEASE_REPO = GithubFlavoredMarkdown.RepoRef("yhdmgf", "AiVerse")
