@@ -185,7 +185,7 @@ class UpdateCheckService @Inject constructor(
         } ?: emptyList()
 
     private companion object {
-        /** 自己的更新源：`dl.aivapp.cn/update.json` 清单（下载地址指向 GitCode）。 */
+        /** 自己的更新源：`dl.aivapp.cn/update.json` 清单（下载地址指向 GitHub Releases）。 */
         const val UPDATE_FEED_URL = "https://dl.aivapp.cn/update.json"
         const val GITHUB_RELEASES_API = "https://api.github.com/repos/yhdmgf/AiVerse/releases"
 
