@@ -54,8 +54,9 @@ sealed interface UpdateCheckResult {
 /**
  * 从更新源拉取版本信息并生成更新日志。
  *
- * 优先请求自己的更新源（Cloudflare R2 上的 `update.json`），失败后回退 GitHub Releases API；
- * 两者返回同一套 GitHub Release 结构，解析逻辑共用。
+ * 优先请求自己的更新源 `update.json`，失败后回退 GitHub Releases API；
+ * 两者返回同一套 GitHub Release 结构，解析逻辑共用。资产下载地址原样使用 JSON 里的
+ * `browser_download_url`，不做固定镜像替换。
  *
  * 稳定版通道过滤预发布（RC），最新版通道包含预发布；只统计严格高于当前版本的 release，
  * 更新日志按版本从高到低拼接（版本号 + 正文，轻量清理 markdown 标题/粗体）。
@@ -109,7 +110,7 @@ class UpdateCheckService @Inject constructor(
         }
 
     /**
-     * 依次尝试 [UPDATE_FEED_URLS]：自己的更新源（R2 上的 `update.json`）→ GitHub Releases API。
+     * 依次尝试 [UPDATE_FEED_URLS]：自己的更新源 `update.json` → GitHub Releases API。
      * 任一源返回合法 JSON 数组即成功；网络异常、非 2xx、解析失败都会换下一个源。
      */
     private fun fetchReleases(): Pair<JsonArray?, String?> {
@@ -184,7 +185,7 @@ class UpdateCheckService @Inject constructor(
         } ?: emptyList()
 
     private companion object {
-        /** 自己的更新源：Cloudflare R2 上的清单（Worker 代理 /update.json）。 */
+        /** 自己的更新源：`dl.aivapp.cn/update.json` 清单（下载地址指向 GitCode）。 */
         const val UPDATE_FEED_URL = "https://dl.aivapp.cn/update.json"
         const val GITHUB_RELEASES_API = "https://api.github.com/repos/yhdmgf/AiVerse/releases"
 
