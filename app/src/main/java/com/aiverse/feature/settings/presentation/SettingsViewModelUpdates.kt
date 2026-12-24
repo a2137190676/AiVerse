@@ -315,7 +315,8 @@ import kotlinx.coroutines.CancellationException
                 fileName = apkDownloader.packageFileName(target.latestTag),
                 expectedSize = asset.size,
                 expectedSha256 = asset.sha256,
-                mirrorUrl = asset.mirrorUrl
+                mirrorUrl = asset.mirrorUrl,
+                builtInMirrorUrl = asset.builtInMirrorUrl
             ) { downloaded, total ->
                 _updateCheckState.value = UpdateCheckUiState.Downloading(
                     latestTag = target.latestTag,

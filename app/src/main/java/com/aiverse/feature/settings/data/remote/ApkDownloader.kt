@@ -39,8 +39,8 @@ sealed interface ApkDownloadResult {
 /**
  * 更新包下载：**64 分片 Range 并发 + 断点续传**，全部片合并后校验 sha256。
  *
- * 优先使用应用内置的 GitCode 镜像地址，失败后回退 `browser_download_url` 官方直链；
- * 每个地址最多 120 秒。与 [UpdateCheckService] 一样必须挂
+ * 按 JSON 镜像地址 → 应用内置 GitCode 镜像 → `browser_download_url` 官方直链的顺序尝试，
+ * 每个地址最多 120 秒；前一个失败或超时才切换下一个。与 [UpdateCheckService] 一样必须挂
  * [AppProxy.okHttpAuthenticator]——OkHttp 默认不响应代理的 407 质询，漏挂会让配了代理的用户
  * 下载必然失败（检测却正常，现象很迷惑）。
  *
@@ -64,8 +64,8 @@ class ApkDownloader @Inject constructor(
     }
 
     /**
-     * 下载更新包：[mirrorUrl]（应用内置的 GitCode 镜像地址）存在时优先尝试镜像，
-     * 失败或超时后回退到官方直链 [url]（`browser_download_url`）；没有镜像时直接下载 [url]。
+     * 下载更新包，依次尝试：JSON 的镜像地址 [mirrorUrl] → 应用内置 GitCode 镜像
+     * [builtInMirrorUrl] → 官方直链 [url]（`browser_download_url`），去重后逐个尝试。
      * 每个地址最多等待 [DOWNLOAD_TIMEOUT_MS] 毫秒。
      *
      * [expectedSize] / [expectedSha256] 任一不符都视为该地址失败，因为镜像返回 HTML 错误页或
@@ -77,6 +77,7 @@ class ApkDownloader @Inject constructor(
         expectedSize: Long,
         expectedSha256: String?,
         mirrorUrl: String? = null,
+        builtInMirrorUrl: String? = null,
         onProgress: (downloaded: Long, total: Long) -> Unit
     ): ApkDownloadResult = withContext(Dispatchers.IO) {
         val dir = File(context.filesDir, UPDATE_DIR).apply { mkdirs() }
@@ -86,7 +87,11 @@ class ApkDownloader @Inject constructor(
             if (f.name != fileName && !f.name.startsWith("$fileName.parts")) f.delete()
         }
         val dest = File(dir, fileName)
-        val candidates = listOfNotNull(mirrorUrl?.takeIf { it.isNotBlank() }, url).distinct()
+        val candidates = listOfNotNull(
+            mirrorUrl?.takeIf { it.isNotBlank() },
+            builtInMirrorUrl?.takeIf { it.isNotBlank() },
+            url
+        ).distinct()
 
         var lastError = ""
         for (candidate in candidates) {
